@@ -1,4 +1,5 @@
 import { int4Column } from '@internal/adapter-postgres/column-types';
+import { sql } from '@internal/sql-contract/sql-expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { MutationUpdateInput, UniqueKeyFieldList } from '../src/types';
 import { createCollectionFor } from './collection-fixtures';
@@ -51,6 +52,25 @@ const wide = defineContract({
 });
 type Wide = typeof wide;
 
+const indexed = defineContract({
+  models: {
+    Ticket: model('Ticket', {
+      fields: { id: int().id(), code: int(), venue: int(), label: int(), row: int(), seat: int() },
+    }).sql(({ cols, constraints }) => ({
+      table: 'tickets',
+      indexes: [
+        constraints.index([cols.seat, cols.row], { unique: true }),
+        constraints.index([cols.code], { unique: true, map: 'tickets_code_key' }),
+        constraints.index([cols.venue], { unique: true, where: sql`venue > 0` }),
+        constraints.index({ expression: sql`abs(label)`, name: 'tickets_label_abs', unique: true }),
+        constraints.index([cols.label]),
+        constraints.index([cols.row], { unique: false }),
+      ],
+    })),
+  },
+});
+type Indexed = typeof indexed;
+
 describe('conflictOn names the fields of one unique key or of the primary key', () => {
   test('a model has one list per key, with a slot per field that takes any field of the key', () => {
     expectTypeOf<UniqueKeyFieldList<TestContract, 'User'>>().toEqualTypeOf<
@@ -64,6 +84,12 @@ describe('conflictOn names the fields of one unique key or of the primary key', 
   test('a declared unique index over plain columns is a key; a partial one, an expression one and a plain index are not', () => {
     expectTypeOf<UniqueKeyFieldList<SoftDeleteContract, 'Seat'>>().toEqualTypeOf<
       readonly ['id'] | readonly ['row' | 'number', 'row' | 'number']
+    >();
+  });
+
+  test('a defineContract unique index over plain columns is a key; a partial one, an expression one and a plain index are not', () => {
+    expectTypeOf<UniqueKeyFieldList<Indexed, 'Ticket'>>().toEqualTypeOf<
+      readonly ['id'] | readonly ['seat' | 'row', 'seat' | 'row'] | readonly ['code']
     >();
   });
 
