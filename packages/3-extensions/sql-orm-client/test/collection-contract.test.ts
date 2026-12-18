@@ -147,25 +147,22 @@ describe('collection-contract capability detection', () => {
     );
   });
 
-  it('resolveUpsertConflictColumns() maps explicit criteria and falls back to primary key', () => {
+  it('resolveUpsertConflictColumns() maps the fields of a key to its columns and falls back to primary key', () => {
     const contract = getTestContract();
 
     expect(
-      resolveUpsertConflictColumns(contract, 'public', 'Post', { userId: 'x', title: 'y' }),
-    ).toEqual(['user_id', 'title']);
+      resolveUpsertConflictColumns(contract, 'public', 'UserRole', ['roleId', 'userId']),
+    ).toEqual(['role_id', 'user_id']);
     expect(resolveUpsertConflictColumns(contract, 'public', 'Post', undefined)).toEqual(['id']);
-    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', {})).toEqual(['id']);
+    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', [])).toEqual(['id']);
   });
 
   it('resolveUpsertConflictColumns() refuses a name that is not a field', () => {
     const contract = getTestContract();
 
-    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', { userId: 1 })).toEqual([
-      'user_id',
-    ]);
-    expect(() =>
-      resolveUpsertConflictColumns(contract, 'public', 'Post', { user_id: 'x' }),
-    ).toThrow(columnPassedForField('Post', 'user_id', 'userId'));
+    expect(() => resolveUpsertConflictColumns(contract, 'public', 'Post', ['user_id'])).toThrow(
+      columnPassedForField('Post', 'user_id', 'userId'),
+    );
   });
 
   it('resolveModelTableName() resolves from storage.table and throws when missing', () => {

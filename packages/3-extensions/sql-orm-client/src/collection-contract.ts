@@ -805,18 +805,18 @@ export function resolveUpsertConflictColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-  conflictOn: Record<string, unknown> | undefined,
+  conflictOn: readonly string[] | undefined,
 ): string[] {
-  if (conflictOn && typeof conflictOn === 'object') {
-    const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
-    const columns = Object.keys(conflictOn).map((fieldName) =>
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
-    );
-    if (columns.length > 0) {
-      return columns;
-    }
+  const columns = resolveInsertConflictColumns(
+    contract,
+    namespaceId,
+    modelName,
+    'upsert()',
+    conflictOn ?? [],
+  );
+  if (columns.length > 0) {
+    return columns;
   }
-
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
   const primaryKeyColumns =
     storageTableForContract(contract, namespaceId, tableName).primaryKey?.columns ?? [];
@@ -978,16 +978,74 @@ function requireCapability(
   );
 }
 
+/**
+ * The columns of the unique key or primary key whose fields `conflictOn` names, in the order given, or none for an empty list. Refuses a value that is not a list, and a list that is not exactly the fields of one key.
+ */
 export function resolveInsertConflictColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-  conflictOn: readonly string[],
+  action: string,
+  conflictOn: unknown,
 ): string[] {
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
-  return conflictOn.map((fieldName) =>
-    columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
+  const tableName = resolveModelTableName(contract, namespaceId, modelName);
+  const keys = resolveUniqueKeyColumnSets(contract, namespaceId, tableName);
+  const columnFields = getModelColumnFields(contract, namespaceId, modelName);
+  const keysText = () => keyListText(keys, columnFields);
+  if (!Array.isArray(conflictOn)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${action} on model "${modelName}" takes conflictOn as a list of the field names of one unique key, such as ['email'], not ${conflictOn === null ? 'null' : typeof conflictOn === 'object' ? 'an object' : typeof conflictOn}. The keys of the model: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-not-a-list' } },
+    );
+  }
+  const columns = conflictOn.map((fieldName: unknown) =>
+    columnOfCallerField(contract, namespaceId, fieldColumns, modelName, String(fieldName)),
   );
+  if (columns.length === 0) {
+    return columns;
+  }
+  const named = new Set(columns);
+  const isKey = keys.some(
+    (key) =>
+      key.length === columns.length &&
+      named.size === columns.length &&
+      key.every((column) => named.has(column)),
+  );
+  if (!isKey) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `conflictOn of ${action} on model "${modelName}" names (${conflictOn.join(', ')}), which is not the primary key or a unique key of the model. Name the fields of exactly one of its keys: ${keysText()}.`,
+      {
+        meta: {
+          action,
+          model: modelName,
+          problem: 'conflict-on-not-a-key',
+          conflictOn: [...conflictOn],
+          keys: keys.map((key) => key.map((column) => keyFieldName(columnFields, column))),
+        },
+      },
+    );
+  }
+  return columns;
+}
+
+function keyFieldName(columnFields: Readonly<Record<string, string>>, column: string): string {
+  return Object.hasOwn(columnFields, column) ? (columnFields[column] ?? column) : column;
+}
+
+function keyListText(
+  keys: readonly (readonly string[])[],
+  columnFields: Readonly<Record<string, string>>,
+): string {
+  return keys.length === 0
+    ? 'none'
+    : keys
+        .map(
+          (key) => `[${key.map((column) => `'${keyFieldName(columnFields, column)}'`).join(', ')}]`,
+        )
+        .join(', ');
 }
 
 export function assertDistinctOnCapability(

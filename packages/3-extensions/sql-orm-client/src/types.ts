@@ -2216,6 +2216,38 @@ export type UniqueConstraintCriterion<
       : never
     : never;
 
+type FieldListPermutations<Fields extends string, All extends string = Fields> = [Fields] extends [
+  never,
+]
+  ? readonly []
+  : Fields extends unknown
+    ? readonly [Fields, ...FieldListPermutations<Exclude<All, Fields>>]
+    : never;
+
+type FieldNamesOfColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Columns extends string,
+  NsId extends string = never,
+> = Columns extends unknown ? FieldNameForColumn<TContract, ModelName, Columns, NsId> : never;
+
+/**
+ * The field names of one unique key or of the primary key of the model, in any order, as `conflictOn` takes them. A list of any field names when the contract's type does not name the keys.
+ */
+export type UniqueKeyFieldList<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = [ConstraintColumnsUnion<TContract, ModelName, NsId>] extends [never]
+  ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
+  : ConstraintColumnsUnion<TContract, ModelName, NsId> extends infer Columns
+    ? Columns extends readonly string[]
+      ? string extends Columns[number]
+        ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
+        : FieldListPermutations<FieldNamesOfColumns<TContract, ModelName, Columns[number], NsId>>
+      : never
+    : never;
+
 type RelationConnectCriterion<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2233,7 +2265,7 @@ export interface NestedCreateOptions<
   NsId extends string = never,
 > {
   readonly onConflict: ConflictAction;
-  readonly conflictOn?: readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[];
+  readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
 
 export interface RelationMutationCreate<

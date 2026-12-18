@@ -60,7 +60,7 @@ export interface ConflictCall {
 
 export interface ConflictOption {
   readonly onConflict: unknown;
-  readonly conflictOn?: readonly string[] | undefined;
+  readonly conflictOn?: unknown;
 }
 
 export interface VariantInOwnTable {
@@ -111,11 +111,21 @@ export function resolveConflict(
   }
   const fields = conflictOn ?? [];
   if (action === 'skip') {
-    assertInsertConflictSkipCapability(contract, call.action, fields.length > 0);
+    assertInsertConflictSkipCapability(
+      contract,
+      call.action,
+      Array.isArray(fields) && fields.length > 0,
+    );
   }
   return {
     onConflict: action,
-    columns: resolveInsertConflictColumns(contract, namespaceId, call.modelName, fields),
+    columns: resolveInsertConflictColumns(
+      contract,
+      namespaceId,
+      call.modelName,
+      call.action,
+      fields,
+    ),
   };
 }
 

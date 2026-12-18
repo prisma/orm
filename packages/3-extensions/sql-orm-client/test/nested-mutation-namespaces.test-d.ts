@@ -94,15 +94,13 @@ describe('nested create options when two namespaces declare the target model wit
   test('conflictOn takes the fields of the target model in the namespace of the relation', () => {
     const inPublic: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'public'> = {
       tasks: (tasks) =>
-        tasks
-          .variant('bug')
-          .create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['reporterId'] }),
+        tasks.variant('bug').create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['id'] }),
     };
     const inShadow: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'shadow'> = {
       tasks: (tasks) =>
         tasks.create(
           { id: 1, title: 'Crash', type: 'bug' },
-          { onConflict: 'skip', conflictOn: ['title'] },
+          { onConflict: 'skip', conflictOn: ['id'] },
         ),
     };
     const reporterInShadow: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'shadow'> = {
