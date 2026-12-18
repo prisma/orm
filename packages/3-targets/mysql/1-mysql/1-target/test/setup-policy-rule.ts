@@ -1,4 +1,5 @@
 import { policyRuleBreaches } from '@repo/test-utils/policy-rule';
+import { timeouts } from '@repo/test-utils/timeouts';
 import { beforeAll, expect } from 'vitest';
 
 let wrapped = false;
@@ -17,4 +18,4 @@ beforeAll(async () => {
     if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
     return result;
   };
-});
+}, timeouts.coldTransformImport);
