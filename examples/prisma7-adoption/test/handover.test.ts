@@ -173,6 +173,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           expect(baseline).toMatchObject({ from: null, to: signedHash });
           expect(operationClasses(baseline)).toEqual([
             ['schema.public', 'additive'],
+            ['extension.citext', 'additive'],
             ['createNativeEnumType.Role', 'additive'],
             ['table.Post', 'additive'],
             ['table.Tag', 'additive'],

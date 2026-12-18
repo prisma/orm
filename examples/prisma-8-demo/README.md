@@ -402,7 +402,7 @@ Relevant points:
 2. Set up your database connection:
    - Create a `.env` file
    - Add your PostgreSQL connection string: `DATABASE_URL=postgresql://user:pass@localhost:5432/prisma_8_demo?schema=public`
-   - **Note**: This demo uses the pgvector extension. Your PostgreSQL server must have pgvector available. The contract declares the extension (`extension vector {}` in `src/prisma/contract.prisma`), so `db init` and the migrations create it in schema `public` before the tables that use its `vector` type.
+   - **Note**: This demo uses the pgvector extension. Your PostgreSQL server must have pgvector available. The contract declares the extension (`extension vector {}` in `src/prisma/contract.prisma`, which means schema `public`), so `db init` creates it there before the tables that use its `vector` type. Replayed from an empty database, the migrations do the same: the first one creates the extension, with no schema named, before any table, and the last one declares it in `public`, which skips the creation because the extension already exists.
 
 3. Emit contract and initialize database:
 

@@ -30,8 +30,22 @@ const APP_TABLE = 'Doc';
 const APP_FIELD = 'embedding';
 const VECTOR_LENGTH = 3;
 
-function buildAppContract(): Contract<SqlStorage> {
-  return familyInstance.deserializeContract(buildAppContractDocument()) as Contract<SqlStorage>;
+/** Where the contract declares `vector`: a namespace of its own, the unbound namespace, or nowhere. */
+type VectorDeclaration = typeof EXTENSION_SCHEMA | 'unbound' | 'none';
+
+function buildAppContract(declaration: VectorDeclaration = EXTENSION_SCHEMA): Contract<SqlStorage> {
+  return familyInstance.deserializeContract(
+    buildAppContractDocument(declaration),
+  ) as Contract<SqlStorage>;
+}
+
+function vectorNamespace(declaration: VectorDeclaration) {
+  const entries = { table: {}, extension: { vector: { kind: 'extension', name: 'vector' } } };
+  if (declaration === 'none') return {};
+  if (declaration === 'unbound') {
+    return { unbound: { id: 'unbound', kind: 'postgres-unbound-schema', entries } };
+  }
+  return { [EXTENSION_SCHEMA]: { id: EXTENSION_SCHEMA, kind: 'postgres-schema', entries } };
 }
 
 /** The contract document with the storage hash its storage gives, as `contract emit` writes it. */
@@ -43,7 +57,7 @@ function withItsStorageHash<T extends { readonly storage: Record<string, unknown
   return { ...document, storage: { ...document.storage, storageHash } };
 }
 
-function buildAppContractDocument() {
+function buildAppContractDocument(declaration: VectorDeclaration = EXTENSION_SCHEMA) {
   const embeddingColumn = {
     codecId: VECTOR_CODEC_ID,
     dataType: 'pgvector/vector',
@@ -60,11 +74,7 @@ function buildAppContractDocument() {
     storage: {
       storageHash: '',
       namespaces: {
-        [EXTENSION_SCHEMA]: {
-          id: EXTENSION_SCHEMA,
-          kind: 'postgres-schema',
-          entries: { table: {}, extension: { vector: { kind: 'extension', name: 'vector' } } },
-        },
+        ...vectorNamespace(declaration),
         public: {
           id: 'public',
           kind: 'postgres-schema',
@@ -241,5 +251,56 @@ describe('an application that declares vector in a named namespace, through db i
       `select "id", "${APP_FIELD}"::text as embedding from public."${APP_TABLE}"`,
     );
     expect(row.rows).toEqual([{ id: 'doc-1', embedding: '[1,2,3]' }]);
+  });
+
+  async function initApplying(declaration: VectorDeclaration) {
+    project = await setupTestProject();
+    return executeDbInit({
+      invocation: TEST_INVOCATION,
+      driver: driver!,
+      adapter: controlAdapter,
+      familyInstance,
+      contract: buildAppContract(declaration),
+      mode: 'apply',
+      migrations: postgresTargetDescriptor.migrations,
+      contractSerializer: postgresTargetDescriptor.contractSerializer,
+      frameworkComponents: [...frameworkComponents],
+      migrationsDir: project.migrationsDir,
+      targetId: 'postgres',
+      extensions: [pgvectorExtensionDescriptor],
+    });
+  }
+
+  async function databaseState() {
+    const extension = await driver!.query<{ schema: string }>(
+      "select n.nspname as schema from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'vector'",
+    );
+    const table = await driver!.query<{ exists: boolean }>(
+      `select to_regclass('public."${APP_TABLE}"') is not null as exists`,
+    );
+    return {
+      vectorIn: extension.rows.map((row) => row.schema),
+      tableExists: table.rows[0]?.exists,
+    };
+  }
+
+  it("rolls back an unbound vector that the search path puts in Prisma's schema, with advice", async () => {
+    await driver!.query('set search_path to prisma, public');
+
+    const result = await initApplying('unbound');
+
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain(
+      'extension \\"vector\\" is installed in schema \\"prisma\\", which is reserved for Prisma\'s own tables',
+    );
+    expect(await databaseState()).toEqual({ vectorIn: [], tableExists: false });
+  });
+
+  it('rolls back a vector column whose extension no contract declares, leaving the database unchanged', async () => {
+    const result = await initApplying('none');
+
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain('type \\"vector\\" does not exist');
+    expect(await databaseState()).toEqual({ vectorIn: [], tableExists: false });
   });
 });
