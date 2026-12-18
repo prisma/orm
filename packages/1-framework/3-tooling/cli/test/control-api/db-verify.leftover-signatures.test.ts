@@ -70,25 +70,31 @@ describe('db verify and signatures of spaces the project does not have', () => {
     });
   });
 
-  it('reports a signature whose contract the repository does not hold, naming both causes and the snapshot to restore', async () => {
+  it('reports a signature whose contract the repository does not hold as db init and db update refuse it, with the fix once', async () => {
     const drift = (await verifyWith(new Map([['pgvector', rowAt(UNKNOWN_HASH)]]))).assertOk()
       .signatureDrift;
+    const fix = drift?.fix ?? '';
 
-    expect({ code: drift?.code, why: drift?.why, fix: drift?.fix, meta: drift?.meta }).toEqual({
+    expect({
+      code: drift?.code,
+      message: drift?.message,
+      why: drift?.why,
+      meta: drift?.meta,
+      fixOnce: fix.split('If neither applies').length === 2,
+      labelled: fix.includes(
+        "on PostgreSQL, MySQL or SQLite: `DELETE FROM prisma.signatures WHERE space = 'pgvector'",
+      ),
+      neverCommitted: fix.includes('was never committed, so go on to the next step'),
+    }).toEqual({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      why: expect.stringContaining('another deployment or branch of the project'),
-      fix: expect.stringContaining(join(migrationsDir, 'snapshots', UNKNOWN_HASH)),
-      meta: {
-        violations: [
-          {
-            kind: 'orphanSignature',
-            spaceId: 'pgvector',
-            remediation: expect.stringContaining(
-              "DELETE FROM prisma.signatures WHERE space = 'pgvector'",
-            ),
-          },
-        ],
-      },
+      message:
+        'The database records extension "pgvector", which this project does not use, and the repository has no copy of the contract it recorded',
+      why: expect.stringContaining('a record, called a signature'),
+      meta: { violations: [{ kind: 'orphanSignature', spaceId: 'pgvector' }] },
+      fixOnce: true,
+      labelled: true,
+      neverCommitted: true,
     });
+    expect(drift?.why).not.toContain('If neither applies');
   });
 });

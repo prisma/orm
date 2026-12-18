@@ -12,7 +12,6 @@ import type {
   ControlFamilyInstance,
   DatabasePolicyDifference,
   LeftoverSignature,
-  LeftoverSignatureNotRemoved,
   MigrationDataLossKind,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -37,7 +36,6 @@ import {
 } from '@internal/migration-tools/aggregate-planning';
 import {
   type ContractSignatureRecordLike,
-  type SignaturesOutsideAggregate,
   signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
 import {
@@ -96,6 +94,7 @@ import type {
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
+  SignatureNotRemovedReport,
   UnreadableStoredFile,
   UnrecordedSnapshotListener,
 } from '../types';
@@ -131,7 +130,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import { orphanSignatureAdvice } from './signature-check-failures';
+import { orphanSignaturesError } from './signature-check-failures';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -370,8 +369,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   if (mode === 'apply') {
     const orphanError = orphanSignaturesError(
       outside.orphan,
-      familyInstance.signatureLocation,
       migrationsDir,
+      familyInstance.signatureLocation,
     );
     if (orphanError !== null) {
       throw orphanError;
@@ -865,31 +864,6 @@ function aggregatePlannerWarnings(
   return warnings.length > 0 ? warnings : undefined;
 }
 
-/**
- * Refuses orphan signatures: signatures of spaces this project does not have whose contract the repository does not hold: the run cannot tell whether another version of the project still uses them. A leftover signature, whose contract the repository holds, is removed by the apply instead.
- */
-function orphanSignaturesError(
-  orphans: SignaturesOutsideAggregate['orphan'],
-  signatureLocation: string,
-  migrationsDir: string,
-): CliStructuredError | null {
-  const [first] = orphans;
-  if (first === undefined) return null;
-  const advice = orphanSignatureAdvice(orphans, migrationsDir, signatureLocation);
-  const summary =
-    orphans.length === 1
-      ? `The database records extension "${first.space}", which this project does not use, and the repository has no copy of the contract it recorded`
-      : `The database records ${orphans.length} extensions this project does not use, and the repository has no copy of the contracts they recorded`;
-  return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
-    why: `Prisma keeps in \`${signatureLocation}\` a record, called a signature, of the contract each extension's part of the database is at. ${advice.causes} The command cannot tell whether a version of the project that uses ${orphans.length === 1 ? 'that extension' : 'those extensions'} still depends on ${orphans.length === 1 ? 'it' : 'them'}, so it changes nothing.`,
-    fix: advice.fix,
-    docsUrl: 'https://pris.ly/contract-spaces',
-    meta: {
-      violations: orphans.map(({ space }) => ({ kind: 'orphanSignature', spaceId: space })),
-    },
-  });
-}
-
 function wrapPlanResult(args: {
   readonly operations: readonly MigrationPlanOperation[];
   readonly destination: { readonly storageHash: string; readonly profileHash?: string };
@@ -953,7 +927,7 @@ function wrapApplyResult(args: {
   readonly databasePoliciesUpdated: readonly DatabasePolicyDifference[] | undefined;
   readonly permitted: readonly DataProtectionKey[];
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'apply',

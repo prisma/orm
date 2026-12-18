@@ -12,7 +12,6 @@ import type {
   ControlFamilyInstance,
   DatabasePolicies,
   LeftoverSignature,
-  LeftoverSignatureNotRemoved,
   MigrationAccessChange,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -76,6 +75,7 @@ import type {
   MigrateTarget,
   OnControlProgress,
   PerSpaceExecutionEntry,
+  SignatureNotRemovedReport,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
@@ -519,7 +519,7 @@ function removedSignaturesOf({
   signaturesNotRemoved,
 }: {
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }): Pick<MigrateSuccess, 'removedSignatures' | 'signaturesNotRemoved'> {
   return {
     ...(removedSignatures.length === 0 ? {} : { removedSignatures }),

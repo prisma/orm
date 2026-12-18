@@ -1,14 +1,13 @@
 import type {
   DatabasePolicyDifference,
   LeftoverSignature,
-  LeftoverSignatureNotRemoved,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
 import type { ChangedStorageEntity } from '../../control-api/operations/changed-storage-entities';
 import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import type { TemporaryValueReport } from '../../control-api/statements/temporary-values';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
 import type { DataProtectionKey } from '../policy-settings';
 
 /**
@@ -131,7 +130,7 @@ export interface MigrationCommandResult {
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run was to remove and did not. */
-  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
   /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;

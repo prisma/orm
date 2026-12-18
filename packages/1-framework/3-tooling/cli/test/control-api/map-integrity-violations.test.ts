@@ -158,7 +158,13 @@ describe('mapIntegrityViolations', () => {
           migrationsDir,
         ).nextActions;
       expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
-        pinned: [{ command: '{bin} contract emit' }, {}],
+        pinned: [
+          {
+            label: 'Run `{bin} contract emit` to delete it, then commit the deletion',
+            command: '{bin} contract emit',
+          },
+          {},
+        ],
         other: [{ label: 'Move the folder out of the migrations folder, or remove it' }],
       });
     });

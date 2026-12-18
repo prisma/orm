@@ -480,6 +480,12 @@ export interface PerSpaceExecutionEntry {
   };
 }
 
+/** A leftover signature a command was to remove and did not: why, and what to run next. */
+export interface SignatureNotRemovedReport extends LeftoverSignatureNotRemoved {
+  /** `db-sign` when the write that ran never removes such signatures, so \`db sign\` is what removes it; `db-verify` when it may be gone or changed, so \`db verify\` tells whether it is still there. */
+  readonly next: 'db-sign' | 'db-verify';
+}
+
 /**
  * Successful dbInit result.
  */
@@ -523,7 +529,7 @@ export interface DbInitSuccess {
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** `mode: 'apply'` only: such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
-  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
   /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly summary: string;
@@ -612,7 +618,7 @@ export interface DbUpdateSuccess
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** `mode: 'apply'` only: such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
-  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
   /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
@@ -889,7 +895,7 @@ export interface MigrateSuccess {
   /** The signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** Such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
-  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
 }
 
 /** The result of `db migrate`: a failure is the structured error the command reports. */

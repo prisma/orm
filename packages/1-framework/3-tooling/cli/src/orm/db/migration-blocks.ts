@@ -83,6 +83,7 @@ export function leftoverSignatureBlocks(
         readonly space: string;
         readonly storageHash: string;
         readonly reason?: string;
+        readonly next?: 'db-sign' | 'db-verify';
       }[]
     | undefined,
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
@@ -95,7 +96,11 @@ export function leftoverSignatureBlocks(
       (signature): Block => ({
         kind: 'summary',
         status: 'warn',
-        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", which is no longer in \`extensions\`. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} Run \`{bin} db verify\` to see whether it is still there.`,
+        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", which is no longer in \`extensions\`. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
+          signature.next === 'db-sign'
+            ? 'Run `{bin} db sign` to remove it.'
+            : 'Run `{bin} db verify` to see whether it is still there.'
+        }`,
       }),
     );
   }

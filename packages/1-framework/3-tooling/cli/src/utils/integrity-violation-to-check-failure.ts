@@ -89,7 +89,7 @@ export function integrityViolationToCheckFailure(
             why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", which is no longer in \`extensions\`.`,
             nextActions: [
               runCommandAction(
-                'Delete the folder, then commit the deletion',
+                'Run `{bin} contract emit` to delete it, then commit the deletion',
                 '{bin} contract emit',
               ),
               chooseAction('Or add the extension back to `extensions`'),

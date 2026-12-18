@@ -50,6 +50,9 @@ export function mapSignatureCheckFailures(
     const later: FutureCase = result.kind;
     throw new InvariantError(`The signature check gave a result of kind "${later}".`);
   }
+  if (violations.length === 0) {
+    return orphanSignaturesError(section.orphanSignatures, migrationsDir, signatureLocation);
+  }
   for (const orphan of section.orphanSignatures) {
     violations.push({
       kind: 'orphanSignature',
@@ -87,15 +90,15 @@ export function orphanSignatureAdvice(
   const restore = orphans
     .map((orphan) => {
       const dir = snapshotDirOf(orphan);
-      return `\`git log --diff-filter=D -- ${dir}\` finds the commit that deleted the snapshot of extension "${orphan.space}", and \`git checkout <commit>^ -- ${dir}\` restores it`;
+      return `\`git log --diff-filter=D -- ${dir}\` finds the commit that deleted the snapshot of extension "${orphan.space}", and \`git checkout <commit>^ -- ${dir}\` restores it; if \`git log\` prints nothing, that snapshot was never committed, so go on to the next step`;
     })
     .join('; ');
   const deletes = orphans
     .map(
       ({ space, storageHash }) =>
-        `\`DELETE FROM ${signatureLocation} WHERE space = '${space}' AND core_hash = '${storageHash}';\` (on MongoDB, \`db.${signatureLocation}.deleteOne({ _id: '${space}', storageHash: '${storageHash}' })\`)`,
+        `on PostgreSQL, MySQL or SQLite: \`DELETE FROM ${signatureLocation} WHERE space = '${space}' AND core_hash = '${storageHash}';\`; on MongoDB: \`db.${signatureLocation}.deleteOne({ _id: '${space}', storageHash: '${storageHash}' })\``,
     )
-    .join(', ');
+    .join('. Then ');
   return {
     causes: `The database records ${one ? 'extension' : 'extensions'} ${extensions}, which this project does not list in \`extensions\`, and this repository has no copy of the contract ${one ? 'it' : 'each'} recorded (${snapshots}). Either this project used to have ${one ? 'the extension' : 'them'} and the snapshot is missing, for example never committed or deleted, or another deployment or branch of the project that uses ${one ? 'it' : 'them'} shares this database.`,
     fix: [
@@ -104,4 +107,29 @@ export function orphanSignatureAdvice(
       `If neither applies, delete the ${one ? 'record' : 'records'} from \`${signatureLocation}\` yourself: ${deletes}. This is safe only when no version of the project that uses ${one ? 'the extension' : 'them'} runs against this database; the objects ${one ? 'it' : 'they'} created stay.`,
     ].join(' '),
   };
+}
+
+/**
+ * The error for orphan signatures: signatures of extensions this project does not use whose contract the repository does not hold. `db init` and `db update` refuse with it, and `db verify` reports it when they are its only finding.
+ */
+export function orphanSignaturesError(
+  orphans: readonly OrphanSignature[],
+  migrationsDir: string,
+  signatureLocation: string,
+): CliStructuredError | null {
+  const [first] = orphans;
+  if (first === undefined) return null;
+  const advice = orphanSignatureAdvice(orphans, migrationsDir, signatureLocation);
+  const one = orphans.length === 1;
+  const summary = one
+    ? `The database records extension "${first.space}", which this project does not use, and the repository has no copy of the contract it recorded`
+    : `The database records ${orphans.length} extensions this project does not use, and the repository has no copy of the contracts they recorded`;
+  return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
+    why: `Prisma keeps in \`${signatureLocation}\` a record, called a signature, of the contract each extension's part of the database is at. ${advice.causes} Prisma cannot tell whether a version of the project that uses ${one ? 'that extension' : 'those extensions'} still depends on ${one ? 'it' : 'them'}.`,
+    fix: advice.fix,
+    docsUrl: 'https://pris.ly/contract-spaces',
+    meta: {
+      violations: orphans.map(({ space }) => ({ kind: 'orphanSignature', spaceId: space })),
+    },
+  });
 }

@@ -47,6 +47,7 @@ import type {
   RowsFailingCheckReport,
   RowsHoldingValueReport,
   RunnerFailureFacts,
+  SignatureNotRemovedReport,
 } from '../types';
 import type { ContractStoring } from './contract-storing';
 
@@ -265,7 +266,7 @@ export interface RunMigrationValue {
   /** The leftover signatures the runner says it removed. */
   readonly removedSignatures: readonly LeftoverSignature[];
   /** The leftover signatures it was given and did not remove: another process changed them after they were read, or removing them failed after the apply committed. */
-  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }
 
 /** Why a write that reports no removals at all left a leftover signature: it was written against a release whose writes do not remove them. */
@@ -282,15 +283,22 @@ export function signaturesNotRemoved(
     readonly removedSignatures?: readonly LeftoverSignature[];
     readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
   },
-): readonly LeftoverSignatureNotRemoved[] {
+): readonly SignatureNotRemovedReport[] {
   const key = ({ space, storageHash }: LeftoverSignature) => `${space}\0${storageHash}`;
   const removed = new Set((write.removedSignatures ?? []).map(key));
   const reported = new Map((write.signaturesNotRemoved ?? []).map((left) => [key(left), left]));
-  const reason =
-    write.removedSignatures === undefined ? WRITE_DOES_NOT_REMOVE : CHANGED_WHILE_RUNNING;
+  const unreported: Pick<SignatureNotRemovedReport, 'reason' | 'next'> =
+    write.removedSignatures === undefined
+      ? { reason: WRITE_DOES_NOT_REMOVE, next: 'db-sign' }
+      : { reason: CHANGED_WHILE_RUNNING, next: 'db-verify' };
   return given
     .filter((signature) => !removed.has(key(signature)))
-    .map((signature) => reported.get(key(signature)) ?? { ...signature, reason });
+    .map((signature) => {
+      const left = reported.get(key(signature));
+      return left === undefined
+        ? { ...signature, ...unreported }
+        : { ...left, next: 'db-verify' as const };
+    });
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;

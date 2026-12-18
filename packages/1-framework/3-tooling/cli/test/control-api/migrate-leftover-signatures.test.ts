@@ -194,9 +194,18 @@ describe('executeMigrate and a signature of a space the project no longer has', 
           ...LEFTOVER,
           reason:
             'The migration runner for this database does not remove the signatures of extensions a project no longer uses.',
+          next: 'db-sign',
         },
       ],
     });
+    const result = await migrate({ appAt: undefined, reportsNoRemovals: true });
+    expect(
+      leftoverSignatureBlocks(result.notRemoved, 'not removed after apply').map((block) =>
+        Reflect.get(block, 'text'),
+      ),
+    ).toEqual([
+      'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. The migration runner for this database does not remove the signatures of extensions a project no longer uses. Run `{bin} db sign` to remove it.',
+    ]);
   });
 
   it('carries the cause the runner gives for a row it could not remove to --json and to a person', async () => {
@@ -213,7 +222,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       json: json.signaturesNotRemoved,
       human: human.map((block) => Reflect.get(block, 'text')),
     }).toEqual({
-      notRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
+      notRemoved: [{ ...LEFTOVER, reason: 'connection lost', next: 'db-verify' }],
       json: [{ spaceId: 'pgvector', storageHash: LEFTOVER_HASH, reason: 'connection lost' }],
       human: [
         'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. connection lost. Run `{bin} db verify` to see whether it is still there.',

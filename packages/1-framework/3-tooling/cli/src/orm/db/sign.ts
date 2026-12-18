@@ -5,7 +5,6 @@ import {
   APP_SPACE_ID,
   createControlStack,
   type LeftoverSignature,
-  type LeftoverSignatureNotRemoved,
   sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -33,6 +32,7 @@ import {
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
+import type { SignatureNotRemovedReport } from '../../control-api/types';
 import {
   type CliStructuredError,
   errorAdvanceRefArgConflict,
@@ -112,7 +112,7 @@ interface DbSignDocument {
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */

@@ -8,7 +8,6 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   LeftoverSignature,
-  LeftoverSignatureNotRemoved,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -35,7 +34,7 @@ import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
-import type { OnControlProgress } from '../types';
+import type { OnControlProgress, SignatureNotRemovedReport } from '../types';
 import { buildContractSpaceAggregate } from './contract-space-aggregate-loader';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import { runIntrospection } from './db-verify';
@@ -145,7 +144,7 @@ export interface ExecuteDbSignSuccess {
   /** The signatures of spaces the project no longer has that the sign removed. It removes them only when every space signed. */
   readonly removedSignatures: readonly LeftoverSignature[];
   /** The leftover signatures it was to remove and did not, because another process changed them after they were read; the next command that writes signatures removes them. */
-  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
