@@ -173,7 +173,19 @@ The `npm-promote` environment accepts runs from `main` only and has a required r
 1. **Run the workflow with `promote-version` set and `dry-run` on,** the default. Its log lists each package and where its `latest` would move.
 2. **Run it again from `main` with `dry-run` off,** and approve the run when GitHub asks.
 
-**If the promotion says npm refused a tag change and npm's message says the trusted publisher cannot manage dist-tags,** those packages' trusted publishers do not have "Allow npm dist-tag" ticked. Any other refusal, such as a network error, needs only a new run. A package maintainer opens each package's settings on npmjs.com (`https://www.npmjs.com/package/<name>/access`), ticks "Allow npm dist-tag" on its `publish.yml` trusted publisher, and runs the promotion again. A new package needs this once: when you add a package to this repository, tick the box as soon as its `publish.yml` trusted publisher exists. Until then, every promotion stops before moving anything. The `npm trust` command cannot set this permission, so it is set on the website. The box applies to every job in `publish.yml`, not only to the promotion jobs; [Supply chain](./supply-chain.md#promotion-to-latest-through-trusted-publishing) says why that adds little.
+**If the promotion says npm refused a tag change,** nothing has moved. What to do depends on npm's message for each package:
+
+- **"This trusted publisher cannot manage dist-tags"**: the package's trusted publisher does not have "Allow npm dist-tag" ticked. Tick it, as below, and run the promotion again.
+- **Anything else, such as a network error**: run the promotion again.
+
+To tick "Allow npm dist-tag" for a package, a package maintainer:
+
+1. Opens the package's settings on npmjs.com, `https://www.npmjs.com/package/<name>/access`.
+2. Under Trusted Publisher, ticks "Allow npm dist-tag" on the `publish.yml` configuration.
+
+The `npm trust` command cannot set this permission, so it is set on the website. A new package needs it once: when you add a package to this repository, tick the box as soon as its `publish.yml` trusted publisher exists. Until then, every promotion that includes the package stops before moving anything.
+
+The box applies to every job in `publish.yml`, not only to the promotion jobs; [Supply chain](./supply-chain.md#promotion-to-latest-through-trusted-publishing) says why that adds little.
 
 **To roll `latest` back** to an earlier release, for example after a release turns out to be broken, promote the earlier release's version to `latest` with `allow-downgrade` on. Its tag must still be on `main`, as every release's is.
 
