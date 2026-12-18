@@ -15,10 +15,27 @@ import {
 
 export type { CheckFailure } from '../commands/json/schemas';
 
+/** A violation whose text does not depend on whether an extension is still in `extensions`. */
+export type ViolationNotAboutAFolder = Exclude<
+  IntegrityViolation,
+  { readonly kind: 'orphanSpaceDir' }
+>;
+
 /**
  * Map one {@link IntegrityViolation} onto a `migration check` failure row.
  * Sole catalogue mapping from integrity violations to `MIGRATION.CHECK_*` codes.
  */
+export function integrityViolationToCheckFailure(
+  violation: ViolationNotAboutAFolder,
+  migrationsDir: string,
+  cwd: string,
+): CheckFailure;
+export function integrityViolationToCheckFailure(
+  violation: IntegrityViolation,
+  migrationsDir: string,
+  cwd: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CheckFailure;
 export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,

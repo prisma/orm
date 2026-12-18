@@ -27,6 +27,7 @@ import { join, relative } from 'pathe';
 import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
 import {
   byLeftoverExtensionKind,
   configuredExtensionIdsOf,
@@ -151,6 +152,15 @@ function layoutFix(
     .join(' ');
 }
 
+export function mapIntegrityViolations(
+  violations: readonly ViolationNotAboutAFolder[],
+  migrationsDir: string,
+): CliStructuredError | null;
+export function mapIntegrityViolations(
+  violations: readonly IntegrityViolation[],
+  migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CliStructuredError | null;
 export function mapIntegrityViolations(
   violations: readonly IntegrityViolation[],
   migrationsDir: string,
@@ -379,7 +389,7 @@ export function refuseContractSpaceIntegrity(
   aggregate: ContractSpaceAggregate,
   options: IntegrityQueryOptions,
   migrationsDir: string,
-  configuredExtensionIds: ReadonlySet<string> = new Set(),
+  configuredExtensionIds: ReadonlySet<string>,
 ): CliStructuredError | null {
   return mapIntegrityViolations(
     aggregate.checkIntegrity(options),
@@ -399,7 +409,9 @@ export function refusePackageCorruptionOnAggregate(
   aggregate: ContractSpaceAggregate,
   migrationsDir: string,
 ): CliStructuredError | null {
-  const corruption = aggregate.checkIntegrity().filter((v) => PACKAGE_CORRUPTION_KINDS.has(v.kind));
+  const corruption = aggregate
+    .checkIntegrity()
+    .filter((v): v is ViolationNotAboutAFolder => PACKAGE_CORRUPTION_KINDS.has(v.kind));
   return mapIntegrityViolations(corruption, migrationsDir);
 }
 

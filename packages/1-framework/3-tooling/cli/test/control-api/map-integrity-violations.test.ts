@@ -115,6 +115,7 @@ describe('mapIntegrityViolations', () => {
     const error = mapIntegrityViolations(
       [{ kind: 'orphanSpaceDir', spaceId: 'seeds' }],
       'migrations-postgres',
+      new Set(),
     );
     expect(error?.why).toContain('migrations-postgres/');
     expect(error?.fix).toBe(
@@ -144,6 +145,7 @@ describe('mapIntegrityViolations', () => {
           { kind: 'orphanSpaceDir', spaceId: 'seeds' },
         ],
         migrationsDir,
+        new Set(),
       );
       expect(error?.fix).toBe(
         `\`${migrationsDir}/pgvector/\` belongs to an extension that is no longer in \`extensions\` ("pgvector"). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back. \`${migrationsDir}/seeds/\` is not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move it out of \`${migrationsDir}/\`.`,
@@ -175,6 +177,7 @@ describe('mapIntegrityViolations', () => {
           { kind: 'orphanSpaceDir', spaceId },
           migrationsDir,
           migrationsDir,
+          new Set(),
         ).nextActions;
       expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
         pinned: [
@@ -206,6 +209,7 @@ describe('mapIntegrityViolations', () => {
         { kind: 'declaredButUnmigrated', spaceId: 'pgvector' },
       ],
       'migrations',
+      new Set(),
     );
     expect(error?.fix).toBe(
       "Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. `migrations/old/` is not one of Prisma's folders: Prisma treats every folder under `migrations/` as belonging to an extension. Move it out of `migrations/`.",
