@@ -10,8 +10,9 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
  * Integration coverage for the signature-aware contract-space verifier wired
  * into `db update`. Locks two `db update`-level rejection cases:
  *
- * - `db update` rejects when an orphan signature row exists in the database
- *   (a signature for a space that is not declared in `extensions`).
+ * - `db update` rejects a signature row of a space that is not declared in
+ *   `extensions` when the repository holds no snapshot of the contract it
+ *   records; another version of the project may still use it.
  * - `db update` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
@@ -23,7 +24,7 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
 withTempDir(({ createTempDir }) => {
   describe('db update command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
+      'rejects, in a dry run too, a signature row of a space not in extensions whose contract the repository does not hold',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
@@ -42,20 +43,24 @@ withTempDir(({ createTempDir }) => {
           );
 
           const run = await runDbUpdateAllowFailure(testSetup, ['--config', configPath, '--json']);
-          expect(run.exitCode).not.toBe(0);
-
-          const errorJson = run.document as Record<string, unknown>;
-
-          expect(errorJson).toMatchObject({
+          const dryRun = await runDbUpdateAllowFailure(testSetup, [
+            '--config',
+            configPath,
+            '--json',
+            '--dry-run',
+          ]);
+          const refusal = {
             code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+            meta: { violations: [{ kind: 'orphanSignature', spaceId: 'retired-extension' }] },
+          };
+
+          expect({
+            run: { exitCode: run.exitCode, document: run.document },
+            dryRun: { exitCode: dryRun.exitCode, document: dryRun.document },
+          }).toMatchObject({
+            run: { exitCode: 2, document: refusal },
+            dryRun: { exitCode: 2, document: refusal },
           });
-          const meta = errorJson['meta'] as
-            | { violations?: Array<{ kind: string; spaceId: string }> }
-            | undefined;
-          const kinds = (meta?.violations ?? []).map((v) => v.kind);
-          const spaces = (meta?.violations ?? []).map((v) => v.spaceId);
-          expect(kinds).toContain('orphanSignature');
-          expect(spaces).toContain('retired-extension');
         });
       },
       timeouts.spinUpPpgDev,

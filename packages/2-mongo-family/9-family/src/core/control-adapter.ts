@@ -44,6 +44,8 @@ export interface PrismaCollectionOperations {
     expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
+  /** Deletes the signature of `space` while it holds `storageHash`; see `MongoControlAdapter.deleteSignature`. */
+  deleteSignature(space: string, storageHash: string): Promise<boolean>;
   /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */
   recordDatabasePolicies(
     policies: DatabasePolicies,
@@ -137,6 +139,15 @@ export interface MongoControlAdapter<TTarget extends string = string>
     space: string,
     expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: ContractSignatureInsert,
+  ): Promise<boolean>;
+
+  /**
+   * Deletes the signature document of `space` while it holds `storageHash`, with one filtered delete. Returns `true` when it deleted the document, `false` when there was none or it held another hash.
+   */
+  deleteSignature(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    storageHash: string,
   ): Promise<boolean>;
 
   /**

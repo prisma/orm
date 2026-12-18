@@ -4,6 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
+  type LeftoverSignature,
   sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -31,6 +32,7 @@ import {
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
+import type { SignatureNotRemovedReport } from '../../control-api/types';
 import {
   type CliStructuredError,
   errorAdvanceRefArgConflict,
@@ -47,6 +49,7 @@ import {
 } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -55,8 +58,10 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
+import { leftoverSignaturesOf, signaturesNotRemovedOf } from '../output/shapes';
 import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
+import { leftoverSignatureBlocks } from './migration-blocks';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import { createRunRecord } from './run-record';
 import {
@@ -108,6 +113,8 @@ interface DbSignDocument {
   readonly summary: string;
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */
@@ -396,6 +403,8 @@ function signPresentations(inputs: {
     | readonly (AdvancedRef & { readonly previousHash: string | undefined })[]
     | null;
   readonly header: Block;
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document } = inputs;
   return {
@@ -406,6 +415,18 @@ function signPresentations(inputs: {
       inputs.header,
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
+      ...leftoverSignatureBlocks(
+        document.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
+      ...leftoverSignatureBlocks(
+        document.signaturesNotRemoved,
+        'not removed after sign',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
       ...(inputs.advanced === null
         ? [
             {
@@ -864,8 +885,18 @@ export function createDbSignCommand(
           summary: signSummary(spaces),
           spaces: spaces.filter(isSigned),
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
+          removedSignatures: signed.value.removedSignatures,
+          signaturesNotRemoved: signed.value.signaturesNotRemoved,
         };
-        const output: DbSignOutput = { spaces: results.map(signedSpaceOf), advancedRefs };
+        const output: DbSignOutput = {
+          spaces: results.map(signedSpaceOf),
+          advancedRefs,
+          ...ifDefined('removedSignatures', leftoverSignaturesOf(signed.value.removedSignatures)),
+          ...ifDefined(
+            'signaturesNotRemoved',
+            signaturesNotRemovedOf(signed.value.signaturesNotRemoved),
+          ),
+        };
         return ok(
           ctx.present(
             {
@@ -873,6 +904,8 @@ export function createDbSignCommand(
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               advanced: advancement === null ? null : advanced,

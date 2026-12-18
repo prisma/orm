@@ -516,11 +516,13 @@
 (not exported) class QualifiedNameAst, required method segments(): Iterable<IdentifierAst>
 (not exported) class QualifiedNameAst, required method space(): IdentifierAst | undefined
 (not exported) class QualifiedNameAst, static required method cast(node: SyntaxNode): QualifiedNameAst | undefined
+(not exported) class Scope, abstract protected required method ownCandidates(name: string): Iterable<ScopeResolution>
 (not exported) class Scope, abstract protected required method ownNames(): Iterable<string>
 (not exported) class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 (not exported) class Scope, constructor(parent: Scope | undefined)
 (not exported) class Scope, protected readonly required property parent: Scope | undefined
 (not exported) class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
+(not exported) class Scope, required method lookupQualified(qualifier: string, member: string): undefined | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined; }
 (not exported) class SourceFile
 (not exported) class SourceFile, constructor(filename: string, text: string)
 (not exported) class SourceFile, readonly required property get filename(): string
@@ -985,6 +987,7 @@
 (not exported) type MysqlContract = Contract<SqlStorage>
 (not exported) type MysqlObjectType = NonExhaustive<'column' | 'foreignKey' | 'index' | 'table' | 'unique'>
 (not exported) type MysqlTargetErrorCode = 'CONTRACT.ARGUMENT_INVALID' | 'CONTRACT.CONSTRAINT_INVALID' | 'CONTRACT.IDENTIFIER_INVALID' | 'CONTRACT.INDEX_INVALID' | 'CONTRACT.NAMESPACE_INVALID' | 'CONTRACT.TARGET_MISMATCH' | 'CONTRACT.TYPE_PARAMS_INVALID' | 'MIGRATION.CONTRACT_SPACE_VIOLATION' | 'MIGRATION.MYSQL_CONTROL_STACK_MISSING' | 'MIGRATION.SIGNATURE_LOCK_TIMEOUT' | 'RUNTIME.AST_INVALID' | 'RUNTIME.AST_UNSUPPORTED' | 'RUNTIME.CHARACTER_SET_UNSUPPORTED' | 'RUNTIME.DECODE_FAILED' | 'RUNTIME.ENCODE_FAILED' | 'RUNTIME.SQL_MODE_UNSUPPORTED' | 'RUNTIME.TEMPORAL_UNAVAILABLE'
+(not exported) type NamespaceLikeResolution = Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>

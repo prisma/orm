@@ -104,6 +104,7 @@
 ./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation: string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
+./adapter/control: class MongoControlAdapterImpl, required method deleteSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>

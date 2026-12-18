@@ -676,10 +676,10 @@ type IsOtherSpaceTarget<State> = State extends { readonly __targetSpaceId?: infe
     : true
   : false;
 
-// A relation to a model in another contract space keeps the general type, whatever the target's name.
+// A relation into another contract space only declares a foreign key; `never` keeps queries from following it, as in emitted contract types.
 type BuiltRelation<Definition, ModelName extends ModelNames<Definition>, State> =
   IsOtherSpaceTarget<State> extends true
-    ? ContractRelation
+    ? never
     : BuiltSameSpaceRelation<Definition, ModelName, State>;
 
 type BuiltSameSpaceRelation<

@@ -3,7 +3,7 @@
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
-import type { ChangeStrategy } from '@internal/framework-components/control';
+import type { ChangeStrategy, LeftoverSignature } from '@internal/framework-components/control';
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
@@ -12,7 +12,10 @@ import {
   type PerSpacePlan,
   spacesInApplyOrder,
 } from '@internal/migration-tools/aggregate-planning';
-import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
+import {
+  contractHashAtSignature,
+  signaturesOutsideAggregate,
+} from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { readRefs } from '@internal/migration-tools/ref-files';
@@ -105,6 +108,8 @@ export interface MigrateShowPlanSuccess {
   readonly summary: string;
   /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
   readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
+  /** The signatures of spaces the project no longer has that `db migrate` would remove, when the preview read the database's signatures and the real run would call the runner: migrations would run, or the database's policies would be recorded. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
 /**
@@ -244,6 +249,7 @@ export async function executeMigrateShowPlan(
   }
 
   let changeInForce: readonly ChangeStrategy[] | undefined;
+  let writesPolicies = false;
   if (needsDatabase && driver !== undefined) {
     const client = (options.createClient ?? createControlClient)({
       family: config.family,
@@ -300,6 +306,7 @@ export async function executeMigrateShowPlan(
       if (!permitted.ok) {
         return notOk(permitted.failure);
       }
+      writesPolicies = permitted.value.toWrite !== undefined;
       const forbidden = refuseForbiddenMigrations({
         appSpaceId: aggregate.app.spaceId,
         checked: permitted.value,
@@ -442,6 +449,17 @@ export async function executeMigrateShowPlan(
           ]),
         );
 
+  const signaturesToRemove =
+    liveOrigin && databaseSignatures !== undefined && (count > 0 || writesPolicies)
+      ? (
+          await signaturesOutsideAggregate({
+            aggregate,
+            signatures: databaseSignatures,
+            migrationsDir,
+          })
+        ).leftover
+      : [];
+
   const appPlan = orderedPlans.find(({ spaceId }) => spaceId === aggregate.app.spaceId)?.entry;
   const pathDecision = appPlan === undefined ? undefined : migratePathDecisionOf(appPlan);
   return ok({
@@ -455,5 +473,6 @@ export async function executeMigrateShowPlan(
     targetHash,
     summary,
     ...ifDefined('databaseSignatureHashBySpace', databaseSignatureHashBySpace),
+    ...(signaturesToRemove.length > 0 ? { signaturesToRemove } : {}),
   });
 }

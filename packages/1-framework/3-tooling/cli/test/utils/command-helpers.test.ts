@@ -138,6 +138,47 @@ describe('sanitizeErrorMessage', () => {
     expect(sanitized).not.toContain('supersecret');
   });
 
+  it('masks a password equal to an ordinary word everywhere, deliberately: a leaked password costs more than a garbled word', () => {
+    const url = 'postgresql://app:public@localhost:5432/app';
+
+    expect(sanitizeErrorMessage('table public.doc is missing', url)).toBe(
+      'table ****.doc is missing',
+    );
+  });
+
+  it('masks a quoted password=<value>', () => {
+    const url = 'postgresql://admin:supersecret@localhost:5432/mydb';
+
+    expect(
+      sanitizeErrorMessage(`failed: password='other value' then password="more stuff"`, url),
+    ).toBe(`failed: password='****' then password="****"`);
+  });
+
+  it('masks a password given as password=<value>', () => {
+    const url = 'postgresql://admin:supersecret@localhost:5432/mydb';
+
+    expect(sanitizeErrorMessage('connect failed with password=supersecret', url)).toBe(
+      'connect failed with password=****',
+    );
+  });
+
+  it('masks a user named prisma only inside URLs, so schema "prisma" stays readable', () => {
+    const url = 'postgresql://prisma:s3cret@localhost:5432/app';
+    const message = `Schema "prisma" holds objects Prisma did not create, such as function prisma.f(), at ${url}`;
+
+    expect(sanitizeErrorMessage(message, url)).toBe(
+      'Schema "prisma" holds objects Prisma did not create, such as function prisma.f(), at postgresql://****:****@localhost:5432/app',
+    );
+  });
+
+  it('masks the credentials of another URL to the same database the message quotes', () => {
+    const url = 'postgresql://prisma:s3cret@localhost:5432/app';
+
+    expect(sanitizeErrorMessage('retrying postgres://prisma:s3cret@127.0.0.1/app', url)).toBe(
+      'retrying postgres://****:****@127.0.0.1/app',
+    );
+  });
+
   it('masks a password query parameter value where the message names it on its own', () => {
     const url = 'postgresql://admin:s3cret@localhost:5432/mydb?sslpassword=sslkey&sslmode=require';
     const message = 'could not decrypt SSL key with password=sslkey (sslmode=require)';
@@ -151,6 +192,14 @@ describe('sanitizeErrorMessage', () => {
     const url = 'postgresql://admin:secret@localhost:5432/mydb?sslpassword=sslsecret';
 
     expect(sanitizeErrorMessage('bad SSL key sslsecret', url)).toBe('bad SSL key ****');
+  });
+
+  it('masks a password query parameter value where the message quotes it as a parameter', () => {
+    const url = 'postgresql://admin:secret@localhost:5432/mydb?sslpassword=sslsecret';
+
+    expect(sanitizeErrorMessage('bad SSL key sslpassword=sslsecret', url)).toBe(
+      'bad SSL key sslpassword=****',
+    );
   });
 
   it('handles libpq-style connection strings in messages', () => {
@@ -179,11 +228,11 @@ describe('sanitizeErrorMessage', () => {
       );
     });
 
-    it('masks the user and password where the message names them on their own', () => {
+    it('masks the password where the message names it on its own, and leaves the user name', () => {
       const url = 'postgresql://admin:secret@h1:5432,h2:5432/mydb';
 
       expect(sanitizeErrorMessage('auth failed for user "admin" with secret', url)).toBe(
-        'auth failed for user "****" with ****',
+        'auth failed for user "admin" with ****',
       );
     });
 
@@ -192,6 +241,14 @@ describe('sanitizeErrorMessage', () => {
 
       expect(sanitizeErrorMessage(`bad SSL key sslsecret for ${url}`, url)).toBe(
         'bad SSL key **** for postgresql://****@h1:5432,h2:5432/mydb?sslpassword=****&sslmode=require',
+      );
+    });
+
+    it('masks a password query parameter value where the message quotes the URL', () => {
+      const url = 'postgresql://admin@h1:5432,h2:5432/mydb?sslpassword=sslsecret&sslmode=require';
+
+      expect(sanitizeErrorMessage(`bad SSL key for ${url}`, url)).toBe(
+        'bad SSL key for postgresql://****@h1:5432,h2:5432/mydb?sslpassword=****&sslmode=require',
       );
     });
 

@@ -6,7 +6,6 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build:contract-space": "prisma contract emit",
     "build": "tsdown",
     "test": "vitest run",
     "typecheck": "tsc --project tsconfig.json --noEmit",
@@ -19,7 +18,6 @@
     "@internal/contract": "workspace:8.0.0-rc.29",
     "@internal/family-sql": "workspace:8.0.0-rc.29",
     "@internal/framework-components": "workspace:8.0.0-rc.29",
-    "@internal/migration-tools": "workspace:8.0.0-rc.29",
     "@internal/sql-contract": "workspace:8.0.0-rc.29",
     "@internal/sql-relational-core": "workspace:8.0.0-rc.29",
     "@internal/sql-runtime": "workspace:8.0.0-rc.29",
@@ -27,12 +25,9 @@
   },
   "devDependencies": {
     "@internal/adapter-postgres": "workspace:8.0.0-rc.29",
-    "@internal/cli": "workspace:8.0.0-rc.29",
     "@internal/driver-postgres": "workspace:8.0.0-rc.29",
     "@internal/postgres": "workspace:8.0.0-rc.29",
     "@internal/postgres-codec-testkit": "workspace:8.0.0-rc.29",
-    "@internal/sql-contract-ts": "workspace:8.0.0-rc.29",
-    "@prisma/cli-engine": "0.12.4",
     "@repo/test-utils": "workspace:8.0.0-rc.29",
     "@repo/tsconfig": "workspace:8.0.0-rc.29",
     "@repo/tsdown": "workspace:8.0.0-rc.29",
@@ -59,9 +54,6 @@
     "./pack": "./dist/pack.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./package.json": "./package.json"
-  },
-  "imports": {
-    "#contract-types": "./src/contract-types.ts"
   },
   "engines": {
     "node": ">=24"

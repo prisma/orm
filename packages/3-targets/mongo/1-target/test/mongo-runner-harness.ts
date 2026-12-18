@@ -59,6 +59,7 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   readDatabaseConfig: async () => ({ policies: undefined }),
   initSignature: async () => true,
   updateSignature: async () => true,
+  deleteSignature: async () => false,
   recordDatabasePolicies: async () => true,
   writeLedgerEntries: async () => {},
 };

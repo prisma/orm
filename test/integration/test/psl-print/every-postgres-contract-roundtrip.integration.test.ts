@@ -293,6 +293,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'packages/3-extensions/supabase/test/fixtures/variant-relation/contract.json',
+    {
+      reason: 'in contract space "supabase"',
+      meta: { model: 'Bug', field: 'owner', spaceId: 'supabase' },
+    },
+  ],
+  [
     'packages/3-targets/postgres/1-target/test/fixtures/namespaced-contract.json',
     {
       reason: 'is declared in more than one namespace',
@@ -395,7 +402,7 @@ function registeredDatabaseTypes(file: string): readonly string[] {
   return typeof types === 'object' && types !== null ? Object.keys(types).sort() : [];
 }
 
-/** The contracts print refuses only because they register database types in `storage.types`: an extension's contract space, written in TypeScript. */
+/** Contracts print would refuse because they register database types in `storage.types`, which only a contract written in TypeScript can do. */
 const registeringDatabaseTypes = contracts.filter(
   (file) => !expectedRefusals.has(file) && registeredDatabaseTypes(file).length > 0,
 );
@@ -405,12 +412,8 @@ describe('every Postgres contract in the repo prints as PSL that reads back as t
     expect(contracts.length).toBeGreaterThan(200);
   });
 
-  it('skips only the contract spaces of citext, pgvector and PostGIS, which register database types', () => {
-    expect(registeringDatabaseTypes).toEqual([
-      'packages/3-extensions/citext/src/contract.json',
-      'packages/3-extensions/pgvector/src/contract.json',
-      'packages/3-extensions/postgis/src/contract.json',
-    ]);
+  it('finds no contract that registers database types', () => {
+    expect(registeringDatabaseTypes).toEqual([]);
   });
 
   it.each(contracts)('%s', async (file) => {
@@ -433,9 +436,7 @@ describe('every Postgres contract in the repo prints as PSL that reads back as t
       );
       return;
     }
-    const refusal = registeringDatabaseTypes.includes(file)
-      ? { reason: 'registers the database types', meta: { types: registeredDatabaseTypes(file) } }
-      : expectedRefusals.get(file);
+    const refusal = expectedRefusals.get(file);
     if (refusal !== undefined) {
       expect(() => printContract(contract, composition.stack)).toThrow(
         expect.objectContaining({

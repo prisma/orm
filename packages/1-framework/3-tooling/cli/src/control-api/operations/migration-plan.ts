@@ -99,6 +99,7 @@ import {
 } from './contract-space-aggregate-loader';
 import {
   type ContractSpaceSeedPhaseRecord,
+  type ContractSpaceSeedPhaseResult,
   runContractSpaceSeedPhase,
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
@@ -584,6 +585,10 @@ export async function executeMigrationPlanCommand(
       readonly appMigrationsRelative: string;
     }) => void;
     readonly onSeeded?: (record: ContractSpaceSeedPhaseRecord) => void;
+    /** The pinned folders of spaces no configured extension has any more: those the seed phase removed, and those it could not. */
+    readonly onSpaceFoldersRemoved?: (
+      folders: Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>,
+    ) => void;
   },
 ): Promise<Result<MigrationPlanResult, CliStructuredError>> {
   // Guard the whole command, including the mutation prologue (context
@@ -609,6 +614,10 @@ async function executeMigrationPlanCommandInner(
       readonly appMigrationsRelative: string;
     }) => void;
     readonly onSeeded?: (record: ContractSpaceSeedPhaseRecord) => void;
+    /** The pinned folders of spaces no configured extension has any more: those the seed phase removed, and those it could not. */
+    readonly onSpaceFoldersRemoved?: (
+      folders: Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>,
+    ) => void;
   },
 ): Promise<Result<MigrationPlanResult, CliStructuredError>> {
   const config = options.config;
@@ -816,6 +825,9 @@ async function executeMigrationPlanCommandInner(
   });
   for (const record of seedResult.seeded) {
     callbacks?.onSeeded?.(record);
+  }
+  if (seedResult.removed.length > 0 || seedResult.notRemoved.length > 0) {
+    callbacks?.onSpaceFoldersRemoved?.(seedResult);
   }
   const emittedExtensionDirs = seedResult.seeded.flatMap((r) =>
     r.newMigrationDirs.map((dirName) => ({ spaceId: r.spaceId, dirName })),
