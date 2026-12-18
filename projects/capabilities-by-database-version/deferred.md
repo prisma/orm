@@ -15,7 +15,7 @@ Every entry recorded here during the project now has a Linear ticket, or was dro
 | MySQL, MariaDB and SQLite `init` set no `serverRequirement` | Filed: TML-4167 |
 | `db migrate` with nothing to apply keeps the old capability list in the signature | Filed: TML-4168 |
 | Runtime adapters still carry an always-empty `capabilities` member | Filed: TML-4173 |
-| MySQL, MariaDB and SQLite clients do not check `conn.interactiveTransactions` | Filed: TML-4169 |
+| MySQL, MariaDB and SQLite clients do not check `conn.interactiveTransactions` | Done in prisma/orm#31483 (TML-4169) |
 | PostgreSQL extension packs require all of `postgres15` | Filed: TML-4170 |
 | ADR 105 and ADR 106 describe an extension encoding the code does not have | Filed: TML-4171 |
 | Docs describe an `includeMany` API that does not exist | Filed: TML-4171 |
