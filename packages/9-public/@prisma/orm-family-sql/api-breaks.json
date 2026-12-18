@@ -964,6 +964,15 @@
   },
   {
     "path": "./family/control",
+    "export": "plannerFailure",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f4ea7f11aa025c42",
+    "reason": "A conflict it is given must name its situation by its documented code, such as MIGRATION.TYPE_MISMATCH: SqlPlannerConflict's kind is now typed MIGRATION.${string}, so a conflict whose kind is a name such as typeMismatch no longer compiles."
+  },
+  {
+    "path": "./family/control",
     "export": "plannerSuccess",
     "test": "value",
     "kind": "break",

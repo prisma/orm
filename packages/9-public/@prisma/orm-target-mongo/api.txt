@@ -71,8 +71,6 @@
 (not exported) interface MongoPlanOptions, readonly required property snapshotsImportPath: string
 (not exported) interface MongoPlanOptions, readonly required property spaceId: string
 (not exported) interface MongoPlanOptions, readonly required property statements: readonly ResolvedMigrationStatement[]
-(not exported) interface MongoPlannerConflict extends MigrationPlannerConflict
-(not exported) interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 (not exported) interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue
 (not exported) interface MongoSpaceSuccessValue, readonly required property changedDatabase: boolean
 (not exported) interface MongoTargetDatabaseInput
@@ -327,6 +325,8 @@
 ./target/control: interface MongoOperationsLocation
 ./target/control: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target/control: interface MongoOperationsLocation, readonly optional property space?: string
+./target/control: interface MongoPlannerConflict extends MigrationPlannerConflict
+./target/control: interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 ./target/control: interface RenderMigrationMeta
 ./target/control: interface RenderMigrationMeta, readonly required property from: null | string
 ./target/control: interface RenderMigrationMeta, readonly required property migrationModule: string
@@ -636,6 +636,8 @@
 ./target: interface MongoOperationsLocation
 ./target: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target: interface MongoOperationsLocation, readonly optional property space?: string
+./target: interface MongoPlannerConflict extends MigrationPlannerConflict
+./target: interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 ./target: interface MongoRuntimeTargetInstance extends RuntimeTargetInstance<'mongo', 'mongo'>
 ./target: interface MongoTargetPack
 ./target: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
