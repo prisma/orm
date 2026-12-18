@@ -1,5 +1,5 @@
 import { contractFromJson } from '@internal/postgres/static';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { supabase } from '../src/exports/runtime';
@@ -7,16 +7,15 @@ import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import type { Contract } from './fixtures/example-app/contract';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { fixtureJwt } from './fixtures/example-app/db';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const contract = contractFromJson<Contract>(contractJson);
 
 describe('the session settings of a Supabase client on a pool the application supplies', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
-    await withClient(database.connectionString, setUpSupabaseMockSchema);
+    database = await createSupabaseDevDatabase();
     await withClient(database.connectionString, grantDevDatabaseSchema);
   }, timeouts.spinUpPpgDev);
 

@@ -50,7 +50,7 @@ import { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { PostgresRole, PostgresSchema } from '@internal/target-postgres/types';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
 import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
@@ -63,7 +63,7 @@ import type { Contract as RenamedPolicyContract } from './fixtures/renamed-polic
 import renamedPolicyContractJson from './fixtures/renamed-policy/contract.json' with {
   type: 'json',
 };
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
@@ -92,11 +92,11 @@ const ALL_POLICY_WIRE_NAMES: readonly string[] = _allPolicies.map((p) => p.name)
 // EXTEND this suite with their own assertions; they do not invalidate the M1 ones. The
 // point of the skeleton is to be a continuous CI surface, so it runs rather than skips.
 describe('supabase walking skeleton — external-contract migrate/verify + public round-trip', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'supabase-skeleton-migrations-'));
   }, timeouts.spinUpPpgDev);
 
@@ -110,14 +110,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
     async () => {
       const { connectionString } = database;
 
-      // Step 1 — Seed the external Supabase tables.
-      //
-      // Without this, `db verify` would fail with `declaredMissing` for every
-      // `auth.*` / `storage.*` table — the verifier's `external` policy
-      // confirms declared tables actually exist.
-      await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
-      });
+      // Step 1 — External Supabase tables are pre-seeded in `database` via `createSupabaseDevDatabase`.
 
       // Step 2 — Materialise the supabase extension space on disk.
       //
@@ -284,10 +277,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
     async () => {
       const { connectionString } = database;
 
-      // Seed external schemas + tables.
-      await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
-      });
+      // External schemas + tables are pre-seeded in `database` via `createSupabaseDevDatabase`.
 
       // Materialise the supabase extension space on disk so dbInit can read it.
       const space = supabasePack.contractSpace;
@@ -390,17 +380,13 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
 });
 
 describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
   let client: ReturnType<typeof createControlClient>;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'supabase-rls-e2e-'));
-
-    await withClient(database.connectionString, async (pgClient) => {
-      await setUpSupabaseMockSchema(pgClient);
-    });
 
     const space = supabasePack.contractSpace;
     if (!space) throw new Error('supabasePack must declare a contractSpace');

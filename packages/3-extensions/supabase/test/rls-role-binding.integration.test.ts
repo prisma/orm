@@ -28,7 +28,7 @@ import {
 import { contractFromJson } from '@internal/postgres/static';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { SignJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '../src/exports/runtime';
@@ -37,7 +37,7 @@ import type { Contract } from './fixtures/example-app/contract';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb, fixtureJwt } from './fixtures/example-app/db';
 import { runDbInit } from './fixtures/example-app/db-init';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 async function signJwt(
   payload: Record<string, unknown>,
@@ -73,11 +73,11 @@ async function applyGrantsFixture(connectionString: string): Promise<void> {
 }
 
 describe('RLS — role-bound Supabase runtime acceptance', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'supabase-rls-migrations-'));
   }, timeouts.spinUpPpgDev);
 
@@ -92,9 +92,6 @@ describe('RLS — role-bound Supabase runtime acceptance', () => {
       const { connectionString } = database;
 
       // Seed external schema shim (auth.users etc.) + apply public.profile DDL.
-      await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
-      });
       await runDbInit(connectionString, migrationsDir);
       await applyGrantsFixture(connectionString);
 
@@ -181,9 +178,6 @@ describe('RLS — role-bound Supabase runtime acceptance', () => {
     async () => {
       const { connectionString } = database;
 
-      await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
-      });
       await runDbInit(connectionString, migrationsDir);
       await applyGrantsFixture(connectionString);
 
@@ -259,9 +253,6 @@ describe('RLS — role-bound Supabase runtime acceptance', () => {
     async () => {
       const { connectionString } = database;
 
-      await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
-      });
       await runDbInit(connectionString, migrationsDir);
 
       const db = await createDb(connectionString);
@@ -287,9 +278,6 @@ describe('RLS — role-bound Supabase runtime acceptance', () => {
     async () => {
       const { connectionString } = database;
 
-      await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
-      });
       await runDbInit(connectionString, migrationsDir);
       await applyGrantsFixture(connectionString);
 
@@ -359,9 +347,6 @@ describe('RLS — role-bound Supabase runtime acceptance', () => {
     'an annotated ORM read on a role session is neither served from nor stored in the cache',
     async () => {
       const { connectionString } = database;
-      await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
-      });
       await runDbInit(connectionString, migrationsDir);
       await applyGrantsFixture(connectionString);
 

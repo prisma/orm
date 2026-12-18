@@ -220,9 +220,13 @@ export async function createPgIntegrationRuntime(
         readonly unknown[],
         'raw SQL query overload receives positional parameters rather than execution options'
       >(optionsOrParams ?? []);
-      return client
-        .query<Record<string, unknown>>(planOrSql, [...params])
-        .then((result) => result.rows);
+      const queryPromise =
+        params.length === 0
+          ? client.query<Record<string, unknown>>(planOrSql)
+          : client.query<Record<string, unknown>>(planOrSql, [...params]);
+      return queryPromise.then((result) =>
+        Array.isArray(result) ? (result.at(-1)?.rows ?? []) : result.rows,
+      );
     }
     record(planOrSql);
     return realRuntime.query(
@@ -403,94 +407,75 @@ function preparedExecution(
   };
 }
 
-export async function setupTestSchema(runtime: PgIntegrationRuntime): Promise<void> {
-  await runtime.query('create schema if not exists prisma');
-  await runtime.query(`create table if not exists prisma.signatures (
+const TEST_SCHEMA_DDL = `
+  create schema if not exists prisma;
+  create table if not exists prisma.signatures (
     space text not null primary key,
     core_hash text not null,
     profile_hash text not null,
     invariants text[] not null default '{}',
     signed_at timestamptz not null default now()
-  )`);
-  await runtime.query('create extension if not exists vector');
+  );
+  create extension if not exists vector;
 
-  await runtime.query('drop table if exists user_tags');
-  await runtime.query('drop table if exists tags');
-  await runtime.query('drop table if exists user_roles');
-  await runtime.query('drop table if exists roles');
-  await runtime.query('drop table if exists comments');
-  await runtime.query('drop table if exists profiles');
-  await runtime.query('drop table if exists posts');
-  await runtime.query('drop table if exists users');
+  drop table if exists user_tags, tags, user_roles, roles, comments, profiles, posts, users;
 
-  await runtime.query(`
-    create table users (
-      id integer primary key,
-      name text not null,
-      email text not null,
-      invited_by_id integer,
-      address jsonb
-    )
-  `);
+  create table users (
+    id integer primary key,
+    name text not null,
+    email text not null,
+    invited_by_id integer,
+    address jsonb
+  );
 
-  await runtime.query(`
-    create table posts (
-      id integer primary key,
-      title text not null,
-      user_id integer,
-      views integer not null,
-      embedding vector
-    )
-  `);
+  create table posts (
+    id integer primary key,
+    title text not null,
+    user_id integer,
+    views integer not null,
+    embedding vector
+  );
 
-  await runtime.query(`
-    create table comments (
-      id integer primary key,
-      body text not null,
-      post_id integer not null
-    )
-  `);
+  create table comments (
+    id integer primary key,
+    body text not null,
+    post_id integer not null
+  );
 
-  await runtime.query(`
-    create table profiles (
-      id integer primary key,
-      user_id integer,
-      bio text not null
-    )
-  `);
+  create table profiles (
+    id integer primary key,
+    user_id integer,
+    bio text not null
+  );
 
-  await runtime.query(`
-    create table tags (
-      id text primary key,
-      name text not null unique
-    )
-  `);
+  create table tags (
+    id text primary key,
+    name text not null unique
+  );
 
-  await runtime.query(`
-    create table user_tags (
-      user_id integer not null,
-      tag_id text not null,
-      note text,
-      created_at text not null default now(),
-      primary key (user_id, tag_id)
-    )
-  `);
+  create table user_tags (
+    user_id integer not null,
+    tag_id text not null,
+    note text,
+    created_at text not null default now(),
+    primary key (user_id, tag_id)
+  );
 
-  await runtime.query(`
-    create table roles (
-      id text primary key,
-      name text not null unique
-    )
-  `);
+  create table roles (
+    id text primary key,
+    name text not null unique
+  );
 
-  await runtime.query(`
-    create table user_roles (
-      user_id integer not null,
-      role_id text not null,
-      level integer not null,
-      primary key (user_id, role_id)
-    )
-  `);
+  create table user_roles (
+    user_id integer not null,
+    role_id text not null,
+    level integer not null,
+    primary key (user_id, role_id)
+  );
+`;
+
+export async function setupTestSchema(runtime: PgIntegrationRuntime): Promise<void> {
+  await runtime.query(TEST_SCHEMA_DDL);
 }
 
 export async function seedUsers(

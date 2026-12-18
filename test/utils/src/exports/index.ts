@@ -1,3 +1,18 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import { type ServerOptions, startPrismaDevServer } from '@prisma/dev';
 import { Client } from 'pg';
@@ -24,6 +39,7 @@ export interface DevDatabase {
   readonly connectionString: string;
   /** How long the server keeps an idle connection open before closing it. */
   readonly databaseIdleTimeoutMillis: number;
+  dumpDataDir(compression?: 'gzip' | 'none'): Promise<Blob>;
   close(): Promise<void>;
 }
 
@@ -36,6 +52,173 @@ export interface DevDatabase {
 const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 
 /**
+ * Narrow set of PGlite extensions actually used across repo tests
+ * (`pg_stat_statements` is always retained by `@prisma/dev`). Loading 4
+ * extensions instead of all 33 trims ~50ms off every PGlite boot; extension-
+ * free suites can pass `{ extensions: 'none' }` to shave another ~40ms.
+ */
+const DEFAULT_DEV_EXTENSIONS: NonNullable<ServerOptions['extensions']> = [
+  'vector',
+  'citext',
+  'pg_trgm',
+  'uuid_ossp',
+];
+
+const requireFromHere = createRequire(import.meta.url);
+let cachedPrismaDevVersion: string | undefined;
+
+/** Resolves the installed `@prisma/dev` version by walking up from its entry module. */
+export function getPrismaDevVersion(): string {
+  if (cachedPrismaDevVersion !== undefined) {
+    return cachedPrismaDevVersion;
+  }
+  let dir = dirname(requireFromHere.resolve('@prisma/dev'));
+  for (let depth = 0; depth < 6; depth++) {
+    const manifestPath = join(dir, 'package.json');
+    if (existsSync(manifestPath)) {
+      const pkg: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      if (
+        typeof pkg === 'object' &&
+        pkg !== null &&
+        'name' in pkg &&
+        pkg.name === '@prisma/dev' &&
+        'version' in pkg &&
+        typeof pkg.version === 'string'
+      ) {
+        cachedPrismaDevVersion = pkg.version;
+        return pkg.version;
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  cachedPrismaDevVersion = 'unknown';
+  return cachedPrismaDevVersion;
+}
+
+const snapshotMemoryCache = new Map<string, Promise<Uint8Array>>();
+const SNAPSHOT_LOCK_STALE_MS = 60_000;
+
+function tryReadSnapshot(snapPath: string): Uint8Array | undefined {
+  try {
+    return new Uint8Array(readFileSync(snapPath));
+  } catch {
+    return undefined;
+  }
+}
+
+function tryAcquireSnapshotLock(lockPath: string): boolean {
+  try {
+    const fd = openSync(lockPath, 'wx');
+    closeSync(fd);
+    return true;
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST') {
+      try {
+        if (Date.now() - statSync(lockPath).mtimeMs > SNAPSHOT_LOCK_STALE_MS) {
+          rmSync(lockPath, { force: true });
+        }
+      } catch {
+        // Lock was removed concurrently
+      }
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Loads or generates a reusable PGlite PGDATA tar snapshot cached both in memory
+ * and in `os.tmpdir()` (keyed by `cacheKey`, `options.extensions`, and
+ * `@prisma/dev` version) so parallel Vitest workers share one pre-seeded
+ * template via `loadDataDir` without a cold-start stampede.
+ */
+export function loadOrCreatePgDataSnapshot(
+  cacheKey: string,
+  options: Omit<ServerOptions, 'loadDataDir'>,
+  populate: (connectionString: string) => Promise<void>,
+): Promise<Uint8Array> {
+  const effectiveExtensions = options.extensions ?? DEFAULT_DEV_EXTENSIONS;
+  const extensionsKey = Array.isArray(effectiveExtensions)
+    ? [...effectiveExtensions].sort().join(',')
+    : String(effectiveExtensions);
+  const digest = createHash('sha256')
+    .update(getPrismaDevVersion())
+    .update('\0')
+    .update(extensionsKey)
+    .update('\0')
+    .update(cacheKey)
+    .digest('hex')
+    .slice(0, 24);
+  const existing = snapshotMemoryCache.get(digest);
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  const snapPath = join(tmpdir(), `prisma-pgdata-snap-${digest}.tar`);
+  const lockPath = `${snapPath}.lock`;
+  const promise = (async () => {
+    const cached = tryReadSnapshot(snapPath);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    while (!tryAcquireSnapshotLock(lockPath)) {
+      await sleep(50);
+      const fromSibling = tryReadSnapshot(snapPath);
+      if (fromSibling !== undefined) {
+        return fromSibling;
+      }
+    }
+
+    try {
+      const raced = tryReadSnapshot(snapPath);
+      if (raced !== undefined) {
+        return raced;
+      }
+
+      const database = await createDevDatabase(options);
+      let bytes: Uint8Array;
+      try {
+        await populate(database.connectionString);
+        const blob = await database.dumpDataDir('none');
+        bytes = new Uint8Array(await blob.arrayBuffer());
+      } finally {
+        await database.close();
+      }
+
+      const tmpPath = `${snapPath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+      try {
+        writeFileSync(tmpPath, bytes);
+        renameSync(tmpPath, snapPath);
+      } catch {
+        try {
+          rmSync(tmpPath, { force: true });
+        } catch {
+          // Ignore cleanup failure
+        }
+      }
+      return bytes;
+    } finally {
+      try {
+        rmSync(lockPath, { force: true });
+      } catch {
+        // Ignore lock cleanup failure
+      }
+    }
+  })();
+
+  snapshotMemoryCache.set(digest, promise);
+  promise.catch(() => {
+    if (snapshotMemoryCache.get(digest) === promise) {
+      snapshotMemoryCache.delete(digest);
+    }
+  });
+  return promise;
+}
+
+/**
  * Creates a dev database instance for testing.
  * Automatically handles connection string normalization and cleanup.
  * @prisma/dev automatically assigns ports to avoid conflicts and enforces a single
@@ -45,9 +228,10 @@ export async function createDevDatabase(options?: ServerOptions): Promise<DevDat
   // Stops each dev server starting the Prisma Streams touch-processor worker
   // thread, which crashes Node 24 (nodejs/node#66366, nodejs/node#63323).
   process.env['DS_TOUCH_WORKERS'] = '0';
-  const settings = {
+  const settings: ServerOptions & { readonly databaseIdleTimeoutMillis: number } = {
     databaseConnectTimeoutMillis: 1000,
     databaseIdleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
+    extensions: DEFAULT_DEV_EXTENSIONS,
     ...options,
   };
   const server = await startPrismaDevServer(settings);

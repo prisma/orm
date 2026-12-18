@@ -33,10 +33,19 @@
  * / `roles.sql`), not something the restored-clean, checked-in fixture needs
  * at every test run.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  createDevDatabase,
+  type DevDatabase,
+  loadOrCreatePgDataSnapshot,
+  withClient,
+} from '@repo/test-utils';
 import type { Client } from 'pg';
+
+type DevDatabaseOptions = Omit<NonNullable<Parameters<typeof createDevDatabase>[0]>, 'loadDataDir'>;
 
 /**
  * Resolves this directory by the package's own `package.json` rather than
@@ -75,4 +84,59 @@ export async function setUpSupabaseMockSchema(client: Client): Promise<void> {
   // startup default after the restore keeps the fixture's replay-only
   // settings from escaping into the caller's session.
   await client.query('RESET ALL');
+}
+
+function supabaseSnapshotCacheKey(): string {
+  const fixtureDir = resolveFixtureDir();
+  const rolesSql = readFileSync(join(fixtureDir, 'roles.sql'), 'utf8');
+  const schemaSql = readFileSync(join(fixtureDir, 'schema.sql'), 'utf8');
+  return createHash('sha256')
+    .update('supabase-reference-v1\0')
+    .update(rolesSql)
+    .update('\0')
+    .update(schemaSql)
+    .digest('hex');
+}
+
+async function getSupabaseSnapshot(): Promise<Uint8Array> {
+  return loadOrCreatePgDataSnapshot(
+    supabaseSnapshotCacheKey(),
+    { extensions: ['uuid_ossp'] },
+    async (connectionString) => {
+      await withClient(connectionString, setUpSupabaseMockSchema);
+    },
+  );
+}
+
+/**
+ * Starts an isolated `@prisma/dev` database pre-seeded with the Supabase
+ * reference fixture via a cached PGDATA snapshot (`loadDataDir`). Avoids
+ * replaying the 5,800-line `schema.sql` in every test while keeping full
+ * per-test isolation.
+ */
+export async function createSupabaseDevDatabase(
+  options?: DevDatabaseOptions,
+): Promise<DevDatabase> {
+  const loadDataDir = await getSupabaseSnapshot();
+  return createDevDatabase({
+    extensions: ['uuid_ossp'],
+    ...options,
+    loadDataDir,
+  });
+}
+
+/**
+ * Runs `fn` against an isolated pre-seeded Supabase dev database and closes
+ * it afterward.
+ */
+export async function withSupabaseDevDatabase<T>(
+  fn: (ctx: DevDatabase) => Promise<T>,
+  options?: DevDatabaseOptions,
+): Promise<T> {
+  const database = await createSupabaseDevDatabase(options);
+  try {
+    return await fn(database);
+  } finally {
+    await database.close();
+  }
 }

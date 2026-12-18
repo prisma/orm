@@ -37,10 +37,10 @@ import { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
-import { applicationDomainOf, createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { applicationDomainOf, type DevDatabase, timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
@@ -84,11 +84,11 @@ function buildAppContract(): Contract<SqlStorage> {
 }
 
 describe('supabase external-schema classification (db init + db verify)', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'supabase-classification-'));
   }, timeouts.spinUpPpgDev);
 
@@ -103,14 +103,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
       const { connectionString } = database;
       const appContract = buildAppContract();
 
-      // 1. Seed the external Supabase tables.
-      //
-      // The verifier's `external` policy confirms declared tables exist.
-      // Without this seed, `db verify` would fail with `declaredMissing`
-      // for every auth.*/storage.* table.
-      await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
-      });
+      // 1. External Supabase tables are pre-seeded in `database` via `createSupabaseDevDatabase`.
 
       // 2. Materialise the supabase extension contract space on disk.
       //

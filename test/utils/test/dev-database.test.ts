@@ -1,6 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
-import { createDevDatabase, timeouts, withClient } from '../src/exports/index';
+import {
+  createDevDatabase,
+  getPrismaDevVersion,
+  loadOrCreatePgDataSnapshot,
+  timeouts,
+  withClient,
+} from '../src/exports/index';
 
 describe('createDevDatabase', () => {
   it(
@@ -41,6 +48,58 @@ describe('createDevDatabase', () => {
         process.off('worker', recordWorker);
       }
       expect(workersStarted).toBe(0);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'supports extensions: none while keeping pg_stat_statements available',
+    async () => {
+      const database = await createDevDatabase({ extensions: 'none' });
+      try {
+        await withClient(database.connectionString, async (client) => {
+          const res = await client.query<{ name: string }>(
+            "select name from pg_available_extensions where name in ('pg_stat_statements', 'vector')",
+          );
+          expect(res.rows.map((row) => row.name)).toEqual(['pg_stat_statements']);
+        });
+      } finally {
+        await database.close();
+      }
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'caches and restores a PGDATA snapshot across boots',
+    async () => {
+      const cacheKey = `dev-database-test-${randomUUID()}`;
+      let populateCalls = 0;
+      const populate = async (connectionString: string) => {
+        populateCalls += 1;
+        await withClient(connectionString, async (client) => {
+          await client.query('create table snap_items (id int primary key, label text not null)');
+          await client.query("insert into snap_items values (1, 'from-snapshot')");
+        });
+      };
+
+      const first = await loadOrCreatePgDataSnapshot(cacheKey, { extensions: 'none' }, populate);
+      const second = await loadOrCreatePgDataSnapshot(cacheKey, { extensions: 'none' }, populate);
+      expect(populateCalls).toBe(1);
+      expect(second.byteLength).toBe(first.byteLength);
+      expect(getPrismaDevVersion()).toMatch(/^\d+\.\d+\.\d+/);
+
+      const database = await createDevDatabase({ extensions: 'none', loadDataDir: second });
+      try {
+        await withClient(database.connectionString, async (client) => {
+          const res = await client.query<{ id: number; label: string }>(
+            'select id, label from snap_items',
+          );
+          expect(res.rows).toEqual([{ id: 1, label: 'from-snapshot' }]);
+        });
+      } finally {
+        await database.close();
+      }
     },
     timeouts.spinUpPpgDev,
   );

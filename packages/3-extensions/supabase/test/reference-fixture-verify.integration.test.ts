@@ -49,10 +49,10 @@ import {
 } from '@internal/postgres/contract-builder';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const pgUuid = { codecId: 'pg/uuid@1', dataType: 'pg/uuid', nullable: false } as const;
 
@@ -71,11 +71,11 @@ function buildAppContract() {
 }
 
 describe('reference fixture round-trip verify', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'reference-fixture-verify-'));
   }, timeouts.spinUpPpgDev);
 
@@ -108,10 +108,6 @@ describe('reference fixture round-trip verify', () => {
     'supabase space verifies clean against the restored reference fixture; undeclared schemas tolerated',
     async () => {
       const { connectionString } = database;
-
-      await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
-      });
 
       const appContract = buildAppContract();
       const serializer = new PostgresContractSerializer();
@@ -163,7 +159,6 @@ describe('reference fixture round-trip verify', () => {
       const { connectionString } = database;
 
       await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
         await client.query('DROP TABLE auth.refresh_tokens CASCADE');
       });
 
