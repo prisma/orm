@@ -1262,7 +1262,7 @@ describe('DataTransformCall', () => {
       'backfill-status:run',
     );
     const ts = call.renderTypeScript();
-    expect(ts).toContain('this.dataTransform(endContract, "Backfill status", {');
+    expect(ts).toContain('this.dataTransform(this.endContract, "Backfill status", {');
     expect(ts).toContain('check: () => placeholder("backfill-status:check")');
     expect(ts).toContain('run: () => placeholder("backfill-status:run")');
   });
@@ -1277,7 +1277,7 @@ describe('DataTransformCall', () => {
     );
     expect(call.renderTypeScript()).toBe(
       [
-        'this.dataTransform(endContract, "backfill-user-title", {',
+        'this.dataTransform(this.endContract, "backfill-user-title", {',
         '  backfillsColumn: { schema: "public", table: "user", column: "title" },',
         '  check: () => placeholder("User.title:check"),',
         '  run: () => placeholder("User.title:run"),',
@@ -1286,7 +1286,7 @@ describe('DataTransformCall', () => {
     );
   });
 
-  it('importRequirements() references only the placeholder facade import (endContract comes from the scaffold)', () => {
+  it('importRequirements() references only the placeholder facade import', () => {
     const call = new DataTransformCall('Backfill status', 'check', 'run');
     expect(call.importRequirements()).toEqual([
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
