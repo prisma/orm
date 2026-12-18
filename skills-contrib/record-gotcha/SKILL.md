@@ -22,7 +22,7 @@ When in doubt about whether something is gotcha-worthy, capture it. The cost of 
 
 ## In prisma/orm
 
-prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas project of the product it is about (§ The three products; for Prisma 8, the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview)), and nothing else. prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha":
+prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas project of the product it is about (§ The three products; for Prisma 8, the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview)), and nothing else. prisma/orm is a product-team repository for Prisma 8 only. For a Prisma 8 gotcha, first offer the operator the three paths in § Escalation mode. A Prisma Postgres or Prisma Compute gotcha hit here is captured without asking, because the operator is consuming that product from outside. For a Prisma 8 gotcha the operator chose to capture, or any Prisma Postgres or Compute gotcha:
 
 1. **Search that product's gotchas project for a duplicate.** If one exists, add your evidence to it as a comment and stop.
 2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit.
@@ -31,8 +31,6 @@ prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas 
 The rest of this skill (the gotchas file, its entry template, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file.
 
 ---
-
-prisma/orm is a product-team repository for Prisma 8 only. For a Prisma 8 gotcha, offer the three paths (§ Escalation mode). For a Prisma Postgres or Prisma Compute gotcha hit here, the operator is consuming that product from outside, so capture it silently.
 
 ## Consuming vs. maintaining — the boundary
 
@@ -362,7 +360,7 @@ If the entry was wrong (rather than fixed), mark it `**Superseded — see <new-e
 - **Filing without searching for duplicates first.** The gotchas projects fill up fast; duplicate tickets dilute the signal.
 - **Recording your own misunderstanding as a product gotcha.** If the docs already cover it, skip. (Honest self-test: would you file a public ticket about this? If no, don't write a gotcha either.)
 - **Burying the workaround in a deeply-nested code comment** instead of the gotcha file. Code comments are for readers of that file. The gotcha file is for the next operator who hits the same trap from a different code path.
-- **Silent-capturing in a product-team repo.** In prisma/orm, `prisma-8-ws` (and the Compute / PPg equivalents), surface the gotcha and let the operator pick the path. They may be about to file it as a normal bug or fix it directly.
+- **Silent-capturing in a product-team repo.** In prisma/orm for a Prisma 8 gotcha, `prisma-8-ws` (and the Compute / PPg equivalents), surface the gotcha and let the operator pick the path. They may be about to file it as a normal bug or fix it directly.
 - **Editing existing entries to "improve" them.** Append-mostly. If an entry is wrong, mark it `**Superseded**` and add a new entry; don't rewrite the original.
 - **Filing in the wrong project.** PN bugs go to PN, Compute bugs to Compute, PPg bugs to PPg. If straddling, pick one and mention the second in the body — don't file in two.
 - **Skipping the version field.** The team uses `Version` to know which release to test against when triaging. Without it, the ticket sits.
