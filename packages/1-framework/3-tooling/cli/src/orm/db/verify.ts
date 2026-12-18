@@ -359,6 +359,7 @@ function headerBlock(inputs: {
 function leftoverSignatureNote(
   signatures: readonly LeftoverSignature[],
   configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
 ): readonly Block[] {
   return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
     ({ kind, items }): Block => {
@@ -367,7 +368,7 @@ function leftoverSignatureNote(
       return {
         kind: 'summary',
         status: 'info',
-        text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`{bin} db migrate\` applies a migration, or \`{bin} db update\` or \`{bin} db init\` runs. To remove ${one ? 'it' : 'them'} now, run \`{bin} db sign\`.`,
+        text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`${cliCommand(invocation, 'db migrate')}\` applies a migration, or \`${cliCommand(invocation, 'db update')}\` or \`${cliCommand(invocation, 'db init')}\` runs. To remove ${one ? 'it' : 'them'} now, run \`${cliCommand(invocation, 'db sign')}\`.`,
       };
     },
   );
@@ -379,6 +380,7 @@ function verifyPresentations(inputs: {
   readonly header: Block;
   readonly leftoverSignatures?: readonly LeftoverSignature[];
   readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const document = inputs.document;
   const warnings = document.schema?.warnings ?? [];
@@ -440,7 +442,11 @@ function verifyPresentations(inputs: {
       ...(document.warning === undefined
         ? []
         : [{ kind: 'summary' as const, status: 'warn' as const, text: document.warning }]),
-      ...leftoverSignatureNote(inputs.leftoverSignatures ?? [], inputs.configuredExtensionIds),
+      ...leftoverSignatureNote(
+        inputs.leftoverSignatures ?? [],
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => inputs.output,
   };
@@ -453,6 +459,7 @@ function schemaPresentations(inputs: {
   readonly strict: boolean;
   readonly leftoverSignatures?: readonly LeftoverSignature[];
   readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   return {
     stdout: noDataLines(
@@ -471,7 +478,11 @@ function schemaPresentations(inputs: {
         status: inputs.document.ok ? 'ok' : 'error',
         text: inputs.document.summary,
       },
-      ...leftoverSignatureNote(inputs.leftoverSignatures ?? [], inputs.configuredExtensionIds),
+      ...leftoverSignatureNote(
+        inputs.leftoverSignatures ?? [],
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => inputs.output,
   };
@@ -673,6 +684,7 @@ export function createDbVerifyCommand(
                     }),
               },
               schemaPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
                 configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
@@ -722,6 +734,7 @@ export function createDbVerifyCommand(
                 diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
               verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
                 configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
@@ -803,6 +816,7 @@ export function createDbVerifyCommand(
                 ],
               },
               verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
                 configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
@@ -839,6 +853,7 @@ export function createDbVerifyCommand(
             ctx.present(
               { data: output, exitCode: 0 },
               verifyPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
                 configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
@@ -882,6 +897,7 @@ export function createDbVerifyCommand(
                 }),
               },
               schemaPresentations({
+                invocation: cliInvocation(ctx, args.flags.db),
                 configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
@@ -918,6 +934,7 @@ export function createDbVerifyCommand(
           ctx.present(
             { data: output, exitCode: 0 },
             verifyPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
               configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,

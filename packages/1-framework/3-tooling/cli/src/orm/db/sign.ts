@@ -404,6 +404,7 @@ function signPresentations(inputs: {
     | null;
   readonly header: Block;
   readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document } = inputs;
   return {
@@ -418,11 +419,13 @@ function signPresentations(inputs: {
         document.removedSignatures,
         'removed',
         inputs.configuredExtensionIds,
+        inputs.invocation,
       ),
       ...leftoverSignatureBlocks(
         document.signaturesNotRemoved,
         'not removed after sign',
         inputs.configuredExtensionIds,
+        inputs.invocation,
       ),
       ...(inputs.advanced === null
         ? [
@@ -901,6 +904,7 @@ export function createDbSignCommand(
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
               configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,

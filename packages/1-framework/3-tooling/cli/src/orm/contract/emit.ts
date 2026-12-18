@@ -9,6 +9,7 @@ import { sourceWarningDiagnostic } from '../../control-api/operations/load-contr
 import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
 import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { chooseAction } from '../../utils/next-actions';
+import { cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import type { ContractEmitOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
@@ -221,6 +222,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
             folder,
             ctx.cwd,
             configuredExtensionIdsOf(ctx.config.extensions),
+            cliInvocation(ctx, undefined),
           ),
         ),
       ];

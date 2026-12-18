@@ -149,6 +149,7 @@ function showPresentations(inputs: {
   readonly to: string | undefined;
   readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
   readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
@@ -187,6 +188,7 @@ function showPresentations(inputs: {
         inputs.signaturesToRemove,
         'would remove',
         inputs.configuredExtensionIds,
+        inputs.invocation,
       ),
     ],
     json: () => output,
@@ -228,11 +230,13 @@ function applyPresentations(inputs: {
         success.removedSignatures,
         'removed',
         inputs.configuredExtensionIds,
+        inputs.invocation,
       ),
       ...leftoverSignatureBlocks(
         success.signaturesNotRemoved,
         'not removed after apply',
         inputs.configuredExtensionIds,
+        inputs.invocation,
       ),
       ...(advanced === null
         ? []
@@ -402,6 +406,7 @@ export function createMigrateCommand(
           ctx.present(
             { data: output },
             showPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
               configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,

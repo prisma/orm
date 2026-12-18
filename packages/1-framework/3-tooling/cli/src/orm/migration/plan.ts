@@ -465,6 +465,7 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
                   folder,
                   ctx.cwd,
                   configuredExtensionIdsOf(ctx.config.extensions),
+                  cliInvocation(ctx, undefined),
                 ),
               ),
             ],

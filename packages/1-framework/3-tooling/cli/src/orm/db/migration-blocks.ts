@@ -93,6 +93,7 @@ export function leftoverSignatureBlocks(
     | undefined,
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
   configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
   if (tense === 'not removed after apply' || tense === 'not removed after sign') {
@@ -104,8 +105,8 @@ export function leftoverSignatureBlocks(
         status: 'warn',
         text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", ${leftoverExtensionClause(leftoverExtensionKind(signature.space, configuredExtensionIds), true)}. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
           signature.next === 'db-sign'
-            ? 'Run `{bin} db sign` to remove it.'
-            : 'Run `{bin} db verify` to see whether it is still there.'
+            ? `Run \`${cliCommand(invocation, 'db sign')}\` to remove it.`
+            : `Run \`${cliCommand(invocation, 'db verify')}\` to see whether it is still there.`
         }`,
       }),
     );
@@ -342,7 +343,12 @@ function planBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...questionBlocks(result),
-    ...leftoverSignatureBlocks(result.signaturesToRemove, 'would remove', configuredExtensionIds),
+    ...leftoverSignatureBlocks(
+      result.signaturesToRemove,
+      'would remove',
+      configuredExtensionIds,
+      invocation,
+    ),
     {
       kind: 'fields',
       rows: [
@@ -443,11 +449,17 @@ function applyBlocks(
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
-    ...leftoverSignatureBlocks(result.removedSignatures, 'removed', configuredExtensionIds),
+    ...leftoverSignatureBlocks(
+      result.removedSignatures,
+      'removed',
+      configuredExtensionIds,
+      invocation,
+    ),
     ...leftoverSignatureBlocks(
       result.signaturesNotRemoved,
       'not removed after apply',
       configuredExtensionIds,
+      invocation,
     ),
     ...(advanced === null || advanced === undefined
       ? []

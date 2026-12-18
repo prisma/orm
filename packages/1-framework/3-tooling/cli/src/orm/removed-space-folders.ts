@@ -7,6 +7,7 @@ import {
   leftoverExtensionClause,
   leftoverExtensionKind,
 } from '../utils/leftover-extension';
+import { type CliInvocation, cliCommand } from '../utils/printed-command';
 
 /** Names the folders the seed phase removed: their extension is no longer in `extensions`, or its package no longer keeps its own migrations. */
 export function removedSpaceFolderBlocks(
@@ -39,6 +40,7 @@ export function spaceFolderNotRemovedDiagnostic(
   folder: RemovedSpaceFolder & { readonly reason: string },
   cwd: string,
   configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
 ): Diagnostic {
   const path = relative(cwd, folder.path);
   const hidden = basename(folder.path).startsWith('.');
@@ -49,7 +51,7 @@ export function spaceFolderNotRemovedDiagnostic(
     why: `${folder.reason.replace(/([^.])$/, '$1.')} ${
       hidden
         ? `Prisma renamed the folder to ${path}, which no command reads, but could not finish deleting it.`
-        : 'Until it is deleted, `{bin} db migrate`, `{bin} db update`, `{bin} db verify` and `{bin} migration plan` stop with an error about it.'
+        : `Until it is deleted, \`${cliCommand(invocation, 'db migrate')}\`, \`${cliCommand(invocation, 'db update')}\`, \`${cliCommand(invocation, 'db verify')}\` and \`${cliCommand(invocation, 'migration plan')}\` stop with an error about it.`
     } Delete the folder, or run \`{bin} contract emit\` again.`,
     nextActions: [],
     meta: { spaceId: folder.spaceId, path: folder.path },

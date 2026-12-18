@@ -23,9 +23,12 @@ import { executeMigrate } from '../../src/control-api/operations/migrate';
 import type { MigrateSuccess } from '../../src/control-api/types';
 import { leftoverSignatureBlocks } from '../../src/orm/db/migration-blocks';
 import { dbMigrateApplyOutputOf } from '../../src/orm/output/db';
+import type { CliInvocation } from '../../src/utils/printed-command';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
+
+const INVOCATION: CliInvocation = { cwd: '/app', configPath: undefined, dbGiven: false };
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -200,9 +203,12 @@ describe('executeMigrate and a signature of a space the project no longer has', 
     });
     const result = await migrate({ appAt: undefined, reportsNoRemovals: true });
     expect(
-      leftoverSignatureBlocks(result.notRemoved, 'not removed after apply', new Set()).map(
-        (block) => Reflect.get(block, 'text'),
-      ),
+      leftoverSignatureBlocks(
+        result.notRemoved,
+        'not removed after apply',
+        new Set(),
+        INVOCATION,
+      ).map((block) => Reflect.get(block, 'text')),
     ).toEqual([
       'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. The migration runner for this database does not remove the signatures of extensions a project no longer uses. Run `{bin} db sign` to remove it.',
     ]);
@@ -215,7 +221,12 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       reportsNotRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
     });
     const json = dbMigrateApplyOutputOf(lastSuccess as MigrateSuccess, null);
-    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed after apply', new Set());
+    const human = leftoverSignatureBlocks(
+      result.notRemoved,
+      'not removed after apply',
+      new Set(),
+      INVOCATION,
+    );
 
     expect({
       notRemoved: result.notRemoved,
@@ -236,7 +247,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       blocks.map((block) => Reflect.get(Object(block), 'text'));
 
     it('says the database objects stay and the contract declares the extension, not to drop them', () => {
-      expect(text(leftoverSignatureBlocks([LEFTOVER], 'removed', configured))).toEqual([
+      expect(text(leftoverSignatureBlocks([LEFTOVER], 'removed', configured, INVOCATION))).toEqual([
         'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A database extension such a package needs is declared by your contract now.',
       ]);
     });
@@ -248,6 +259,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
             [LEFTOVER, { space: 'audit', storageHash: LEFTOVER_HASH }],
             'would remove',
             configured,
+            INVOCATION,
           ),
         ),
       ).toEqual([
@@ -263,11 +275,24 @@ describe('executeMigrate and a signature of a space the project no longer has', 
             [{ ...LEFTOVER, reason: 'connection lost', next: 'db-sign' }],
             'not removed after sign',
             configured,
+            INVOCATION,
           ),
         ),
       ).toEqual([
         'The database was signed, but Prisma did not remove the signature of extension "pgvector", whose package no longer keeps its own migrations. connection lost. Run `{bin} db sign` to remove it.',
       ]);
     });
+  });
+
+  it('repeats --db in the command it prints when the run was given one', () => {
+    const [block] = leftoverSignatureBlocks(
+      [{ ...LEFTOVER, reason: 'connection lost', next: 'db-sign' }],
+      'not removed after sign',
+      new Set(),
+      { cwd: '/app', configPath: undefined, dbGiven: true },
+    );
+    expect(Reflect.get(Object(block), 'text')).toContain(
+      'Run `{bin} db sign --db <url>` to remove it.',
+    );
   });
 });
