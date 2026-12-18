@@ -122,6 +122,8 @@ export interface CreateOf {
   readonly returns: Returns;
   readonly shape: Shape;
   readonly variantValue: string | undefined;
+  /** Called with the node that inserts the row, to check it against the filter of the collection the create was called on. */
+  readonly checkWritten?: ((written: NodeId) => void) | undefined;
 }
 
 interface NestedConflict {
@@ -150,7 +152,7 @@ function insertWithRelations(
   model: Model,
   parent: ParentRow,
   parsed: ParsedMutationInput,
-  { keysFromParent, returns, shape, variantValue }: CreateOf,
+  { keysFromParent, returns, shape, variantValue, checkWritten }: CreateOf,
   storageRow: Record<string, unknown> | undefined,
   nested: NestedConflict | undefined,
 ): NodeId {
@@ -167,8 +169,24 @@ function insertWithRelations(
     owner: { operation: 'create', modelName: model.modelName },
     returns,
     shape,
-    afterWrite: afterWriteOf(b, model, parent, parsed.relationMutations, nested),
+    afterWrite: withCheck(
+      afterWriteOf(b, model, parent, parsed.relationMutations, nested),
+      checkWritten,
+    ),
   });
+}
+
+function withCheck(
+  afterWrite: ((written: NodeId) => void) | undefined,
+  checkWritten: ((written: NodeId) => void) | undefined,
+): ((written: NodeId) => void) | undefined {
+  if (checkWritten === undefined) {
+    return afterWrite;
+  }
+  return (written) => {
+    checkWritten(written);
+    afterWrite?.(written);
+  };
 }
 
 function afterWriteOf(

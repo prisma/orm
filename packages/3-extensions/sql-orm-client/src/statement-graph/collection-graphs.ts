@@ -34,12 +34,13 @@ import { ormError } from '../orm-errors';
 import { variantReturning } from '../query-plan-source';
 import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
-import type { CollectionState } from '../types';
+import { type CollectionState, emptyState } from '../types';
 import { rowIdentity } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
+import { FilterCheck } from './filter-check';
 import { FilterData } from './filter-data';
 import { Find } from './find';
 import { Graph } from './graph';
@@ -383,7 +384,18 @@ export function createAllGraph(
       },
       returns,
       shape: shapeOf(collection),
-      afterWrite: undefined,
+      afterWrite: (inserted) =>
+        addFilterCheck(
+          b,
+          collection,
+          inserted,
+          identityColumnsOf(collection),
+          returns === 'rows' ? 'createAll()' : 'createAndCount()',
+          {
+            operation: rows.length === 1 ? 'create' : 'createAll',
+            modelName: collection.modelName,
+          },
+        ),
     }),
   );
   return b.graph;
@@ -406,6 +418,11 @@ export function createGraph(
         returns: 'rows',
         shape: shapeOf(collection),
         variantValue: collection.state.variantValue,
+        checkWritten: (inserted) =>
+          addFilterCheck(b, collection, inserted, identityColumnsOf(collection), 'create()', {
+            operation: 'create',
+            modelName: collection.modelName,
+          }),
       },
     ),
   );
@@ -465,6 +482,7 @@ export function createAllVariantGraph(
       payload: [new PayloadData(base, keyMappings)],
       state: graph.stateEdgesFor(variantInsert),
     });
+    addFilterCheck({ graph, context }, collection, base, keyColumns, 'createAll()', owner);
     if (nested !== undefined) {
       nested.added(base);
       return [];
@@ -528,6 +546,7 @@ export function upsertGraph(
     owner,
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
+  addFilterCheck(b, collection, upserted, conflictColumns, 'upsert()', owner);
   b.graph.setResult(
     readBack(b, modelOf(collection), upserted, conflictColumns, {
       shape: shapeOf(collection),
@@ -539,6 +558,53 @@ export function upsertGraph(
 }
 
 const noInputs = { filter: [], requires: [] };
+
+/** Whether the collection has a filter the caller gave, apart from an STI variant's own discriminator filter, which a create on the variant satisfies by writing the discriminator. */
+function hasCallerFilter(state: CollectionState): boolean {
+  return state.filters.some((filter) => filter !== state.variantFilter);
+}
+
+/**
+ * When the collection has a caller's filter, adds the statement that reads the rows `written` wrote back by `keyColumns` with that filter, and fails when one is outside it. The write and the check run in one transaction, so the failure rolls the write back.
+ */
+function addFilterCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  written: NodeId,
+  keyColumns: readonly string[],
+  method: string,
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { context, state, modelName } = collection;
+  if (!hasCallerFilter(state)) {
+    return;
+  }
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  if (keyColumns.length === 0) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${method} on model "${modelName}" cannot write through a filtered collection: table "${root.storage.tableName}" has no primary key or unique key to read the written rows back by, so they cannot be checked against the filter`,
+      { meta: { method, model: modelName, problem: 'row-outside-filter-unchecked' } },
+    );
+  }
+  const ast = selectAstOf(
+    context,
+    model,
+    {
+      ...emptyState(model.tables),
+      filters: state.filters,
+      variantValue: state.variantValue,
+      variantFilter: state.variantFilter,
+    },
+    'identity',
+  );
+  const mappings = projectTableColumns(context.contract, root, keyColumns).map(
+    (column): ColumnMapping => [column, column],
+  );
+  const check = new FilterCheck(ast, mappings, owner, method);
+  b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
+}
 
 function builderOf(collection: DescribeCollectionRowsOptions): Builder {
   return { graph: new Graph(collection.context.contract), context: collection.context };
