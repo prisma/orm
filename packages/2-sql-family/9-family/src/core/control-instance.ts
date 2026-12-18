@@ -486,39 +486,28 @@ function entityKindsNamedOnce(entityTypes: AuthoringEntityTypeNamespace): readon
 }
 
 /**
- * Checks the packs' entities of a kind whose names are unique across namespaces, such as a Postgres extension: each must be in the unbound namespace, and no two packs may declare the same one.
+ * Refuses a pack that declares an entity of a kind whose name is unique across namespaces, such as a Postgres extension: the application declares each one in its own contract.
  */
-export function assertPackEntitiesDeclaredOnce(
+export function assertPacksDeclareNoEntityNamedOnce(
   extensions: readonly ComposedPackView[],
   entityTypes: AuthoringEntityTypeNamespace,
 ): void {
-  for (const kind of entityKindsNamedOnce(entityTypes)) {
-    const declaringPack = new Map<string, string>();
-    for (const ext of extensions) {
-      const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
-      if (!isObjectRecord(namespaces)) continue;
-      for (const [namespaceId, ns] of Object.entries(namespaces)) {
-        if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+  const kinds = entityKindsNamedOnce(entityTypes);
+  for (const ext of extensions) {
+    const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
+    if (!isObjectRecord(namespaces)) continue;
+    for (const [namespaceId, ns] of Object.entries(namespaces)) {
+      if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+      for (const kind of kinds) {
         const declared = ns['entries'][kind];
         if (!isObjectRecord(declared)) continue;
-        for (const name of Object.keys(declared)) {
-          if (namespaceId !== UNBOUND_NAMESPACE_ID) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_NAMESPACE_ID}", so the connection's search path finds it.`,
-              { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
-            );
-          }
-          const earlier = declaringPack.get(name);
-          if (earlier !== undefined && earlier !== ext.id) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension packs "${earlier}" and "${ext.id}" both declare ${kind} "${name}". Each ${kind} can be declared by one contract space only; compose only one of these packs.`,
-              { meta: { entityKind: kind, entityName: name, packIds: [earlier, ext.id] } },
-            );
-          }
-          declaringPack.set(name, ext.id);
-        }
+        const [name] = Object.keys(declared);
+        if (name === undefined) continue;
+        throw sqlFamilyError(
+          'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          `Extension pack "${ext.id}" (version ${ext.version}) declares ${kind} "${name}" in its contract. The application declares each ${kind} in its own contract, and a pack declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
+          { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
+        );
       }
     }
   }
@@ -568,7 +557,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   }
 
   assertNoCrossSpaceFkReverseReferences(extensions);
-  assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
+  assertPacksDeclareNoEntityNamedOnce(extensions, stack.authoringContributions.entityTypes);
   settleSqlQueryOperations(
     {
       target: blindCast<
