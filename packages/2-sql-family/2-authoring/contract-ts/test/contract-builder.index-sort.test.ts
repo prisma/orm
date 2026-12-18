@@ -248,7 +248,7 @@ describe('a nulls placement and db.indexNullsOrder', () => {
         expect.objectContaining({
           code: 'CONTRACT.INDEX_INVALID',
           message:
-            'The nulls placement of index field "Post.title" is unavailable: your contract declares no dependency on `db.indexNullsOrder`. A database that does not provide it cannot store a nulls placement in an index. To enable it, add `db.indexNullsOrder` to your contract\'s required capabilities.',
+            'The nulls placement of index field "Post.title" needs the capability `db.indexNullsOrder`, which the contract does not require. A database that does not provide it cannot store a nulls placement in an index. Remove `nulls` from the field and keep its direction, or write the plain field if no direction is left. If your database provides `db.indexNullsOrder`, add it to the contract\'s required capabilities instead.',
         }),
       );
     });
