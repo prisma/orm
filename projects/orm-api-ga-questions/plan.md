@@ -1,11 +1,11 @@
 # Plan
 
-One slice per change, one pull request each, built in this order. Slices 1 and 2 both change `upsert()`, so 2 starts after 1 merges. 3 and 4 touch other packages.
+One slice per change, one pull request each, built in this order. Slices 2 and 4 both change `upsert()`, so 4 starts after 2 merges.
 
 | # | Slice | Status |
 | --- | --- | --- |
 | 1 | `db.fullJoin` and `db.rightJoin` capabilities gate `outerFullJoin()` and `outerRightJoin()` | Merged (#31496) |
-| 2 | `conflictOn` names a unique key | Not started |
+| 2 | `conflictOn` names a unique key | Merged (#31498) |
 | 3 | `db.runtime()` returns a queryable | Not started |
 | 4 | A write honors the collection's `where()` | Not started |
 
