@@ -1,44 +1,6 @@
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { describe, expect, it } from 'vitest';
-import {
-  capabilityListsFor,
-  databaseCapabilitiesProvidedByVersion,
-  parseDatabaseVersion,
-} from '../src/core/capabilities-by-version';
-
-const table = {
-  '8.4': ['db.defaultInInsert'],
-  '9.1': ['db.defaultInInsert', 'db.returning'],
-  '9.3': ['db.defaultInInsert', 'db.lateral', 'db.returning'],
-} as const satisfies CapabilitiesByVersion;
-
-describe('databaseCapabilitiesProvidedByVersion', () => {
-  function provided(versionText: string | undefined) {
-    return databaseCapabilitiesProvidedByVersion({
-      table,
-      databaseVersion: versionText === undefined ? undefined : parseDatabaseVersion(versionText),
-    });
-  }
-
-  it('is the newest row not newer than the database', () => {
-    expect(provided('9.2.1')).toEqual(['db.defaultInInsert', 'db.returning']);
-  });
-
-  it('is the row of the version itself', () => {
-    expect(provided('9.1')).toEqual(['db.defaultInInsert', 'db.returning']);
-  });
-
-  it('is the newest row for a database newer than every row', () => {
-    expect(provided('11.0')).toEqual(['db.defaultInInsert', 'db.lateral', 'db.returning']);
-  });
-
-  it('is the oldest row for a database older than every row, or of a version not read', () => {
-    expect({ older: provided('8.0.36'), unread: provided(undefined) }).toEqual({
-      older: ['db.defaultInInsert'],
-      unread: ['db.defaultInInsert'],
-    });
-  });
-});
+import { capabilityListsFor, parseDatabaseVersion } from '../src/core/capabilities-by-version';
 
 describe('capabilityListsFor', () => {
   // Two versions with equal lists, as PostgreSQL's are today, and a newer one that adds a capability.
@@ -67,6 +29,7 @@ describe('capabilityListsFor', () => {
     ['16.2', ['postgres16', 'postgresDriver']],
     ['17.0', ['postgres17', 'postgresDriver']],
     ['18.1', ['postgres17', 'postgresDriver']],
+    ['14.9', ['postgres15', 'postgresDriver']],
     [undefined, ['postgres15', 'postgresDriver']],
   ])(
     "names the list of the server's own version for %s, even where lists are equal",

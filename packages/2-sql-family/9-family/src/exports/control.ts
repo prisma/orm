@@ -5,7 +5,6 @@ export { checkSqlDefaultText } from '@internal/sql-contract/validators';
 export { extractCodecControlHooks } from '../core/assembly';
 export {
   capabilityListsFor,
-  databaseCapabilitiesProvidedByVersion,
   type ParsedDatabaseVersion,
   parseDatabaseVersion,
 } from '../core/capabilities-by-version';

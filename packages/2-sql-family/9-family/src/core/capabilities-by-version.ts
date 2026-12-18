@@ -81,15 +81,6 @@ function rowIndexFor(
   return Math.max(notNewer - 1, 0);
 }
 
-/** The database capabilities (`db.`) a database at `databaseVersion` provides, by `table`: those of the row it reads with (see `rowIndexFor`). */
-export function databaseCapabilitiesProvidedByVersion(input: {
-  readonly table: CapabilitiesByVersion;
-  readonly databaseVersion: ParsedDatabaseVersion | undefined;
-}): DatabaseCapabilities {
-  const rows = rowsOf(input.table);
-  return rows[rowIndexFor(rows, input.databaseVersion)]?.capabilities ?? [];
-}
-
 function isListOf(list: SuppliedCapabilityList, provider: CapabilityProvider): boolean {
   return (
     list.keys.length > 0 &&
