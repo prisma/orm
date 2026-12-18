@@ -59,6 +59,7 @@ import {
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../utils/formatters/migration-graph-palette';
 import { createToneMigrationListStyler } from '../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../utils/formatters/tone-markup';
+import { configuredExtensionIdsOf } from '../utils/leftover-extension';
 import { runCommandAction } from '../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../utils/policy-errors';
 import {
@@ -147,6 +148,7 @@ function showPresentations(inputs: {
   readonly from: string | undefined;
   readonly to: string | undefined;
   readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
@@ -181,7 +183,11 @@ function showPresentations(inputs: {
             },
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
           ]),
-      ...leftoverSignatureBlocks(inputs.signaturesToRemove, 'would remove'),
+      ...leftoverSignatureBlocks(
+        inputs.signaturesToRemove,
+        'would remove',
+        inputs.configuredExtensionIds,
+      ),
     ],
     json: () => output,
   };
@@ -194,6 +200,7 @@ function applyPresentations(inputs: {
   readonly database: string | undefined;
   readonly to: string | undefined;
   readonly invocation: CliInvocation;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { success, advancedRef: advanced } = inputs.document;
   return {
@@ -217,8 +224,16 @@ function applyPresentations(inputs: {
       },
       { kind: 'summary', status: 'ok', text: success.summary },
       ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
-      ...leftoverSignatureBlocks(success.removedSignatures, 'removed'),
-      ...leftoverSignatureBlocks(success.signaturesNotRemoved, 'not removed after apply'),
+      ...leftoverSignatureBlocks(
+        success.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+      ),
+      ...leftoverSignatureBlocks(
+        success.signaturesNotRemoved,
+        'not removed after apply',
+        inputs.configuredExtensionIds,
+      ),
       ...(advanced === null
         ? []
         : [
@@ -387,6 +402,7 @@ export function createMigrateCommand(
           ctx.present(
             { data: output },
             showPresentations({
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               graph: rendering.graphOutput,
@@ -467,6 +483,7 @@ export function createMigrateCommand(
           checkContracts: true,
         },
         migrationsDir,
+        configuredExtensionIdsOf(ctx.config.extensions),
       );
       if (integrityFailure) {
         return notOk(normalizeError(integrityFailure));
@@ -697,6 +714,7 @@ export function createMigrateCommand(
         ctx.present(
           { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           applyPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document,
             output,
             migrationsDir: migrationsRelative,

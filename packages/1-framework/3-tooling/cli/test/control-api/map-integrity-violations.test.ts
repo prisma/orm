@@ -150,6 +150,25 @@ describe('mapIntegrityViolations', () => {
       );
     });
 
+    it('says an extension still in `extensions` no longer keeps its own migrations, without saying to add it back', () => {
+      const error = mapIntegrityViolations(
+        [{ kind: 'orphanSpaceDir', spaceId: 'pgvector' }],
+        migrationsDir,
+        new Set(['pgvector']),
+      );
+      const check = integrityViolationToCheckFailure(
+        { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
+        migrationsDir,
+        migrationsDir,
+        new Set(['pgvector']),
+      );
+      expect({ fix: error?.fix, why: check.why, actions: check.nextActions.length }).toEqual({
+        fix: `\`${migrationsDir}/pgvector/\` was written by \`{bin} contract emit\` for extension "pgvector", whose package no longer keeps its own migrations. Run \`{bin} contract emit\` in your project to delete it, and commit the deletion.`,
+        why: 'pgvector holds files `{bin} contract emit` wrote for extension "pgvector", whose package no longer keeps its own migrations.',
+        actions: 1,
+      });
+    });
+
     it('gives migration check the same two remedies', () => {
       const actions = (spaceId: string) =>
         integrityViolationToCheckFailure(

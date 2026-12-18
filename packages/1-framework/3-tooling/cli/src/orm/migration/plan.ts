@@ -23,6 +23,7 @@ import {
   RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
 } from '../../utils/contract-ref-forms';
 import { previewBlockHeader } from '../../utils/formatters/migrations';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { runCommandAction } from '../../utils/next-actions';
 import {
   type CliInvocation,
@@ -299,6 +300,7 @@ function planPresentations(inputs: {
   readonly invocation: CliInvocation;
   readonly removedSpaceFolders: readonly RemovedSpaceFolder[];
   readonly cwd: string;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   return {
     stdout: () => writtenDirs(inputs.document, inputs.migrationsRelative).map((value) => [value]),
@@ -315,7 +317,11 @@ function planPresentations(inputs: {
         ],
       },
       ...planBlocks(inputs.document, inputs.migrationsRelative),
-      ...removedSpaceFolderBlocks(inputs.removedSpaceFolders, inputs.cwd),
+      ...removedSpaceFolderBlocks(
+        inputs.removedSpaceFolders,
+        inputs.cwd,
+        inputs.configuredExtensionIds,
+      ),
     ],
     json: () => inputs.output,
     next: () =>
@@ -455,11 +461,16 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
             diagnostics: [
               ...planDiagnostics(planned.value),
               ...spaceFolders.notRemoved.map((folder) =>
-                spaceFolderNotRemovedDiagnostic(folder, ctx.cwd),
+                spaceFolderNotRemovedDiagnostic(
+                  folder,
+                  ctx.cwd,
+                  configuredExtensionIdsOf(ctx.config.extensions),
+                ),
               ),
             ],
           },
           planPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document: planned.value,
             output,
             removedSpaceFolders: spaceFolders.removed,

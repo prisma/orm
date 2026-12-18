@@ -29,6 +29,11 @@ import {
 } from '../../utils/combine-verify-results';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import type { DbVerifyReport } from '../../utils/formatters/verify';
+import {
+  byLeftoverExtensionKind,
+  configuredExtensionIdsOf,
+  leftoverExtensionClause,
+} from '../../utils/leftover-extension';
 import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -351,17 +356,21 @@ function headerBlock(inputs: {
 }
 
 /** Says that the database still holds signatures of spaces the project no longer has, and what removes them. */
-function leftoverSignatureNote(signatures: readonly LeftoverSignature[]): readonly Block[] {
-  if (signatures.length === 0) return [];
-  const one = signatures.length === 1;
-  const names = signatures.map(({ space }) => `"${space}"`).join(', ');
-  return [
-    {
-      kind: 'summary',
-      status: 'info',
-      text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, which ${one ? 'is' : 'are'} no longer in \`extensions\`. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`{bin} db migrate\` applies a migration, or \`{bin} db update\` or \`{bin} db init\` runs. To remove ${one ? 'it' : 'them'} now, run \`{bin} db sign\`.`,
+function leftoverSignatureNote(
+  signatures: readonly LeftoverSignature[],
+  configuredExtensionIds: ReadonlySet<string>,
+): readonly Block[] {
+  return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
+    ({ kind, items }): Block => {
+      const one = items.length === 1;
+      const names = items.map(({ space }) => `"${space}"`).join(', ');
+      return {
+        kind: 'summary',
+        status: 'info',
+        text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`{bin} db migrate\` applies a migration, or \`{bin} db update\` or \`{bin} db init\` runs. To remove ${one ? 'it' : 'them'} now, run \`{bin} db sign\`.`,
+      };
     },
-  ];
+  );
 }
 
 function verifyPresentations(inputs: {
@@ -369,6 +378,7 @@ function verifyPresentations(inputs: {
   readonly output: DbVerifyOutput;
   readonly header: Block;
   readonly leftoverSignatures?: readonly LeftoverSignature[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const document = inputs.document;
   const warnings = document.schema?.warnings ?? [];
@@ -430,7 +440,7 @@ function verifyPresentations(inputs: {
       ...(document.warning === undefined
         ? []
         : [{ kind: 'summary' as const, status: 'warn' as const, text: document.warning }]),
-      ...leftoverSignatureNote(inputs.leftoverSignatures ?? []),
+      ...leftoverSignatureNote(inputs.leftoverSignatures ?? [], inputs.configuredExtensionIds),
     ],
     json: () => inputs.output,
   };
@@ -442,6 +452,7 @@ function schemaPresentations(inputs: {
   readonly header: Block;
   readonly strict: boolean;
   readonly leftoverSignatures?: readonly LeftoverSignature[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   return {
     stdout: noDataLines(
@@ -460,7 +471,7 @@ function schemaPresentations(inputs: {
         status: inputs.document.ok ? 'ok' : 'error',
         text: inputs.document.summary,
       },
-      ...leftoverSignatureNote(inputs.leftoverSignatures ?? []),
+      ...leftoverSignatureNote(inputs.leftoverSignatures ?? [], inputs.configuredExtensionIds),
     ],
     json: () => inputs.output,
   };
@@ -661,7 +672,13 @@ export function createDbVerifyCommand(
                       invocation,
                     }),
               },
-              schemaPresentations({ document, output, header, strict }),
+              schemaPresentations({
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+                strict,
+              }),
             ),
           );
         }
@@ -704,7 +721,12 @@ export function createDbVerifyCommand(
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+                document,
+                output,
+                header,
+              }),
             ),
           );
         }
@@ -781,6 +803,7 @@ export function createDbVerifyCommand(
                 ],
               },
               verifyPresentations({
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
                 header,
@@ -816,6 +839,7 @@ export function createDbVerifyCommand(
             ctx.present(
               { data: output, exitCode: 0 },
               verifyPresentations({
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
                 header,
@@ -858,6 +882,7 @@ export function createDbVerifyCommand(
                 }),
               },
               schemaPresentations({
+                configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
                 document,
                 output,
                 header,
@@ -893,6 +918,7 @@ export function createDbVerifyCommand(
           ctx.present(
             { data: output, exitCode: 0 },
             verifyPresentations({
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               header,

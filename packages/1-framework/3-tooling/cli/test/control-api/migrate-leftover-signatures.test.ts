@@ -200,8 +200,8 @@ describe('executeMigrate and a signature of a space the project no longer has', 
     });
     const result = await migrate({ appAt: undefined, reportsNoRemovals: true });
     expect(
-      leftoverSignatureBlocks(result.notRemoved, 'not removed after apply').map((block) =>
-        Reflect.get(block, 'text'),
+      leftoverSignatureBlocks(result.notRemoved, 'not removed after apply', new Set()).map(
+        (block) => Reflect.get(block, 'text'),
       ),
     ).toEqual([
       'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. The migration runner for this database does not remove the signatures of extensions a project no longer uses. Run `{bin} db sign` to remove it.',
@@ -215,7 +215,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       reportsNotRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
     });
     const json = dbMigrateApplyOutputOf(lastSuccess as MigrateSuccess, null);
-    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed after apply');
+    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed after apply', new Set());
 
     expect({
       notRemoved: result.notRemoved,
@@ -227,6 +227,47 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       human: [
         'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. connection lost. Run `{bin} db verify` to see whether it is still there.',
       ],
+    });
+  });
+
+  describe('for an extension still in `extensions` whose package no longer keeps its own migrations', () => {
+    const configured = new Set(['pgvector']);
+    const text = (blocks: readonly unknown[]) =>
+      blocks.map((block) => Reflect.get(Object(block), 'text'));
+
+    it('says the database objects stay and the contract declares the extension, not to drop them', () => {
+      expect(text(leftoverSignatureBlocks([LEFTOVER], 'removed', configured))).toEqual([
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A PostgreSQL extension such a package needs is declared by your contract now.',
+      ]);
+    });
+
+    it('splits a removed extension from a still configured one', () => {
+      expect(
+        text(
+          leftoverSignatureBlocks(
+            [LEFTOVER, { space: 'audit', storageHash: LEFTOVER_HASH }],
+            'would remove',
+            configured,
+          ),
+        ),
+      ).toEqual([
+        'Would remove the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A PostgreSQL extension such a package needs is declared by your contract now.',
+        'Would remove the signature of extension "audit", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. The tables, types and database extensions it created stay in the database; drop them yourself if you no longer need them.',
+      ]);
+    });
+
+    it('names the cause without saying the extension left `extensions` when a row was not removed', () => {
+      expect(
+        text(
+          leftoverSignatureBlocks(
+            [{ ...LEFTOVER, reason: 'connection lost', next: 'db-sign' }],
+            'not removed after sign',
+            configured,
+          ),
+        ),
+      ).toEqual([
+        'The database was signed, but Prisma did not remove the signature of extension "pgvector", whose package no longer keeps its own migrations. connection lost. Run `{bin} db sign` to remove it.',
+      ]);
     });
   });
 });

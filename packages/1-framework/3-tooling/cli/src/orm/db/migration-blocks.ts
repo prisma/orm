@@ -12,6 +12,11 @@ import {
   previewBlockHeader,
   renderPreviewStatement,
 } from '../../utils/formatters/migrations';
+import {
+  byLeftoverExtensionKind,
+  leftoverExtensionClause,
+  leftoverExtensionKind,
+} from '../../utils/leftover-extension';
 import { runCommandAction } from '../../utils/next-actions';
 import { declaredSettingsText } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
@@ -87,6 +92,7 @@ export function leftoverSignatureBlocks(
       }[]
     | undefined,
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
   if (tense === 'not removed after apply' || tense === 'not removed after sign') {
@@ -96,7 +102,7 @@ export function leftoverSignatureBlocks(
       (signature): Block => ({
         kind: 'summary',
         status: 'warn',
-        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", which is no longer in \`extensions\`. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
+        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", ${leftoverExtensionClause(leftoverExtensionKind(signature.space, configuredExtensionIds), true)}. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
           signature.next === 'db-sign'
             ? 'Run `{bin} db sign` to remove it.'
             : 'Run `{bin} db verify` to see whether it is still there.'
@@ -104,16 +110,22 @@ export function leftoverSignatureBlocks(
       }),
     );
   }
-  const one = signatures.length === 1;
-  const names = signatures.map(({ space }) => `"${space}"`).join(', ');
   const verb = tense === 'removed' ? 'Removed' : 'Would remove';
-  return [
-    {
-      kind: 'summary',
-      status: 'info',
-      text: `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, which ${one ? 'is' : 'are'} no longer in \`extensions\`: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at. The tables, types and database extensions ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`,
+  return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
+    ({ kind, items }): Block => {
+      const one = items.length === 1;
+      const names = items.map(({ space }) => `"${space}"`).join(', ');
+      const what = `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at.`;
+      return {
+        kind: 'summary',
+        status: 'info',
+        text:
+          kind === 'removed'
+            ? `${what} The tables, types and database extensions ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
+            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A PostgreSQL extension such a package needs is declared by your contract now.`,
+      };
     },
-  ];
+  );
 }
 
 function destructiveWarningBlocks(hasDestructive: boolean): readonly Block[] {
@@ -321,6 +333,7 @@ function planBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const planned = result.plannedAdvanceRef;
   return [
@@ -329,7 +342,7 @@ function planBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...questionBlocks(result),
-    ...leftoverSignatureBlocks(result.signaturesToRemove, 'would remove'),
+    ...leftoverSignatureBlocks(result.signaturesToRemove, 'would remove', configuredExtensionIds),
     {
       kind: 'fields',
       rows: [
@@ -420,6 +433,7 @@ function applyBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const advanced = result.advancedRef;
   return [
@@ -429,8 +443,12 @@ function applyBlocks(
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
-    ...leftoverSignatureBlocks(result.removedSignatures, 'removed'),
-    ...leftoverSignatureBlocks(result.signaturesNotRemoved, 'not removed after apply'),
+    ...leftoverSignatureBlocks(result.removedSignatures, 'removed', configuredExtensionIds),
+    ...leftoverSignatureBlocks(
+      result.signaturesNotRemoved,
+      'not removed after apply',
+      configuredExtensionIds,
+    ),
     ...(advanced === null || advanced === undefined
       ? []
       : [
@@ -455,10 +473,11 @@ export function migrationResultBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   return result.mode === 'plan'
-    ? planBlocks(result, invocation, migrationPlan)
-    : applyBlocks(result, invocation, migrationPlan);
+    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds)
+    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds);
 }
 
 /** Where the user goes next, as typed actions rather than trailing prose. */

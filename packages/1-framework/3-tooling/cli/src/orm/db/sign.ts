@@ -49,6 +49,7 @@ import {
 } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -401,6 +402,7 @@ function signPresentations(inputs: {
     | readonly (AdvancedRef & { readonly previousHash: string | undefined })[]
     | null;
   readonly header: Block;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document } = inputs;
   return {
@@ -411,8 +413,16 @@ function signPresentations(inputs: {
       inputs.header,
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
-      ...leftoverSignatureBlocks(document.removedSignatures, 'removed'),
-      ...leftoverSignatureBlocks(document.signaturesNotRemoved, 'not removed after sign'),
+      ...leftoverSignatureBlocks(
+        document.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+      ),
+      ...leftoverSignatureBlocks(
+        document.signaturesNotRemoved,
+        'not removed after sign',
+        inputs.configuredExtensionIds,
+      ),
       ...(inputs.advanced === null
         ? [
             {
@@ -885,6 +895,7 @@ export function createDbSignCommand(
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               advanced: advancement === null ? null : advanced,

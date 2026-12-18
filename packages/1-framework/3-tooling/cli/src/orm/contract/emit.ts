@@ -7,6 +7,7 @@ import { relative, resolve } from 'pathe';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
 import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { chooseAction } from '../../utils/next-actions';
 import { defineOrmCommand } from '../define-command';
 import type { ContractEmitOutput } from '../output/contract';
@@ -112,6 +113,7 @@ function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnos
 function emitPresentations(inputs: {
   readonly document: EmitDocument;
   readonly cwd: string;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document, cwd } = inputs;
   return {
@@ -138,7 +140,11 @@ function emitPresentations(inputs: {
               })),
             },
           ]),
-      ...removedSpaceFolderBlocks(document.removedSpaceFolders ?? [], cwd),
+      ...removedSpaceFolderBlocks(
+        document.removedSpaceFolders ?? [],
+        cwd,
+        inputs.configuredExtensionIds,
+      ),
       ...(document.rewrittenSnapshot === undefined
         ? []
         : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
@@ -211,7 +217,11 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
         ...result.spaceFoldersNotRemoved.map((folder) =>
-          spaceFolderNotRemovedDiagnostic(folder, ctx.cwd),
+          spaceFolderNotRemovedDiagnostic(
+            folder,
+            ctx.cwd,
+            configuredExtensionIdsOf(ctx.config.extensions),
+          ),
         ),
       ];
       if (result.missingTypePackages !== undefined) {
@@ -248,7 +258,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
       });
 
       return ok(
-        ctx.present({ data: document, diagnostics }, emitPresentations({ document, cwd: ctx.cwd })),
+        ctx.present(
+          { data: document, diagnostics },
+          emitPresentations({
+            document,
+            cwd: ctx.cwd,
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
+          }),
+        ),
       );
     },
   });

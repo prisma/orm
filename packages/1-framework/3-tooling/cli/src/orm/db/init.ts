@@ -18,6 +18,7 @@ import {
 import { closeQuietly } from '../../utils/command-helpers';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import type { MigrationCommandResult } from '../../utils/formatters/migrations';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import {
   type CliInvocation,
   cliCommand,
@@ -54,6 +55,7 @@ function initPresentations(inputs: {
   readonly dryRun: boolean;
   /** The ref flags the run was given, which the apply it suggests repeats. */
   readonly refFlags: readonly string[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document, database, dryRun } = inputs;
   return {
@@ -70,7 +72,12 @@ function initPresentations(inputs: {
           ...(dryRun ? [{ label: 'mode', value: 'dry run' }] : []),
         ],
       },
-      ...migrationResultBlocks(document, inputs.invocation, undefined),
+      ...migrationResultBlocks(
+        document,
+        inputs.invocation,
+        undefined,
+        inputs.configuredExtensionIds,
+      ),
     ],
     json: () => inputs.output,
     next: () =>
@@ -310,6 +317,7 @@ export function createDbInitCommand(
         ctx.present(
           { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           initPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document,
             output,
             invocation: cliInvocation(ctx, args.flags.db),

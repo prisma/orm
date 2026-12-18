@@ -5,6 +5,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { join, relative } from 'pathe';
 import type { CheckFailure } from '../commands/json/schemas';
+import { leftoverExtensionClause, leftoverExtensionKind } from './leftover-extension';
 import {
   chooseAction,
   migrationPackageRepairActions,
@@ -22,6 +23,7 @@ export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,
   cwd: string,
+  configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CheckFailure {
   const migrationPathRelative = (dirPath: string): string => relative(cwd, dirPath);
   const migrationFileRelative = (dirPath: string, fileName: string): string =>
@@ -86,13 +88,15 @@ export function integrityViolationToCheckFailure(
             space: violation.spaceId,
             code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
             where: spaceRelative(violation.spaceId),
-            why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", which is no longer in \`extensions\`.`,
+            why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", ${leftoverExtensionClause(leftoverExtensionKind(violation.spaceId, configuredExtensionIds), true)}.`,
             nextActions: [
               runCommandAction(
                 'Run `{bin} contract emit` to delete it, then commit the deletion',
                 '{bin} contract emit',
               ),
-              chooseAction('Or add the extension back to `extensions`'),
+              ...(leftoverExtensionKind(violation.spaceId, configuredExtensionIds) === 'removed'
+                ? [chooseAction('Or add the extension back to `extensions`')]
+                : []),
             ],
           }
         : {
