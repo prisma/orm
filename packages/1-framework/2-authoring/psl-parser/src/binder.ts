@@ -53,6 +53,7 @@ import {
   isNamespaceLike,
   type LookupPlace,
   lookupMember,
+  memberEntries,
   namedTypeBaseScope,
   namespaceScope,
   type Scope,
@@ -1338,7 +1339,10 @@ function resolveTypeReference(
       : resolveQualified(qualifier, namespaceId, name, scope, references);
   if (found === undefined) {
     const written = namespaceId === undefined ? name : `${namespaceId}.${name}`;
-    const message = describeUnresolved?.(written) ?? `Cannot find type "${written}"`;
+    const message =
+      describeUnresolved?.(written) ??
+      (namespaceId === undefined ? undefined : missingFromNamespace(scope, namespaceId, name)) ??
+      `Cannot find type "${written}"`;
     return {
       resolution: { kind: 'unresolved', name: written },
       message,
@@ -1371,6 +1375,25 @@ function resolveTypeReference(
 interface BadQualifier {
   readonly badQualifier: string;
   readonly qualifier: string;
+}
+
+const TYPE_MEMBER_KINDS: ReadonlySet<string> = new Set([
+  'contributedType',
+  'model',
+  'compositeType',
+  'namedType',
+]);
+
+/** The message for a type the nearest namespace named `namespaceId` does not have, listing the types it has; `undefined` when no namespace has that name. */
+function missingFromNamespace(scope: Scope, namespaceId: string, name: string): string | undefined {
+  const nearest = scope.lookupQualified(namespaceId, name);
+  if (nearest === undefined) return undefined;
+  const types = [...memberEntries(nearest.qualifier)]
+    .filter(([, member]) => TYPE_MEMBER_KINDS.has(member.kind))
+    .map(([member]) => member)
+    .sort();
+  const missing = `Cannot find type "${name}" in namespace "${namespaceId}".`;
+  return types.length === 0 ? missing : `${missing} It has: ${types.join(', ')}.`;
 }
 
 /** `namespaceId.name` from the nearest namespace that has the member; otherwise the member is missing from the nearest namespace of that name, or, when no namespace has that name, the nearest entry of that name says why for its diagnostic. */

@@ -306,9 +306,11 @@ Where the extension goes is the declaration's namespace:
 | --- | --- |
 | `extension vector {}` | schema `public` |
 | `namespace extensions { extension vector {} }` | schema `extensions`, created first |
-| `namespace unbound { extension vector {} }` | no schema named: wherever the connection's search path puts it; verification accepts any schema on the search path except Prisma's own `prisma` |
+| `namespace unbound { extension vector {} }` | no schema named: the first schema on the connection's search path; verification accepts any schema on the search path except Prisma's own `prisma` |
 
-Columns name the type with no schema (`vector(1536)`), so the extension's schema must be on the search path of every connection, the migration connection included. With a named namespace such as `extensions`, add that schema to the search path (for example `ALTER ROLE <role> SET search_path = "$user", public, extensions`); `db verify` does not check this, and a `CREATE TABLE` or a query on a connection without it fails with `type "vector" does not exist`. On Supabase, whose roles have `extensions` on the search path, use `namespace extensions` or `namespace unbound`.
+Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
+
+With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 

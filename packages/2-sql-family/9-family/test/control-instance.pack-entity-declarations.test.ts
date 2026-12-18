@@ -144,7 +144,7 @@ describe('loading packs that declare entities unique across namespaces', () => {
     expect(() =>
       load([pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } })]),
     ).toThrow(
-      'The extension package "pgvector" (version 0.0.1) in your extensions list declares the database extension "vector" in its contract. Your contract declares each database extension, and an extension package declares none. Upgrade "pgvector" to a version that does not declare it, and declare extension "vector" in your contract.',
+      'The extension package "pgvector" (version 0.0.1) in your extensions list declares the database extension "vector" in its contract, but Prisma expects your contract to declare each database extension and an extension package to declare none. Upgrade the package that provides "pgvector" to a version that does not declare it, such as the one released with your prisma version, and add `extension vector {}` to your contract.',
     );
   });
 

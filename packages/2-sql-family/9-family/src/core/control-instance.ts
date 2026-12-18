@@ -505,7 +505,7 @@ export function refusePackDeclarationsOfDatabaseWideEntities(
         if (name === undefined) continue;
         throw sqlFamilyError(
           'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          `The extension package "${ext.id}" (version ${ext.version}) in your extensions list declares the database ${kind} "${name}" in its contract. Your contract declares each database ${kind}, and an extension package declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
+          `The extension package "${ext.id}" (version ${ext.version}) in your extensions list declares the database ${kind} "${name}" in its contract, but Prisma expects your contract to declare each database ${kind} and an extension package to declare none. Upgrade the package that provides "${ext.id}" to a version that does not declare it, such as the one released with your prisma version, and add \`${kind} ${name} {}\` to your contract.`,
           { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
         );
       }

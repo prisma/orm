@@ -69,7 +69,21 @@ pnpm prisma contract emit   # generates contract.json + contract.d.ts
 pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
 ```
 
-The package brings the `geometry` type; your contract declares the PostgreSQL extension. `extension postgis {}` puts it in schema `public`. `namespace extensions { extension postgis {} }` puts it in schema `extensions`; then put that schema on the search path of every connection, because columns name the type `geometry` with no schema. `namespace unbound { extension postgis {} }` creates it with no schema named, and verification accepts it in any schema on the search path except Prisma's own schema `prisma`. In TypeScript, return `entities: [extension('postgis')]` from `defineContract`.
+The package brings the `geometry` type; your contract declares the PostgreSQL extension. Choose where the extension goes:
+
+- `extension postgis {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
+- `namespace unbound { extension postgis {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, list the declaration in `entities`:
+
+```typescript
+import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+
+// entities: [extension('postgis')]                              schema public
+// entities: [extension('postgis', { namespace: 'extensions' })] schema extensions
+// entities: [extension('postgis', { namespace: unbound })]      wherever the search path finds it
+```
 
 **4. Wire the extension into the runtime:**
 

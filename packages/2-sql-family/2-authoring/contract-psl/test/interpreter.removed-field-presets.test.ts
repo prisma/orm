@@ -321,13 +321,21 @@ describe('a removed field preset in a SQL schema', () => {
       expect(
         result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => ({ code, message })),
       ).toEqual([
-        { code: 'PSL_UNRESOLVED_REFERENCE', message: 'Cannot find type "temporal.createdAt"' },
+        {
+          code: 'PSL_UNRESOLVED_REFERENCE',
+          message:
+            'Cannot find type "createdAt" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+        },
       ]);
     });
 
     it('keeps the binder message for a preset written without a call', () => {
       expect(diagnosticsOf('temporal.createdAt', postgresInput)).toEqual([
-        { code: 'PSL_UNRESOLVED_REFERENCE', message: 'Cannot find type "temporal.createdAt"' },
+        {
+          code: 'PSL_UNRESOLVED_REFERENCE',
+          message:
+            'Cannot find type "createdAt" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+        },
       ]);
     });
 
@@ -362,7 +370,8 @@ describe('a removed field preset in a SQL schema', () => {
       expect(diagnosticsOf('temporal.datetime(onCreate: now)', postgresInput)).toEqual([
         {
           code: 'PSL_UNRESOLVED_REFERENCE',
-          message: 'Cannot find type "temporal.datetime"',
+          message:
+            'Cannot find type "datetime" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
         },
       ]);
     });
@@ -394,7 +403,10 @@ describe('a removed field preset in a SQL schema', () => {
       ['Ulid', 'Cannot find type "Ulid". Did you mean sql.Ulid?'],
       ['Ulid?', 'Cannot find type "Ulid". Did you mean sql.Ulid?'],
       ['Nope', 'Cannot find type "Nope"'],
-      ['sql.Nope', 'Cannot find type "sql.Nope"'],
+      [
+        'sql.Nope',
+        'Cannot find type "Nope" in namespace "sql". It has: Char, Cuid2, Ksuid, Nanoid, Ulid, UuidString.',
+      ],
     ])('names the namespaced type of the same name for %s', (field, message) => {
       expect(diagnosticsOf(field, sqliteInput)).toEqual([
         { code: 'PSL_UNRESOLVED_REFERENCE', message },
@@ -415,14 +427,20 @@ describe('a removed field preset in a SQL schema', () => {
     });
 
     it.each([
-      ['json()', 'json'],
-      ['text()', 'text'],
-      ['dateTime()', 'dateTime'],
-      ['temporal.timestamp(3)', 'temporal.timestamp'],
-      ['temporal.createdAtString()', 'temporal.createdAtString'],
-    ])('keeps the binder message for %s, which was never a SQLite preset', (call, written) => {
+      ['json()', 'Cannot find type "json"'],
+      ['text()', 'Cannot find type "text"'],
+      ['dateTime()', 'Cannot find type "dateTime"'],
+      [
+        'temporal.timestamp(3)',
+        'Cannot find type "timestamp" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+      ],
+      [
+        'temporal.createdAtString()',
+        'Cannot find type "createdAtString" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+      ],
+    ])('keeps the binder message for %s, which was never a SQLite preset', (call, message) => {
       expect(diagnosticsOf(call, sqliteInput)).toEqual([
-        { code: 'PSL_UNRESOLVED_REFERENCE', message: `Cannot find type "${written}"` },
+        { code: 'PSL_UNRESOLVED_REFERENCE', message },
       ]);
     });
   });

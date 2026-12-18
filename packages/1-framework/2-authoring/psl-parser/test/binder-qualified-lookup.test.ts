@@ -34,7 +34,7 @@ describe('a qualified type reference', () => {
 
     expect(resolve('slug')).toEqual({ kind: 'unresolved', name: 'db.Nope' });
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
-      'Cannot find type "db.Nope"',
+      'Cannot find type "Nope" in namespace "db". It has: VarChar, secondTagged, tagged.',
     ]);
   });
 

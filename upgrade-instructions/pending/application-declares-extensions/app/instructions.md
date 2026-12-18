@@ -23,28 +23,29 @@ changes:
 
 The pgvector, PostGIS and citext packages bring their types, codecs and query operations. They no longer declare the PostgreSQL extension, and they no longer write a folder under `migrations/`. Your contract declares the extension.
 
-1. Add the declaration for each of these packages your `prisma.config.ts` composes. In PSL:
+1. Add the declaration for each of these packages your `prisma.config.ts` composes. The packages used to declare the extension in the unbound namespace, which accepts it in any schema on the connection's search path. Declare it the same way to keep today's behaviour; this also fits databases that keep it in different schemas, such as `public` locally and `extensions` on Supabase:
 
    | Package | Declaration in `contract.prisma` |
    | --- | --- |
-   | `@prisma/orm-extension-pgvector` | `extension vector {}` |
-   | `@prisma/orm-extension-postgis` | `extension postgis {}` |
-   | `@prisma/orm-postgres-contrib/citext` | `extension citext {}` |
+   | `@prisma/orm-extension-pgvector` | `namespace unbound { extension vector {} }` |
+   | `@prisma/orm-extension-postgis` | `namespace unbound { extension postgis {} }` |
+   | `@prisma/orm-postgres-contrib/citext` | `namespace unbound { extension citext {} }` |
 
-   In a TypeScript contract, return `entities: [extension('vector')]` from the `defineContract` callback, with `extension` (and `unbound`, as `extension('vector', { namespace: unbound })`) from `@prisma/orm-postgres/contract-builder`.
+   In a TypeScript contract, list `extension('vector', { namespace: unbound })` in `entities`, with `extension` and `unbound` from `@prisma/orm-postgres/contract-builder`.
 
-   The declaration says where the extension is:
+   With `namespace unbound`, PostgreSQL creates the extension on a new database in the first schema on the search path. If your database role is named `prisma`, that is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema, as below.
+
+   The other placements are for a project that wants every database to have the extension in one schema, and moves it there where it is elsewhere (see `extension-in-prisma-schema` for the move):
 
    | Declaration | Where |
    | --- | --- |
-   | `extension vector {}` | schema `public` |
-   | `namespace extensions { extension vector {} }` | schema `extensions` |
-   | `namespace unbound { extension vector {} }` | any schema on the connection's search path, except Prisma's own schema `prisma` |
+   | `extension vector {}` (TypeScript: `extension('vector')`) | schema `public` |
+   | `namespace extensions { extension vector {} }` (TypeScript: `extension('vector', { namespace: 'extensions' })`) | schema `extensions` |
 
-   Pick the one that matches where the extension is in your databases today: run `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;`. A column names the type with no schema, so the extension's schema must be on the search path of every connection, the migration connection included. `db verify` does not check that for a named namespace.
+   A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of the extension's type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. To see where the extension is today, run `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;`.
 
 2. Run `prisma contract emit`. It removes the package's old folder, `migrations/pgvector/`, `migrations/postgis/` or `migrations/citext/`.
-3. If Prisma's migrations own the database, run `prisma migration plan`, then `prisma db migrate`. On a database that already has the extension, the new migration's `CREATE EXTENSION IF NOT EXISTS` is skipped, and the migration removes the package's old signature row. If you adopt the database with `prisma db sign` instead, run it.
+3. If Prisma's migrations own the database, run `prisma migration plan`, then `prisma db migrate`. On a database that already has the extension, the new migration's `CREATE EXTENSION IF NOT EXISTS` is skipped, and the migration removes the package's old signature row. Keep `migrations/snapshots/`: the package's old contract there is how Prisma recognises that row as one it may remove. If you adopt the database with `prisma db sign` instead, run it.
 
 No existing migration changes.
 
@@ -54,7 +55,7 @@ If `db migrate` rolls back because the extension is in another schema than the d
 
 On a database whose connecting role is named `prisma`, an extension created with no schema named lands in Prisma's own schema `prisma`. Prisma now refuses that: `db verify`, `db sign` and `db migrate` fail with `extension "vector" is installed in schema "prisma", which is reserved for Prisma's own tables`, and `db migrate` rolls back.
 
-1. Declare the extension in a named namespace, such as `extension vector {}` for `public`. Not `namespace unbound`: Prisma never moves an extension declared there.
+1. Declare the extension outside `namespace unbound`, for example `extension vector {}` for schema `public`. Prisma never moves an extension declared in `namespace unbound`.
 2. Run `prisma contract emit`.
 3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`, in one of two ways:
    - `prisma db update`, which reads the database and plans `ALTER EXTENSION "vector" SET SCHEMA "public"`; or

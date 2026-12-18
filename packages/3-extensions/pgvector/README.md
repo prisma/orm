@@ -23,25 +23,25 @@ pnpm add @internal/extension-pgvector
 
 ## Database Setup
 
-The package brings the `vector` type; it does not declare or create the `vector` Postgres extension. Your contract declares it, in the schema you choose:
+The package brings the `vector` type; it does not declare or create the `vector` PostgreSQL extension. Your contract declares it, for example `extension vector {}`.
 
-```prisma
-extension vector {}                  // in public
+`prisma db init`, `prisma db update` and `prisma db migrate` create the extension before the tables whose columns use its type, and `prisma db sign` and `prisma db verify` check it is installed where the contract says. Without the declaration, the first `CREATE TABLE` with a `vector` column fails with PostgreSQL's `type "vector" does not exist`, and the apply rolls back.
 
-namespace extensions {               // or in a schema of your choice
-  extension vector {}
-}
+Choose where the extension goes:
 
-namespace unbound {                  // or wherever the connection's search path finds it
-  extension vector {}
-}
+- `extension vector {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension vector {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level instead.
+- `namespace unbound { extension vector {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, list the declaration in `entities`:
+
+```typescript
+import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+
+// entities: [extension('vector')]                              schema public
+// entities: [extension('vector', { namespace: 'extensions' })] schema extensions
+// entities: [extension('vector', { namespace: unbound })]      wherever the search path finds it
 ```
-
-In TypeScript, return `entities: [extension('vector')]` from `defineContract`, with `extension` (and `unbound`, for `extension('vector', { namespace: unbound })`) from the Postgres contract builder.
-
-`prisma db init`, `prisma db update` and `prisma db migrate` create the extension (`CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA "public"`) before the tables whose columns use its type, and `prisma db sign` and `prisma db verify` check it is installed where the contract says. Without the declaration, the first `CREATE TABLE` with a `vector` column fails with PostgreSQL's `type "vector" does not exist`, and the apply rolls back.
-
-A column's type is written `vector`, with no schema, so the extension's schema must be on the search path of every connection, migrations and queries alike. With `namespace extensions`, add `extensions` to the search path; verification does not check it. An extension in `namespace unbound` passes verification in any schema on the search path, except Prisma's own schema `prisma`.
 
 ## Configuration
 
