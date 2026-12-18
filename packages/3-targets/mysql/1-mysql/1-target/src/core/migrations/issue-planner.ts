@@ -23,6 +23,7 @@ import {
   sqlColumnTypesEqual,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isReservedTableName } from '../prisma-tables';
 import {
@@ -106,13 +107,12 @@ function placeOf(issue: SchemaDiffIssue, at: SqlPlannerConflictLocation | undefi
 
 /** The conflict for a change the MySQL planner does not plan yet. */
 export function notYetSupported(
-  kind: SqlPlannerConflict['kind'],
   change: string,
   issue: SchemaDiffIssue,
   conflictLocation?: SqlPlannerConflictLocation,
 ): SqlPlannerConflict {
   return {
-    kind,
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `${change} is not yet supported by the migration planner (${placeOf(issue, conflictLocation)})`,
     why: 'The migration planner creates and drops tables, columns, indexes, unique constraints and foreign keys; it does not change a column, a default, a primary key or a CHECK constraint yet. Use `migration new` to write this change by hand.',
     ...(conflictLocation === undefined ? {} : { location: conflictLocation }),
@@ -153,21 +153,14 @@ function mapTableIssue(issue: SchemaDiffIssue): Mapped {
       const expression = table.indexes.find((index) => index.columns === undefined);
       return expression === undefined
         ? ok(createTableCalls(table))
-        : notOk(
-            notYetSupported(
-              'MIGRATION.INDEX_INCOMPATIBLE',
-              'An expression index',
-              issue,
-              location(table.name),
-            ),
-          );
+        : notOk(notYetSupported('An expression index', issue, location(table.name)));
     }
     case 'not-expected': {
       const table = actualNode<SqlTableIR>(issue);
       return ok(isReservedTableName(table.name) ? [] : [new DropTableCall(table.name)]);
     }
     default:
-      return notOk(notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', 'Changing a table', issue));
+      return notOk(notYetSupported('Changing a table', issue));
   }
 }
 
@@ -184,7 +177,6 @@ function mapColumnIssue(issue: SchemaDiffIssue, table: string): Mapped {
         ? ok([new AddColumnCall(table, ddlColumnFromNode(column))])
         : notOk(
             notYetSupported(
-              'MIGRATION.NULLABILITY_CONFLICT',
               'Adding a required column without a default',
               issue,
               location(table, column.name),
@@ -198,7 +190,6 @@ function mapColumnIssue(issue: SchemaDiffIssue, table: string): Mapped {
       const typesEqual = sqlColumnTypesEqual(expected, actualNode<SqlColumnIR>(issue));
       return notOk(
         notYetSupported(
-          typesEqual ? 'MIGRATION.NULLABILITY_CONFLICT' : 'MIGRATION.TYPE_MISMATCH',
           typesEqual ? "Changing a column's nullability" : "Changing a column's type",
           issue,
           location(table, expected.name),
@@ -213,14 +204,7 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
     case 'not-found': {
       const index = expectedNode<SqlIndexIR>(issue);
       return index.columns === undefined
-        ? notOk(
-            notYetSupported(
-              'MIGRATION.INDEX_INCOMPATIBLE',
-              'An expression index',
-              issue,
-              location(table),
-            ),
-          )
+        ? notOk(notYetSupported('An expression index', issue, location(table)))
         : ok([
             new CreateIndexCall(
               table,
@@ -233,14 +217,7 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
     case 'not-expected':
       return ok([new DropIndexCall(table, actualNode<SqlIndexIR>(issue).name)]);
     default:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.INDEX_INCOMPATIBLE',
-          'Changing an index',
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported('Changing an index', issue, location(table)));
   }
 }
 
@@ -253,14 +230,7 @@ function mapUniqueIssue(issue: SchemaDiffIssue, table: string): Mapped {
     case 'not-expected':
       return ok([new DropUniqueCall(table, uniqueName(table, actualNode<SqlUniqueIR>(issue)))]);
     default:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.INDEX_INCOMPATIBLE',
-          'Changing a unique constraint',
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported('Changing a unique constraint', issue, location(table)));
   }
 }
 
@@ -278,14 +248,7 @@ function mapForeignKeyIssue(issue: SchemaDiffIssue, table: string): Mapped {
         ),
       ]);
     default:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.FOREIGN_KEY_CONFLICT',
-          'Changing a foreign key',
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported('Changing a foreign key', issue, location(table)));
   }
 }
 
@@ -293,15 +256,13 @@ export function mapIssueToCalls(issue: SchemaDiffIssue): Mapped {
   const node = issueNode(issue);
   const table = issue.path[1];
   if (node === undefined) {
-    return notOk(
-      notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', 'A change with no node', issue),
+    throw new InvariantError(
+      `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
     );
   }
   if (node.nodeKind === RelationalSchemaNodeKind.table) return mapTableIssue(issue);
   if (table === undefined) {
-    return notOk(
-      notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', `A ${node.nodeKind} change`, issue),
-    );
+    throw new InvariantError(`Issue has no table in its path: ${issue.path.join('/')}`);
   }
   switch (node.nodeKind) {
     case RelationalSchemaNodeKind.column:
@@ -313,36 +274,13 @@ export function mapIssueToCalls(issue: SchemaDiffIssue): Mapped {
     case RelationalSchemaNodeKind.foreignKey:
       return mapForeignKeyIssue(issue, table);
     case RelationalSchemaNodeKind.columnDefault:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.UNSUPPORTED_OPERATION',
-          "Changing a column's default",
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported("Changing a column's default", issue, location(table)));
     case RelationalSchemaNodeKind.primaryKey:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.INDEX_INCOMPATIBLE',
-          'Changing a primary key',
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported('Changing a primary key', issue, location(table)));
     case RelationalSchemaNodeKind.check:
-      return notOk(
-        notYetSupported(
-          'MIGRATION.UNSUPPORTED_OPERATION',
-          'A CHECK constraint',
-          issue,
-          location(table),
-        ),
-      );
+      return notOk(notYetSupported('A CHECK constraint', issue, location(table)));
     default:
-      return notOk(
-        notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', `A ${node.nodeKind} change`, issue),
-      );
+      throw new InvariantError(`Unhandled node kind: ${node.nodeKind}`);
   }
 }
 
@@ -380,10 +318,7 @@ export function conflictForDisallowedCall(
 ): SqlPlannerConflict {
   const callLocation = locationOfCall(call);
   return {
-    kind:
-      call instanceof CreateIndexCall || call instanceof DropIndexCall
-        ? 'MIGRATION.INDEX_INCOMPATIBLE'
-        : 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+    kind: 'MIGRATION.POLICY_VIOLATION',
     summary: `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`,
     why: 'Use `migration new` to author a custom migration for this change.',
     refusedOperationClass: call.operationClass,
@@ -450,7 +385,7 @@ function longNameConflicts(call: MysqlOpFactoryCall): readonly SqlPlannerConflic
   return namesGiven(call)
     .filter(({ name }) => Array.from(name).length > MAX_IDENTIFIER_CHARACTERS)
     .map(({ name, at }) => ({
-      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `The name ${name} is longer than the ${MAX_IDENTIFIER_CHARACTERS} characters the database allows (${placeText(at)})`,
       why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. ${changeInContractSource(`Replace the name ${name} with a shorter one`)}; then run the command again.`,
       location: at,
@@ -478,7 +413,7 @@ function autoincrementKeyConflicts(call: MysqlOpFactoryCall): readonly SqlPlanne
       (column) => isAutoincrement(column) && !column.primaryKey && !keyLeaders.has(column.name),
     )
     .map((column) => ({
-      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `An autoincrement column that is not the first column of the primary key or a unique constraint is not supported by the database (${call.tableName}.${column.name})`,
       why: 'The database requires an AUTO_INCREMENT column to be the first column of a key, and refuses the table otherwise.',
       location: location(call.tableName, column.name),
@@ -590,7 +525,7 @@ function conflictForIndexAKeyUses(
   );
   if (key === undefined) return undefined;
   return {
-    kind: 'MIGRATION.INDEX_INCOMPATIBLE',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Dropping index ${dropped.indexName}, which foreign key ${foreignKeySpecOf(key, tableName).name} uses, is not yet supported by the migration planner (${tableName})`,
     why: "The database refuses to drop an index a foreign key uses. Keep an index whose first columns are the foreign key's columns, or use `migration new` to drop the foreign key, drop the index and add the foreign key again.",
     location: { entityKind: 'table', entityName: tableName, index: dropped.indexName },

@@ -37,7 +37,7 @@ describe('MongoMigrationPlanner, a discriminator renamed without its statement',
   const NO_TEMPORARY_VALUE =
     "A document's discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field.";
   const kindRefusal = {
-    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary:
       'Cannot plan the migration: new discriminator field "Task.kind" has no value in the documents of collection tasks',
     why: `${NO_TEMPORARY_VALUE} The documents hold their variant in "Task.type", which the plan removes: add --rename Task.type:Task.kind to keep it, and run the command again.`,
@@ -69,7 +69,7 @@ describe('MongoMigrationPlanner, a discriminator renamed without its statement',
   it('offers the rename of the base with the discriminator rename when no statement renames the base', () => {
     expect(refusal(plan({ from: BEFORE, to: jobs, schema: live }))).toEqual([
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot plan the migration: new discriminator field "Job.kind" has no value in the documents of collection tasks',
         why: `${NO_TEMPORARY_VALUE} The documents hold their variant in "Task.type", which the plan removes: add --rename Task:Job --rename Job.type:Job.kind to keep it, and run the command again.`,
@@ -84,7 +84,7 @@ describe('MongoMigrationPlanner, a discriminator renamed without its statement',
       ),
     ).toEqual([
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot plan the migration: new discriminator field "Job.kind" has no value in the documents of collection tasks',
         why: `${NO_TEMPORARY_VALUE} The documents hold their variant in "Task.type", which the plan removes: add --rename Job.type:Job.kind to keep it, and run the command again.`,
@@ -271,7 +271,7 @@ describe('MongoMigrationPlanner, a discriminator renamed without its statement',
       ],
       deleted: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot plan the migration: the documents of variant "Bug" hold their discriminator value in field "type", which the plan does not rename to "kind"',
           why: refusedWhy,

@@ -110,7 +110,7 @@ interface RewriteWords {
 const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   removal: {
     keyVerb: undefined,
-    conflictKind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove',
     preposition: 'from',
     reaches: 'holding',
@@ -120,7 +120,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   cast: {
     keyVerb: undefined,
-    conflictKind: 'MIGRATION.TYPE_CHANGE_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'cast',
     preposition: 'in',
     reaches: 'holding',
@@ -130,7 +130,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   conversion: {
     keyVerb: undefined,
-    conflictKind: 'MIGRATION.TYPE_CHANGE_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'convert',
     preposition: 'in',
     reaches: 'holding',
@@ -140,7 +140,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   fill: {
     keyVerb: undefined,
-    conflictKind: 'MIGRATION.FIELD_FILL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'fill',
     preposition: 'in',
     reaches: 'selected',
@@ -150,7 +150,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   backfill: {
     keyVerb: undefined,
-    conflictKind: 'MIGRATION.FIELD_FILL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'backfill',
     preposition: 'in',
     reaches: 'selected',
@@ -170,7 +170,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   removeStoredKey: {
     keyVerb: 'remove',
-    conflictKind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove a key inside',
     preposition: 'in',
     reaches: 'holding',
@@ -190,7 +190,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   removeStoredValue: {
     keyVerb: 'remove',
-    conflictKind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove a value inside',
     preposition: 'from',
     reaches: 'holding',
@@ -200,7 +200,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   fillStoredKey: {
     keyVerb: 'fill',
-    conflictKind: 'MIGRATION.FIELD_FILL_REFUSED',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'fill a key inside',
     preposition: 'in',
     reaches: 'holding',

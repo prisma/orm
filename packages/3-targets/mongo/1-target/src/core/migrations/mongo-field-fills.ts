@@ -166,7 +166,7 @@ function newDiscriminatorRefusal(
   if (rename === undefined) return undefined;
   const text = fieldStatementText(input.contract, { ...model, field });
   return {
-    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot plan the migration: new discriminator field "${text}" has no value in the documents of collection ${collection}`,
     why: `A document's discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "${rename.from}", which the plan removes: add ${rename.flags} to keep it, and run the command again.`,
   };

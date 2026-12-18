@@ -246,7 +246,7 @@ describe('planStatements, field renames', () => {
       }),
     );
     expect(conflict).toMatchObject({
-      kind: 'MIGRATION.STATEMENT_REFUSED',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       refusedOperationClass: 'widening',
     });
   });

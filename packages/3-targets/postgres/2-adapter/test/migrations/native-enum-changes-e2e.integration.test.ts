@@ -267,7 +267,7 @@ describe('managed native-enum member-change refusal end-to-end (R9)', { concurre
         if (result.kind !== 'failure') return;
         expect(result.conflicts).toEqual([
           {
-            kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+            kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
             summary: orderStatusRefusalMessage(expectedMembers, actualMembers!),
             why: 'Use `migration new` to author a custom migration for this change.',
           },
@@ -302,7 +302,7 @@ describe('managed native-enum member-change refusal end-to-end (R9)', { concurre
 
       expect(result.kind === 'failure' && result.conflicts).toEqual([
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: orderStatusRefusalMessage(
             ['draft', 'reviewed', 'done'],
             ['draft', 'review', 'done'],

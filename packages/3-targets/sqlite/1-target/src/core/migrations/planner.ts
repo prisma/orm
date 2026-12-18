@@ -400,7 +400,7 @@ export class SqliteMigrationPlanner
     if (!policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },

@@ -121,7 +121,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
       ),
     ).toEqual([
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(

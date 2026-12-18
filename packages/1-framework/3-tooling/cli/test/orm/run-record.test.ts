@@ -47,7 +47,7 @@ describe('plannerWarningDiagnostic', () => {
 
 describe('plannerWarningDiagnostic codes', () => {
   it.each([
-    'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+    'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
   ])('gives the warning %s as its code, and leaves it out of meta', (kind) => {

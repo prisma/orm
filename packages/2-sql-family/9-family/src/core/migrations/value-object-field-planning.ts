@@ -276,7 +276,7 @@ function refused(
   const from = valueObjectFieldStatementText(fromContract, change.valueObjectField);
   if (change.statement === undefined) {
     return {
-      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot remove value object field "${from}": ${reason}`,
       why: `${why} ${handWrittenMigrationAdvice(`the JSON of ${columnText(column)}`)}`,
     };

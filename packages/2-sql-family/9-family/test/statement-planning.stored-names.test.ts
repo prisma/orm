@@ -349,7 +349,7 @@ describe('planStatements, storage that does not move whole', () => {
       }),
     );
     expect(conflict).toEqual({
-      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       summary:
         'Cannot rename table "users" to "app_users": the plan does not allow "widening" operations',
       why: 'The table of model "app.User" changes from "users" to "app_users", and the rename produces a "widening" operation, which this command does not plan: it plans only "additive" operations. Make the change with a command that allows "widening" operations, such as db update or migration plan.',

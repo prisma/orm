@@ -197,7 +197,8 @@ describe('not-equal policy issue (exact-mode content drift)', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        refusedOperationClass: 'widening',
         summary: expect.stringContaining(EXACT_NAME),
         location: expect.objectContaining({
           entityKind: 'table',
@@ -206,6 +207,21 @@ describe('not-equal policy issue (exact-mode content drift)', () => {
         }),
       }),
     );
+  });
+
+  it('refuses a policy without the additive class as a policy violation that names no class', () => {
+    const contract = buildContract(exactPolicy('(tenant_id = 1)'));
+    const result = plan(contract, actualSchema(exactPolicy('(tenant_id = 1)')), {
+      allowedOperationClasses: [],
+    });
+    if (result.kind !== 'failure') throw new Error('expected the plan to fail');
+    expect(result.conflicts).toEqual([
+      {
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        summary: 'Migration planner requires additive operations be allowed',
+        why: 'The planner requires the "additive" operation class to be allowed in the policy.',
+      },
+    ]);
   });
 
   it('an unchanged exact policy plans nothing', async () => {
@@ -231,7 +247,8 @@ describe('not-equal policy issue (exact-mode content drift)', () => {
     );
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        refusedOperationClass: 'widening',
         summary: expect.stringContaining(EXACT_NAME),
       }),
     );
@@ -252,7 +269,7 @@ describe('not-equal policy under non-managed control policies', () => {
       expect(ops.map((op) => op.id)).toEqual([]);
       expect(result.warnings).toContainEqual(
         expect.objectContaining({
-          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary: expect.stringContaining(`RLS policy "${EXACT_NAME}"`),
           location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
         }),
@@ -272,7 +289,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(ops.map((op) => op.id)).toEqual([]);
     expect(result.warnings).toContainEqual(
       expect.objectContaining({
-        kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+        kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         summary: expect.stringContaining(`RLS policy "${EXACT_NAME}"`),
         location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
       }),
@@ -287,7 +304,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(result.kind).toBe('success');
     if (result.kind !== 'success') return;
     const suppressions = (result.warnings ?? []).filter(
-      (w) => w.kind === 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+      (w) => w.kind === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     );
     expect(suppressions).toHaveLength(2);
     const summaries = suppressions.map((w) => w.summary);
@@ -306,7 +323,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(ops.map((op) => op.id)).toEqual([]);
     expect(result.warnings).toContainEqual(
       expect.objectContaining({
-        kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+        kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         summary: expect.stringContaining("'tolerated'"),
       }),
     );

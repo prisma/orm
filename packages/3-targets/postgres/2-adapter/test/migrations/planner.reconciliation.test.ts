@@ -245,7 +245,7 @@ describe('PostgresMigrationPlanner - reconciliation planning', () => {
 
     expect(result).toMatchObject({
       kind: 'failure',
-      conflicts: [expect.objectContaining({ kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE' })],
+      conflicts: [expect.objectContaining({ kind: 'MIGRATION.POLICY_VIOLATION' })],
     });
   });
 });

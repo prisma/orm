@@ -72,14 +72,14 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary:
             'Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma\'s own tables.',
           why,
           location: { namespaceId: 'prisma' },
         },
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary:
             'Namespace "prisma_contract" of this contract is the schema "prisma_contract", which is reserved for Prisma\'s own tables.',
           why,

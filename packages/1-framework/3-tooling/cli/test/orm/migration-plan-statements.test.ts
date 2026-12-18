@@ -475,7 +475,7 @@ describe('migration plan --convert and --backfill', () => {
       errorMigrationPlanningFailed({
         conflicts: [
           {
-            kind: 'MIGRATION.NULLABILITY_CONFLICT',
+            kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
             summary: 'Value object field "GeoPoint.country" is required',
           },
         ],

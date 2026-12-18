@@ -378,7 +378,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             changedScaledIssue: false,
             planAfterChange: [
               {
-                kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+                kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
                 summary:
                   "Changing a column's default is not yet supported by the migration planner (Price)",
               },

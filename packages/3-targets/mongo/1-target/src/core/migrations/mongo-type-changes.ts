@@ -268,7 +268,7 @@ export function unrewritableTypeChangeRefusals(
     if (reason === undefined) return [];
     return [
       {
-        kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${fieldText(change, contract)}" in collection "${change.collection}": its stored name ${JSON.stringify(change.field)} cannot be rewritten: ${reason}`,
         why: `A cast or a conversion would have to rewrite the field. ${thenEmit('Put back the field\'s old type in the contract source, or give the field, with @map, a stored name without "." that does not start with "$"')}; then run the command again.`,
       },
@@ -286,7 +286,7 @@ export function noCastRefusals(
     .map((change) => {
       const field = fieldText(change, contract);
       return {
-        kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${field}" in collection "${change.collection}" from ${shapeText(change.from)} to ${shapeText(change.to)}: MongoDB has no cast from ${shapeText(change.from)} to ${shapeText(change.to)} that keeps what the values mean`,
         why:
           change.destination === undefined

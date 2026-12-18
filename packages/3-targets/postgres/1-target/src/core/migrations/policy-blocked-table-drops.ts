@@ -44,7 +44,7 @@ function blockedDropConflict(input: {
   const { used, policy, schemaName, tableName } = input;
   const usedName = `${used.schemaName}.${used.tableName}`;
   return {
-    kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Table "${usedName}" cannot be dropped: policy "${policy.name}" on table "${schemaName}.${tableName}" uses it.`,
     why: input.declared
       ? `The contract declares policy "${policy.name}". Change it in the contract so it no longer uses table "${usedName}", or keep table "${usedName}" in the contract; then run the command again.`

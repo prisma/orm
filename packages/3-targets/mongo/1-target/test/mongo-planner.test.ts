@@ -375,7 +375,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]!.kind).toBe('MIGRATION.MISSING_BUT_NON_ADDITIVE');
+      expect(result.conflicts[0]!.kind).toBe('MIGRATION.POLICY_VIOLATION');
     });
 
     it('allows additive operations with additive-only policy', () => {
@@ -1707,7 +1707,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts.find((c) => c.summary.includes('immutable'))?.kind).toBe(
-        'MIGRATION.UNSUPPORTED_OPERATION',
+        'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       );
     });
 

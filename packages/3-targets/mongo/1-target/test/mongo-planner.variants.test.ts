@@ -251,7 +251,7 @@ describe('MongoMigrationPlanner, a base renamed without a statement', () => {
   it('refuses the plan when the discriminator is renamed too, offering both renames', () => {
     expect(refusal(plan({ from: BEFORE, to: renamedBase('kind'), schema: live }))).toEqual([
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot plan the migration: new discriminator field "Ticket.kind" has no value in the documents of collection tasks',
         why: 'A document\'s discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "Task.type", which the plan removes: add --rename Task:Ticket --rename Ticket.type:Ticket.kind to keep it, and run the command again.',
@@ -356,7 +356,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot delete the documents of variant "Bug": collection "tasks" is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Put back the variant and its discriminator value in the contract source; then run `prisma contract emit`; then run the command again.',

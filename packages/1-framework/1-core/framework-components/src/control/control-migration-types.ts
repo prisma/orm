@@ -295,7 +295,7 @@ export interface MigrationPlanWithAuthoringSurface extends MigrationPlan {
  */
 export interface MigrationPlannerConflict {
   /**
-   * The conflict's situation, as its documented dotted code, such as `MIGRATION.TYPE_MISMATCH`. The CLI reports a
+   * The conflict's situation, as its documented dotted code, such as `MIGRATION.STATEMENT_REFUSED`. The CLI reports a
    * planner warning under this code, and each conflict of a refusal names its situation by it.
    */
   readonly kind: string;

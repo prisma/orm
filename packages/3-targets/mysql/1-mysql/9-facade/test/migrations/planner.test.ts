@@ -126,7 +126,7 @@ describe('the MySQL planner', () => {
       ),
     ).toEqual([
       {
-        kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary:
           'Operation "Drop column nickname on User" requires class "destructive", but policy allows only: additive, widening',
       },
@@ -138,14 +138,18 @@ describe('the MySQL planner', () => {
       'a type change',
       accountWith('String'),
       accountWith('Int'),
-      { kind: 'MIGRATION.TYPE_MISMATCH', change: "Changing a column's type", at: 'Account.email' },
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        change: "Changing a column's type",
+        at: 'Account.email',
+      },
     ],
     [
       'a nullability change',
       accountWith('String'),
       accountWith('optional String'),
       {
-        kind: 'MIGRATION.NULLABILITY_CONFLICT',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: "Changing a column's nullability",
         at: 'Account.email',
       },
@@ -155,7 +159,7 @@ describe('the MySQL planner', () => {
       accountWith('String'),
       accountWith('String with default'),
       {
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: "Changing a column's default",
         at: 'Account',
       },
@@ -165,7 +169,7 @@ describe('the MySQL planner', () => {
       accountWith('String'),
       accountWith('String', 'required nickname'),
       {
-        kind: 'MIGRATION.NULLABILITY_CONFLICT',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         change: 'Adding a required column without a default',
         at: 'Account.nickname',
       },

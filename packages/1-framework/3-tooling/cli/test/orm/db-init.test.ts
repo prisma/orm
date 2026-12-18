@@ -46,7 +46,7 @@ const MISSING_COLUMN: SchemaDiffIssue = {
 };
 
 const WARNING = {
-  kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+  kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
   summary: 'control policy suppressed: table "auth.x"',
 };
 
@@ -508,7 +508,7 @@ describe('db init', () => {
         dbInitPlanningFailedError(
           [
             {
-              kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+              kind: 'MIGRATION.POLICY_VIOLATION',
               summary: 'destructive operation disallowed: Add validator on events',
               why: "Policy does not allow 'destructive' operations",
               refusedOperationClass: 'destructive',
@@ -543,7 +543,7 @@ describe('db init', () => {
 
   function refusedClass(refusedOperationClass: 'widening' | 'destructive' | 'data') {
     return {
-      kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       summary: `${refusedOperationClass} operation disallowed`,
       why: `Policy does not allow '${refusedOperationClass}' operations`,
       refusedOperationClass,

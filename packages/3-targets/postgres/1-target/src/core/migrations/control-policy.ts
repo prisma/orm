@@ -162,7 +162,7 @@ export function renderPostgresSuppression(
   const subject = record.subject;
   const subjectLabel = formatSuppressionSubjectLabel(subject, contract);
   return {
-    kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+    kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     summary: postgresSuppressionSummary(subjectLabel, subject, record.policy),
     location: {
       ...ifDefined('namespaceId', subject?.namespaceId),

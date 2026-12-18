@@ -345,7 +345,7 @@ describe('index column ordering against Postgres', { concurrent: false }, () => 
           kind: 'failure',
           conflicts: [
             expect.objectContaining({
-              kind: 'MIGRATION.INDEX_INCOMPATIBLE',
+              kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
               summary: `database/public/item/index:${EXACT_NAME}`,
             }),
           ],

@@ -337,7 +337,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       refusal(plan({ from: readings('from', ['value']), to: readings('to', []), schema })),
     ).toEqual([
       {
-        kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot remove field "value" from collection "readings": it is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the field cannot be removed from the documents that hold it. Put the field back in the contract source, as an optional field if new documents leave it out; then run `prisma contract emit`; then run the command again.',

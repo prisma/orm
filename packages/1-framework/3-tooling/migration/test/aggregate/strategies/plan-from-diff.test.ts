@@ -197,7 +197,7 @@ describe('planFromDiff', () => {
     const stubPlanner: MigrationPlanner<'sql', 'postgres'> = {
       plan: () => ({
         kind: 'failure',
-        conflicts: [{ kind: 'MIGRATION.TYPE_MISMATCH', summary: 'incompatible' }],
+        conflicts: [{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible' }],
       }),
       emptyMigration: () => {
         throw new Error('not used');
@@ -232,7 +232,7 @@ describe('planFromDiff', () => {
     expect(outcome.kind).toBe('failure');
     if (outcome.kind !== 'failure') return;
     expect(outcome.conflicts).toEqual([
-      { kind: 'MIGRATION.TYPE_MISMATCH', summary: 'incompatible' },
+      { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible' },
     ]);
   });
 

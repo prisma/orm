@@ -85,7 +85,7 @@ describe('Journeys (MongoDB): db update against a database renamed by hand', {
       meta: {
         conflicts: [
           {
-            kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+            kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
             summary:
               'Cannot rename collection "users" to "app_users": the database has both collections',
             why,

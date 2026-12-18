@@ -267,7 +267,7 @@ describe('Postgres planner, model statements', () => {
     const additiveOnly = { allowedOperationClasses: ['additive'] as const };
     expect(conflictsOf(plan(from, to, [statement], undefined, additiveOnly))).toEqual([
       expect.objectContaining({
-        kind: 'MIGRATION.STATEMENT_REFUSED',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         refusedOperationClass: 'widening',
         refusedStatement: statement,
       }),

@@ -297,7 +297,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       kind: 'failure',
       conflicts: [
         expect.objectContaining({
-          kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+          kind: 'MIGRATION.POLICY_VIOLATION',
         }),
       ],
     });

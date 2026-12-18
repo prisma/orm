@@ -169,7 +169,7 @@ describe('PostgresMigrationPlanner - integration (existing schemas)', { concurre
       kind: 'failure',
       conflicts: [
         expect.objectContaining({
-          kind: 'MIGRATION.TYPE_MISMATCH',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           location: { entityKind: 'table', entityName: 'user', column: 'email' },
         }),
       ],

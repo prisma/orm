@@ -611,7 +611,9 @@ describe('planMigration', () => {
     });
     const failingPlanner = makeStubPlanner({
       kind: 'failure',
-      conflicts: [{ kind: 'MIGRATION.TYPE_MISMATCH', summary: 'incompatible column type' }],
+      conflicts: [
+        { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible column type' },
+      ],
     });
 
     const result = await planMigration({

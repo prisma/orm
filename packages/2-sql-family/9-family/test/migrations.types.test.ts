@@ -202,7 +202,7 @@ describe('planner helpers', () => {
     expect(Object.isFrozen(success)).toBe(true);
 
     const warning = {
-      kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL' as const,
+      kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY' as const,
       summary: 'control policy suppressed: createTable(users)',
       meta: { controlPolicy: 'external', factoryName: 'createTable' },
     };
@@ -216,7 +216,7 @@ describe('planner helpers', () => {
     });
 
     const conflict = {
-      kind: 'MIGRATION.TYPE_MISMATCH',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: 'Column "user"."email" has mismatched type',
       location: { entityKind: 'table', entityName: 'user', column: 'email' },
       meta: { hint: 'only additive operations allowed' },
@@ -228,7 +228,7 @@ describe('planner helpers', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.TYPE_MISMATCH',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           location: { entityKind: 'table', entityName: 'user', column: 'email' },
           meta: { hint: 'only additive operations allowed' },
         },

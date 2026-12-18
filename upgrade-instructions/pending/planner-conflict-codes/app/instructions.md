@@ -2,39 +2,33 @@
 changes:
   - id: planner-warnings-have-own-codes
     summary: |
-      The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`.
+      The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`. The codes name the situation, not the object: an operation the policy leaves out is `MIGRATION.POLICY_VIOLATION`, and a change the planner cannot make is `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, whatever it touches.
     detection:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
       matches:
         - 'MIGRATION\.PLANNER_WARNING\b'
-        - '\b(?:typeMismatch|nullabilityConflict|indexIncompatible|rlsPolicyIncompatible|foreignKeyConflict|missingButNonAdditive|unsupportedOperation|controlPolicySuppressedCall|tableNameCaseChanged|statementRefused|documentsNotRewritten|requiredFieldNotFilled|fieldFillRefused|fieldRemovalRefused|typeChangeRefused)\b'
+        - '\b(?:typeMismatch|nullabilityConflict|indexIncompatible|rlsPolicyIncompatible|foreignKeyConflict|missingButNonAdditive|unsupportedOperation|controlPolicySuppressedCall|tableNameCaseChanged|statementRefused|documentsNotRewritten|requiredFieldNotFilled|fieldFillRefused|fieldRemovalRefused|typeChangeRefused|policy-violation)\b'
 ---
 
 ## `planner-warnings-have-own-codes`
 
 For every file matched by `detection`, find code that reads the planner's warnings or conflicts from the `--json` envelope of `db init`, `db update` or `migration plan`, or from the control client.
 
-- Code that picks warnings by `code === 'MIGRATION.PLANNER_WARNING'`: to take every warning, select the diagnostics whose `severity` is `"warn"`; to react to one, compare the code with its own, for example `MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL`.
+- Code that picks warnings by `code === 'MIGRATION.PLANNER_WARNING'`: to take every warning, select the diagnostics whose `severity` is `"warn"`; to react to one, compare the code with its own, for example `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`.
 - Code that reads a warning's `meta.kind`: read its `code` instead. `meta` keeps `refusedOperationClass`, `refusedStatement` and `leaveOut`.
-- Code that compares the `kind` of a conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts`, or of a planner result's `conflicts` or `warnings`, with a name: compare it with the code instead.
+- Code that compares the `kind` of a conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts`, or of a planner result's `conflicts` or `warnings`, with a name: compare it with the code instead. Where the table gives two codes for a name, the conflict's fields tell them apart: a conflict that carries `refusedOperationClass` is `MIGRATION.POLICY_VIOLATION`.
 
 | Name before | Code now |
 | --- | --- |
-| `typeMismatch` | `MIGRATION.TYPE_MISMATCH` |
-| `nullabilityConflict` | `MIGRATION.NULLABILITY_CONFLICT` |
-| `indexIncompatible` | `MIGRATION.INDEX_INCOMPATIBLE` |
-| `rlsPolicyIncompatible` | `MIGRATION.RLS_POLICY_INCOMPATIBLE` |
-| `foreignKeyConflict` | `MIGRATION.FOREIGN_KEY_CONFLICT` |
-| `missingButNonAdditive` | `MIGRATION.MISSING_BUT_NON_ADDITIVE` |
-| `unsupportedOperation` | `MIGRATION.UNSUPPORTED_OPERATION` |
-| `controlPolicySuppressedCall` | `MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL` |
+| `typeMismatch`, `nullabilityConflict`, `indexIncompatible`, `rlsPolicyIncompatible`, `foreignKeyConflict`, `missingButNonAdditive` | `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass`; otherwise `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, except that `nullabilityConflict` with `meta.valueObjectField` is `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
+| `unsupportedOperation` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED`; `MIGRATION.CONTRACT_SPACE_VIOLATION` for a name reserved for Prisma's own storage, or a database extension that another space declares; `MIGRATION.POLICY_VIOLATION` when the policy leaves out `additive` or the conflict carries `refusedOperationClass` |
+| `policy-violation` (MongoDB) | `MIGRATION.POLICY_VIOLATION`; `MIGRATION.CHANGE_CANNOT_BE_PLANNED` for a collection option MongoDB cannot change |
+| `fieldFillRefused`, `fieldRemovalRefused`, `typeChangeRefused` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED` |
+| `controlPolicySuppressedCall` | `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY` |
 | `tableNameCaseChanged` | `MIGRATION.TABLE_NAME_CASE_CHANGED` |
-| `statementRefused` | `MIGRATION.STATEMENT_REFUSED` |
+| `statementRefused` | `MIGRATION.STATEMENT_REFUSED`; `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass` |
 | `documentsNotRewritten` | `MIGRATION.DOCUMENTS_NOT_REWRITTEN` |
 | `requiredFieldNotFilled` | `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
-| `fieldFillRefused` | `MIGRATION.FIELD_FILL_REFUSED` |
-| `fieldRemovalRefused` | `MIGRATION.FIELD_REMOVAL_REFUSED` |
-| `typeChangeRefused` | `MIGRATION.TYPE_CHANGE_REFUSED` |
 
 The detection also matches these names where they mean something else; change only the comparisons described above.
 
@@ -44,5 +38,5 @@ const warnings = envelope.diagnostics.filter((d) => d.code === 'MIGRATION.PLANNE
 const suppressed = warnings.filter((d) => d.meta?.kind === 'controlPolicySuppressedCall');
 // after
 const warnings = envelope.diagnostics.filter((d) => d.severity === 'warn');
-const suppressed = warnings.filter((d) => d.code === 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL');
+const suppressed = warnings.filter((d) => d.code === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY');
 ```

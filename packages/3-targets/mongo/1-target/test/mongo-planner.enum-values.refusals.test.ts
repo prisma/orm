@@ -88,7 +88,7 @@ describe('MongoMigrationPlanner, enum value refusals', () => {
     });
     expect(refusal(result)).toEqual([
       {
-        kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot remove enum value "Status.B": its stored value {"x":2} is not a string, a number or a boolean',
         why: "The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum. Put the enum value back in the contract source; then run `prisma contract emit`; then run the command again.",

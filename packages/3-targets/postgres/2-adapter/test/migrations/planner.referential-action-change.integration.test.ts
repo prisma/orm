@@ -241,7 +241,7 @@ describe('a foreign key whose referential actions change', { concurrent: false }
 
     expect(result).toMatchObject({
       kind: 'failure',
-      conflicts: [{ kind: 'MIGRATION.FOREIGN_KEY_CONFLICT', refusedOperationClass: 'widening' }],
+      conflicts: [{ kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass: 'widening' }],
     });
   });
 });

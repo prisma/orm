@@ -464,14 +464,14 @@ describe('RLS planner roles produce zero ops (AC-6)', () => {
   it('a missing declared role is now surfaced as a controlPolicySuppressedCall warning', async () => {
     const result = await plan(buildContractWith([], ['app_user']), schemaWith([]));
     expect(
-      result.warnings?.some((w) => w.kind === 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL'),
+      result.warnings?.some((w) => w.kind === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY'),
     ).toBe(true);
   });
 
   it('an extra live role is now surfaced as a controlPolicySuppressedCall warning', async () => {
     const result = await plan(buildContractWith([]), schemaWith([], { roleNames: ['legacy'] }));
     expect(
-      result.warnings?.some((w) => w.kind === 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL'),
+      result.warnings?.some((w) => w.kind === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY'),
     ).toBe(true);
   });
 });

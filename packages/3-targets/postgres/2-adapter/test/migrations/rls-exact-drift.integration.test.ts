@@ -213,7 +213,7 @@ describe('out-of-band body drift on an exact-named policy', { concurrent: false 
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary: expect.stringContaining(EXACT_NAME),
         location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
       }),

@@ -267,7 +267,7 @@ describe('MongoMigrationPlanner, a model and field whose names both contracts ke
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename collection "users" to "app_users": the destination stores model "Legacy" in collection "users", the name the rename frees',
           why: 'The collection of model "User" changes from "users" to "app_users", and the destination stores model "Legacy" in collection "users". MongoDB applies a migration\'s operations one at a time, without a transaction, and knows that an operation already ran only from the documents. A collection rename runs again only while its old collection exists and its new one does not. Once collection "users" exists again, a migration that stopped after the rename cannot be run again to finish it. Make the change in two plans. First, in the contract source, rename collection "users" to "app_users" and leave collection "users" out; then run `prisma contract emit`; then plan and apply that. Second, add what the destination stores in collection "users"; then run `prisma contract emit`; then plan again.',
@@ -388,7 +388,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename collection "readings" to "measurements": collection "readings" is a time-series collection',
           why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB cannot rename a time-series collection. Store the models in "readings" again (with @@map("readings") in PSL); then run `prisma contract emit`; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
@@ -408,7 +408,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
           why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Give the field its stored name "value" again (with @map("value") in PSL); then run `prisma contract emit`; then run the command again.',
@@ -428,7 +428,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename field "contact.email" to "email" in collection "users": the stored name "contact.email" cannot be rewritten',
           why: 'The stored name of field "User.email" changes from "contact.email" to "email". MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot move its values. Give the field its stored name "contact.email" again (with @map("contact.email") in PSL); then run `prisma contract emit`; then run the command again.',

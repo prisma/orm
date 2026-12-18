@@ -211,7 +211,7 @@ function unlistedRefusal(
   const statement = changes.find((change) => change.statement !== undefined)?.statement;
   if (statement === undefined) {
     return {
-      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `${changeText(enums, first)}: ${reason}`,
       why: `${why} ${advice}`,
     };
@@ -251,7 +251,7 @@ function unsupportedValue(
 ): SqlPlannerConflict {
   const text = enumValueStatementText(contract, value);
   return {
-    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot rewrite enum value "${text}": its stored value ${JSON.stringify(stored)} is not a string or a number`,
     why: `The plan rewrites the rows that hold a removed, renamed or changed enum value, and it compares only string and number values. Rewrite the rows that hold enum value "${text}" yourself, then plan again.`,
   };
@@ -393,7 +393,7 @@ function changeMergingRefusal(
   const fromText = enums.text(change.from);
   const toText = enums.text(to);
   return {
-    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `${changeText(enums, change)}: the origin enum stores ${toText} as enum value "${holderText}"`,
     why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. ${twoPlansText(`remove enum value "${holderText}"`, `give "${member}" the stored value ${toText}`)} The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
   };
@@ -412,7 +412,7 @@ function changeCycleRefusal(
     ({ enumValue }) => `"${enumValueStatementText(enums.fromContract, enumValue)}"`,
   );
   return {
-    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot change the stored values of enum "${enumText(enums, first.enumValue)}": enum values ${joinedList(members)} move stored values in a cycle, ${joinedList(moves.map(({ from, to }) => `${enums.text(from)} to ${enums.text(to)}`))}, and a rewrite of one would overwrite the other before it is read`,
     why: `${CYCLE_WHY} ${cycleTwoPlans(moves, enums, swap)}`,
   };

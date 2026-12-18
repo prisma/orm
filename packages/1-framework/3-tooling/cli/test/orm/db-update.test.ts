@@ -38,7 +38,7 @@ const MISSING_COLUMN: SchemaDiffIssue = {
 };
 
 const WARNING = {
-  kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+  kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
   summary: 'control policy suppressed: table "auth.x"',
 };
 
@@ -896,7 +896,7 @@ describe('db update', () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
         {
-          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary: 'Column user.legacy is dropped without a backfill',
           why: 'Its values are lost.',
         },
@@ -912,7 +912,7 @@ describe('db update', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toEqual([
       {
-        code: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+        code: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         severity: 'warn',
         summary: 'Column user.legacy is dropped without a backfill',
         why: 'Its values are lost.',
@@ -1085,7 +1085,7 @@ describe('db update', () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
         {
-          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary: 'control policy suppressed: table "auth.x"',
         },
       ]);

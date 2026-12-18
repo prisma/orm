@@ -252,7 +252,7 @@ function planCollectionDiff(
     const immutableChange = hasImmutableOptionChange(originColl.options, destColl.options);
     if (immutableChange) {
       conflicts.push({
-        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
         why: `MongoDB does not support modifying the '${immutableChange}' option after collection creation`,
       });

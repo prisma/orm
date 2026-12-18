@@ -260,7 +260,7 @@ function refused(
 ): MongoPlannerConflict {
   if (required.statement === undefined) {
     return {
-      kind: 'MIGRATION.FIELD_FILL_REFUSED',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot fill ${fieldText(required, contracts.contract)}: ${reason}`,
       why: why(`${changeInContractSource('make the field optional')}; then run the command again`),
     };

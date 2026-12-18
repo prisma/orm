@@ -140,7 +140,7 @@ function blockedKeyChange(
   const keyName = change.oldKey.name ?? defaultPrimaryKeyName(change.tableName);
   const name = foreignKeyName(at);
   return {
-    kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Primary key "${keyName}" on "${change.ddlSchemaName}"."${change.tableName}" cannot change while foreign key "${name}" on ${quotedTable(at)} references it, and ${reason}.`,
     why,
     location: { entityKind: 'table', entityName: at.tableName, constraint: name },

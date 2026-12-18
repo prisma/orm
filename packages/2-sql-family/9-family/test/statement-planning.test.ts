@@ -289,7 +289,7 @@ describe('planStatements', () => {
       }),
     );
     expect(conflict).toMatchObject({
-      kind: 'MIGRATION.STATEMENT_REFUSED',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       refusedStatement: statement,
       refusedOperationClass: 'widening',
     });

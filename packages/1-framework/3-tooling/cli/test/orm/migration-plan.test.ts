@@ -1326,7 +1326,7 @@ describe('migration plan', () => {
     const run = await harness(project, {
       script: {
         conflicts: [
-          { kind: 'MIGRATION.UNSUPPORTED_OPERATION', summary: 'cannot narrow this column' },
+          { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'cannot narrow this column' },
         ],
       },
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });

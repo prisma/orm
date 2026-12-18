@@ -243,7 +243,7 @@ function refused(
   }
   if (change.statement === undefined) {
     return {
-      kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot remove ${fieldText(change, contracts)}: ${reason}`,
       why: why(keptInContract('put the field back')),
     };

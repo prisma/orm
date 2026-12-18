@@ -225,6 +225,6 @@ export function renameRefused(
   why: string,
 ): MongoPlannerConflict {
   return statement === undefined
-    ? { kind: 'MIGRATION.UNSUPPORTED_OPERATION', summary, why }
+    ? { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary, why }
     : { kind: 'MIGRATION.STATEMENT_REFUSED', summary, why, refusedStatement: statement };
 }

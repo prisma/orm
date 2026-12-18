@@ -260,7 +260,7 @@ function planMongoCalls(
   for (const call of allCalls) {
     if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
       conflicts.push({
-        kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary: `${call.operationClass} operation disallowed: ${call.label}`,
         why: `Policy does not allow '${call.operationClass}' operations`,
         refusedOperationClass: call.operationClass,
@@ -294,7 +294,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       return {
         kind: 'failure',
         conflicts: reserved.map((collection) => ({
-          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary: reservedCollectionSummary(collection),
           why: reservedCollectionWhy(
             collection,

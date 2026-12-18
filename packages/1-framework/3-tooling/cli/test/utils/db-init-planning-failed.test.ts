@@ -3,11 +3,11 @@ import { dbInitPlanningFailedError } from '../../src/utils/db-init-failure';
 import { reference } from './plan-origins';
 
 const typeMismatch = {
-  kind: 'MIGRATION.TYPE_MISMATCH',
+  kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
   summary: 'Column "user"."age" changes type',
 };
 const refusedWidening = {
-  kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
+  kind: 'MIGRATION.POLICY_VIOLATION',
   summary: 'widening operation disallowed',
   refusedOperationClass: 'widening',
 } as const;

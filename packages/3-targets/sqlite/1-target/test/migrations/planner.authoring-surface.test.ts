@@ -271,8 +271,9 @@ describe('SqliteMigrationPlanner authoring surface', () => {
 
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') return;
-      expect(result.conflicts[0]?.kind).toBe('MIGRATION.UNSUPPORTED_OPERATION');
+      expect(result.conflicts[0]?.kind).toBe('MIGRATION.POLICY_VIOLATION');
       expect(result.conflicts[0]?.summary).toContain('additive');
+      expect(result.conflicts[0]).not.toHaveProperty('refusedOperationClass');
     });
   });
 });

@@ -16,7 +16,7 @@ export function suppressedCallWarning(
       ? ` but declared '${control.declared}'`
       : '';
   return {
-    kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+    kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     summary: `control policy suppressed: ${call.label} — collection "${collection}" has effective control '${control.policy}'${declared}`,
     meta: {
       controlPolicy: control.policy,

@@ -383,17 +383,17 @@ describe('a primary key that moves', { concurrent: false }, () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           refusedOperationClass: 'widening',
           location: { constraint: 'Comment_postId_fkey' },
         },
         {
-          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           refusedOperationClass: 'widening',
           location: { constraint: 'Post_author_fk' },
         },
         {
-          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           refusedOperationClass: 'widening',
           location: { constraint: 'User_pkey' },
         },
@@ -425,7 +425,7 @@ describe('a primary key that moves', { concurrent: false }, () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Primary key "User_pkey" on "public"."User" cannot change while foreign key "Entry_userId_fkey" on "audit"."Entry" references it, and the control policy does not let this plan change "audit"."Entry".',
           why: 'With `prisma migration plan`, in the contract source, give "audit"."Entry" a control policy that lets this plan change it; then run `prisma contract emit`; then plan again. Or write the change as its own migration with `prisma migration new`, dropping that foreign key before the key change and adding it back after it. With `prisma db update`, drop that foreign key yourself; then leave it out of the contract source; then run `prisma contract emit`; then run `prisma db update`. Then, if you still want the foreign key, add it back to the database yourself and to the contract source; then run `prisma contract emit`; then run `prisma db update` again.',
