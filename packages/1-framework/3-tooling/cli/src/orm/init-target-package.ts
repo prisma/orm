@@ -596,6 +596,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Init could not tell which version of `packageName` belongs to the running toolchain's release. */
+export function releaseUnreadWarning(
+  packageName: string,
+  consequence: string,
+  why: string,
+): InitWarning {
+  return {
+    code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+    summary: `init could not tell which version of ${packageName} belongs to the release of the prisma that is running, ${consequence}: ${why}. If that version belongs to another release, the project gets a second copy of @prisma/orm-toolchain; then install the version of ${packageName} whose peer dependency on @prisma/orm-toolchain accepts the one prisma uses.`,
+  };
+}
+
 /**
  * The facade at its version from the running toolchain's release, so the toolchain it peers is the
  * one running; `latest` may name an older or newer release. A package that names no toolchain peer
@@ -620,10 +632,11 @@ async function facadeFromRelease(
   const byName = (why: string) => ({
     specifier: packageName,
     version: undefined,
-    warning: {
-      code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
-      summary: `init could not tell which version of ${packageName} belongs to the release of the prisma that is running, so it installed the version the package manager chose: ${why}. If that version belongs to another release, the project gets a second copy of @prisma/orm-toolchain; then install the version of ${packageName} whose peer dependency on @prisma/orm-toolchain accepts the one prisma uses.`,
-    } satisfies InitWarning,
+    warning: releaseUnreadWarning(
+      packageName,
+      'so it installed the version the package manager chose',
+      why,
+    ),
   });
   if (ctx.toolchainVersion === undefined) {
     return byName('init is not running from a published @prisma/orm-toolchain');

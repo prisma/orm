@@ -258,52 +258,100 @@ describe('the database package init installs', () => {
 });
 
 describe('the printed Prisma 6 setup', () => {
+  async function prisma6Run(releaseOf: ReleaseVersion) {
+    const peersAsked: string[] = [];
+    const prisma6Commands: MountedTree = {
+      ...BIN_COMMANDS,
+      'orm init': createInitCommand({
+        emitScaffoldedContract: emit,
+        importFromProject,
+        lookUpRegistryKeywords: noRegistryLookup,
+        lookUpRegistryPeers: async (packageName, spec) => {
+          peersAsked.push(`${packageName}@${spec}`);
+          return undefined;
+        },
+        lookUpReleaseVersion: async () => releaseOf,
+        readToolchainVersion: () => '8.0.0-rc.29',
+      }),
+    };
+    // Outside the CLI's fixture app, whose own installed facades would be read first.
+    const project = mkdtempSync(join(tmpdir(), 'orm-init-prisma6-release-'));
+    onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+    writeFileSync(
+      join(project, 'package.json'),
+      `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
+      'utf-8',
+    );
+    mkdirSync(join(project, 'prisma'), { recursive: true });
+    writeFileSync(
+      join(project, 'prisma/schema.prisma'),
+      'datasource db {\n  provider = "mongodb"\n  url      = env("MONGO_URL")\n}\n',
+      'utf-8',
+    );
+    const run = await createTestCli({
+      commands: prisma6Commands,
+      groups,
+      packageManagerRunner: runner,
+      version: RUNNING_CLI,
+    }).run(['orm', 'init', '--json'], { cwd: project });
+    const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+    return { run, error, peersAsked };
+  }
+
   it(
     "reads the database package at its version from the running toolchain's release",
     async () => {
-      const peersAsked: string[] = [];
-      const prisma6Commands: MountedTree = {
-        ...BIN_COMMANDS,
-        'orm init': createInitCommand({
-          emitScaffoldedContract: emit,
-          importFromProject,
-          lookUpRegistryKeywords: noRegistryLookup,
-          lookUpRegistryPeers: async (packageName, spec) => {
-            peersAsked.push(`${packageName}@${spec}`);
-            return undefined;
-          },
-          lookUpReleaseVersion: async () => ({ kind: 'found', version: '8.0.0-rc.29' }),
-          readToolchainVersion: () => '8.0.0-rc.29',
-        }),
-      };
-      // Outside the CLI's fixture app, whose own installed facades would be read first.
-      const project = mkdtempSync(join(tmpdir(), 'orm-init-prisma6-release-'));
-      onTestFinished(() => rmSync(project, { recursive: true, force: true }));
-      writeFileSync(
-        join(project, 'package.json'),
-        `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
-        'utf-8',
-      );
-      mkdirSync(join(project, 'prisma'), { recursive: true });
-      writeFileSync(
-        join(project, 'prisma/schema.prisma'),
-        'datasource db {\n  provider = "mongodb"\n  url      = env("MONGO_URL")\n}\n',
-        'utf-8',
-      );
+      const { error, peersAsked } = await prisma6Run({ kind: 'found', version: '8.0.0-rc.29' });
 
-      const run = await createTestCli({
-        commands: prisma6Commands,
-        groups,
-        packageManagerRunner: runner,
-        version: RUNNING_CLI,
-      }).run(['orm', 'init', '--json'], { cwd: project });
-
-      expect({
-        code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
-        facadeAsked: peersAsked[0],
-      }).toEqual({
+      expect({ code: error?.code, facadeAsked: peersAsked[0] }).toEqual({
         code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
         facadeAsked: '@prisma/orm-mongo@8.0.0-rc.29',
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'says so when the registry could not be read, and reads the package at latest',
+    async () => {
+      const { run, error, peersAsked } = await prisma6Run({
+        kind: 'unread',
+        registry: 'https://registry.example.test',
+        cause: 'the registry answered with status 503',
+      });
+
+      expect({
+        code: error?.code,
+        facadeAsked: peersAsked[0],
+        warnings: initWarningDiagnostics(run).filter(
+          ({ code }) => code === 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+        ),
+      }).toEqual({
+        code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
+        facadeAsked: '@prisma/orm-mongo@latest',
+        warnings: [
+          {
+            code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+            summary: expect.stringContaining('https://registry.example.test could not be read'),
+          },
+        ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'stops with the same error as the install when no version accepts the running toolchain',
+    async () => {
+      const { error, peersAsked } = await prisma6Run({
+        kind: 'none-admits',
+        registry: 'https://registry.npmjs.org',
+        newest: { version: '8.0.0-rc.28', toolchainRange: '8.0.0-rc.28' },
+      });
+
+      expect({ code: error?.code, peersAsked }).toEqual({
+        code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+        peersAsked: [],
       });
     },
     timeouts.coldTransformImport,

@@ -297,7 +297,7 @@ export interface PublishedPackage {
  * The version of `packageName` that belongs to the release of the running toolchain,
  * `toolchainVersion`: the newest whose `@prisma/orm-toolchain` peer admits it. The versions behind
  * the package's dist-tags are read first; the whole list of versions only when none of them admits
- * it. Every read shares one time limit. Rejects with the signal's reason when `signal` aborts.
+ * it, or when the dist-tags or a tagged version cannot be read. Every read shares one time limit. Rejects with the signal's reason when `signal` aborts.
  */
 export type LookUpReleaseVersion = (
   packageName: string,
@@ -317,6 +317,20 @@ export const lookUpReleaseVersion: LookUpReleaseVersion = async (
   const timer = setTimeout(() => limit.abort(), REGISTRY_LOOKUP_TIMEOUT_MILLIS);
   const shared: LookupOptions = { ...options, deadline: limit.signal };
   const name = packageName.replace('/', '%2F');
+  const releaseFromTags = async (tags: Record<string, unknown>) => {
+    const tagged = [...new Set(Object.values(tags).filter(isString))];
+    const manifests = await Promise.all(
+      tagged.map((version) => lookUpManifest(packageName, version, shared)),
+    );
+    const read = manifests.flatMap((manifest) =>
+      manifest.kind === 'read' && typeof manifest.manifest['version'] === 'string'
+        ? [[manifest.manifest['version'], stringRecord(manifest.manifest['peerDependencies'])]]
+        : [],
+    );
+    return read.length === manifests.length
+      ? releaseVersionOf(Object.fromEntries(read), toolchainVersion)
+      : undefined;
+  };
   try {
     const tags = await lookUpDocument(
       `-/package/${name}/dist-tags`,
@@ -327,24 +341,8 @@ export const lookUpReleaseVersion: LookUpReleaseVersion = async (
         return read instanceof type.errors ? read.summary : read;
       },
     );
-    if (tags.kind !== 'read') return unread(packageName, tags);
-    const tagged = [...new Set(Object.values(tags.manifest).filter(isString))];
-    const manifests = await Promise.all(
-      tagged.map((version) => lookUpManifest(packageName, version, shared)),
-    );
-    const failed = manifests.find((manifest) => manifest.kind !== 'read');
-    if (failed !== undefined) return unread(packageName, failed);
-    const fromTags = releaseVersionOf(
-      Object.fromEntries(
-        manifests.flatMap((manifest) =>
-          manifest.kind === 'read' && typeof manifest.manifest['version'] === 'string'
-            ? [[manifest.manifest['version'], stringRecord(manifest.manifest['peerDependencies'])]]
-            : [],
-        ),
-      ),
-      toolchainVersion,
-    );
-    if (fromTags.kind !== 'none-admits') return fromTags;
+    const fromTags = tags.kind === 'read' ? await releaseFromTags(tags.manifest) : undefined;
+    if (fromTags !== undefined && fromTags.kind !== 'none-admits') return fromTags;
     const packument = await lookUpDocument(
       name,
       shared,

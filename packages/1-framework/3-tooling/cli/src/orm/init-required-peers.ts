@@ -8,6 +8,7 @@ import {
   versionLines,
 } from './init-version-lines';
 import type { InitWarning } from './init-warnings';
+import { isCliError } from './normalize-error';
 import { installedManifest } from './project-modules';
 import { type PublishedPackage, REGISTRY_LOOKUP_TIMEOUT_MILLIS } from './registry-keywords';
 
@@ -190,17 +191,23 @@ export function requiredPeersForSetup(ctx: {
       try {
         return (await ctx.facadeVersion(packageName, signal)) ?? 'latest';
       } catch (error) {
-        if (ctx.signal.aborted) throw error;
+        if (ctx.signal.aborted || isCliError(error)) throw error;
         return 'latest';
       }
     };
+    let spec: string;
+    try {
+      spec = await facadeSpec();
+    } catch (error) {
+      clearTimeout(timer);
+      throw error;
+    }
     const read: ReadPackage = async (name, range) => {
       const local = readInstalled(ctx.cwd, name);
       if (local !== undefined) return local;
       try {
-        const spec = range ?? (await facadeSpec());
         signal.throwIfAborted();
-        const published = await ctx.readPublished(name, spec, signal);
+        const published = await ctx.readPublished(name, range ?? spec, signal);
         return published === undefined
           ? undefined
           : manifestFrom(

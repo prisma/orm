@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { releaseVersionOf } from '../../src/orm/init-release';
+import { readRunningToolchainVersion, releaseVersionOf } from '../../src/orm/init-release';
 import {
   lookUpReleaseVersion,
   REGISTRY_LOOKUP_TIMEOUT_MILLIS,
@@ -7,6 +9,26 @@ import {
 } from '../../src/orm/registry-keywords';
 
 const TOOLCHAIN = '@prisma/orm-toolchain';
+
+describe('readRunningToolchainVersion', () => {
+  it('finds the published toolchain through its own #toolchain-manifest import', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../../../9-public/@prisma/orm-toolchain/package.json'),
+        'utf-8',
+      ),
+    );
+
+    expect({
+      name: manifest.name,
+      mapping: manifest.imports?.['#toolchain-manifest'],
+    }).toEqual({ name: TOOLCHAIN, mapping: './package.json' });
+  });
+
+  it('gives no version when the code does not run from @prisma/orm-toolchain, as from source', () => {
+    expect(readRunningToolchainVersion()).toBeUndefined();
+  });
+});
 
 describe('releaseVersionOf', () => {
   it('picks the version whose toolchain peer is the running toolchain, on the release candidates', () => {
@@ -173,8 +195,53 @@ describe('lookUpReleaseVersion', () => {
     expect(requested.map(({ url }) => url)).not.toContain(PACKUMENT_URL);
   });
 
+  it('reads the abbreviated list of every version when the dist-tags cannot be read', async () => {
+    registry({
+      [PACKUMENT_URL]: json({
+        name: '@prisma/orm-postgres',
+        versions: { '8.0.0-rc.29': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.29' } } },
+      }),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.29', options)).toEqual({
+      kind: 'found',
+      version: '8.0.0-rc.29',
+    });
+  });
+
+  it('reads the abbreviated list of every version when a tagged version cannot be read', async () => {
+    registry({
+      [TAGS_URL]: json({ latest: '8.0.0-rc.28', next: '8.0.0-rc.29' }),
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: manifestAt('8.0.0-rc.28', '8.0.0-rc.28'),
+      [`${PACKUMENT_URL}/8.0.0-rc.29`]: async () => new Response('oops', { status: 500 }),
+      [PACKUMENT_URL]: json({
+        name: '@prisma/orm-postgres',
+        versions: { '8.0.0-rc.29': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.29' } } },
+      }),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.29', options)).toEqual({
+      kind: 'found',
+      version: '8.0.0-rc.29',
+    });
+  });
+
+  it('says the registry has no such package only when the list of every version is missing too', async () => {
+    registry({});
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.29', options)).toEqual({
+      kind: 'unread',
+      registry: REGISTRY,
+      cause: 'the registry has no package @prisma/orm-postgres',
+    });
+    expect(requested.map(({ url }) => url)).toEqual([TAGS_URL, PACKUMENT_URL]);
+  });
+
   it('says the registry could not be read when an answer is not JSON', async () => {
-    registry({ [TAGS_URL]: async () => new Response('<html>proxy login</html>', { status: 200 }) });
+    registry({
+      [TAGS_URL]: async () => new Response('<html>proxy login</html>', { status: 200 }),
+      [PACKUMENT_URL]: async () => new Response('<html>proxy login</html>', { status: 200 }),
+    });
 
     expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options)).toEqual({
       kind: 'unread',
@@ -218,6 +285,7 @@ describe('lookUpReleaseVersion', () => {
         return new Response(JSON.stringify({ latest: '8.0.0-rc.28' }), { status: 200 });
       },
       [`${PACKUMENT_URL}/8.0.0-rc.28`]: stalled(),
+      [PACKUMENT_URL]: stalled(),
     });
 
     const pending = lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options);

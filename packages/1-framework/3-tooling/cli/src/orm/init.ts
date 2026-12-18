@@ -3,7 +3,10 @@ import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { quoteSpec } from '../commands/init/detect-package-manager';
-import { errorInitProbeFailed } from '../commands/init/errors';
+import {
+  errorInitProbeFailed,
+  errorInitTargetPackageReleaseNotFound,
+} from '../commands/init/errors';
 import { versionMajor } from '../commands/init/prisma7-detect';
 import { type ProbeOutcome, probeServerVersion } from '../commands/init/probe-db';
 import {
@@ -30,7 +33,7 @@ import {
   writeDependencyLines,
 } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
-import { readRunningToolchainVersion } from './init-release';
+import { type ReleaseVersion, readRunningToolchainVersion } from './init-release';
 import {
   installedCliDependencies,
   installedCliVersion,
@@ -39,10 +42,14 @@ import {
   requiredPeersForSetup,
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
-import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
+import {
+  createTargetPackagePreparation,
+  declaredPackages,
+  releaseUnreadWarning,
+} from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
 import { catalogWarnings, type InitWarning } from './init-warnings';
-import { normalizeError } from './normalize-error';
+import { isCliError, normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
 import { type ImportFromProject, importFromProject } from './project-modules';
@@ -281,16 +288,58 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             readPublished: (name, spec, signal) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
             facadeVersion: async (name, signal) => {
-              if (toolchainVersion === undefined) return undefined;
-              const release = await injected.lookUpReleaseVersion(name, toolchainVersion, {
-                env: ctx.env,
-                signal,
-              });
-              return release.kind === 'found' ? release.version : undefined;
+              const atLatest = "so the printed setup installs the version npm's latest tag names";
+              if (toolchainVersion === undefined) {
+                warn(
+                  releaseUnreadWarning(
+                    name,
+                    atLatest,
+                    'init is not running from a published @prisma/orm-toolchain',
+                  ),
+                );
+                return undefined;
+              }
+              let release: ReleaseVersion;
+              try {
+                release = await injected.lookUpReleaseVersion(name, toolchainVersion, {
+                  env: ctx.env,
+                  signal,
+                });
+              } catch (error) {
+                if (ctx.signal.aborted) throw error;
+                warn(releaseUnreadWarning(name, atLatest, 'the registry reads ran out of time'));
+                return undefined;
+              }
+              switch (release.kind) {
+                case 'found':
+                  return release.version;
+                case 'none-admits':
+                  throw errorInitTargetPackageReleaseNotFound({
+                    packageName: name,
+                    toolchainVersion,
+                    registry: release.registry,
+                    newest: release.newest,
+                    unlisted: false,
+                  });
+                case 'no-toolchain-peer':
+                  return undefined;
+                case 'unread':
+                  warn(
+                    releaseUnreadWarning(
+                      name,
+                      atLatest,
+                      `the registry ${release.registry} could not be read (${release.cause})`,
+                    ),
+                  );
+                  return undefined;
+              }
             },
           }),
         });
       } catch (error) {
+        if (isCliError(error)) {
+          throw run.failure(normalizeError(error));
+        }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }

@@ -59,6 +59,11 @@ function toUnexpected(error: unknown): CliStructuredError {
  * shape, and `@prisma/cli-engine` is an exact-pinned, unbundled dependency, so
  * there is one module instance and identity holds.
  */
+/** Whether `error` is a structured error, in the engine's protocol or raised by a domain package. */
+export function isCliError(error: unknown): boolean {
+  return conformsToProtocol(error) || isRaisedError(error);
+}
+
 function conformsToProtocol(error: unknown): error is CliStructuredError {
   return error instanceof CliStructuredError;
 }
