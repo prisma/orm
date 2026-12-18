@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3cc8862f20cb9f8342e0674af78aa96fb6a7c39b11c3419dbcd866b3043f847c",
+  "profileHash": "ff31e1fd631537563c6bb5eab3ad8d82a0f614142c29ba261050512ee5f36e17",
   "roots": {
     "users": {
       "model": "User",
@@ -142,6 +142,7 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
     "db.insertOnConflictSkip",
     "db.insertOnConflictWithoutTarget",
     "db.jsonAgg",

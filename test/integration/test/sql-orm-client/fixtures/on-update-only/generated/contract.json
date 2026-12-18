@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
+  "profileHash": "b61f595820bf69c9dd1d65a45c3c171f44587b229ee14a68edf441436f0de55c",
   "roots": {
     "event": {
       "model": "Event",
@@ -140,6 +140,7 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
