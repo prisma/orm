@@ -293,6 +293,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'packages/3-extensions/supabase/test/fixtures/variant-relation/contract.json',
+    {
+      reason: 'in contract space "supabase"',
+      meta: { model: 'Bug', field: 'owner', spaceId: 'supabase' },
+    },
+  ],
+  [
     'packages/3-targets/postgres/1-target/test/fixtures/namespaced-contract.json',
     {
       reason: 'is declared in more than one namespace',
