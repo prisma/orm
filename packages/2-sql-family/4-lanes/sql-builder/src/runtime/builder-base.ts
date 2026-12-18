@@ -227,7 +227,6 @@ export function buildSelectAst(state: BuilderState): SelectAst {
     limit: state.limit,
     offset: state.offset,
     locking: state.locking,
-    selectAllIntent: undefined,
   });
 }
 

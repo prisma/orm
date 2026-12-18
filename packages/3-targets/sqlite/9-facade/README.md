@@ -148,8 +148,6 @@ Pass `collections` to give models custom collection classes: `sqlite({ contract,
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-sqlite/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
-- the warnings `lints()` emits for rules whose severity is `warn`;
-- `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
 - the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
 - debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
@@ -180,7 +178,7 @@ for await (const row of db.query(plan)) console.log(row);
 await db.execute(db.raw.sql`UPDATE posts SET views = 0`.affectedCount().build());
 ```
 
-`mode` is `'strict'` by default, and every `budgets()` violation throws. Pass `mode: 'permissive'` and a violation whose severity is `'warn'` goes to `log.warn` instead, and the query runs; a violation whose severity is `'error'` still throws. `budgets()` gives latency `'warn'` and the row count `'error'` by default, so a row-count limit warns only with `severities: { rowCount: 'warn' }`.
+`mode` is `'strict'` by default; the other value is `'permissive'`. A middleware reads it as `ctx.mode` and decides what each value means; no middleware Prisma 8 ships reads it.
 
 ### Transactions
 

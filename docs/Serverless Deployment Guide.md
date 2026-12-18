@@ -129,7 +129,7 @@ export const contract = contractFromJson<Contract>(contractJson);
 // own connection with postgres.connect(...).
 export const postgres = postgresServerless({
   contract,
-  // middleware: [...],   // optional — telemetry, lints, budgets, ...
+  // middleware: [...],   // optional — cache, telemetry, ...
   // extensions: [...],   // optional
 });
 ```
@@ -233,7 +233,7 @@ On that route, the `for-await ... break` shape exits early without materializing
 ```ts
 if (url.pathname === '/cursor/large') {
   const consumed: { id: string; title: string }[] = [];
-  // Bounded SELECT (see budgets middleware). Cursor-on means the driver
+  // Bounded SELECT. Cursor-on means the driver
   // opens a server-side cursor and streams ~100-row batches — early
   // break only fetches one batch and closes the cursor. Cursor-off
   // would buffer all 10_000 rows before yielding the first one.
