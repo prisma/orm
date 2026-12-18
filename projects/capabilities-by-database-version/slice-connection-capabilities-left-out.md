@@ -1,5 +1,7 @@
 # Slice 6: tell a user whose contract leaves out their connection's capabilities
 
+Replaced by [slice-remove-connection-capability-warnings.md](slice-remove-connection-capability-warnings.md), which removes the two warnings this slice built. This file records what was built in prisma/orm#31471.
+
 ## The problem
 
 A contract lists the capabilities it requires. A `db.` key is provided by the database's version and a `conn.` key by the connection (the adapter and the driver). A user who writes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which features that need the connection, such as `transaction()`, are unavailable, although their driver may provide them. Today nothing tells them so until they call the feature and are refused.

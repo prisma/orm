@@ -301,7 +301,7 @@ describe('planDispatchPublish', () => {
     for (const isDryRun of [false, true]) {
       assert.throws(
         () => planDispatchPublish('8.0.0-rc.7', 'latest', isDryRun, undefined),
-        /never moves the latest dist-tag.*dist-tag=next.*Promote a release to latest/,
+        /never moves the latest dist-tag.*dist-tag=next.*promote-version=8\.0\.0-rc\.7/,
       );
     }
   });

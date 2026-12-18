@@ -31,7 +31,7 @@ Each flag is declared by the component that knows the fact:
 | What the database provides, by version | Target | `MERGE … RETURNING` from PostgreSQL 17 |
 | What the connection provides | Driver | Interactive transactions |
 
-A connection capability is a fact about the whole path to the database, not only the driver: behind a pooler in transaction mode, the driver can hold a connection and the pooler cannot. The driver's exported set is its usual source. No target has a capability that is a fact about its adapter.
+A connection capability is a fact about the whole path to the database, not only the driver, so the author includes the list for their connection path. For every path Prisma supports today, including a pooler in transaction mode, which gives a client one server connection for the whole of a transaction, that is the driver's exported set. A pooler in statement mode, which disallows transactions of more than one statement, is a path that provides no interactive transactions; Prisma supplies no list for it. No target has a capability that is a fact about its adapter.
 
 This replaces the recorded position that capabilities are reported by the adapter and not defined by the target.
 

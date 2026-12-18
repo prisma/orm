@@ -122,6 +122,7 @@
 ./runtime: export isStructuredError from @prisma/orm-mysql/runtime
 ./runtime: export param from @prisma/orm-mysql/runtime
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type InteractiveTransactionsCapability from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbBindingInput = MysqlBindingInput from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbPoolOptions = MysqlPoolOptions from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbRuntime = MysqlRuntime from @prisma/orm-mysql/runtime
@@ -134,6 +135,7 @@
 ./runtime: type MariadbQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlQueryMembers<TContract, TCollections>
 ./runtime: type MariadbStaticMembers<TContract extends Contract<SqlStorage>> = MysqlStaticMembers<TContract, MariadbTargetId>
 ./runtime: type MariadbTargetId = typeof mariadbTarget.targetId
+./runtime: type MariadbTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = MysqlTransactionCallback<TContract, TCollections, R>
 ./runtime: type MariadbTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = MysqlTransactionContext<TContract, TCollections>
 ./static: const contractFromJson: <TContract extends Contract<SqlStorage>>(json: unknown) => TContract
 ./static: export default = const mariadbStatic: MysqlStaticFactory<MariadbTargetId>

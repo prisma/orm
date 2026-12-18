@@ -138,17 +138,17 @@ export async function applyContract(
   }
 }
 
-export function openSqliteClient(json: unknown, path: string) {
-  return sqlite({ contract: sqliteContractFromJson<SqlContract>(json), path });
-}
-
 // The tests emit their contracts requiring the driver's capabilities, which include interactive transactions.
-type PostgresTestContract = SqlContract & {
+type TransactionalTestContract = SqlContract & {
   readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
 };
 
+export function openSqliteClient(json: unknown, path: string) {
+  return sqlite({ contract: sqliteContractFromJson<TransactionalTestContract>(json), path });
+}
+
 export function openPostgresClient(json: unknown, url: string) {
-  return postgres({ contract: postgresContractFromJson<PostgresTestContract>(json), url });
+  return postgres({ contract: postgresContractFromJson<TransactionalTestContract>(json), url });
 }
 
 /** Drops every schema the tests may have created and recreates an empty `public`. */

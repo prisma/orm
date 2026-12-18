@@ -76,7 +76,12 @@ The three rules below apply to every SQL database: PostgreSQL, MySQL, MariaDB an
 
 Each target holds a table of which version provides which capability (`postgresCapabilitiesByVersion`, `mysqlCapabilitiesByVersion`, `mariadbCapabilitiesByVersion`, `sqliteCapabilitiesByVersion`). A table's key is a whole major version (`15`) or a major and minor version (`'8.4'`), and the facade exports each row as a list of keys, named after the database and the version with `_` for the dot: `postgres17`, `mysql8_4`, `sqlite3_38`. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, so the target declares it. The table is also where the refusal's "first available in PostgreSQL 17" comes from. A database reads with the highest row that is not newer than its version. PostgreSQL's table has one row for each supported version, 15 to 18, and the four rows are equal today. MySQL's, MariaDB's and SQLite's tables have one row each, their oldest supported version, and gain a row only when a feature needs a newer version.
 
-The driver declares what its connection provides (`postgresDriverCapabilities`, `mysqlDriverCapabilities`, `sqliteDriverCapabilities`), and the facade exports it as a list of keys: `postgresDriver`, `mysqlDriver`, `sqliteDriver`. MariaDB's driver is MySQL's, and its facade exports the same list as `mariadbDriver`. A connection capability is a fact about the whole path to the database: behind a pooler in transaction mode, the driver can hold a connection for a transaction and the pooler cannot. The driver's list is the usual source, and an author behind such a pooler leaves the capability out. No capability of any SQL database is a fact about the adapter, so every adapter declares none.
+How the connection's capabilities are declared:
+
+- **The driver declares them.** The driver declares what its connection provides (`postgresDriverCapabilities`, `mysqlDriverCapabilities`, `sqliteDriverCapabilities`), and the facade exports it as a list of keys: `postgresDriver`, `mysqlDriver`, `sqliteDriver`. MariaDB's driver is MySQL's, and its facade exports the same list as `mariadbDriver`.
+- **They are a fact about the whole path to the database.** The author includes the list for their connection path.
+- **Poolers.** For every path Prisma supports today, including a pooler in transaction mode, which gives a client one server connection for the whole of a transaction, that is the driver's list. A pooler in statement mode disallows transactions of more than one statement, so it is a path that provides no interactive transactions; Prisma supplies no list for it.
+- **Adapters declare none.** No capability of any SQL database is a fact about the adapter.
 
 A capability is a yes-or-no fact that a query client reads to decide what it offers or how it writes a query. New operations and data types are not capabilities; they go through the operation registry and the codecs. Extensions declare no capabilities, and nothing an extension declares enters a contract.
 
@@ -195,36 +200,15 @@ The client does not read the database's capabilities at connect time. A database
 
 ### A feature the contract declares no dependency on is unavailable
 
-A method or a schema feature that needs a capability the contract does not require is refused. Where the type system can see the need, as with `transaction()`, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
+A method or a schema feature that needs a capability the contract does not require is refused, on every SQL database. Where the type system can see the need, as with `transaction()` on the PostgreSQL, MySQL, MariaDB and SQLite clients, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
 
 ```text
 `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 ```
 
-### A contract that leaves out the connection's capabilities is warned of
+### A contract that leaves out the connection's capabilities is told where the feature is used
 
-An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable, although the driver may provide them. Two warnings tell them so before they call the feature. Each goes by what it knows: the config's driver is the one that migrates, and the application may run on another, so neither assumes the other's knowledge.
-
-- **When a command loads the contract source,** as `prisma contract emit` does, a contract that requires no `conn.` key gets the warning `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED`. It names no key, since the config's driver is not necessarily the application's. Each SQL database package supplies its driver list's name; the wrapper that reports the warning is the SQL family's, so every database words it the same way. A source that is refused reports nothing.
-
-  It says what to add where the author writes the list:
-
-  - a Prisma schema's `capabilities` block: `+postgresDriver`;
-  - `defineContract`, or a list beside the schema path in the config: `...postgresDriver` in `requiredCapabilities`, and `postgresDriver` in the file's import from the database package, which the file already has, so pasting it adds no second import statement;
-  - a Prisma 7 schema source the config is given ready-made, such as `prisma7Schema(...)`, which has no block: the same, in the options of the contract source given to `defineConfig`;
-  - a Prisma 8 schema source the config is given ready-made, such as `prismaContract(...)`: the source does not say whether its list is in the schema's block or in the options it was given, so the warning names both: `...postgresDriver` in the `requiredCapabilities` given to the source if it was given one, otherwise `+postgresDriver` in the block, which needs the source to have been given the package's `capabilityMixins`. The config tells the two apart by the source's grammar (`parserOptions.grammar`), so it keeps no record of how each source was built, and a source copied by a wrapper or built by a second copy of the package is worded the same way. A source built with neither a list nor a rule for a missing one, which the release candidate stopgap builds again, has its list in its block, and the warning names the block alone.
-
-  ```text
-  Features that need the connection, such as `transaction()`, are unavailable: your contract declares no dependency on any connection capability. To enable them, add `+postgresDriver` to the `capabilities` block in your schema. If your application connects with another driver, include that driver's list instead.
-  ```
-
-- **When the client's runtime is created,** it knows its real adapter and driver. When they provide a `conn.` key the contract does not require, it logs `CONTRACT.CAPABILITIES_NOT_REQUIRED` beside `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once per client, naming each key. `verifyContractSignature: false` turns it off with the others.
-
-  ```text
-  This client's connection provides `conn.interactiveTransactions`, which your contract declares no dependency on, so the features that need it are unavailable. To enable them, add it to your contract's required capabilities.
-  ```
-
-An author who leaves the connection's capabilities out on purpose, such as behind a pooler that cannot hold a transaction open, gets both warnings at every emit and every start, until there is a way to say the omission is deliberate.
+An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable. Nothing warns when the contract is emitted or the client is created. The author is told where they use the feature: calling `transaction()` is a type error when the contract's type is known, and is otherwise refused with the message above, which names the key to add. `prisma orm init` writes the driver's list into every new project, so a project starts with it.
 
 ### Projects on a release candidate keep working
 
@@ -258,6 +242,10 @@ MySQL, MariaDB and SQLite get no default. The default exists only to keep projec
 - **Supplied mixins carried by the stack, from the target and the driver.** The configured driver would decide what `+postgresDriver` means, and the config's driver has no say in what the application requires.
 - **Supplied mixins written as schema text and parsed.** Every position lookup would have to handle a file the author cannot open. The facade holds the lists as values, so it hands them over as values.
 - **Storing the list grouped by provider (`{ "db": { "returning": true } }`).** Built first. It came from the replaced negotiation design, where a capability could have a value other than yes or no. It repeated each key's prefix, gave `false` the meaning of absent, and needed a conversion from the keys the author writes.
-- **Emit compares the list with the config's driver.** Emit could name each `conn.` key the config's driver provides that the contract leaves out. The config's driver is the stack that migrates, not the stack the application runs on, so it has no say in what the application requires; emit warns only when the contract requires no connection capability at all, and the client, which knows its driver, names the keys.
+- **Warnings for a contract that leaves out the connection's capabilities.** `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED` when a command loads a contract that requires no `conn.` key, and `CONTRACT.CAPABILITIES_NOT_REQUIRED` when a client's driver provides a `conn.` key the contract does not require. Rejected because:
+  - They are not needed: the type error and the refusal above already tell the author where they use the feature, and `init` writes the driver's list.
+  - A start-up log is the wrong place for a fault in how the contract was written. `CONTRACT.CAPABILITIES_NOT_PROVIDED` stays a start-up warning because it is different: the contract requires a capability the connection lacks, so a feature the application relies on would fail at run time. A capability the connection provides that the contract leaves out is not a fault: the contract simply does not use it.
+  - They needed a way to quieten them for an author who leaves the list out on purpose, and every such way adds state to the contract or the client.
+  - The case that motivated them was wrong: a pooler in transaction mode holds one server connection for the whole of a transaction, so the driver's list is right behind it.
 - **Reading the database's capabilities when the client connects.** The signature is the one check of the database. A second check costs a query at every start, which matters on serverless platforms.
 - **Removing `transaction()` from the type of a client whose contract lacks the capability.** Helpers that wrap a client with a contract type they do not know yet stopped compiling.
