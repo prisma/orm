@@ -1218,7 +1218,9 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
 /**
  * A same-space to-one relation that states `nullable` must agree with its local FK columns:
  * nullable exactly when one of them is nullable (a column that cannot be resolved counts as
- * nullable). A relation without the flag is left to hydration, which derives it the same way.
+ * nullable). On an STI variant sharing its base's table, variant-owned columns are materialized
+ * as nullable in storage to accommodate other variants, so their declared domain nullability
+ * governs instead. A relation without the flag is left to hydration, which derives it the same way.
  */
 function validateToOneRelationNullabilityAgainstStorage(contract: Contract<SqlStorage>): void {
   for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
@@ -1235,6 +1237,7 @@ function validateToOneRelationNullabilityAgainstStorage(contract: Contract<SqlSt
           contract,
           storage,
           relation,
+          model,
         );
         if (!ownsForeignKey) {
           if (relation.nullable) continue;
