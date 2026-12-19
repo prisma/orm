@@ -8,7 +8,7 @@ import type {
   StorageColumnMapAt,
   StorageTable,
 } from '@internal/sql-contract/types';
-import type { Functions } from '@internal/sql-relational-core/functions';
+import type { Functions, Subquery } from '@internal/sql-relational-core/functions';
 import type { Expression, ExpressionBuilder, FieldProxy } from '../expression';
 import type {
   DefaultScope,
@@ -17,6 +17,7 @@ import type {
   QueryContext,
   RebindScope,
   Scope,
+  ScopeField,
   StorageTableToScopeTable,
 } from '../scope';
 import type { NamespaceTable, TableNamesInNamespace, TableProxyContract } from './db';
@@ -87,6 +88,36 @@ type ResolvedInsertValues<
       ? InsertRow<C, NsId, Table, TableName, ColumnValues<Table, CT>>
       : InsertRow<C, NsId, Table, TableName, ColMap>
     : never;
+
+// A non-null expression may supply a nullable column, but not the reverse.
+// A scalar and a list with the same element codec are distinct SQL types.
+type InsertField<T> = T extends ScopeField
+  ? {
+      codecId: T['codecId'];
+      nullable: T['nullable'] extends false ? false : boolean;
+    } & (T extends { many: true; elementNullable: infer E }
+      ? { many: true; elementNullable: E extends false ? false : boolean }
+      : { many?: false })
+  : never;
+
+type InsertProjection<Row, Target> = {
+  [K in keyof Row]: K extends keyof Target ? InsertField<Target[K]> : never;
+};
+
+// SQL decides the number of rows. Only database defaults can run once per
+// row, so execution-time generators do not make a column optional here.
+type InsertSelectValues<Row, Columns, Values> = Omit<Values, keyof Row> & {
+  [K in keyof Row]?: never;
+} & {
+  [K in Exclude<keyof Values & keyof Columns, keyof Row> as Columns[K] extends { nullable: false }
+    ? Columns[K] extends { default: unknown }
+      ? never
+      : K
+    : never]-?: Exclude<Values[K], undefined>;
+};
+
+type InsertSelectArgs<Values> =
+  Record<never, never> extends Values ? [values?: Values] : [values: Values];
 
 type ResolvedUpdateValues<
   C extends TableProxyContract,
@@ -185,6 +216,20 @@ export interface TableProxy<
   as<NewAlias extends string>(
     newAlias: NewAlias,
   ): TableProxy<C, NsId, Name, NewAlias, RebindScope<AvailableScope, Alias, NewAlias>, QC>;
+
+  /** Insert one row per result. Projection aliases name destination columns.
+   * Additional values are bound once and shared by all matching rows. */
+  insert<Row extends Record<string, ScopeField>>(
+    source: Subquery<Row> &
+      (Row extends InsertProjection<Row, TableScopeTable<C, NsId, Name>> ? unknown : never),
+    ...args: InsertSelectArgs<
+      InsertSelectValues<
+        NoInfer<Row>,
+        NamespaceTable<C, NsId, Name>['columns'],
+        ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>
+      >
+    >
+  ): InsertQuery<QC, AvailableScope, EmptyRow>;
 
   insert(
     rows: ReadonlyArray<

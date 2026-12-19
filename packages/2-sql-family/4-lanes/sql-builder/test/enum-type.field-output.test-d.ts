@@ -152,9 +152,9 @@ test('sql-builder: column output types for enum fields come from StorageColumnTy
 test('sql-builder insert: non-nullable enum field rejects out-of-union literal', () => {
   const db = null as unknown as EnumDb;
 
+  // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
   db.unbound.User.insert([
     {
-      // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
       role: 'nope',
     },
   ]);

@@ -1127,13 +1127,17 @@ function renderInsertValue(
 function renderInsert(ast: InsertAst, contract: PostgresContract, pim: ParamIndexMap): string {
   const table = renderTableSource(ast.table, contract);
   const rows = ast.rows;
-  if (rows.length === 0) {
+  if (!ast.select && rows.length === 0) {
     throw adapterError('RUNTIME.AST_INVALID', 'INSERT requires at least one row', {
       meta: { node: 'insert' },
     });
   }
   const hasExplicitValues = rows.some((row) => Object.keys(row).length > 0);
   const insertClause = (() => {
+    if (ast.select) {
+      const columns = ast.select.projection.map((item) => quoteIdentifier(item.alias));
+      return `INSERT INTO ${table} (${columns.join(', ')}) ${renderSelect(ast.select, contract, pim)}`;
+    }
     if (!hasExplicitValues) {
       if (rows.length === 1) {
         return `INSERT INTO ${table} DEFAULT VALUES`;

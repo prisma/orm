@@ -605,7 +605,7 @@ const rows = await postsByUser.query(db.runtime(), { ids: userIds });
 ### `INSERT` / `UPDATE` / `DELETE` with `RETURNING`
 
 ```typescript
-// Insert and return selected columns. `insert()` takes an array of rows.
+// Insert an array of rows and return selected columns.
 const plan = db.sql.public.user
   .insert([{ email, displayName, kind }])
   .returning('id', 'email')
@@ -628,7 +628,19 @@ const deletePlan = db.sql.public.user
 const { affectedRows } = await db.execute(deletePlan);
 ```
 
-Each row must include every column that is not nullable and has no default; leaving one out is a type error that names the column. A value typed `T | undefined` for such a column is also an error, so narrow it first.
+To insert only when a query matches, pass a select to `insert()`. For example, given a `post` table with required columns `id`, `userId` and `title`, this statement inserts nothing if the user is absent.
+
+```typescript
+const source = db.sql.public.user
+  .select((f) => ({ userId: f.id }))
+  .where((f, fns) => fns.eq(f.id, userId));
+const plan = db.sql.public.post.insert(source, { id: postId, title }).returning('id').build();
+const rows = await db.query(plan);
+```
+
+Projection aliases name the destination columns. The optional second argument supplies fixed values for the other columns, encoded with their destination codecs and shared by all matching rows. Omit it if the select supplies everything required. For a select, supply non-nullable columns without database defaults even when they have a client-side generator.
+
+For an array insert, each row must supply every non-nullable column that has neither a database default nor an `@onCreate` generator; leaving one out is a type error that names the column. A value typed `T | undefined` for such a column is also an error, so narrow it first.
 
 `.returning(...)` requires the contract to require `db.returning`. `postgres15` to `postgres18` list it.
 
@@ -764,7 +776,7 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 - [ ] For cursor pagination, used `.orderBy(...).cursor({ field: lastValue }).limit(n).all()` — did NOT hand-write a `.where(p => p.field.lt(cursor))` workaround when the `.cursor()` API serves the same purpose.
 - [ ] For ORM combinators, imported `and` / `or` / `not` from `@prisma/orm-postgres/orm-client`.
 - [ ] Wrote a query piece shared between places as a function: a query fragment from `db.fragment(fields, body)` or `collection.fragment(body)` run with `.with(...)`, a `where` callback typed with `CodecField`, or `orderByField` for an order parameter from a request.
-- [ ] Ran SQL-builder plans via `db.query(plan)` when they return rows and `db.execute(plan)` only for non-returning writes (`tx.query` / `tx.execute` inside a transaction). Passed `insert()` an array of rows.
+- [ ] Ran SQL-builder plans via `db.query(plan)` when they return rows and `db.execute(plan)` only for non-returning writes (`tx.query` / `tx.execute` inside a transaction). Passed `insert()` an array of rows or a select with any required fixed values.
 - [ ] Wrapped multi-statement work in `db.transaction(async (tx) => { ... })` where atomicity matters.
 - [ ] For top-N grouped aggregates at meaningful scale, dropped to `db.sql.<ns>.<table>` rather than JS-side sort + slice over `groupBy(...).aggregate(...)`.
 - [ ] Did NOT confabulate TypedSQL, `.stream()`, `db.batch`, `.between(...)`, a collection-level `.count()`, a `capabilities` field on the config, or a `db.sql.from(tables.user)` API — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead. Raw SQL is spelled `db.raw.sql`, not `db.sql.raw`.

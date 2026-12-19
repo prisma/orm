@@ -13,10 +13,11 @@ import {
   InsertAst,
   ParamRef,
   ProjectionItem,
+  SelectAst,
   type TableSource,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { createFunctions } from '@internal/sql-relational-core/functions';
+import { createFunctions, type Subquery } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { ifDefined } from '@internal/utils/defined';
 import { structuredError } from '@internal/utils/structured-error';
@@ -108,6 +109,89 @@ export function buildParamValues(
   return params;
 }
 
+/** Extend a fresh projection rather than changing the caller's reusable query.
+ * Never apply client-side defaults here: a single generated id would be
+ * repeated for every row produced by the database. */
+export function buildInsertSelect(
+  source: Subquery<Record<string, ScopeField>>,
+  values: Record<string, unknown>,
+  namespaceId: string,
+  table: StorageTable,
+  tableName: string,
+  ctx: BuilderContext,
+): SelectAst {
+  const columns = new Set<string>();
+  function addColumn(name: string) {
+    const column = Object.hasOwn(table.columns, name) ? table.columns[name] : undefined;
+    if (!column) {
+      throw structuredError(
+        'ORM.COLUMN_UNKNOWN',
+        `Unknown insert column "${name}" on "${tableName}"`,
+        {
+          meta: { column: name },
+        },
+      );
+    }
+    if (columns.has(name)) {
+      throw structuredError('ORM.ARGUMENT_INVALID', `Duplicate insert column "${name}"`, {
+        meta: { column: name },
+      });
+    }
+    columns.add(name);
+    return column;
+  }
+
+  const select = source.buildAst();
+  const fields = source.getRowFields();
+  const projection = [...select.projection];
+  for (const { alias } of projection) {
+    const column = addColumn(alias);
+    const field = ownScopeField(fields, alias);
+    if (
+      !field ||
+      field.codecId !== column.codecId ||
+      (field.nullable && !column.nullable) ||
+      Boolean(field.many) !== Boolean(column.many) ||
+      (column.many &&
+        !column.many.elementNullable &&
+        'elementNullable' in field &&
+        field.elementNullable)
+    ) {
+      throw structuredError(
+        'ORM.ARGUMENT_INVALID',
+        `Selected field "${alias}" is incompatible with the destination column on "${tableName}"`,
+        { meta: { column: alias } },
+      );
+    }
+  }
+
+  for (const [name, value] of Object.entries(values)) {
+    const column = addColumn(name);
+    if (value === undefined || (value === null && !column.nullable)) {
+      throw structuredError('ORM.ARGUMENT_INVALID', `Missing value for insert column "${name}"`, {
+        meta: { column: name },
+      });
+    }
+    const codec = codecRefFor(ctx, namespaceId, tableName, name);
+    const param = ParamRef.of(value, ifDefined('codec', codec));
+    projection.push(ProjectionItem.of(name, param, codec));
+  }
+
+  for (const [name, column] of Object.entries(table.columns)) {
+    if (!columns.has(name) && !column.nullable && column.default === undefined) {
+      throw structuredError(
+        'ORM.MUTATION_DATA_MISSING',
+        `Missing required insert column "${name}"`,
+        {
+          meta: { column: name },
+        },
+      );
+    }
+  }
+
+  return select.withProjection(projection);
+}
+
 function buildReturningProjections(
   tableName: string,
   columns: string[],
@@ -194,7 +278,7 @@ export class InsertQueryImpl<
   readonly #namespaceId: string;
   readonly #table: StorageTable;
   readonly #scope: Scope;
-  readonly #rows: ReadonlyArray<Record<string, unknown>>;
+  readonly #source: ReadonlyArray<Record<string, unknown>> | SelectAst;
   readonly #returningColumns: string[];
   readonly #rowFields: Record<string, ScopeField>;
   readonly #annotations: ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
@@ -204,7 +288,7 @@ export class InsertQueryImpl<
     namespaceId: string,
     table: StorageTable,
     scope: Scope,
-    rows: ReadonlyArray<Record<string, unknown>>,
+    source: ReadonlyArray<Record<string, unknown>> | SelectAst,
     ctx: BuilderContext,
     returningColumns: string[] = [],
     rowFields: Record<string, ScopeField> = {},
@@ -216,7 +300,7 @@ export class InsertQueryImpl<
     this.#namespaceId = namespaceId;
     this.#table = table;
     this.#scope = scope;
-    this.#rows = rows;
+    this.#source = source;
     this.#returningColumns = returningColumns;
     this.#rowFields = rowFields;
     this.#annotations = annotations;
@@ -240,7 +324,7 @@ export class InsertQueryImpl<
         this.#namespaceId,
         this.#table,
         this.#scope,
-        this.#rows,
+        this.#source,
         this.ctx,
         columns,
         newRowFields,
@@ -264,7 +348,7 @@ export class InsertQueryImpl<
       this.#namespaceId,
       this.#table,
       this.#scope,
-      this.#rows,
+      this.#source,
       this.ctx,
       this.#returningColumns,
       this.#rowFields,
@@ -275,15 +359,17 @@ export class InsertQueryImpl<
     );
   }
 
-  buildAst(): InsertAst {
-    if (this.#rows.length === 0) {
+  #buildInsert(): InsertAst {
+    const insert = InsertAst.into(this.#tableSource);
+    if (this.#source instanceof SelectAst) return insert.withSelect(this.#source);
+    if (this.#source.length === 0) {
       throw structuredError(
         'ORM.MUTATION_DATA_MISSING',
         'insert() called with an empty row array — at least one row is required',
       );
     }
 
-    const paramRows = this.#rows.map((rowValues) =>
+    const paramRows = this.#source.map((rowValues) =>
       buildParamValues(
         rowValues,
         this.#namespaceId,
@@ -294,7 +380,11 @@ export class InsertQueryImpl<
       ),
     );
 
-    const ast = InsertAst.into(this.#tableSource).withRows(paramRows);
+    return insert.withRows(paramRows);
+  }
+
+  buildAst(): InsertAst {
+    const ast = this.#buildInsert();
 
     if (this.#returningColumns.length === 0) {
       return ast;

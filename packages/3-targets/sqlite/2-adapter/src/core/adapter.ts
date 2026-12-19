@@ -867,16 +867,19 @@ function renderInsert(ast: InsertAst, ctx: SqliteRenderContext): string {
   const table = renderTableSource(ast.table, ctx);
   const rows = ast.rows;
   const firstRow = rows[0];
-  if (firstRow === undefined) {
+  if (!ast.select && firstRow === undefined) {
     throw structuredError('RUNTIME.AST_INVALID', 'INSERT requires at least one row', {
       meta: { node: 'insert', table: ast.table.name },
     });
   }
 
-  const columnOrder = Object.keys(firstRow);
+  const columnOrder = Object.keys(firstRow ?? {});
 
   let insertClause: string;
-  if (columnOrder.length === 0) {
+  if (ast.select) {
+    const columns = ast.select.projection.map((item) => quoteIdentifier(item.alias));
+    insertClause = `INSERT INTO ${table} (${columns.join(', ')}) ${renderSelect(ast.select, ctx)}`;
+  } else if (columnOrder.length === 0) {
     insertClause = `INSERT INTO ${table} DEFAULT VALUES`;
   } else {
     const columns = columnOrder.map((column) => quoteIdentifier(column));

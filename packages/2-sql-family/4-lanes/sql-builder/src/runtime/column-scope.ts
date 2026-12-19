@@ -77,6 +77,9 @@ export function assertColumnsInScope(ast: AnyQueryAst): void {
     case 'select':
       assertSelectReads(ast, new Set());
       return;
+    case 'insert':
+      if (ast.select) assertSelectReads(ast.select, new Set());
+      return;
     case 'update':
       assertReadsIn(
         [...Object.values(ast.set), ...(ast.where === undefined ? [] : [ast.where])],

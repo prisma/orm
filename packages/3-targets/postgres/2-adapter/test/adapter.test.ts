@@ -302,6 +302,30 @@ describe('Postgres adapter', () => {
     );
   });
 
+  it('uses select aliases as insert columns and keeps RETURNING on the write', () => {
+    const source = SelectAst.from(TableSource.named('post'))
+      .withProjection([
+        ProjectionItem.of(
+          'email',
+          ParamRef.of('a@example.com', { codec: { codecId: 'pg/text@1' } }),
+        ),
+        ProjectionItem.of('id', ColumnRef.of('post', 'userId')),
+      ])
+      .withWhere(
+        BinaryExpr.eq(
+          ColumnRef.of('post', 'id'),
+          ParamRef.of(7, { codec: { codecId: 'pg/int4@1' } }),
+        ),
+      );
+    const ast = InsertAst.into(TableSource.named('user'))
+      .withSelect(source)
+      .withReturning([ProjectionItem.of('id', ColumnRef.of('user', 'id'))]);
+
+    expect(adapter.lower(ast, { contract, params: ['a@example.com', 7] }).sql).toBe(
+      'INSERT INTO "user" ("email", "id") SELECT $1 AS "email", "post"."userId" AS "id" FROM "post" WHERE "post"."id" = $2 RETURNING "user"."id"',
+    );
+  });
+
   it('lowers insert, update, and delete statements with returning clauses', () => {
     const insertAst = InsertAst.into(TableSource.named('user'))
       .withRows([
