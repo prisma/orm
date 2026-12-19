@@ -24,8 +24,8 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
 | Work found along the way | 12 of 19 (63%) | `██████░░░░` | 4 | 3 |
-| Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **59 of 67 (88%)** | `█████████░` | **5** | **3** |
+| Compatibility policy | 8 of 8 (100%) | `██████████` | 0 | 0 |
+| **All streams** | **60 of 67 (90%)** | `█████████░` | **4** | **3** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -164,7 +164,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 
 ## Stream 7: Compatibility policy
 
-**GA readiness:** 7 of 8 Must projects done (88%). 1 in progress, 0 not started.
+**GA readiness:** 8 of 8 Must projects done (100%). 0 in progress, 0 not started.
 
 **Goal:** from `8.0.0`, an application built on Prisma 8 upgrades to any later `8.x` release with no changes to its code, its generated files or its database. Upgrading becomes routine, so users stay on the latest release and we maintain one release line for each major. It is always clear to a user what they can rely on. A project belongs in this stream when it removes a reason for a user to hesitate before upgrading.
 
@@ -187,7 +187,7 @@ Each project brings its code changes, its checks and its documentation together,
 | 9 | ✅ | Classify every change to behaviour in its pull request, and list it by class in the release notes | Aim | Will | Done 2026-12-17 (prisma/orm#31460). | |
 | 10 | ⏳ | Make the changes an upgrade needs with a deterministic tool, not a guide | Later | Will | Not started | |
 | 11 | ⏳ | Follow each maker's lifetime for supported versions of Node.js, TypeScript and databases, and test them in CI | Later | Will | Not started | |
-| 12 | 🔄 | Publish one versioning and compatibility policy for Prisma's open-source products, and a page for each product that applies it | Must | Will | The shared policy page is live, with Composer's section (prisma/composer#517, prisma/web#9127). Deno is no longer supported. Left: the page's section on the `prisma` tool (TML-4025), and the extensions registry update (prisma/web#8969), which merges at the soft launch. CI for the minimum MongoDB and Bun versions (TML-4018) is not planned. | Write the policy page's section on the `prisma` tool; publish the extensions registry page at the soft launch |
+| 12 | ✅ | Publish one versioning and compatibility policy for Prisma's open-source products, and a page for each product that applies it | Must | Will | Done 2026-12-18. The shared policy page is live with sections for Composer (prisma/web#9127) and the `prisma` tool (prisma/web#9155, #9187). Deno is no longer supported. Publishing the extensions registry page (prisma/web#8969) is a launch step: rollout item 21. CI for the minimum MongoDB and Bun versions (TML-4018) is not planned. |  |
 | 13 | ✅ | Keep scripts and agents that drive the `prisma` command-line tool working, by designing every command's flags, exit codes and machine-readable output before `8.0.0` and checking them in CI | Must | Will | Done 2026-12-16. Every command's `--json` prints one envelope with a published JSON Schema, and the ORM's command results have one shape (prisma/orm#31440, #31446). `prisma` takes the ORM's major and minor version (prisma/prisma-cli#467). |  |
 
 ## Databases
