@@ -532,8 +532,8 @@ describe('sqlite transaction()', () => {
   });
 
   async function measureMaxConcurrentTransactions(
-    db1: ReturnType<typeof sqlite>,
-    db2: ReturnType<typeof sqlite>,
+    db1: ReturnType<typeof sqlite<TransactionalContract>>,
+    db2: ReturnType<typeof sqlite<TransactionalContract>>,
     mode: 'serialized' | 'concurrent',
   ): Promise<number> {
     let activeTransactions = 0;
@@ -543,7 +543,7 @@ describe('sqlite transaction()', () => {
       bothStarted = resolve;
     });
 
-    const runOn = (db: ReturnType<typeof sqlite>) =>
+    const runOn = (db: ReturnType<typeof sqlite<TransactionalContract>>) =>
       db.transaction(async () => {
         activeTransactions += 1;
         maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
