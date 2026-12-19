@@ -25,6 +25,11 @@ const types = pg.types
 
 const debug = Debug('prisma:driver-adapter:pg')
 
+// PostgreSQL Bind messages store the parameter count in 16 bits. pg-protocol
+// writes it with addInt16 and truncates past this limit instead of erroring.
+// https://github.com/prisma/orm/issues/31507
+const MAX_POSTGRES_BIND_PARAMETERS = 65_535
+
 type StdClient = pg.Pool
 type TransactionClient = pg.PoolClient
 
@@ -140,6 +145,14 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
 
   protected async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     const { sql, args } = query
+
+    if (args.length > MAX_POSTGRES_BIND_PARAMETERS) {
+      throw new DriverAdapterError({
+        kind: 'InvalidInputValue',
+        message: `Query has ${args.length} bind parameters; PostgreSQL allows at most ${MAX_POSTGRES_BIND_PARAMETERS}`,
+      })
+    }
+
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
 
     try {
