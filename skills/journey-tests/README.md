@@ -41,13 +41,13 @@ Cross-runtime automation against a moving model surface is its own research proj
 | [`02d-capability-gate.md`](02d-capability-gate.md) | queries, contract | AC5d |
 | [`02e-hash-mismatch.md`](02e-hash-mismatch.md) | debug, migrations | AC5e |
 | [`02f-merge-preview.md`](02f-merge-preview.md) | migration-review | AC5f |
-| [`02g-diamond-convergence.md`](02g-diamond-convergence.md) | migration-review, data-invariants, migrations | AC5g |
+| [`02g-diamond-convergence.md`](02g-diamond-convergence.md) | migration-review, migration-model, migrations | AC5g |
 | [`02h-query-interface.md`](02h-query-interface.md) | queries | AC5h |
 | [`02i-greenfield-trap.md`](02i-greenfield-trap.md) | migration-model, migrations | — |
-| [`02j-data-only-migration.md`](02j-data-only-migration.md) | data-invariants, migrations | — |
-| [`02k-hotfix-merge-invariant.md`](02k-hotfix-merge-invariant.md) | data-invariants, migration-review | — |
-| [`02l-raw-statement-transform.md`](02l-raw-statement-transform.md) | migrations, data-invariants | — |
-| [`02m-split-column.md`](02m-split-column.md) | migrations, data-invariants | — |
+| [`02j-data-only-migration.md`](02j-data-only-migration.md) | migration-model, migrations | — |
+| [`02k-hotfix-merge-invariant.md`](02k-hotfix-merge-invariant.md) | migration-model, migration-review | — |
+| [`02l-raw-statement-transform.md`](02l-raw-statement-transform.md) | migrations, migration-model | — |
+| [`02m-split-column.md`](02m-split-column.md) | migrations, migration-model | — |
 | [`03-capability-gaps.md`](03-capability-gaps.md) | contract, migrations, queries, build, debug, feedback | AC6 |
 | [`05-build-vite.md`](05-build-vite.md) | build | AC8b |
 | [`05b-build-nextjs-gap.md`](05b-build-nextjs-gap.md) | build, feedback | AC8b (Next.js path) |

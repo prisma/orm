@@ -1,6 +1,6 @@
 # Journey 02m — Split a column without losing it
 
-**Skills under test:** `prisma-8` (`references/migrations.md` § *Change the contract in small steps*, `references/data-invariants.md`). Postgres.
+**Skills under test:** `prisma-8` (`references/migrations.md` § *Change the contract in small steps*, `references/migration-model.md` § *Data invariants*). Postgres.
 
 ## Setup
 

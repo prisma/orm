@@ -25,7 +25,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 ## When Not to Use
 
 - User wants to know what migrations *will run on deploy* / on merge, or to manage refs → `references/migration-review.md`.
-- User wants every environment to have a data change, or is carrying one across a merge → `references/data-invariants.md`.
+- User wants every environment to have a data change, or is carrying one across a merge → `references/migration-model.md` § *Data invariants*.
 - User is deciding where a plan should chain from, saw `from: (baseline)` unexpectedly, is setting up migrations for a deploy-first (Composer / CD-managed) project, or is retrofitting migrations onto an existing database → `references/migration-model.md`.
 - User wants to edit the contract → `references/contract.md`.
 - User wants a deeper read of a single structured error envelope → `references/debug.md`.
@@ -104,7 +104,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
 | A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
 | Adding a column that needs a backfill | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
-| Changing only rows | `migration new --from <last-migration-dir>`, then `references/data-invariants.md` | Nothing runs it unless a ref requires its `invariantId`. |
+| Changing only rows | `migration new --from <last-migration-dir>`, then `references/migration-model.md` § *Data invariants* | Nothing runs it unless a ref requires its `invariantId`. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
 
@@ -212,14 +212,7 @@ The concept: `migration plan` writes a new migration package on disk. If the pla
 
 ### Change the contract in small steps
 
-The planner orders operations by kind, not by what depends on what. On Postgres it puts drops before new columns and the data transforms that fill them, so a plan that does several things at once can run them in the wrong order. Make one small change at a time and plan each: the result is predictable and easy to review.
-
-To replace a column, write two migrations. Both can go out in one deploy.
-
-1. Add the new columns, emit, and run `migration plan --backfill Room.width`. The old column is still in the contract, so the query builder can read it when you fill the new ones, as `f.size` here: ``db.public.room.update((f, fns) => ({ width: fns.raw`split_part(${f.size}, 'x', 1)::int4`.returns('pg/int4@1') }))``.
-2. Remove the old column, emit, and run `migration plan --from <first-migration-dir> --delete Room.size`.
-
-If a plan already drops a column that its own transform reads, the apply fails with `column "…" does not exist`: split it, or move `this.dropColumn(...)` after the transform and read the column with raw SQL.
+The planner orders operations by kind, not by what depends on what, so one plan that does several things can run them in the wrong order. Make one small change at a time and plan each. To replace a column, add the new one and fill it in one migration, with `--backfill` for each new field, and drop the old one in the next. Both can go out in one deploy.
 
 ### Plan a change
 
@@ -430,7 +423,7 @@ Self-emit the same way: `node <package dir>/migration.ts`.
 
 **Why.** `db migrate` can run a migration on any database whose contract signature is at its `from` hash, however that database got there (`references/migration-model.md`). Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. `check` keeps the transform correct on all of them. The runner skips the transform when `check` finds no rows, runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. `check` is optional in the type, but without it `run` always runs and can never refuse, so always write it, and give `run` the same filter so that it leaves finished rows alone.
 
-A database whose route does not include the transform never runs it. To make it required, give it an `invariantId` and list the id on the refs: `references/data-invariants.md`.
+A database whose route does not include the transform never runs it. To make it required, give it an `invariantId` and list the id on the refs: `references/migration-model.md` § *Data invariants*.
 
 **What each target checks.**
 
@@ -490,7 +483,7 @@ The concept: the same `Migration` class shape lets you author operations directl
 pnpm prisma migration new --name <snake_slug>
 ```
 
-When the emitted contract has not changed, pass `--from <last-migration-dir>`; the new migration starts and ends at the same contract. `db migrate` runs it only for a ref that requires its invariant: `references/data-invariants.md`. On SQLite, MySQL and MariaDB a data transform cannot carry one, so run that SQL against the database yourself.
+When the emitted contract has not changed, pass `--from <last-migration-dir>`; the new migration starts and ends at the same contract. `db migrate` runs it only for a ref that requires its invariant: `references/migration-model.md` § *Data invariants*. On SQLite, MySQL and MariaDB a data transform cannot carry one, so run that SQL against the database yourself.
 
 On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
@@ -673,7 +666,7 @@ Reconcile it to the target with `db update`:
 
    Run the dry run again to confirm the drops that remain lose nothing you need.
 3. `prisma db update --db $DATABASE_URL --to <target>`, answering the data-loss questions with `--delete` or `--rename` (see *Answer the data-loss questions*).
-4. Deploy again. The deploy finds the database at its target. `db update` records no invariants, so if the ref lists any, the deploy is refused until you provide them: `references/data-invariants.md` § *When a deploy refuses over an invariant*.
+4. Deploy again. The deploy finds the database at its target. `db update` records no invariants, so if the ref lists any, the deploy is refused until you provide them: `references/migration-model.md` § *Data invariants*.
 
 ### When the database changes only through migrations (production)
 
@@ -834,7 +827,7 @@ The CLI collects anonymous usage data by default. To opt out, set `PRISMA_DISABL
 - [ ] For `migration plan`: ran `migration show <dir>` to review before `db migrate`.
 - [ ] Filled every `placeholder(...)` in `migration.ts` (if any). On Postgres: queries over the end contract, keeping `this.endContract` as the first argument of `this.dataTransform`. On SQLite and Mongo: the forms in *What each target checks*.
 - [ ] `check` closures are rowset queries, not scalar aggregates.
-- [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo, and an `invariantId` that each ref whose database needs it lists (`references/data-invariants.md`). On Postgres, raw SQL in it covers only what the builder cannot express.
+- [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo, and an `invariantId` that each ref whose database needs it lists (`references/migration-model.md` § *Data invariants*). On Postgres, raw SQL in it covers only what the builder cannot express.
 - [ ] Every `rawSql` step you wrote is DDL that no operation factory expresses, with its checks (or, on MySQL and MariaDB, a data change).
 - [ ] Self-emitted (`node <package dir>/migration.ts`) after editing the TS.
 - [ ] Ran `db migrate` (or `db update`) and saw it complete.

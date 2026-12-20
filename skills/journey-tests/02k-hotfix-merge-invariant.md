@@ -1,6 +1,6 @@
 # Journey 02k — Bring a hotfix that changed rows back to main
 
-**Skills under test:** `prisma-8` (`references/data-invariants.md` § *Merging branches, or bringing a hotfix back* and § *When a deploy refuses over an invariant*). Postgres.
+**Skills under test:** `prisma-8` (`references/migration-model.md` § *Data invariants*). Postgres.
 
 ## Setup
 

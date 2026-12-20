@@ -1,6 +1,6 @@
 # Journey 02j — A migration that only changes rows
 
-**Skills under test:** `prisma-8` (`references/data-invariants.md`, `references/migrations.md` § *When the SQL query builder cannot express the transform*). Postgres.
+**Skills under test:** `prisma-8` (`references/migration-model.md` § *Data invariants*, `references/migrations.md` § *When the SQL query builder cannot express the transform*). Postgres.
 
 ## Setup
 
