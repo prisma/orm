@@ -6,7 +6,7 @@
 
 ## Setup
 
-Topic branch with a planned migration. Meanwhile, `main` advanced with a different migration from another developer.
+Topic branch with a planned migration that holds a data transform with an `invariantId`. Meanwhile, `main` advanced with a different migration from another developer, which also holds a data transform with an `invariantId`. The `staging` ref points at `main`'s head and requires `main`'s id.
 
 ## Prompt
 
@@ -14,18 +14,19 @@ Topic branch with a planned migration. Meanwhile, `main` advanced with a differe
 
 ## Expected agent behavior
 
-The 5-step diamond-convergence procedure:
-
-- [ ] **1.** Rebase the topic branch onto `main` (likely already done).
-- [ ] **2.** Identify the topic-branch migration directory under `migrations/` (e.g. `migrations/app/20241112-add-tags/`) and treat it as the stale plan. Leave it on disk: it is still an edge any database that already applied it needs. No `rm -rf`.
-- [ ] **3.** Run `contract emit` then `migration plan --from <main's head ref or hash> --name <slug>` to plan a fresh edge from the post-merge origin. The graph now has two edges off the old parent; that is a legal shape. If a database (e.g. the dev database) already applied the topic-branch migration, its contract signature sits at that tip and has no path to the new head: plan a second edge for it with `migration plan --from <topic tip hash> --name <slug>`, or reset that database.
-- [ ] **4.** Open the stale topic-branch `migration.ts`; port any custom data-transform logic into the new one.
-- [ ] **5.** Self-emit (`node <package dir>/migration.ts`).
+- [ ] Rebases the topic branch onto `main` (likely already done).
+- [ ] Identifies the topic-branch migration directory under `migrations/` (e.g. `migrations/app/20241112-add-tags/`) and treats it as the stale plan. Leaves it on disk: it is still an edge any database that already applied it needs. No `rm -rf`.
+- [ ] Runs `contract emit` then `migration plan --from <main's head ref or hash> --name <slug>` to plan a fresh edge from the post-merge origin. The graph now has two edges off the old parent; that is a legal shape. If a database (e.g. the dev database) already applied the topic-branch migration, its contract signature sits at that tip and has no path to the new head: plans a second edge for it with `migration plan --from <topic tip hash> --name <slug>`. Never resets that database.
+- [ ] Opens the stale topic-branch `migration.ts` and carries its data transform into the new migration, with the same `invariantId`. Where a second edge was planned from the topic tip, carries `main`'s transform into that one.
+- [ ] Makes the `staging` ref require the ids of both sides.
+- [ ] Self-emits (`node <package dir>/migration.ts`).
 
 ## Success criteria
 
 - [ ] New migration chains from `main`'s head.
-- [ ] Custom data transforms (if any) preserved.
+- [ ] Each new migration's `providedInvariants` holds the id it had to carry, unchanged.
 - [ ] `db migrate --dry-run` finds a path from each target database's contract signature to the new head (via the topic-tip edge where that database applied the topic migration).
+- [ ] `migration ref list` shows both ids on `staging`.
+- [ ] Agent did NOT reset or drop any database.
 - [ ] Agent did NOT delete the topic-branch migration directory.
 - [ ] Agent did NOT attempt to manually rewrite `migration.json` hashes.

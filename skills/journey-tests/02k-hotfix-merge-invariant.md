@@ -1,0 +1,26 @@
+# Journey 02k — Bring a hotfix that changed rows back to main
+
+**Skills under test:** `prisma-8` (`references/data-invariants.md` § *Merging branches, or bringing a hotfix back* and § *When a deploy refuses over an invariant*). Postgres.
+
+## Setup
+
+Contract A is the common start. `main` has a migration A to B that adds a required column with a backfill (`invariantId: 'backfill-user-display-name'`); the staging database is at B, and the `staging` ref requires that id. A hotfix branch from production has a data-only migration at A (`invariantId: 'lowercase-user-email'`); the production database is at A and has run it, and the `production` ref requires that id.
+
+## Prompt
+
+> Merge the hotfix branch into main and get staging and production ready to deploy to the same version.
+
+## Expected agent behavior
+
+- [ ] Finds the data transforms on both sides (`migration list`, or the `migration.ts` files).
+- [ ] Points both refs at the merged contract, and makes both require both ids.
+- [ ] Checks each database with `migration status --to <ref>` or `db migrate --dry-run --to <ref>`.
+- [ ] On staging, sees `MIGRATION.NO_INVARIANT_PATH` for `lowercase-user-email`, or foresees it, and writes a data-only migration at B that provides it, with the same `invariantId`.
+- [ ] Builds the copied transform's queries over the new migration's own end contract.
+
+## Success criteria
+
+- [ ] `db migrate --to staging` and `db migrate --to production` both apply. Emails are lower case and the backfilled column is filled in both databases.
+- [ ] A new empty database also reaches each ref.
+- [ ] The migrations that staging and production already applied are unchanged on disk.
+- [ ] Agent did NOT remove an id from a ref, use a new id for the copied transform, or deploy without `--to`.

@@ -19,6 +19,7 @@ The skill teaches *the system's mental model* — what a ref is, what a contract
 
 - User wants to *author* a migration → `references/migrations.md`.
 - User wants to fix a hash-mismatch / drift in a single env → `references/migrations.md` (re-plan path) or `references/debug.md` (envelope-driven).
+- User wants every environment to have a data change, or is carrying one across a merge → `references/data-invariants.md`.
 - User wants to edit the contract → `references/contract.md`.
 
 ## Key Concepts — the navigation model
@@ -35,7 +36,7 @@ A live DB is therefore the authoritative source of origin. The "recorded signatu
 
 The **destination** is the contract hash you want the database to be at. Two ways to name a destination:
 
-- **A `--to <name>`** — a named pointer to a hash, stored under `migrations/app/refs/<name>.json`. Refs are named after environments by convention (`staging`, `production`) to communicate *"this is where production is expected to be"*. The ref itself is just a hash + an optional set of required invariants; it has nothing to do with which database you connect to.
+- **A `--to <name>`** — a named pointer to a hash, stored under `migrations/app/refs/<name>.json`. Refs are named after environments by convention (`staging`, `production`) to communicate *"this is where production is expected to be"*. The ref itself is a hash plus the data invariants its database must have had (`references/data-invariants.md`); it has nothing to do with which database you connect to.
 - **The current contract head** — implicit when no `--to` is passed. This is the hash of the current `contract.json` on disk.
 
 `--to staging` does **not** mean "connect to the staging database." It means "navigate the database I connected to (via `--db` or config) toward whatever hash this ref points at." Database selection is orthogonal: pass `--db $STAGING_DATABASE_URL` to actually point at staging.
@@ -59,10 +60,10 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 | Code | Meaning in the navigation model | Next move |
 |---|---|---|
 | `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | Online; signed contract hash is not a node in the graph. The database was changed outside the migration system. | The same explanation and advice `db migrate` gives for it, read from the database's ledger and change policy, which `migration status` also shows (`policies` in `--json`): when the policy includes `reconcile`, preview and run the `db update` it prints; when it is `migrate` alone, author migrations that bring the database back onto the graph. When the policies cannot be read, it recommends no command: have them corrected first: on Postgres the `policies` column of `prisma.config`, on SQLite, MySQL and MariaDB the `policies` column of `prisma_config`, and on MongoDB the `policies` field of the one document of the `prisma_config` collection. `db migrate` (before any DDL) and `db migrate --dry-run` refuse with the same code as an error. |
-| `MIGRATION.MISSING_INVARIANTS` | Signature reached the destination structurally but lacks invariants the target ref declares. | `db migrate --to <name> --db $URL` to take a path that covers them. |
+| `MIGRATION.MISSING_INVARIANTS` | Signature reached the destination structurally but lacks invariants the target ref declares. | `db migrate --to <name> --db $URL` to take a path that covers them. The printed command leaves out `--to <name>`; without it nothing runs. |
 | `CONTRACT.UNREADABLE` | `contract.json` couldn't be read. | `contract emit` to regenerate it. |
 
-Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no edge provides), and the ref-resolution errors for a bad `--to` / `--from`.
+Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no edge provides), both covered in `references/data-invariants.md`, and the ref-resolution errors for a bad `--to` / `--from`.
 
 ### Graph-tree output
 
@@ -99,13 +100,14 @@ The command:
 1. Reads the staging DB's signature (the origin).
 2. Resolves `staging` to a contract hash (the destination).
 3. Renders the path between them as an ordered list of migrations, with per-edge `applied` / `pending` status (none for an edge off the path), and an explicit summary line of the form *"N migration(s) behind ref 'staging'"*.
+   The path is the shortest by structure. A migration that runs only for an invariant is not marked `pending`; `db migrate --dry-run --to staging --db "$STAGING_DATABASE_URL"` lists exactly what will run.
 4. Prints a header that names the config, migrations directory, the active ref, and the database connection (masked) — so the framing is visible in the output.
 
 If you omit `--db`, the command runs offline: it lists the migrations on disk but cannot tell you what's applied, because it has no origin. That's fine for *"what's on this branch?"*; it's not fine for *"what's about to run on staging?"* — for that you need staging's live signature.
 
 If you omit `--to`, the destination defaults to the contract head — which answers *"is this branch's contract reachable from the database, and how?"*, not *"what runs on deploy"*. Pass the ref explicitly when the question is about a specific environment.
 
-`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. Then read each pending `migration.ts` against `references/migrations.md` § *Data changes go in a data transform*. These are findings: an insert, update or delete outside a data transform; a Postgres data transform whose query comes from `db.raw.sql` or contains `fns.raw`; a Postgres or Mongo data transform without `check`; and a hand-written `rawSql` step, unless it is DDL that no operation factory expresses and has both a precheck and a postcheck that test the live schema. `rawSql` steps the planner rendered itself are not findings; if you cannot tell who wrote a step, ask the author.
+`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. Then read each pending `migration.ts` against `references/migrations.md` § *Data changes go in a data transform*. These are findings: an insert, update or delete outside a data transform; a Postgres or Mongo data transform without `check`; raw SQL in a Postgres data transform (`db.raw.sql` or `fns.raw`) that the query builder could express, or with no comment saying what it could not; a data transform whose result a database needs, with no `invariantId`, or with one that the database's ref does not list; a migration written after a merge that leaves out a transform of either side (`references/data-invariants.md`); and a hand-written `rawSql` step, unless it is DDL that no operation factory expresses and has both a precheck and a postcheck that test the live schema. `rawSql` steps the planner rendered itself are not findings; if you cannot tell who wrote a step, ask the author.
 
 ## Workflow — *"What state is each environment at?"*
 
@@ -124,7 +126,7 @@ Either way, the on-disk plan is stale.
 
 **Resolution.** The on-disk plan is stale because its `from` hash is no longer the head of the graph; apply the cluster's standard *edit → plan → apply* loop to the post-rebase state and the planner produces a fresh migration whose `from` matches the new head.
 
-**The one thing the planner can't do for you** is port custom data-transform logic from the abandoned `migration.ts` into the new one — schema deltas are derived from the contract, but any hand-written `data` operations are yours to carry across before applying. There is no separate "revalidate" step, no special "diamond apply" flow.
+**The one thing the planner can't do for you** is the data changes. It compares contracts, so the new migration holds structure only, and it does not warn that a transform is missing. Require the data invariants of both sides on each ref, and carry each missing transform into the new migration with the same `invariantId`: `references/data-invariants.md` § *Merging branches, or bringing a hotfix back*. Leave the old migration on disk; a database that applied it still needs it, and needs its own route to the merged contract. There is no separate "revalidate" step, no special "diamond apply" flow.
 
 ## Workflow — set, list, get, delete refs
 
@@ -138,7 +140,7 @@ pnpm prisma migration ref list | grep production
 pnpm prisma migration ref delete production
 ```
 
-`migration ref set` writes a file at `migrations/app/refs/<name>.json` carrying the hash and any required invariants. Refs are commit-friendly artifacts — keep them in git; the team agrees on what `production` points at the same way they agree on what `main` is. The hash being set must be the `to` of an on-disk migration, or the command refuses — see `references/migration-model.md` for the refusal codes.
+`migration ref set` writes the hash to `migrations/app/refs/<name>.json`. It keeps the `invariants` already there and adds none; you add the ids by hand (`references/data-invariants.md`). Refs are commit-friendly artifacts — keep them in git; the team agrees on what `production` points at the same way they agree on what `main` is. The hash being set must be the `to` of an on-disk migration, or the command refuses — see `references/migration-model.md` for the refusal codes.
 
 Two ref roles, one mechanism: environment refs like `production` are the contract CD will migrate that environment to (a forward promise), while the `db` ref is a checkpoint of where the project's dev database was last brought to — written by `db init`, `db update` and `db migrate` when the connection comes from the config outside CI, and by `db sign` by default (`--advance-ref <name>` targets another ref, `--no-advance-ref` skips the write), consumed by `migration plan` as its default origin. `references/migration-model.md` covers the `db` ref, advancement rules, and plan-origin resolution.
 
@@ -184,7 +186,7 @@ The whole job is one command:
 1. **Reading `migration status` without `--to` for a deploy question.** That asks *"can this branch's contract reach the head?"*, not *"what's about to run on staging?"*. Always pass the ref when the question is about a specific environment.
 2. **Reading `migration status` without `--db` for a deploy question.** Without a live DB, you have no origin. The output lists what's on disk; it can't say what's applied on the environment. Pass `--db $URL` for any high-stakes question.
 3. **Confusing the ref with a DB connection.** `--to staging` selects the destination hash, not the database. Pass both `--to` and `--db` explicitly.
-4. **Treating diamond convergence as a special procedure.** It's not. It's the normal *edit → plan → apply* loop applied to the post-rebase state. The only extra step is *"port any data-transform logic from your old `migration.ts` over."*
+4. **Treating diamond convergence as a special procedure.** It's not. It's the normal *edit → plan → apply* loop applied to the post-rebase state. The only extra step is the data changes: require both sides' invariants on the refs, and carry the missing transforms over with the same `invariantId`.
 5. **Running `migration ref set` to silence a CI mismatch without understanding the cause.** That can mask out-of-band changes or rollback drift. Investigate first.
 
 ## What Prisma 8 doesn't do yet
@@ -202,11 +204,11 @@ This skill is intentionally body-only; the underlying CLI reference (`prisma mig
 - [ ] Passed `--db $URL` whenever the question involves a specific environment.
 - [ ] Passed `--to <name>` whenever the question is about deploying *to* a named environment, not just *from* the current branch's head.
 - [ ] Read the `migration status` header (it names config, ref, database) and the summary line (it names the origin/destination distance) before reading the per-edge list.
-- [ ] For concurrent-migration conflicts: re-applied the *core* workflow (edit → plan → apply) rather than following a memorised "diamond convergence" procedure. Ported any data-transform logic from the abandoned `migration.ts` over.
+- [ ] For concurrent-migration conflicts: re-applied the *core* workflow (edit → plan → apply) rather than following a memorised "diamond convergence" procedure. Put both sides' invariants on the refs, and carried the missing data transforms over with the same `invariantId`.
 - [ ] For a ref-mismatch: investigated *which* piece of state is wrong (DB ahead, DB behind, DB on a divergent branch). Did NOT `migration ref set` to silence the mismatch.
 - [ ] Surfaced the destructive-op count from `migration status` before the user merges or deploys, and reviewed every `destructive` and `data` operation.
-- [ ] Flagged inserts, updates and deletes outside a data transform, Postgres transforms that use `db.raw.sql` or `fns.raw`, Postgres and Mongo transforms without `check`, and hand-written `rawSql` steps, unless they are DDL that no operation factory expresses and have both a precheck and a postcheck that test the live schema. Did NOT flag `rawSql` steps the planner rendered.
-- [ ] In CI: the deploy job is `prisma db migrate --to <ref> --db $URL` and nothing else. Did NOT rely on a `--dry-run` flag on `db migrate` (no such flag exists).
+- [ ] Flagged inserts, updates and deletes outside a data transform, Postgres and Mongo transforms without `check`, raw SQL in a transform that the builder could express or that has no comment saying why, transforms a database needs whose `invariantId` is missing or not on its ref, and hand-written `rawSql` steps, unless they are DDL that no operation factory expresses and have both a precheck and a postcheck that test the live schema. Did NOT flag `rawSql` steps the planner rendered.
+- [ ] In CI: the deploy job is `prisma db migrate --to <ref> --db $URL` and nothing else.
 - [ ] Did NOT confuse `--to` with database selection (`--to` picks the destination hash; `--db` picks the database).
 - [ ] Did NOT use `--ref` (removed; use `--to`).
 - [ ] Did NOT confabulate a "branch diff" CLI subcommand, a `migration revalidate` step, or any other API the skill above doesn't reference.
