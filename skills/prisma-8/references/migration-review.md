@@ -128,9 +128,7 @@ This used to be called *diamond convergence* in some Prisma 8 docs; the situatio
 
 Either way, the on-disk plan is stale.
 
-**Resolution.** The on-disk plan is stale because its `from` hash is no longer the head of the graph; apply the cluster's standard *edit → plan → apply* loop to the post-rebase state and the planner produces a fresh migration whose `from` matches the new head.
-
-**The one thing the planner can't do for you** is the data changes. The new migration holds structure only, with no warning that a transform is missing: `references/data-invariants.md` says how to carry both sides' over. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
+**Resolution.** Plan from each side's end to the merged contract, and carry both sides' data changes over: `references/data-invariants.md` § *Merging branches, or bringing a hotfix back*. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
 
 ## Workflow — set, list, get, delete refs
 

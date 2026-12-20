@@ -49,10 +49,10 @@ It starts and ends at the same contract, so it runs only where a ref requires it
 
 `migration plan` compares two contracts, so what it writes holds structure only, and it does not warn that the other side changed rows. You are done when **every ref you move requires the ids of both sides, and its database has a route that provides the ones it lacks.**
 
-1. Merge the contract source and emit. From each contract that a database is at with no route to the merged one, plan a migration, repeating the `--backfill` and other statements the originals used. Without `--backfill`, a new required column gets a temporary value, and a `check` for NULL then finds nothing to fix.
+1. Merge the contract source and emit. Plan a migration from each side's end, repeating the `--backfill` and other statements the originals used. A database still at the shared start then has a route through either side; plan another only for a database that still has none. Without `--backfill`, a new required column gets a temporary value, and a `check` for NULL then finds nothing to fix.
 2. Move the refs with `migration ref set`, and list both sides' ids on each. A transform you forget is then refused, not skipped. Leave refs you are not moving alone.
 3. See what will run, on every database: `db migrate --dry-run --to <ref> --db <url>` only reads, and `--from @empty` in place of `--db` shows a new database. Databases take different routes, so staging passing proves nothing about production.
-4. Where a route lacks an id, copy that transform **with the same `invariantId`** into the migration you planned, or into a data-only migration if the database is already at the merged contract. Build its queries over the new end contract, and put it before any drop of a column it reads.
+4. Where a route lacks an id, copy that transform **with the same `invariantId`** into the migration you planned, or, if you planned none, into a data-only migration at the merged contract. Build its queries over the new end contract, and put it before any drop of a column it reads.
 
 Leave both sides' migrations on disk, and do not edit one that a database has applied: that database will not run it again, so the edit never reaches it. If you cannot reach a database, give the user the dry-run command and say it was not checked.
 
@@ -64,7 +64,7 @@ The refusal means this database would have missed a data change it must have. **
 - **The database is at the target contract:** write a data-only migration with the id. Where the work was already done, its `check` finds nothing and the id is recorded.
 - **It is not there yet:** put the transform in the migration that takes it there, or, if a database has applied that one, in a data-only migration at the target. If the applied migration drops what the transform reads, plan a second one between the same two contracts, with the transform before the drop.
 
-If the source data is gone, or no `check` can find the rows, stop and tell the user which database lacks what.
+If the source data is gone, or no `check` can tell finished rows from unfinished ones, stop and tell the user which database lacks what.
 
 `MIGRATION.MISSING_INVARIANTS` from `migration status` is the same gap seen early; "Up to date" beside it is about structure only. The command it prints leaves out `--to <ref>` and so can skip the data change: add it.
 
