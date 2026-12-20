@@ -114,13 +114,13 @@ Nothing ran. Had the deploy gone ahead, it may have left the data wrong. **Do no
 First check that `migration list` shows the id. If it does not, find out why before you write a transform, because a second one could do the work twice:
 
 - The ref has a typo, or the migration was not self-emitted. Fix that.
-- The migration is not in this checkout: `git log --all -S '<id>' -- migrations`. Bring it in.
+- The migration is not in this checkout: `git log --all -S '<id>' -- 'migrations/app/*/migration.json'`. Bring it in.
 - A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it under the condition below.
 - None of these: the work was never written. Write it as described below.
 
 `db migrate` calls a missing id `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
 
-**Provide an id only with a transform that does the work, or whose `check` proves the work is done.** Its `run` must change only the rows its `check` finds: `check` decides whether `run` starts, not which rows it touches, so a `run` without that filter changes again the rows someone already fixed by hand. Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you can do neither, for example because the source column is gone, stop and tell the user which database lacks what. If you cannot tell whether a database has applied a migration, treat it as applied.
+**Provide an id only with a transform whose `check` finds the rows that still need the change, and whose `run` changes only those.** Without a `check`, `run` always starts; without the same filter in `run`, it changes again the rows someone already fixed by hand. Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you cannot write such a transform, for example because the source column is gone or finished rows look like unfinished ones, stop and tell the user which database lacks what. If you cannot tell whether a database has applied a migration, treat it as applied.
 
 - **The database is already at the target contract.** Write a data-only migration there with the same id. `db init`, `db update` and `db sign` lead here, because they record no ids: find out whether the work was done by hand, so that you do not change rows twice.
 - **It is not there yet, and no database has applied the migration that takes it there.** Add the transform to that migration.
@@ -130,7 +130,7 @@ First check that `migration list` shows the id. If it does not, find out why bef
 
 Do not add an `invariantId` to a migration that a database has applied. Its hash changes, and the databases that ran it still do not record the id. If a ref has to require the change, write a data-only migration at the current contract with the id. Where the work is done, its `check` finds no rows and the signature records the id; where it was skipped, it runs.
 
-The condition above still holds. The usual case, the backfill of a column that is now required, cannot reuse its `IS NULL` check. Check for what a skipped backfill leaves behind: the temporary value (`''`, `0`) where no real row holds it, or a value that differs from the source column if that is still there and nothing else edits the new one. If neither works, leave the id out and tell the user.
+The condition above still holds. The usual case, the backfill of a column that is now required, cannot reuse its `IS NULL` check. Check for what a skipped backfill leaves behind: the temporary value (`''`, `0`) where no real row holds it, or a value that differs from the source column if that is still there and nothing else edits the new one. If neither works, do not write that migration, and tell the user which databases you could not verify. If a ref already lists the id, leave it there; otherwise do not add it.
 
 ## A change you cannot detect afterwards
 
@@ -153,5 +153,5 @@ The condition above still holds. The usual case, the backfill of a column that i
 - [ ] Every data transform whose result a database needs has an `invariantId`, and the change that moves a ref adds the id to it.
 - [ ] After a merge: the moved refs require both sides' ids, and copied transforms kept their ids and were checked from their new start.
 - [ ] Dry-ran `db migrate --to <ref>` for each database and for `--from @empty`, or told the user which were not checked.
-- [ ] Every id is provided by a transform that does the work or proves it is done.
+- [ ] Every id is provided by a transform whose `check` finds the rows still to change, and whose `run` changes only those.
 - [ ] Did NOT take an id off a ref, deploy to something else, or edit an applied migration to get past a refusal.
