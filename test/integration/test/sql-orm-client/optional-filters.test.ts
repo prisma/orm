@@ -163,9 +163,12 @@ describe('optional filters with with()', { timeout: timeouts.spinUpPpgDev }, () 
       expect(await list({})).toEqual([1, 2, 3, 4]);
       expect(await list({ status: 'draft' })).toEqual([1]);
       expect(await list({ since: new Date('2026-03-01T00:00:00Z') })).toEqual([3]);
-      // @ts-expect-error TypeScript forgets the check inside the nested function: destructure input first
-      (input: { since?: Date }) =>
-        db.Article.with((q) => input.since && q.where((a) => a.createdAt.gte(input.since)));
+      const since = (input: { since?: Date }) =>
+        db.Article.with(
+          // @ts-expect-error TypeScript forgets the check inside the nested function: destructure input first
+          (q) => input.since && q.where((a) => a.createdAt.gte(input.since)),
+        );
+      expect(since).toBeTypeOf('function');
     });
   });
 
