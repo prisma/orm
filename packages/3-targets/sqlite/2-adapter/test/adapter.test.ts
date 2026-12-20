@@ -398,6 +398,18 @@ describe('SQLite adapter', () => {
   });
 
   describe('INSERT', () => {
+    it('disambiguates ON CONFLICT after an unfiltered select', () => {
+      const source = SelectAst.from(TableSource.named('post')).withProjection([
+        ProjectionItem.of('id', ColumnRef.of('post', 'userId')),
+      ]);
+      const ast = InsertAst.into(TableSource.named('user'))
+        .withSelect(source)
+        .withOnConflict(InsertOnConflict.on([ColumnRef.of('user', 'id')]).doNothing());
+      expect(adapter.lower(ast, { contract }).sql).toContain(
+        'FROM "post" WHERE TRUE ON CONFLICT ("id") DO NOTHING',
+      );
+    });
+
     it('numbers the projection and predicate parameters in an insert from a select', () => {
       const source = SelectAst.from(TableSource.named('post'))
         .withProjection([

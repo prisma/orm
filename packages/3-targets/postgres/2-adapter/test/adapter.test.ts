@@ -302,6 +302,18 @@ describe('Postgres adapter', () => {
     );
   });
 
+  it('casts fixed integers in a distinct insert source', () => {
+    const source = SelectAst.from(TableSource.named('post'))
+      .withProjection([
+        ProjectionItem.of('id', ParamRef.of(7, { codec: { codecId: 'pg/int4@1' } })),
+      ])
+      .withDistinct();
+    const ast = InsertAst.into(TableSource.named('user')).withSelect(source);
+    expect(adapter.lower(ast, { contract, params: [7] }).sql).toBe(
+      'INSERT INTO "user" ("id") SELECT DISTINCT $1::int4 AS "id" FROM "post"',
+    );
+  });
+
   it('uses select aliases as insert columns and keeps RETURNING on the write', () => {
     const source = SelectAst.from(TableSource.named('post'))
       .withProjection([

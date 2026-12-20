@@ -241,7 +241,7 @@ function renderLimitOffset(
   return `${keyword} ${renderExpr(value, ctx)}`;
 }
 
-function renderSelect(ast: SelectAst, ctx: SqliteRenderContext): string {
+function renderSelect(ast: SelectAst, ctx: SqliteRenderContext, beforeConflict = false): string {
   if (ast.locking !== undefined && ast.locking.length > 0) {
     throw structuredError(
       'RUNTIME.AST_UNSUPPORTED',
@@ -257,7 +257,12 @@ function renderSelect(ast: SelectAst, ctx: SqliteRenderContext): string {
     ? ast.joins.map((join) => renderJoin(join, ctx)).join(' ')
     : '';
 
-  const whereClause = ast.where ? `WHERE ${renderExpr(ast.where, ctx)}` : '';
+  // Without a WHERE clause SQLite can parse ON CONFLICT as a join constraint.
+  const whereClause = ast.where
+    ? `WHERE ${renderExpr(ast.where, ctx)}`
+    : beforeConflict
+      ? 'WHERE TRUE'
+      : '';
   const groupByClause = ast.groupBy?.length
     ? `GROUP BY ${ast.groupBy.map((expr) => renderExpr(expr, ctx)).join(', ')}`
     : '';
@@ -878,7 +883,7 @@ function renderInsert(ast: InsertAst, ctx: SqliteRenderContext): string {
   let insertClause: string;
   if (ast.select) {
     const columns = ast.select.projection.map((item) => quoteIdentifier(item.alias));
-    insertClause = `INSERT INTO ${table} (${columns.join(', ')}) ${renderSelect(ast.select, ctx)}`;
+    insertClause = `INSERT INTO ${table} (${columns.join(', ')}) ${renderSelect(ast.select, ctx, Boolean(ast.onConflict))}`;
   } else if (columnOrder.length === 0) {
     insertClause = `INSERT INTO ${table} DEFAULT VALUES`;
   } else {

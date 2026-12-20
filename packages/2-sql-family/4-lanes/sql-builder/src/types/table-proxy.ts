@@ -94,6 +94,7 @@ type ResolvedInsertValues<
 type InsertField<T> = T extends ScopeField
   ? {
       codecId: T['codecId'];
+      input?: T['input'];
       nullable: T['nullable'] extends false ? false : boolean;
     } & (T extends { many: true; elementNullable: infer E }
       ? { many: true; elementNullable: E extends false ? false : boolean }
