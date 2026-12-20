@@ -1,3 +1,4 @@
+import { BinaryExpr, ColumnRef } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createRelationMutator } from '../src/relation-mutator';
@@ -231,7 +232,7 @@ describe('an argument that was passed and is undefined, or is no filter at all',
     });
   });
 
-  it.each([null, false, '', 0, 'title', []])(
+  it.each([null, false, '', 0, 'title', [], new Map([['id', 1]]), new Set(['id']), new Date(0)])(
     'where, first and some refuse %j',
     async (argument) => {
       const refused = (method: string) =>
@@ -246,6 +247,95 @@ describe('an argument that was passed and is undefined, or is no filter at all',
       ).toEqual(refused('some'));
     },
   );
+
+  it('a promise is refused, and the fix says to await it', async () => {
+    const buildFilter = async () => ({ id: 1 });
+    expect(await refusal(({ Post }) => Post.where(buildFilter()))).toMatchObject({
+      message: 'Cannot filter Post: where was given a promise, not a filter',
+      fix: 'Await the promise, and pass its result.',
+      meta: { model: 'Post', method: 'where', problem: 'not-a-filter' },
+    });
+    expect(
+      await refusal(({ User }) =>
+        User.where((user: Row) => user['posts']?.['some']?.(buildFilter())),
+      ),
+    ).toMatchObject({ meta: { method: 'some', problem: 'not-a-filter' } });
+  });
+
+  it('an instance of a class is a filter, as its type is', () => {
+    class Wanted {
+      readonly title = 'x';
+    }
+    const { Post } = createChainingOrm().plain;
+    expect(Post.where(new Wanted()).state).toEqual(Post.where({ title: 'x' }).state);
+  });
+
+  it.each<[string, (client: Client) => unknown, string]>([
+    [
+      'where',
+      ({ Post }) => Post.where(undefined),
+      'Pass an object or a function, and check it before the call if it may be missing. If the filter is optional, write .with((q) => filter !== undefined && q.where(filter)), which matches more rows when there is no filter.',
+    ],
+    [
+      'first',
+      ({ Post }) => Post.first(undefined),
+      'Pass an object or a function, and check it before the call if it may be missing. To read the first row, call first() without an argument.',
+    ],
+    [
+      'some',
+      ({ User }) => User.where((user: Row) => user['posts']?.['some']?.(undefined)),
+      'Pass an object or a function, and check it before the call if it may be missing. For any related row, call some() without an argument.',
+    ],
+    [
+      'every',
+      ({ User }) => User.where((user: Row) => user['posts']?.['every']?.(undefined)),
+      'Pass an object or a function, and check it before the call if it may be missing.',
+    ],
+    [
+      'count with an undefined field',
+      ({ User }) =>
+        User.orderBy((user) =>
+          blindCast<{ desc(): unknown }, 'count returns an orderable'>(
+            user['posts']?.['count']?.({ title: undefined }),
+          ).desc(),
+        ),
+      'If title is required, check it before the query. If the filter is optional, put the whole order inside with: .with((q) => title !== undefined && q.orderBy((row) => row.posts.count({ title }).desc())). To match rows that have no value, pass null.',
+    ],
+    [
+      'connect',
+      ({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          posts: (posts: LooseRelationMutator) => posts.connect(undefined),
+        }),
+      'Pass an object with the values of a key, as in connect({ id: 1 }), and check it before the call if it may be missing.',
+    ],
+    [
+      'disconnect with undefined',
+      ({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          tags: (tags: LooseRelationMutator) => tags.disconnect(undefined),
+        }),
+      'Check the criteria before the call. Where the relation allows it, disconnect() without an argument unlinks every related row.',
+    ],
+    [
+      'disconnect with an object',
+      ({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          tags: (tags: LooseRelationMutator) => tags.disconnect({ id: 1 }),
+        }),
+      'Pass a list, as in disconnect([{ id: 1 }]). Where the relation allows it, disconnect() without an argument unlinks every related row.',
+    ],
+    [
+      'a nested where',
+      ({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          posts: (posts: LooseRelationMutator) => posts.where({ id: undefined }).deleteAll(),
+        }),
+      'If id is required, check it before the query. If the filter is optional, call where only when there is a value, as in id !== undefined ? rows.where({ id }).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To match rows that have no value, pass null.',
+    ],
+  ])('the fix for %s', async (_name, call, fix) => {
+    expect(await refusal(call)).toMatchObject({ fix });
+  });
 
   it.each<[string, (client: Client) => unknown]>([
     ['where', ({ Post }) => Post.where(undefined)],
@@ -279,16 +369,14 @@ describe('an argument that was passed and is undefined, or is no filter at all',
   });
 
   it('some(), none() and count() without an argument still mean any related row', () => {
-    const { User } = untyped();
-    expect(() => User.where((user: Row) => user['posts']?.['some']?.())).not.toThrow();
-    expect(() => User.where((user: Row) => user['posts']?.['none']?.())).not.toThrow();
-    expect(() =>
-      User.orderBy((user) =>
-        blindCast<{ desc(): unknown }, 'count returns an orderable'>(
-          user['posts']?.['count']?.(),
-        ).desc(),
-      ),
-    ).not.toThrow();
+    const { User } = createChainingOrm().plain;
+    const related = BinaryExpr.eq(ColumnRef.of('posts', 'user_id'), ColumnRef.of('users', 'id'));
+    const [some] = User.where((user) => user.posts.some()).state.filters;
+    const [none] = User.where((user) => user.posts.none()).state.filters;
+    const [count] = User.orderBy((user) => user.posts.count().desc()).state.orderBy ?? [];
+    expect(some).toMatchObject({ kind: 'exists', notExists: false, subquery: { where: related } });
+    expect(none).toMatchObject({ kind: 'exists', notExists: true, subquery: { where: related } });
+    expect(count?.expr).toMatchObject({ kind: 'subquery', query: { where: related } });
   });
 });
 

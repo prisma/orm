@@ -730,13 +730,13 @@ export type RelationFilterAccessor<
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = {
-  some<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+  some<Given extends object>(
     predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
-  every<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+  every<Given extends object>(
     predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
-  none<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+  none<Given extends object>(
     predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
 };
@@ -784,7 +784,7 @@ export type ToManyRelationAccessor<
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = RelationFilterAccessor<TContract, RelatedNsId, RelatedModelName> & {
-  count<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+  count<Given extends object>(
     predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): Orderable;
 };
@@ -1599,20 +1599,14 @@ type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = {
 /**
  * What a method that takes a filter object accepts, when the object it is given has the type `Given`: `Filter`, without `undefined` as the value of a key that `Given` always has. A key that may be missing stays allowed.
  *
- * `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union.
+ * `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union. Constrain `Given` to `object`, not to `Filter`: TypeScript evaluates this type for the constraint too, and `Filter` would make it resolve every field of the model, about 3,500 instantiations for each model.
  */
 export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [
   Given,
 ] extends [unknown]
   ? [true] extends [MayHoldUndefined<Given>]
     ? RefusedFilter<Given, Filter, Place>
-    : NoKeys extends Given
-      ? Filter
-      : Filter & {
-          [K in keyof Given as K & keyof Filter]: NoKeys extends Pick<Given, K>
-            ? unknown
-            : Given[K] & Defined;
-        }
+    : Filter
   : Given;
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
@@ -2739,7 +2733,7 @@ export interface SingleRowRelationMutator<
   in out NsId extends string = never,
   in out DeleteDisabled extends boolean = false,
 > {
-  where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
+  where<Given extends object>(
     filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,
   ): SingleRowRelationMutator<
     TContract,
@@ -2766,7 +2760,7 @@ export interface FilteredRelationMutator<
   in out VariantValue extends string | undefined = undefined,
   in out NsId extends string = never,
 > extends SingleRowRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId> {
-  where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
+  where<Given extends object>(
     filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,
   ): FilteredRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId>;
   updateAll<Values>(

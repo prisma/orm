@@ -148,12 +148,6 @@ test('helpers that are generic over the collection, the value or the model', () 
   }
   byValue('x');
 
-  function byMaybeValue<Title extends string | undefined>(value: Title) {
-    // @ts-expect-error title may be undefined
-    return Post.where({ title: value });
-  }
-  byMaybeValue('x');
-
   function matching<Model extends 'Post' | 'User'>(
     collection: Collection<TestContract, Model>,
     filter: ShorthandWhereFilter<TestContract, never, Model>,

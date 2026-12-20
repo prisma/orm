@@ -32,7 +32,7 @@ function filterFix(
   switch (method) {
     case 'where':
       if (nestedWrite) {
-        return `${checkFirst(field)} If the filter is optional, call where only when there is a value, as in ${field} !== undefined ? rows.where({ ${field} }) : rows, which matches more related rows when there is no value. ${passNull}`;
+        return `${checkFirst(field)} If the filter is optional, call where only when there is a value, as in ${field} !== undefined ? rows.where({ ${field} }).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. ${passNull}`;
       }
       return `${checkFirst(field)} If the filter is optional, write .with((q) => ${field} !== undefined && q.where({ ${field} })), which matches more rows when there is no value. ${passNull}`;
     case 'some':
@@ -51,22 +51,50 @@ function filterFix(
   }
 }
 
-function argumentFix({ method, nestedWrite, relation }: FilterPlace): string {
+function argumentFix(filter: unknown, { method, nestedWrite, relation }: FilterPlace): string {
+  if (isPromise(filter)) return 'Await the promise, and pass its result.';
+  if (method === 'connect' || method === 'disconnect') {
+    return `Pass an object with the values of a key, as in ${method === 'connect' ? 'connect({ id: 1 })' : 'disconnect([{ id: 1 }])'}, and check it before the call if it may be missing.`;
+  }
   const given = 'Pass an object or a function, and check it before the call if it may be missing.';
   if (relation !== undefined) {
     return method === 'every'
       ? given
       : `${given} For any related row, call ${method}() without an argument.`;
   }
+  if (method === 'first' || method === 'firstOrThrow') {
+    return `${given} To read the first row, call ${method}() without an argument.`;
+  }
   return method === 'where' && !nestedWrite
     ? `${given} If the filter is optional, write .with((q) => filter !== undefined && q.where(filter)), which matches more rows when there is no filter.`
     : given;
+}
+
+function isPromise(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  );
+}
+
+function isFilterObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return (
+    isRecord(value) &&
+    !isPromise(value) &&
+    !(value instanceof Map || value instanceof Set || value instanceof Date)
+  );
 }
 
 export function describeGiven(value: unknown): string {
   if (value === null || value === undefined) return String(value);
   if (typeof value === 'string') return value === '' ? 'an empty string' : 'a string';
   if (Array.isArray(value)) return 'an array';
+  if (isPromise(value)) return 'a promise';
+  if (value instanceof Map || value instanceof Set || value instanceof Date) {
+    return `a ${value.constructor.name}`;
+  }
   return typeof value === 'object' ? 'an object' : String(value);
 }
 
@@ -77,13 +105,13 @@ export function assertFilter(
 ): asserts filter is Readonly<Record<string, unknown>> {
   const { model, method, relation } = place;
   const meta = { model, method, ...ifDefined('relation', relation) };
-  if (!isRecord(filter)) {
+  if (!isFilterObject(filter)) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       `Cannot filter ${model}: ${method} was given ${describeGiven(filter)}, not a filter`,
       {
         why: 'An argument that is not a filter would add no condition, and the query would match rows it was meant to leave out.',
-        fix: argumentFix(place),
+        fix: argumentFix(filter, place),
         meta: {
           ...meta,
           problem: filter === undefined ? 'undefined-filter-value' : 'not-a-filter',

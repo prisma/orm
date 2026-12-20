@@ -74,7 +74,7 @@ export function mapCursorValuesToColumns(
         `Cannot page ${modelName} from a cursor whose ${fieldName} is undefined`,
         {
           why: 'Leaving the field out would return the first page again.',
-          fix: `If the cursor is required, check ${fieldName} before the query. If it is optional, write .with((q) => ${fieldName} !== undefined && q.cursor({ ${fieldName} })), which returns the first page when there is no value.`,
+          fix: `If the cursor is required, check ${fieldName} before the query. If it is optional, write .with((q) => ${fieldName} !== undefined && q.cursor({ ${Object.keys(cursorValues).join(', ')} })), which returns the first page when there is no value.`,
           meta: { model: modelName, field: fieldName, column, method: 'cursor' },
         },
       );

@@ -185,7 +185,7 @@ export function createRelationMutator<
           `Cannot disconnect ${related.modelName}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
           {
             why: 'Without criteria, disconnect unlinks every related row.',
-            fix: 'Check the criteria before the call. To unlink every related row, call disconnect() without an argument.',
+            fix: `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
             meta: {
               model: related.modelName,
               method: 'disconnect',

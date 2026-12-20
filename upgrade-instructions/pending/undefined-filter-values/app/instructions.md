@@ -6,11 +6,11 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.(?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect)\s*(?:\?\.)?\('
-        - '\[[''"](?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect)[''"]\]'
+        - '\.(?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)\s*(?:\?\.)?\('
+        - '\[[''"](?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)[''"]\]'
   - id: with-result-must-be-an-object
     summary: |
-      In the SQL ORM client, the function given to `with()` must return an object, such as a collection or a promise, or `undefined`, `null`, `false` or `''`, which leave the collection unchanged. Other results are a compile error and throw `ORM.ARGUMENT_INVALID`.
+      In the SQL ORM client, the function given to `with()` must return an object, such as a collection or a promise, or `undefined`, `null`, `false` or `''`, which leave the collection unchanged. Other results are a compile error and throw `ORM.ARGUMENT_INVALID`. A function that returns `any` gives the collection's type, where it gave `any`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -44,7 +44,7 @@ In every file matched by `detection`, look at the calls of the SQL ORM client. `
     .with((q) => stock !== undefined && q.where({ stock }));
   ```
 
-  `with` applies or skips a whole condition. For a relation filter, put the whole `where` that holds it inside `with`. A nested write's `where` has no `with`: choose in JavaScript, as in `status !== undefined ? posts.where({ status }).deleteAll() : []`.
+  `with` applies or skips a whole condition. For a relation filter, put the whole `where` that holds it inside `with`. A nested write's `where` has no `with`: choose in JavaScript. `status !== undefined ? posts.where({ status }).deleteAll() : posts.deleteAll()` keeps what the old code did, which is to write every related row when there is no value; `: []` in its place writes none. A nested `updateFirst` or `deleteFirst` on a to-many relation needs a filter, so only `: []` compiles there.
 - **Rows that have no value are meant.** Pass `null`.
 
 **Then look for the cases the compiler does not see.** They fail when the call runs. Follow each filter that is not written as an object literal back to where it is built:
@@ -63,10 +63,11 @@ Build such a filter without the missing keys, or write each condition with `with
 
 Other code that stops compiling:
 
-- A relation filter's object takes the related model's fields, so a misspelled field or a value of the wrong type is an error. It failed when the call ran. `cursor` takes the model's value types in the same way.
-- `<T extends ShorthandWhereFilter<…>>(filter: T) => collection.where(filter)`: annotate the parameter as `ShorthandWhereFilter<…>` instead of giving it a type parameter.
-- `collection.prepared[method]()` with a computed method name: call each method by its name.
+- A relation filter's object takes the related model's fields, so a misspelled field or a value of the wrong type is an error. It failed when the call ran. `cursor` takes the model's value types in the same way, so a value typed `unknown` needs a type.
+- `collection.prepared[method]()` with a method name that may be `all` or `first`: call each method by its name.
 - Nested-write mutators (the argument of a relation's callback in `create` and `updateFirst`) with different type arguments are not assignable to each other. Type a helper's parameter with the mutator's own type arguments.
+
+A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.
 
 The MongoDB ORM is unchanged: it still leaves out a field whose value is `undefined`.
 
@@ -76,6 +77,8 @@ In each `with()` call the compiler reports:
 
 - **The function may return `0`, or `false` next to `undefined` or `null`.** Write the test as `value !== undefined && …`, or `value === true && …` for an optional flag.
 - **The function returns nothing.** Add the `return`.
+- **The function returns `unknown`, or a value that is not an object**, such as a string. Call the function directly: `read(posts)` in place of `posts.with(read)`.
+- **The function returns `any`.** `with` used to give `any` and now gives the collection's own type. Where the result was used as something else, as in `const rows: number[] = posts.with((q) => read(q))`, call the function directly or give it a return type.
 - **A generic wrapper around `with`**, such as `<R>(fn: (posts: PostCollection) => R) => posts.with(fn)`: write `<R extends object>`.
 
 A conditional that ends in the collection itself, `with((posts) => (search ? posts.where(…) : posts))`, stays correct.

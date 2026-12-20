@@ -60,7 +60,7 @@ A piece of a query shared between places is a function: a row fragment, a query 
 - A function that returns nothing is refused in the types, because a forgotten `return` would drop the filter.
 - The result is typed as the receiver when what the function returns is assignable to it, so a filter that may have been skipped is not recorded, and as a union of the two when it is not, as for a conditional `select`. A function that returns `any` gives the receiver's type.
 
-A fragment that may return nothing to apply is run through `with`; calling it directly may give `undefined`. The type `OptionalFragment<In, Out>` describes one.
+A fragment that may return nothing to apply is run through `with`; calling it directly may give `undefined`.
 
 This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet.
 

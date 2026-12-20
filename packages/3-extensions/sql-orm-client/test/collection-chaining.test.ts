@@ -61,6 +61,11 @@ describe('everyRow', () => {
       everyPost.include('author'),
       everyPost.where({ id: 1 }),
       everyPost.limit(1),
+      everyPost.offset(1),
+      everyPost.distinct('title'),
+      everyPost.orderBy((p) => p.id.asc()).cursor({ id: 1 }),
+      everyPost.orderBy((p) => p.title.asc()).distinctOn('title'),
+      everyPost.forUpdate(),
       everyPost.with((posts) => posts.published()),
       everyPost.with(() => undefined),
     ]) {

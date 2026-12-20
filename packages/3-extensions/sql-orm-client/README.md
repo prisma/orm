@@ -295,7 +295,7 @@ await db.Article
 - The filter is optional: use `with`.
 - Rows that have no value are meant: pass `null`.
 
-`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.
+`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.
 
 **A write to every row** says so with `everyRow()`, which a later filter narrows:
 

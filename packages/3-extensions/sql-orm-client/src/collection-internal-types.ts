@@ -162,19 +162,24 @@ export type WhereInput<
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId, ModelName>;
 
-/** The filter argument of `first` and `firstOrThrow`: a `WhereInput` whose filter object, of type `Given`, is checked for `undefined`. */
-export type CheckedWhereInput<
+/** The callback form of the filter of `first` and `firstOrThrow`. */
+export type FirstCallback<
   TContract extends Contract<SqlStorage>,
   NsId extends string,
   ModelName extends string,
   VariantValue extends string | undefined,
+> = (
+  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+) => WhereCallbackResult<TContract>;
+
+/** The object form of the filter of `first` and `firstOrThrow`, checked for `undefined`. */
+export type CheckedWhereObject<
+  TContract extends Contract<SqlStorage>,
+  NsId extends string,
+  ModelName extends string,
   Given,
-> =
-  | ((
-      model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult<TContract>)
-  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'first'>;
+> = CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'first'>;
 
 export interface IncludeRefinementEvaluation {
   readonly nestedState: import('./types').CollectionState;

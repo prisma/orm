@@ -196,12 +196,11 @@ The cost, in type instantiations with TypeScript 5.9.3:
 | | Client package | Demo application |
 | --- | --- | --- |
 | Before | 3,140,814 | 1,356,643 |
-| `where` and `first` | +1.4% | +0.8% |
-| `with` | +0.06% | +0.06% |
-| Everything in this section | +7.1% | +7.6% |
-| Everything, with the variance of the two relation mutator interfaces declared (chosen) | +4.1% | -8.1% |
+| As built in slice 1 | 3,329,241 (+6.0%) | 1,252,142 (-7.7%) |
 
-Declaring the variance (`in out`) saves TypeScript from working it out by comparing structures. It would also make today's code cheaper, so against that baseline this feature costs 7.7% and 8.6%, most of it from checking the relation mutator's `where`. We keep that check: it guards nested `deleteAll` and `updateAll`, and users end up with cheaper type checking than today. If it has to go, the run-time check still covers it.
+On its own, `with` costs 0.06%, and `where` with `first` about 1%. The demo ends up cheaper than before because the two relation mutator interfaces now declare their variance.
+
+Declaring the variance (`in out`) saves TypeScript from working it out by comparing structures. It would also make today's code cheaper, so against that baseline the first version of this feature cost 7.7% and 8.6%, most of it from checking the relation mutator's `where`. We keep that check: it guards nested `deleteAll` and `updateAll`, and users end up with cheaper type checking than today. If it has to go, the run-time check still covers it.
 
 What stops compiling besides a possibly-`undefined` value: a filter whose whole type is a type parameter (`<T extends ShorthandWhereFilter<…>>(f: T) => c.where(f)`; annotate the parameter with the filter type instead), a generic wrapper around `with` whose result has no constraint (add `extends object`), and `prepared[method]()` with a computed method name. Relation mutators with different type arguments are no longer assignable to each other. The upgrade instruction lists all of these.
 
