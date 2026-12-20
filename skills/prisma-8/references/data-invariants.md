@@ -115,7 +115,7 @@ First check that `migration list` shows the id. If it does not, find out why bef
 
 - The ref has a typo, or the migration was not self-emitted. Fix that.
 - The migration is not in this checkout: `git log --all -S '<id>' -- migrations`. Bring it in.
-- A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it.
+- A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it, and a `check` if it has none: without one, `run` changes rows even where the work was done by hand.
 - None of these: the work was never written. Write it as described below.
 
 `db migrate` calls a missing id `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
