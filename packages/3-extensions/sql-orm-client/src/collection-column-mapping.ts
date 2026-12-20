@@ -9,6 +9,7 @@ import {
   getModelFieldColumns,
 } from './collection-contract';
 import { ormError } from './orm-errors';
+import { describeGiven, isFilterObject, isPromise } from './undefined-values';
 
 /** The columns of a model's own and inherited fields, for operations that apply each column to the model's table: `groupBy`, `distinct` and `distinctOn`. */
 export function mapFieldsToColumns(
@@ -63,6 +64,19 @@ export function mapCursorValuesToColumns(
   modelName: string,
   cursorValues: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
+  if (!isFilterObject(cursorValues)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `Cannot page ${modelName}: cursor was given ${describeGiven(cursorValues)}, not an object of values`,
+      {
+        why: 'A cursor that is not an object of values would be left out, and the query would return the first page again.',
+        fix: isPromise(cursorValues)
+          ? 'Await the promise, and pass its result.'
+          : 'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+        meta: { model: modelName, method: 'cursor', problem: 'not-a-filter' },
+      },
+    );
+  }
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const mappedCursor: Record<string, unknown> = {};
 

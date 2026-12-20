@@ -1585,9 +1585,15 @@ export interface UndefinedValueHints {
   readonly cursor: 'this value may be undefined; check it first, or use with() if the cursor is optional';
 }
 
+/** Refuses a list, a `Map` or a `Set` where one filter object goes: each has `Symbol.iterator`, which no filter object has. */
+interface NotAList {
+  readonly [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback';
+}
+
 type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = {
   [K in KeysThatMayBeUndefined<Given> & keyof Filter]: UndefinedValueHints[Place];
-} & Omit<Filter, KeysThatMayBeUndefined<Given> & string>;
+} & Omit<Filter, KeysThatMayBeUndefined<Given> & string> &
+  NotAList;
 
 /**
  * What a method that takes a filter object accepts, when the object it is given has the type `Given`: `Filter`, without `undefined` as the value of a key that `Given` always has. A key that may be missing stays allowed.
@@ -1599,7 +1605,7 @@ export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints
 ] extends [unknown]
   ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
     ? RefusedFilter<Given, Filter, Place>
-    : Filter
+    : Filter & NotAList
   : Given;
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */

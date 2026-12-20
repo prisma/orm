@@ -81,6 +81,8 @@ Other code that stops compiling:
 
 - A relation filter's object takes the related model's fields, so a misspelled field or a value of the wrong type is an error. It failed when the call ran. `cursor` takes the model's value types in the same way, so a value typed `unknown` needs a type.
 - `collection.prepared[method]()` with a method name that may be `all` or `first`: call each method by its name.
+- `Parameters<…['first']>[0]` and `Parameters<…['firstOrThrow']>[0]` are no longer the filter type: write `ShorthandWhereFilter<Contract, Namespace, Model>` for an object filter.
+- A list passed where one filter object goes, such as `where([{ … }, { … }])` for Prisma 7's `OR`, is an error. Use `or(…)` in a callback.
 - Nested-write mutators (the argument of a relation's callback in `create` and `updateFirst`) with different type arguments are not assignable to each other. Type a helper's parameter with the mutator's own type arguments.
 
 A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.

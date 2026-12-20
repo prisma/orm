@@ -70,7 +70,7 @@ function argumentFix(filter: unknown, { method, nestedWrite, relation }: FilterP
     : given;
 }
 
-function isPromise(value: unknown): boolean {
+export function isPromise(value: unknown): boolean {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -79,7 +79,7 @@ function isPromise(value: unknown): boolean {
   );
 }
 
-function isFilterObject(value: unknown): value is Readonly<Record<string, unknown>> {
+export function isFilterObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return (
     isRecord(value) &&
     !isPromise(value) &&

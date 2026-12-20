@@ -96,7 +96,7 @@ Coming from Prisma 7:
 | Prisma 7 | Prisma 8 |
 | --- | --- |
 | `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()` |
-| `deleteMany()` | `.everyRow().deleteAll()`, or `.deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
+| `deleteMany()` | `.everyRow().deleteAll()`, or `.everyRow().deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
 | `where: { authorId: null }` | `.where({ authorId: null })` |
 | `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
 | `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where((a) => a.createdAt.gte(since)))`<br>`.with((q) => until && q.where((a) => a.createdAt.lte(until)))` |

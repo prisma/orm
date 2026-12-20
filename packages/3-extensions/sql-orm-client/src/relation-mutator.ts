@@ -23,7 +23,7 @@ import type {
   RelationMutator,
   VariantAwareModelAccessor,
 } from './types';
-import { assertFilter, describeGiven } from './undefined-values';
+import { assertFilter, describeGiven, isPromise } from './undefined-values';
 import { isWhereDirectInput } from './where-interop';
 
 export interface RelationCollection<
@@ -185,7 +185,9 @@ export function createRelationMutator<
           `Cannot disconnect ${related.modelName}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
           {
             why: 'Without criteria, disconnect unlinks every related row.',
-            fix: `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
+            fix: isPromise(criteria)
+              ? 'Await the promise, and pass its result.'
+              : `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
             meta: {
               model: related.modelName,
               method: 'disconnect',

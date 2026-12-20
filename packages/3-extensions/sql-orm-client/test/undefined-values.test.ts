@@ -318,6 +318,14 @@ describe('an argument that was passed and is undefined, or is no filter at all',
       'Check the criteria before the call. Where the relation allows it, disconnect() without an argument unlinks every related row.',
     ],
     [
+      'disconnect with a promise',
+      ({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          tags: (tags: LooseRelationMutator) => tags.disconnect(Promise.resolve([{ id: 1 }])),
+        }),
+      'Await the promise, and pass its result.',
+    ],
+    [
       'disconnect with an object',
       ({ User }) =>
         User.where({ id: 1 }).updateFirst({
@@ -402,6 +410,25 @@ describe('cursor', () => {
     expect(await refusal((client) => ordered(client).cursor(values))).toMatchObject({
       code: 'ORM.CURSOR_VALUE_MISSING',
       meta: { model: 'Post', method: 'cursor' },
+    });
+  });
+
+  it.each<[string, unknown, string]>([
+    ['a promise', Promise.resolve({ id: 1 }), 'Await the promise, and pass its result.'],
+    [
+      'a Map',
+      new Map([['id', 1]]),
+      'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+    ],
+  ])('refuses %s', async (_name, values, fix) => {
+    expect(
+      await refusal((client) =>
+        ordered(client).cursor(blindCast<Filter, 'a JavaScript caller'>(values)),
+      ),
+    ).toMatchObject({
+      code: 'ORM.ARGUMENT_INVALID',
+      fix,
+      meta: { model: 'Post', method: 'cursor', problem: 'not-a-filter' },
     });
   });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Collection } from '../src/collection';
 import { createChainingOrm, PostCollection } from './collection-chaining-fixture';
+import { buildStiPolyContract, createMockRuntime, getTestContext } from './helpers';
 
 describe('with', () => {
   it('returns what the function returns', () => {
@@ -72,6 +74,20 @@ describe('everyRow', () => {
       expect(later.state.everyRow).toBe(true);
     }
     expect(everyPost.where({ id: 1 }).state.filters).toHaveLength(1);
+  });
+
+  it('is remembered by variant, which adds its own filter', () => {
+    const users = new Collection(
+      {
+        runtime: createMockRuntime(),
+        context: { ...getTestContext(), contract: buildStiPolyContract() },
+      },
+      'User',
+      { namespaceId: 'public' },
+    );
+    const admins = users.everyRow().variant('admin' as never);
+    expect(admins.state.everyRow).toBe(true);
+    expect(admins.state.filters).toHaveLength(1);
   });
 
   it.each<[string, () => { everyRow(): unknown }]>([

@@ -193,18 +193,18 @@ The signatures this covers in SQL are `where`, `first`, `firstOrThrow` and their
 
 The cost, in type instantiations with TypeScript 5.9.3:
 
-| | Client package | Demo application |
+| | Before | As built in slice 1 |
 | --- | --- | --- |
-| Before | 3,140,814 | 1,356,643 |
-| As built in slice 1 | 3,329,241 (+6.0%) | 1,252,142 (-7.7%) |
+| Demo application | 1,356,643 | 1,208,680 (-10.9%) |
+| Client package | 3,140,814 | 3,260,686 (+3.8%) |
+| First `where({ … })` on a model | 1,330 | 1,687 |
+| Each further `where({ … })` | 0 | 69 |
 
-On its own, `with` costs 0.06%, and `where` with `first` about 1%. The demo ends up cheaper than before because the two relation mutator interfaces now declare their variance.
+Every case of `test/type-perf` stays within its budget on TypeScript 5.9 and 7.0, with no anchor raised, and the cost does not grow with the schema. The demo is cheaper than before because the two relation mutator interfaces now declare their variance; without that it would cost 4.8% more. The type parameter that holds the given object is constrained to `object` and not to the filter type, because TypeScript evaluates the constraint as well, which cost about 4,000 instantiations for each model.
 
-Declaring the variance (`in out`) saves TypeScript from working it out by comparing structures. It would also make today's code cheaper, so against that baseline the first version of this feature cost 7.7% and 8.6%, most of it from checking the relation mutator's `where`. We keep that check: it guards nested `deleteAll` and `updateAll`, and users end up with cheaper type checking than today. If it has to go, the run-time check still covers it.
+What stops compiling besides a possibly-`undefined` value is listed in the upgrade instruction, for example a generic wrapper around `with` whose result has no constraint, and `prepared[method]()` with a computed method name.
 
-What stops compiling besides a possibly-`undefined` value: a filter whose whole type is a type parameter (`<T extends ShorthandWhereFilter<…>>(f: T) => c.where(f)`; annotate the parameter with the filter type instead), a generic wrapper around `with` whose result has no constraint (add `extends object`), and `prepared[method]()` with a computed method name. Relation mutators with different type arguments are no longer assignable to each other. The upgrade instruction lists all of these.
-
-What the types cannot see, and the run-time check covers: an optional property, a variable annotated with the filter type, and `flag ? variable : {}`, which TypeScript reduces to `{}` before it checks the call.
+What the types cannot see, and the run-time check covers: an optional property, a variable annotated with the filter type, a value in a generic helper whose type parameter allows `undefined`, and `flag ? variable : {}`, which TypeScript reduces to `{}` before it checks the call.
 
 ### 4. A bulk or first-row write refuses to run without a filter
 

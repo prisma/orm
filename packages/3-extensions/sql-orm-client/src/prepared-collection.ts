@@ -27,6 +27,14 @@ export interface PreparedCollection<
     this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, AsyncIterableResult<Row>>;
+  first(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Preparable<Record<string, unknown>, Promise<Row | null>>;
+  first(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Preparable<Record<string, unknown>, Promise<Row | null>>;
   first<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
@@ -40,15 +48,15 @@ export interface PreparedCollection<
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,
     configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
-  first(
+  first(): Preparable<Record<string, unknown>, Promise<Row | null>>;
+  firstOrThrow(
     filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Preparable<Record<string, unknown>, Promise<Row | null>>;
-  first(
+  ): Preparable<Record<string, unknown>, Promise<Row>>;
+  firstOrThrow(
     filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
     configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Preparable<Record<string, unknown>, Promise<Row | null>>;
-  first(): Preparable<Record<string, unknown>, Promise<Row | null>>;
+  ): Preparable<Record<string, unknown>, Promise<Row>>;
   firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
@@ -60,14 +68,6 @@ export interface PreparedCollection<
   ): Preparable<Record<string, unknown>, Promise<Row>>;
   firstOrThrow<Given extends object>(
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Preparable<Record<string, unknown>, Promise<Row>>;
-  firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Preparable<Record<string, unknown>, Promise<Row>>;
-  firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
     configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
   ): Preparable<Record<string, unknown>, Promise<Row>>;
   firstOrThrow(): Preparable<Record<string, unknown>, Promise<Row>>;

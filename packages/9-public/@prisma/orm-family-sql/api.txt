@@ -293,6 +293,8 @@
 (not exported) interface NestedCreateOptions, readonly optional property conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>
 (not exported) interface NestedCreateOptions, readonly required property onConflict: ConflictAction
 (not exported) interface NestedCreateOptions<TContract extends Contract<SqlStorage>, ModelName extends string, ConflictAction extends NestedCreateConflictAction = NestedCreateConflictAction, NsId extends string = never>
+(not exported) interface NotAList
+(not exported) interface NotAList, readonly optional property [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback'
 (not exported) interface OnlyAny
 (not exported) interface OnlyAny, readonly required property [onlyAny]: never
 (not exported) interface ParamMetadata
@@ -498,7 +500,7 @@
 (not exported) type CapabilitiesNotProvided<Capabilities, AdapterCapabilities, DriverCapabilities> = IsAny<Capabilities> extends true ? never : Exclude<Extract<KnownKeys<Capabilities>, ConnectionCapabilityKey>, KnownKeys<AdapterCapabilities> | KnownKeys<DriverCapabilities>>
 (not exported) type CarriesCodecInput<Input> = { __codecInput?(input: Input): void; }
 (not exported) type CharKind<C extends string> = C extends '' ? 'end' : C extends Lowercase<C> ? C extends Uppercase<C> ? 'other' : 'lower' : 'upper'
-(not exported) type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [Given] extends [unknown] ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true] ? RefusedFilter<Given, Filter, Place> : Filter : Given
+(not exported) type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [Given] extends [unknown] ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true] ? RefusedFilter<Given, Filter, Place> : Filter & NotAList : Given
 (not exported) type CheckedRelationMutationFilter<TContract extends Contract<SqlStorage>, ModelName extends string, VariantValue extends string | undefined, NsId extends string, Given> = ((model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>, tools: ModelCallbackTools<TContract, ModelName, NsId>) => WhereCallbackResult<TContract>) | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>, 'nestedWrite'> | WhereArg
 (not exported) type CheckedRelationPredicateInput<TContract extends Contract<SqlStorage>, NsId extends DomainNamespaceId<TContract>, ModelName extends string, Given> = CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'relationFilter'> | RelationPredicate<TContract, NsId, ModelName>
 (not exported) type CheckedWhereObject<TContract extends Contract<SqlStorage>, NsId extends string, ModelName extends string, Given> = CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'first'>
@@ -945,7 +947,7 @@
 (not exported) type RawRowFor<Spec extends ContractRawRowSpec<CodecTypes>, CodecTypes extends Record<string, { readonly output: unknown; }>> = ResolveRow<SpecScopeFields<Spec, CodecTypes>, CodecTypes, SpecPreResolved<Spec, CodecTypes>>
 (not exported) type RebindScope<S extends Scope, OldKey extends string, NewKey extends string> = { topLevel: S['topLevel']; namespaces: Expand<Omit<S['namespaces'], OldKey> & Record<NewKey, S['namespaces'][OldKey]>>; }
 (not exported) type RefinedIncludeRelationValue<TContract extends Contract<SqlStorage>, ParentModelName extends string, RelName extends string, IncludedRow, NsId extends string = never> = RelationCardinality<TContract, ParentModelName, RelName, NsId> extends '1:1' | 'N:1' ? IncludedRow | null : IncludedRow[]
-(not exported) type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: UndefinedValueHints[Place]; } & Omit<Filter, KeysThatMayBeUndefined<Given> & string>
+(not exported) type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: UndefinedValueHints[Place]; } & Omit<Filter, KeysThatMayBeUndefined<Given> & string> & NotAList
 (not exported) type RelationAccessorMethodName = 'count' | keyof RelationFilterAccessor<Contract<SqlStorage>, never, string>
 (not exported) type RelationCardinality<TContract extends Contract<SqlStorage>, ModelName extends string, RelName extends string, NsId extends string = never> = RelationsOf<TContract, ModelName, NsId> extends (infer Rels) ? Rels extends Record<string, unknown> ? RelName extends keyof Rels ? RelationCardinalityFromRelation<Rels[RelName]> : '1:N' : '1:N' : '1:N'
 (not exported) type RelationCardinalityFromRelation<Relation> = Relation extends { readonly cardinality: infer Cardinality extends RelationCardinalityTag; } ? Cardinality : '1:N'

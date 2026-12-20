@@ -12,6 +12,7 @@ const { Post, User } = plain;
 declare const flag: boolean;
 declare const title: string | undefined;
 declare const knownTitle: string;
+declare const listOfFilters: { title: string | undefined }[];
 declare const optionalTitle: { title?: string };
 declare const optionalOrUndefinedTitle: { id: number; title?: string | undefined };
 declare const titleOrUndefined: { title: string | undefined };
@@ -99,6 +100,16 @@ test('where still refuses a wrong value, an unknown field and a value that is no
   Post.where('title');
   // @ts-expect-error not a filter
   Post.where(undefined);
+  // @ts-expect-error one object, not a list
+  Post.where([]);
+  // @ts-expect-error one object, not a list
+  Post.where(listOfFilters);
+  // @ts-expect-error one object, not a list
+  Post.first([{ title: knownTitle }]);
+  // @ts-expect-error one object, not a list
+  User.where((u) => u.posts.some([{ title: knownTitle }]));
+  // @ts-expect-error one object, not a list
+  Post.orderBy((p) => p.id.asc()).cursor([1]);
 });
 
 test('where behaves the same in a custom class and after other methods', () => {

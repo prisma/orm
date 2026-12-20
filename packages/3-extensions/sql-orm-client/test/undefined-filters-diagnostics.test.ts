@@ -18,6 +18,10 @@ const calls = [
   'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))',
   'Post.deleteAll()',
   'Post.where({ id: 1 }).everyRow()',
+  'Post.first({ title }, () => {})',
+  'Post.firstOrThrow({ title })',
+  'Post.prepared.first({ title })',
+  "Post.where([{ title: 'a' }, { title: 'b' }])",
 ] as const;
 
 const fixture = `
@@ -90,6 +94,14 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.deleteAll()': "'this' of type 'CallWhereOrEveryRowFirst & HasNoUniqueFilter'",
         'Post.where({ id: 1 }).everyRow()':
           'this collection already has a filter; remove everyRow()',
+        'Post.first({ title }, () => {})':
+          'this value may be undefined; check it first, or pass null for no value',
+        'Post.firstOrThrow({ title })':
+          'this value may be undefined; check it first, or pass null for no value',
+        'Post.prepared.first({ title })':
+          'this value may be undefined; check it first, or pass null for no value',
+        "Post.where([{ title: 'a' }, { title: 'b' }])":
+          'pass one object; for several conditions use or(…) in a callback',
       };
       for (const call of calls) {
         expect(printed.get(call)).toContain(contains[call]);
