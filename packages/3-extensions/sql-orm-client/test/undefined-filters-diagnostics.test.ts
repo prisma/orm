@@ -131,9 +131,9 @@ describe('the compile errors for a filter that may be lost', () => {
           'variant() adds a filter; call everyRow() before variant()',
         'Post.where(count)': 'pass an object or a function',
         'Post.where((post) => title && post.title.eq(title))':
-          'the callback must return a condition; for an optional condition, use with((q) => value !== undefined && q.where(…))',
+          "is not assignable to type 'WhereCallbackResult<",
         'Post.first((post) => title && post.title.eq(title))':
-          'the callback must return a condition; check an optional value before the query',
+          "is not assignable to type 'WhereCallbackResult<",
       };
       for (const call of calls) {
         for (const message of printed.get(call) ?? []) {

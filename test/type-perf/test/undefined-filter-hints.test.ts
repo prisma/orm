@@ -48,9 +48,9 @@ const calls = {
   'orm.Task0.firstOrThrow(priority ?? 1, () => {})': 'pass an object or a function',
   'orm.Task0.prepared.first(true)': 'pass an object or a function',
   'orm.Task0.where((task) => title && task.title.eq(title))':
-    'the callback must return a condition; for an optional condition, use with((q) => value !== undefined && q.where(…))',
+    "is not assignable to type 'WhereCallbackResult<",
   'orm.Task0.first((task) => title && task.title.eq(title))':
-    'the callback must return a condition; check an optional value before the query',
+    "is not assignable to type 'WhereCallbackResult<",
 } as const;
 
 /** Calls that must compile on both compilers. */

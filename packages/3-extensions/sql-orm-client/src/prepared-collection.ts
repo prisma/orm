@@ -80,7 +80,15 @@ export interface PreparedCollection<
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
       'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
-      'the callback must return a condition; check an optional value before the query'
+      (
+        model: VariantAwareModelAccessor<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      ) => WhereCallbackResult<TContract>
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
@@ -134,7 +142,15 @@ export interface PreparedCollection<
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
       'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
-      'the callback must return a condition; check an optional value before the query'
+      (
+        model: VariantAwareModelAccessor<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      ) => WhereCallbackResult<TContract>
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row>>;
