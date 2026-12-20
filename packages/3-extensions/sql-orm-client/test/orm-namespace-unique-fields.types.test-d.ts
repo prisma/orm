@@ -96,6 +96,19 @@ test('the public-namespace User facet read row carries its unique field `email`'
   }
 });
 
+test('where, with and everyRow check the fields of the model in its own namespace', () => {
+  const token = 'x' as string | undefined;
+  db.auth.User.where({ token: 'x' });
+  // @ts-expect-error token may be undefined
+  db.auth.User.where({ token });
+  // @ts-expect-error auth.User has no email
+  db.auth.User.where({ email: 'a@example.com' });
+  expectTypeOf(db.auth.User.with((users) => token && users.where({ token }))).toEqualTypeOf(
+    db.auth.User,
+  );
+  db.auth.User.everyRow().deleteAll();
+});
+
 test('the auth-namespace User facet read row carries its unique field `token`', async () => {
   const row = await db.auth.User.first();
   if (row) {

@@ -2719,12 +2719,12 @@ export type ToOneRelationMutationResult<
   | readonly [RelationMutation<TContract, ModelName, NsId>];
 
 export interface SingleRowRelationMutator<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  ParentLinkFields extends string = never,
-  VariantValue extends string | undefined = undefined,
-  NsId extends string = never,
-  DeleteDisabled extends boolean = false,
+  in out TContract extends Contract<SqlStorage>,
+  in out ModelName extends string,
+  in out ParentLinkFields extends string = never,
+  in out VariantValue extends string | undefined = undefined,
+  in out NsId extends string = never,
+  in out DeleteDisabled extends boolean = false,
 > {
   where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
     filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,
@@ -2747,11 +2747,11 @@ export interface SingleRowRelationMutator<
 }
 
 export interface FilteredRelationMutator<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  ParentLinkFields extends string = never,
-  VariantValue extends string | undefined = undefined,
-  NsId extends string = never,
+  in out TContract extends Contract<SqlStorage>,
+  in out ModelName extends string,
+  in out ParentLinkFields extends string = never,
+  in out VariantValue extends string | undefined = undefined,
+  in out NsId extends string = never,
 > extends SingleRowRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId> {
   where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
     filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,

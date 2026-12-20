@@ -99,6 +99,14 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
     return this.where({ title: 'x' });
   }
 
+  maybeTitled(title?: string) {
+    return this.with((posts) => title && posts.where({ title }));
+  }
+
+  everyPost() {
+    return this.everyRow();
+  }
+
   ordered() {
     return this.orderBy((post) => post.createdAt.desc());
   }
@@ -297,6 +305,8 @@ export class SubLibrary extends PostLibrary {
 }
 
 export const posts = orm({ runtime, context, collections: { Post: PostLibrary } }).public.Post;
+export const optionalChain = (title?: string) =>
+  posts.with((rows) => title && rows.where({ title }));
 export const filteredChain = posts.filtered().ordered().withUser();
 export const plainChain = orm({ runtime, context }).public.Post.where({ title: 'x' });
 export const uniqueChain = posts.byId('p1').filtered();
