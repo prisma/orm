@@ -425,7 +425,7 @@ Self-emit the same way: `node <package dir>/migration.ts`.
 
 **Why.** `db migrate` can run a migration on any database whose contract signature is at its `from` hash, however that database got there (`references/migration-model.md`). Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. A data transform stays correct on all of them:
 
-- **`check` is the guard.** The runner skips the transform when `check` finds no rows, runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. `check` is optional in the type, but a transform without it always runs `run` and can never refuse, so always write it.
+- **`check` is the guard.** The runner skips the transform when `check` finds no rows, runs `run` otherwise, and fails the migration if `check` still finds rows afterwards. `check` is optional in the type, but a transform without it always runs `run` and can never refuse, so always write it. Give `run` the same filter: when `check` finds one row, `run` starts, and without the filter it also changes the rows that were already done.
 - **On Postgres, the queries are checked against a contract.** Self-emit refuses a query plan built over another contract with `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`.
 
 In a `rawSql` step the author writes both checks, the class and the SQL by hand, and nothing compares any of them with each other or with the contract.

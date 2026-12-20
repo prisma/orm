@@ -115,12 +115,12 @@ First check that `migration list` shows the id. If it does not, find out why bef
 
 - The ref has a typo, or the migration was not self-emitted. Fix that.
 - The migration is not in this checkout: `git log --all -S '<id>' -- migrations`. Bring it in.
-- A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it, and a `check` if it has none: without one, `run` changes rows even where the work was done by hand.
+- A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it under the condition below.
 - None of these: the work was never written. Write it as described below.
 
 `db migrate` calls a missing id `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
 
-**Provide an id only with a transform that does the work, or whose `check` proves the work is done.** Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you can do neither, for example because the source column is gone, stop and tell the user which database lacks what. If you cannot tell whether a database has applied a migration, treat it as applied.
+**Provide an id only with a transform that does the work, or whose `check` proves the work is done.** Its `run` must change only the rows its `check` finds: `check` decides whether `run` starts, not which rows it touches, so a `run` without that filter changes again the rows someone already fixed by hand. Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you can do neither, for example because the source column is gone, stop and tell the user which database lacks what. If you cannot tell whether a database has applied a migration, treat it as applied.
 
 - **The database is already at the target contract.** Write a data-only migration there with the same id. `db init`, `db update` and `db sign` lead here, because they record no ids: find out whether the work was done by hand, so that you do not change rows twice.
 - **It is not there yet, and no database has applied the migration that takes it there.** Add the transform to that migration.
