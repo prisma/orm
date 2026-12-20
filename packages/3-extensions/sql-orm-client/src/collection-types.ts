@@ -16,8 +16,20 @@ export interface HasTypeState<State = CollectionTypeState> {
   readonly [TypeState]: State;
 }
 
+export declare const FilterApplied: unique symbol;
+
+/** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter. */
+export interface CallWhereOrEveryRowFirst extends HasTypeState<{ readonly hasWhere: true }> {}
+
 /** The fact that a filter has been applied: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection; error messages print `HasWhere`. */
-export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {}
+export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {
+  readonly [FilterApplied]: true;
+}
+
+/** What `everyRow` needs: a collection that is not known to be filtered. */
+export interface HasNoFilter extends HasTypeState<{ readonly hasWhere: boolean }> {
+  readonly [FilterApplied]?: 'this collection already has a filter; remove everyRow()';
+}
 
 /** The fact that an order has been applied: the type-state flag `hasOrderBy` is `true`. Write `Ordered<C>` for an ordered collection; error messages print `HasOrderBy`. */
 export interface HasOrderBy extends HasTypeState<{ readonly hasOrderBy: true }> {}
@@ -55,6 +67,15 @@ export type Including<C extends HasRow, Added> = C & HasRow<CollectionRowOf<C> &
 
 /** A query fragment: a function from one collection to another. `collection.with(fragment)` runs it. A fragment that only adds conditions is also called a scope. */
 export type QueryFragment<In, Out> = (collection: In) => Out;
+
+/**
+ * A query fragment that may leave the collection unchanged, such as `(posts) => title && posts.where({ title })`.
+ *
+ * `false` is refused next to `undefined` or `null`. A value typed `boolean | undefined` gives both, and there `flag && posts.where({ flag })` would drop the filter for `false`.
+ */
+export type OptionalFragment<In, Out> =
+  | ((collection: In) => Out | false | '')
+  | ((collection: In) => Out | undefined | null | '');
 
 /** What a fragment made by `collection.fragment` accepts: a collection of the model, in the same namespace when the fragment's collection names one, whose rows have every field of the model and that is not narrowed to a variant. */
 export type ModelFragmentReceiver<

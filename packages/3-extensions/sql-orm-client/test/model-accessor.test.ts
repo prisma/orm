@@ -485,6 +485,7 @@ describe('createModelAccessor', () => {
     expect((user as Record<PropertyKey, unknown>)[Symbol.iterator]).toBeUndefined();
 
     // Unknown fields in a shorthand predicate are surfaced loudly — silent skip would drop user intent (a typo'd filter would match every row).
+    // @ts-expect-error Post has no such field
     expect(() => user['posts']!.some({ unknown: 'value' })).toThrow(
       fieldUnknown('Post', 'unknown'),
     );
@@ -496,6 +497,7 @@ describe('createModelAccessor', () => {
       'User',
       createCollectionTables(context.contract, 'public', 'User'),
     )['posts']!.some({
+      // @ts-expect-error Post has no such field
       unknown: undefined,
     }) as ExistsExpr;
     expect(someUndefined.subquery.where).toEqual(

@@ -713,14 +713,29 @@ export type RelationPredicateInput<
   ModelName extends string,
 > = RelationPredicate<TContract, NsId, ModelName> | Record<string, unknown>;
 
+type CheckedRelationPredicateInput<
+  TContract extends Contract<SqlStorage>,
+  NsId extends DomainNamespaceId<TContract>,
+  ModelName extends string,
+  Given,
+> =
+  | RelationPredicate<TContract, NsId, ModelName>
+  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>>;
+
 export type RelationFilterAccessor<
   TContract extends Contract<SqlStorage>,
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = {
-  some(predicate?: RelationPredicateInput<TContract, RelatedNsId, RelatedModelName>): AnyExpression;
-  every(predicate: RelationPredicateInput<TContract, RelatedNsId, RelatedModelName>): AnyExpression;
-  none(predicate?: RelationPredicateInput<TContract, RelatedNsId, RelatedModelName>): AnyExpression;
+  some<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+  ): AnyExpression;
+  every<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+    predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+  ): AnyExpression;
+  none<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+  ): AnyExpression;
 };
 
 type RelationAccessorMethodName =
@@ -766,7 +781,9 @@ export type ToManyRelationAccessor<
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = RelationFilterAccessor<TContract, RelatedNsId, RelatedModelName> & {
-  count(predicate?: RelationPredicateInput<TContract, RelatedNsId, RelatedModelName>): Orderable;
+  count<Given extends ShorthandWhereFilter<TContract, RelatedNsId, RelatedModelName>>(
+    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+  ): Orderable;
 };
 
 /** The list parameter `in` and `notIn` accept on a field: none on a list field, which compares whole lists. */
@@ -1545,6 +1562,61 @@ export type ShorthandWhereFilter<
     | null
     | undefined;
 }>;
+
+type NoKeys = Record<never, never>;
+
+/** Any value except `undefined`. */
+type Defined = NonNullable<unknown> | null;
+
+type KeysThatMayBeUndefined<Given> = Given extends unknown
+  ? {
+      [K in keyof Given]-?: NoKeys extends Pick<Given, K>
+        ? never
+        : [Given[K]] extends [Defined]
+          ? never
+          : K;
+    }[keyof Given]
+  : never;
+
+type MayHoldUndefined<Given> = [KeysThatMayBeUndefined<Given>] extends [never] ? false : true;
+
+type RefusedFilter<Given, Filter> = {
+  [K in KeysThatMayBeUndefined<Given> &
+    keyof Filter]: 'this value may be undefined; use with() for an optional filter, or null for no value';
+} & Omit<Filter, KeysThatMayBeUndefined<Given> & string>;
+
+/**
+ * What a method that takes a filter object accepts, when the object it is given has the type `Given`: `Filter`, without `undefined` as the value of a key that `Given` always has. A key that may be missing stays allowed.
+ *
+ * `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union.
+ */
+export type CheckedFilter<Given, Filter> = [Given] extends [unknown]
+  ? [true] extends [MayHoldUndefined<Given>]
+    ? RefusedFilter<Given, Filter>
+    : NoKeys extends Given
+      ? Filter
+      : Filter & {
+          [K in keyof Given as K & keyof Filter]: NoKeys extends Pick<Given, K>
+            ? unknown
+            : Given[K] & Defined;
+        }
+  : Given;
+
+/** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
+export type CursorValues<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> = {
+  [K in keyof DefaultModelInputRow<TContract, ModelName, NsId> & string]?:
+    | DefaultModelInputRow<TContract, ModelName, NsId>[K]
+    | Expression<{
+        codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+        nullable: boolean;
+        many?: never;
+      }>
+    | undefined;
+};
 
 /**
  * Whether shorthand `where` may compare the field for equality, as the runtime check in `filters.ts` decides: a scalar field whose codec has the `equality` trait. A field or codec the types cannot resolve answers `true`, and the runtime check decides.
@@ -2357,6 +2429,26 @@ export type RelationMutationFilter<
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
 
+type RelationShorthandFilter<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> = ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
+
+type CheckedRelationMutationFilter<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+  Given,
+> =
+  | WhereArg
+  | ((
+      model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+    ) => WhereCallbackResult<TContract>)
+  | CheckedFilter<Given, RelationShorthandFilter<TContract, ModelName, NsId>>;
+
 export type RelationMutationUpdateAllData<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2634,8 +2726,8 @@ export interface SingleRowRelationMutator<
   NsId extends string = never,
   DeleteDisabled extends boolean = false,
 > {
-  where(
-    filter: RelationMutationFilter<TContract, ModelName, VariantValue, NsId>,
+  where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
+    filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,
   ): SingleRowRelationMutator<
     TContract,
     ModelName,
@@ -2661,8 +2753,8 @@ export interface FilteredRelationMutator<
   VariantValue extends string | undefined = undefined,
   NsId extends string = never,
 > extends SingleRowRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId> {
-  where(
-    filter: RelationMutationFilter<TContract, ModelName, VariantValue, NsId>,
+  where<Given extends RelationShorthandFilter<TContract, ModelName, NsId>>(
+    filter: CheckedRelationMutationFilter<TContract, ModelName, VariantValue, NsId, Given>,
   ): FilteredRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId>;
   updateAll<Values>(
     data:

@@ -3,6 +3,7 @@ import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/t
 import type { Collection } from './collection';
 import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
 import type {
+  CheckedFilter,
   CollectionContext,
   CollectionTypeState,
   DefaultCollectionTypeState,
@@ -159,6 +160,20 @@ export type WhereInput<
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId, ModelName>;
+
+/** The filter argument of `first` and `firstOrThrow`: a `WhereInput` whose filter object, of type `Given`, is checked for `undefined`. */
+export type CheckedWhereInput<
+  TContract extends Contract<SqlStorage>,
+  NsId extends string,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  Given,
+> =
+  | ((
+      model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+    ) => WhereCallbackResult<TContract>)
+  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>>;
 
 export interface IncludeRefinementEvaluation {
   readonly nestedState: import('./types').CollectionState;

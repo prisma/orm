@@ -9,9 +9,11 @@ export type {
 } from '../collection-methods';
 export type { CollectionTables } from '../collection-tables';
 export type {
+  CallWhereOrEveryRowFirst,
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
+  HasNoFilter,
   HasNoVariant,
   HasOrderBy,
   HasRow,
@@ -19,6 +21,7 @@ export type {
   HasUniqueFilter,
   HasWhere,
   Including,
+  OptionalFragment,
   Ordered,
   QueryFragment,
   RowType,
@@ -56,6 +59,7 @@ export type {
   AggregateResult,
   AggregateSelector,
   AggregateSpec,
+  CheckedFilter,
   CodecField,
   CodecListField,
   CollectionContext,
@@ -65,6 +69,7 @@ export type {
   ComparisonMethods,
   Condition,
   CreateInput,
+  CursorValues,
   DefaultCollectionTypeState,
   DefaultModelRow,
   IncludeExpr,

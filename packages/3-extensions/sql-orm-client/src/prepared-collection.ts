@@ -2,13 +2,14 @@ import type { Contract } from '@internal/contract/types';
 import type { AsyncIterableResult, MetaBuilder } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { Preparable } from '@internal/sql-relational-core/plan';
-import type { WhereInput } from './collection-internal-types';
+import type { CheckedWhereInput } from './collection-internal-types';
 import type { HasNoUniqueFilter, HasTypeState } from './collection-types';
 import type {
   AggregateBuilder,
   AggregateResult,
   AggregateSpec,
   CollectionTypeState,
+  ShorthandWhereFilter,
 } from './types';
 
 export interface PreparedCollection<
@@ -26,12 +27,12 @@ export interface PreparedCollection<
     this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, AsyncIterableResult<Row>>;
-  first(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+  first<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
-  firstOrThrow(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+  firstOrThrow<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row>>;
 }

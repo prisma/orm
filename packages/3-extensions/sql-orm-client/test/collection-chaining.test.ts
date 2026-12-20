@@ -14,6 +14,22 @@ describe('with', () => {
     expect(posts.with((received) => received)).toBe(posts);
   });
 
+  it.each([undefined, null, false, ''])(
+    'returns the collection when the function returns %j',
+    (empty) => {
+      const { db } = createChainingOrm();
+      const posts = db.Post.recent();
+      expect(Reflect.apply(posts.with, posts, [() => empty])).toBe(posts);
+    },
+  );
+
+  it.each([0, 0n, Number.NaN, true, 'text'])('refuses a function that returns %s', (result) => {
+    const { db } = createChainingOrm();
+    expect(() => Reflect.apply(db.Post.with, db.Post, [() => result])).toThrow(
+      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }),
+    );
+  });
+
   it('an applied where reaches the query plan', async () => {
     const { db, runtime } = createChainingOrm();
     await db.Post.all();
@@ -24,6 +40,21 @@ describe('with', () => {
     expect(applied?.plan.ast).toBeDefined();
     expect(applied?.plan.ast).toEqual(direct?.plan.ast);
     expect(applied?.plan.ast).not.toEqual(unfiltered?.plan.ast);
+  });
+});
+
+describe('everyRow', () => {
+  it('returns the collection', () => {
+    const { db } = createChainingOrm();
+    expect(db.Post.everyRow()).toBe(db.Post);
+  });
+
+  it('is refused on a collection that has a filter', () => {
+    const { db } = createChainingOrm();
+    const posts: PostCollection = db.Post.published();
+    expect(() => posts.everyRow()).toThrow(
+      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }),
+    );
   });
 });
 

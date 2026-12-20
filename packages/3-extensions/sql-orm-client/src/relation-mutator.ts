@@ -81,8 +81,15 @@ function createFilteredRelationMutator<
   related: RelationCollection<TContract, ModelName>,
 ): FilteredRelationMutator<TContract, ModelName> {
   return {
-    where(input: RelationMutationFilter<TContract, ModelName>) {
-      return createFilteredRelationMutator<TContract, ModelName>(related.where(input));
+    where(input) {
+      return createFilteredRelationMutator<TContract, ModelName>(
+        related.where(
+          blindCast<
+            RelationMutationFilter<TContract, ModelName>,
+            'a checked filter is a filter of the same model'
+          >(input),
+        ),
+      );
     },
     updateAll(data: RelationUpdateData<TContract, ModelName>) {
       return { kind: 'updateAll', state: related.state, data: dataOf(related, data) };
