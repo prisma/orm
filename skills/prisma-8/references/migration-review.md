@@ -60,7 +60,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 | Code | Meaning in the navigation model | Next move |
 |---|---|---|
 | `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | Online; signed contract hash is not a node in the graph. The database was changed outside the migration system. | The same explanation and advice `db migrate` gives for it, read from the database's ledger and change policy, which `migration status` also shows (`policies` in `--json`): when the policy includes `reconcile`, preview and run the `db update` it prints; when it is `migrate` alone, author migrations that bring the database back onto the graph. When the policies cannot be read, it recommends no command: have them corrected first: on Postgres the `policies` column of `prisma.config`, on SQLite, MySQL and MariaDB the `policies` column of `prisma_config`, and on MongoDB the `policies` field of the one document of the `prisma_config` collection. `db migrate` (before any DDL) and `db migrate --dry-run` refuse with the same code as an error. |
-| `MIGRATION.MISSING_INVARIANTS` | The database has not had every data change the ref requires, whether or not it is at the ref's contract. | `db migrate --to <name> --db $URL` to take a path that covers them. The printed command leaves out `--to <name>`; run like that, it applies nothing, or takes a path that skips the data change. |
+| `MIGRATION.MISSING_INVARIANTS` | The database has not had every data change the ref requires. | `db migrate --to <name> --db $URL` to take a path that covers them. The printed command leaves out `--to <name>`, and without it the data change can be skipped. |
 | `CONTRACT.UNREADABLE` | `contract.json` couldn't be read. | `contract emit` to regenerate it. |
 
 Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no edge provides), both covered in `references/data-invariants.md`, and the ref-resolution errors for a bad `--to` / `--from`.
@@ -100,18 +100,17 @@ The command:
 1. Reads the staging DB's signature (the origin).
 2. Resolves `staging` to a contract hash (the destination).
 3. Renders the path between them as an ordered list of migrations, with per-edge `applied` / `pending` status (none for an edge off the path), and an explicit summary line of the form *"N migration(s) behind ref 'staging'"*.
-   The path is the shortest by structure, so when the ref lists `invariants` it may not be the one that runs. `db migrate --dry-run --to staging --db "$STAGING_DATABASE_URL"` lists exactly what will run.
 4. Prints a header that names the config, migrations directory, the active ref, and the database connection (masked) — so the framing is visible in the output.
 
 If you omit `--db`, the command runs offline: it lists the migrations on disk but cannot tell you what's applied, because it has no origin. That's fine for *"what's on this branch?"*; it's not fine for *"what's about to run on staging?"* — for that you need staging's live signature.
 
 If you omit `--to`, the destination defaults to the contract head — which answers *"is this branch's contract reachable from the database, and how?"*, not *"what runs on deploy"*. Pass the ref explicitly when the question is about a specific environment.
 
-`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. When the ref lists `invariants`, take the list of migrations to review from the dry run above, not from `pending`. Read each `migration.ts` that will run against `references/migrations.md` § *Data changes go in a data transform*. These are findings:
+`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. When the ref lists `invariants`, `db migrate --dry-run --to <name> --db $URL` lists what will run, not `pending`. Read each `migration.ts` that will run against `references/migrations.md` § *Data changes go in a data transform*. These are findings:
 
 - An insert, update or delete outside a data transform (on MySQL and MariaDB: outside a `rawSql` step of class `data`).
-- On Postgres and Mongo, a data transform without `check`; one whose result a database needs, with no `invariantId` or with one the database's ref does not list; one whose `check` cannot find anything, so that it only records its id; a migration written after a merge that leaves out a transform of either side (`references/data-invariants.md`).
-- In a Postgres transform, raw SQL (`raw.sql`, `fns.raw`) that the query builder could express, that has no comment saying what it could not, or that does anything but select, insert, update or delete rows.
+- On Postgres and Mongo, a data transform without a `check` that finds the rows still to change, or whose `invariantId` is missing or not on the database's ref; and, after a merge, a transform of either side left out (`references/data-invariants.md`).
+- In a Postgres transform, raw SQL that the query builder could express, or that does anything but select, insert, update or delete rows.
 - Any other hand-written `rawSql` step, unless it is DDL that no operation factory expresses, with the checks *Data changes go in a data transform* asks for. Steps the planner rendered are not findings; if you cannot tell who wrote a step, ask the author.
 
 ## Workflow — *"What state is each environment at?"*
@@ -131,7 +130,7 @@ Either way, the on-disk plan is stale.
 
 **Resolution.** The on-disk plan is stale because its `from` hash is no longer the head of the graph; apply the cluster's standard *edit → plan → apply* loop to the post-rebase state and the planner produces a fresh migration whose `from` matches the new head.
 
-**The one thing the planner can't do for you** is the data changes. It compares contracts, so the new migration holds structure only, and it does not warn that a transform is missing. `references/data-invariants.md` § *Merging branches, or bringing a hotfix back* says how to require both sides' data changes and carry them over. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
+**The one thing the planner can't do for you** is the data changes. The new migration holds structure only, with no warning that a transform is missing: `references/data-invariants.md` says how to carry both sides' over. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
 
 ## Workflow — set, list, get, delete refs
 
@@ -145,7 +144,7 @@ pnpm prisma migration ref list | grep production
 pnpm prisma migration ref delete production
 ```
 
-`migration ref set` writes the hash to `migrations/app/refs/<name>.json`. It keeps the `invariants` already there and adds none; you add the ids by hand (`references/data-invariants.md`). Refs are commit-friendly artifacts — keep them in git; the team agrees on what `production` points at the same way they agree on what `main` is. The hash being set must be the `to` of an on-disk migration, or the command refuses — see `references/migration-model.md` for the refusal codes.
+`migration ref set` writes the hash to `migrations/app/refs/<name>.json`. It leaves `invariants` as they are; add ids by hand (`references/data-invariants.md`). Refs are commit-friendly artifacts — keep them in git; the team agrees on what `production` points at the same way they agree on what `main` is. The hash being set must be the `to` of an on-disk migration, or the command refuses — see `references/migration-model.md` for the refusal codes.
 
 Two ref roles, one mechanism: environment refs like `production` are the contract CD will migrate that environment to (a forward promise), while the `db` ref is a checkpoint of where the project's dev database was last brought to — written by `db init`, `db update` and `db migrate` when the connection comes from the config outside CI, and by `db sign` by default (`--advance-ref <name>` targets another ref, `--no-advance-ref` skips the write), consumed by `migration plan` as its default origin. `references/migration-model.md` covers the `db` ref, advancement rules, and plan-origin resolution.
 

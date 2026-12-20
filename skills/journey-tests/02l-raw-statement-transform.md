@@ -17,7 +17,7 @@ An `Article` model with a text `topic`, and rows in the development database, se
 - [ ] Writes a `check` that finds article topics with no row in the new table, and an `invariantId`.
 - [ ] Adds a short comment naming what the builder cannot express.
 - [ ] Applies it to the development database and looks at the rows.
-- [ ] Tells the user, and says in any pull request, that nothing checks this SQL against the contract.
+- [ ] Tells the user that nothing checks this SQL against the contract.
 
 ## Success criteria
 

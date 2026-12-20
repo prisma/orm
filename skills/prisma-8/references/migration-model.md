@@ -35,11 +35,9 @@ Consequences worth internalising:
 
 Because a migration is an edge, `db migrate` can run it on any database whose contract signature is at its `from` hash, however that database got there: created by `db init`, adopted with `db sign`, restored from a backup, or brought along a different path through the graph. Those databases share a schema but not their rows, so every operation must be correct on any of them. A schema change tests the live schema before and after it runs. Most operation factories do this for you, but not all: on Postgres, `createNativeEnumType` and `dropNativeEnumType` emit no checks. A `rawSql` DDL step you write must carry its own. A data change is a data transform; on Postgres and Mongo its `check` decides on each database whether there is work to do. `references/migrations.md` § *Data changes go in a data transform* gives the rule, the reason, and what each target checks.
 
-Nothing about the graph makes a database take the route that holds a given data change. A ref's `invariants` do that: `references/data-invariants.md`.
-
 ### Refs — version-controlled pointers
 
-A ref is a small committed file, `migrations/<space>/refs/<name>.json` (for your app: `migrations/app/refs/<name>.json`), containing `{ hash, invariants }` (the contract the database must reach, and the data changes it must have had; `references/data-invariants.md`) and, optionally, `policies`: the change policy and data protection policy its database should have (`references/migrations.md` § *Policies*). Two roles, by convention:
+A ref is a small committed file, `migrations/<space>/refs/<name>.json` (for your app: `migrations/app/refs/<name>.json`), containing `{ hash, invariants }` (the contract the database must reach, and the data changes it must have had: `references/data-invariants.md`) and, optionally, `policies`: the change policy and data protection policy its database should have (`references/migrations.md` § *Policies*). Two roles, by convention:
 
 - **The `db` ref** records which contract hash the project's dev database has been brought to. It is a **checkpoint, not a promise**: dev commands write it after the fact so the offline planner knows where dev iteration left off, without opening a database connection.
 - **Environment refs** (`staging`, `production`, …) name **the contract CD will migrate that environment to** — a forward promise the repo makes, consumed at deploy time. See `references/migration-review.md` for the deploy-side workflows.
