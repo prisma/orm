@@ -165,13 +165,6 @@ db.item
 - `{ ns, symbol, signatureId }` sorted and de-duplicated
 - This allows policy to, for example, reject certain operators in WHERE without parsing SQL
 
-## Lint and policy
-
-- Packs may ship lint rules that refer to their symbols
-  - `pgvector/require-ivfflat-index-for-<->`
-  - `postgis/no-volatile-in-predicate`
-- Policies can key off signature metadata like `volatility: 'volatile'` or `costHint: 'expensive'`
-
 ## Security and determinism
 
 - Registry contents are pure data plus pure rendering functions
@@ -224,7 +217,6 @@ Conformance Kit additions:
 
 ## Open questions
 
-- Do we want pack-provided cost models to influence EXPLAIN budgets beyond `costHint`
 - Should we allow packs to declare index class relationships for advisors
 - Is there a minimal shared coercion lattice across packs for predictable overload resolution
 
@@ -236,4 +228,3 @@ Conformance Kit additions:
 - ADR 010 Canonicalization rules for contract.json
 - ADR 104, 105, 106 Extension encoding and canonicalization
 - ADR 018 Plan annotations schema and validation
-- ADR 022 Lint rule taxonomy & configuration model

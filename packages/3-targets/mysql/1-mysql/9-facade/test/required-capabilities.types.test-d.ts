@@ -12,6 +12,7 @@ test('the lists are typed as the union of their literal keys, the same from /con
     | 'db.jsonAgg'
     | 'db.jsonAggWithoutTruncation'
     | 'db.outerReferencesInDerivedTables'
+    | 'db.rightJoin'
   >();
   expectTypeOf<(typeof mysqlDriver)[number]>().toEqualTypeOf<'conn.interactiveTransactions'>();
   expectTypeOf(config.mysql8_4).toEqualTypeOf(mysql8_4);

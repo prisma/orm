@@ -1,4 +1,7 @@
-import { databaseCapabilitiesNotProvidedByVersion } from '@internal/family-sql/control';
+import {
+  databaseCapabilitiesNotProvidedByVersion,
+  type ParsedDatabaseVersion,
+} from '@internal/family-sql/control';
 import type { DatabaseCapabilitiesNotProvided } from '@internal/framework-components/control';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { postgresCapabilitiesByVersion } from './server-version';
@@ -22,6 +25,18 @@ function versionText(serverVersionNumber: number): string {
   return `${majorOf(serverVersionNumber)}.${minorOf(serverVersionNumber)}`;
 }
 
+/** A `server_version_num` as the version a version table is read with, or `undefined` when it was not read. */
+export function postgresDatabaseVersion(
+  serverVersionNumber: number | undefined,
+): ParsedDatabaseVersion | undefined {
+  return serverVersionNumber === undefined
+    ? undefined
+    : {
+        version: [majorOf(serverVersionNumber), minorOf(serverVersionNumber)],
+        label: versionText(serverVersionNumber),
+      };
+}
+
 /**
  * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` key no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver.
  */
@@ -35,13 +50,7 @@ export function postgresDatabaseCapabilitiesNotProvided(input: {
     database: 'PostgreSQL',
     table: input.table,
     required: input.required,
-    databaseVersion:
-      serverVersionNumber === undefined
-        ? undefined
-        : {
-            version: [majorOf(serverVersionNumber), minorOf(serverVersionNumber)],
-            label: versionText(serverVersionNumber),
-          },
+    databaseVersion: postgresDatabaseVersion(serverVersionNumber),
     versionQuery: POSTGRES_VERSION_QUERY,
   });
 }

@@ -50,7 +50,7 @@ describe('the SQLite init contribution', () => {
 
   it('writes the newest version’s and the driver’s mixins in a capabilities block after the marker of the PSL starter', () => {
     expect(contribution.starterContract('psl')).toMatch(
-      /^\/\/ use prisma-8\n\ncapabilities \{\n {2}\+sqlite3_38\n {2}\+sqliteDriver\n\}\n\nmodel User \{/,
+      /^\/\/ use prisma-8\n\ncapabilities \{\n {2}\+sqlite3_39\n {2}\+sqliteDriver\n\}\n\nmodel User \{/,
     );
   });
 
@@ -67,7 +67,7 @@ describe('the SQLite init contribution', () => {
     expect(text).toContain('\n    contract: "./src/prisma/contract.prisma",\n');
     expect(text).toContain("import { defineConfig as ormConfig } from '@internal/sqlite/config';");
     expect(text).toContain(
-      '```prisma\ncapabilities {\n  +sqlite3_38\n  +sqliteDriver\n}\n\nmodel User',
+      '```prisma\ncapabilities {\n  +sqlite3_39\n  +sqliteDriver\n}\n\nmodel User',
     );
     expect(text).not.toContain('requiredCapabilities');
   });

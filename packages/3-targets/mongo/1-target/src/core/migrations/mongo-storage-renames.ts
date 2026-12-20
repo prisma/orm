@@ -1,7 +1,6 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import {
   type FieldCoordinate,
-  type MigrationPlannerConflict,
   type ModelCoordinate,
   modelDisplayName,
   type ResolvedFieldRenameStatement,
@@ -12,6 +11,7 @@ import {
 import { managedOnBothSides } from './mongo-control-policy';
 import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { handWrittenRoute, modelsText } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /**
  * An origin model planned as a destination model: by a statement, or, when `statement` is
@@ -223,8 +223,8 @@ export function renameRefused(
   statement: ResolvedMigrationStatement | undefined,
   summary: string,
   why: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return statement === undefined
-    ? { kind: 'unsupportedOperation', summary, why }
-    : { kind: 'statementRefused', summary, why, refusedStatement: statement };
+    ? { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary, why }
+    : { kind: 'MIGRATION.STATEMENT_REFUSED', summary, why, refusedStatement: statement };
 }

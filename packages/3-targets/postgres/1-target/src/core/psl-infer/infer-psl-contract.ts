@@ -262,32 +262,20 @@ export async function inferPostgresPslContract(
     wrapNamespaceName,
     { rlsEnabledTables, policiesByTable },
     [],
-    inferredExtensionBlocks(tree, describedContracts ?? []),
+    inferredExtensionBlocks(tree),
   );
 }
 
 /** Postgres installs it in every database, so a contract never declares it. */
 const ALWAYS_INSTALLED_EXTENSION = 'plpgsql';
 
-/**
- * One `extension` block per installed extension, keyed by the schema that holds its objects. An extension a composed pack declares is that pack's to declare, in whatever namespace it chose, since an extension's name is unique in the database.
- */
+/** One `extension` block per installed extension, keyed by the schema that holds its objects. */
 function inferredExtensionBlocks(
   tree: PostgresDatabaseSchemaNode,
-  describedContracts: readonly SqlDescribedContractSpace[],
 ): ReadonlyMap<string, readonly PslExtensionBlock[]> {
-  const packExtensions = new Set(
-    describedContracts.flatMap(({ contract }) =>
-      Object.values(contract.storage.namespaces).flatMap((namespace) =>
-        Object.keys(namespace.entries['extension'] ?? {}),
-      ),
-    ),
-  );
   const blocksBySchema = new Map<string, PslExtensionBlock[]>();
   for (const extension of tree.extensions) {
-    if (extension.name === ALWAYS_INSTALLED_EXTENSION || packExtensions.has(extension.name)) {
-      continue;
-    }
+    if (extension.name === ALWAYS_INSTALLED_EXTENSION) continue;
     if (!isPslIdentifier(extension.name)) {
       throw postgresError(
         'CONTRACT.INFER_UNSUPPORTED',

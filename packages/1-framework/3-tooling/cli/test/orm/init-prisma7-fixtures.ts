@@ -136,7 +136,6 @@ export function preparedTarget(
     existingProject: false,
     installed: [],
     added: undefined,
-    warnings: [],
     ...overrides,
   };
 }

@@ -90,7 +90,7 @@ describe.each([
 });
 
 describe('the moment a sqlite() client looks up its runtime', () => {
-  it('is the call, so a result created before close() and read after it fails with the driver error', async () => {
+  it('is the call, so a result created before close() and read after it is refused by the closed runtime', async () => {
     const db = sqlite({ contract, path: ':memory:' });
     await db.query(rowsPlan()).toArray();
     const rows = db.query(rowsPlan());
@@ -98,8 +98,7 @@ describe('the moment a sqlite() client looks up its runtime', () => {
 
     await expect(rows.toArray()).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
-      message:
-        'SQLite driver not connected. Call connect(binding) before acquireConnection or execute.',
+      message: 'Runtime is closed',
     });
   });
 });

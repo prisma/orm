@@ -17,7 +17,7 @@ describe('ORM writes take the codec input type', () => {
     await tags.upsert({
       create: { id, name: 'rust' },
       update: { id },
-      conflictOn: { name: 'rust' },
+      conflictOn: ['name'],
     });
   });
 

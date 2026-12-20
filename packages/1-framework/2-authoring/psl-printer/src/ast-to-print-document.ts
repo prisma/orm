@@ -113,6 +113,7 @@ export function astDocumentToPrintDocument(
   return {
     headerComment: headerCommentFor(description),
     requiredCapabilities,
+    capabilityIncludes: ast.capabilities?.includes ?? [],
     namedTypes,
     namespaces: namespaceSections,
   };

@@ -12,6 +12,7 @@ import type { CliStructuredError } from './cli-errors';
 import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
+import { plannerConflictCode } from './planner-conflict-code';
 import {
   type CliInvocation,
   cliCommand,
@@ -37,6 +38,8 @@ const DB_INIT_NEEDS_MIGRATION =
 interface DbInitPlanContext {
   readonly migrationPlanOrigin: MigrationPlanArgument;
   readonly invocation: CliInvocation | undefined;
+  /** The target whose planner refused, as the config names it. */
+  readonly targetId: string;
 }
 
 /**
@@ -88,6 +91,7 @@ export function dbInitPlanningFailedError(
   conflicts: readonly MigrationPlannerConflict[],
   context: DbInitPlanContext,
 ): CliStructuredError {
+  for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const planningFailed = errorMigrationPlanningFailed({ conflicts });
   const refused = new Set(
     conflicts.flatMap((conflict) =>

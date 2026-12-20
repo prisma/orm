@@ -359,6 +359,18 @@ describe('migration plan', () => {
     });
   });
 
+  it('stops with an internal error when the auto-baseline leg refuses with a kind that is not a code', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_FROM });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
+
+    const run = await harness(project, {
+      script: { conflicts: [{ kind: 'typeMismatch', summary: 'cannot narrow this column' }] },
+    }).run(['migration', 'plan', '--name', 'delta', '--json'], { cwd: project.dir });
+
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
+  });
+
   it('dates the auto-baseline before now and the delta at now', async () => {
     const now = new Date('2026-10-05T11:00:30.000Z');
     vi.useFakeTimers({ now, toFake: ['Date'] });
@@ -426,7 +438,7 @@ describe('migration plan', () => {
     const project = await plannableProject();
     const jsonProject = await plannableProject();
     const warning = {
-      kind: 'documentsNotRewritten',
+      kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
       summary: 'Field "User.status" gains enum "Status"',
       why: 'Write a dataTransform before the validator change.',
     };
@@ -447,12 +459,12 @@ describe('migration plan', () => {
       exitCode: 0,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
           severity: 'warn',
           summary: 'Field "User.status" gains enum "Status"',
           why: 'Write a dataTransform before the validator change.',
           nextActions: [],
-          meta: { kind: 'documentsNotRewritten' },
+          meta: {},
         },
       ],
     });
@@ -1324,7 +1336,11 @@ describe('migration plan', () => {
     const project = await plannableProject();
 
     const run = await harness(project, {
-      script: { conflicts: [{ kind: 'unsupportedChange', summary: 'cannot narrow this column' }] },
+      script: {
+        conflicts: [
+          { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'cannot narrow this column' },
+        ],
+      },
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);

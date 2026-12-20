@@ -26,6 +26,7 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
   InteractiveTransactionsListed,
@@ -141,8 +142,8 @@ export interface MysqlClient<
   TargetId extends string = MysqlTargetId,
 > extends MysqlQueryMembers<TContract, TCollections>,
     MysqlStaticMembers<TContract, TargetId> {
-  connect(bindingInput?: { readonly url: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly url: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
     fn: MysqlTransactionCallback<TContract, TCollections, R>,
     options?: MysqlTransactionOptions,
@@ -323,13 +324,14 @@ export function createMysqlClient<
     );
 
     let runtimeInstance: Runtime | undefined;
-    let runtimeDriver: { connect(binding: unknown): Promise<void> } | undefined;
+    let runtimeDriver:
+      | { connect(binding: unknown): Promise<void>; close(): Promise<void> }
+      | undefined;
     let driverConnected = false;
     let connectPromise: Promise<void> | undefined;
     let closePromise: Promise<void> | undefined;
     let backgroundConnectError: unknown;
     let closed = false;
-    let ownedDispose: (() => Promise<void>) | undefined;
 
     const closedError = () =>
       mysqlClientError('DRIVER.NOT_CONNECTED', `${target.displayName} client is closed`, {
@@ -373,7 +375,6 @@ export function createMysqlClient<
         stream,
         ...ifDefined('poolOptions', options.poolOptions),
       });
-      ownedDispose = () => driver.close();
       runtimeDriver = driver;
       if (binding !== undefined) {
         void connectDriver(binding).catch(() => undefined);
@@ -520,9 +521,10 @@ export function createMysqlClient<
       close(): Promise<void> {
         if (closePromise) return closePromise;
         closed = true;
+        const runtimeClosing = runtimeInstance?.close();
         closePromise = (async () => {
-          await connectPromise?.catch(() => undefined);
-          await ownedDispose?.();
+          await Promise.all([runtimeClosing, connectPromise?.catch(() => undefined)]);
+          await runtimeDriver?.close();
         })();
         return closePromise;
       },

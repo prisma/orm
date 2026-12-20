@@ -278,11 +278,17 @@ export function makePslNamespaceEntries(
   return Object.freeze(container);
 }
 
+/** A document's `capabilities` block, as the names of the supplied lists it includes, such as `version15` for `+version15`. */
+export interface PslCapabilitiesBlock {
+  readonly includes: readonly string[];
+}
+
 export interface PslDocumentAst {
   readonly kind: 'document';
   readonly sourceId: string;
   readonly namespaces: readonly PslNamespace[];
   readonly types?: PslTypesBlock;
+  readonly capabilities?: PslCapabilitiesBlock;
   readonly span: PslSpan;
 }
 

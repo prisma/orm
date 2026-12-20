@@ -102,7 +102,7 @@ describe('MongoMigrationPlanner, renames of keys inside a value object that read
       );
     const expected = [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename value object field "Address.a" to "Address.b": the migration writes a key that another of its operations reads (${renameKeyLabel('a', 'b')}; ${renameKeyLabel('b', 'c')})`,
         why: why('key', RENAME_ADVICE),
         refusedStatement: renameAddress('a', 'b'),
@@ -125,7 +125,7 @@ describe('MongoMigrationPlanner, renames of keys inside a value object that read
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename value object field "Address.a" to "Address.b": the migration writes a key that another of its operations reads (${renameKeyLabel('a', 'b')}; ${renameKeyLabel('b', 'a')})`,
         why: why('key', RENAME_ADVICE),
         refusedStatement: renameAddress('a', 'b'),
@@ -161,7 +161,7 @@ describe('MongoMigrationPlanner, renames of fields that read what another writes
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename field "User.a" to "User.b": the migration writes a field that another of its operations reads (${renameFieldLabel('a', 'b')}; ${renameFieldLabel('b', 'c')})`,
         why: why('field', RENAME_ADVICE),
         refusedStatement: renameUser('a', 'b'),
@@ -212,7 +212,7 @@ describe('MongoMigrationPlanner, a new required field under the name a rename mo
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename value object field "Address.street" to "Address.line1": the migration writes a key that another of its operations reads (${renameKeyLabel('street', 'line1')}; Fill key "street" at path "$[*]" in field addresses of collection users where it is missing or null)`,
         why: why('key', FILL_ADVICE),
         refusedStatement: renameAddress('street', 'line1'),
@@ -251,7 +251,7 @@ describe('MongoMigrationPlanner, a new required field under the name a rename mo
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename field "User.street" to "User.line1": the migration writes a field that another of its operations reads (${renameFieldLabel('street', 'line1')}; Fill field street in collection users where it is missing or null)`,
         why: why('field', FILL_ADVICE),
         refusedStatement: renameUser('street', 'line1'),
@@ -307,7 +307,7 @@ describe('MongoMigrationPlanner, a new required field under a stored name a rena
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename field "User.name" to "User.fullName": the migration writes a field that another of its operations reads (${renameFieldLabel('nm', 'fn')}; Fill field nm in collection users where it is missing or null)`,
         why: why('field', FILL_ADVICE),
         refusedStatement: renameUser('name', 'fullName'),
@@ -333,7 +333,7 @@ describe('MongoMigrationPlanner, a rename onto a name the origin also stores', (
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename field "User.b" to "User.a": the migration writes a field that another of its operations reads (${renameFieldLabel('b', 'a')}; Remove field a from collection users)`,
         why: why('field', REMOVE_ADVICE('field')),
         refusedStatement: renameUser('b', 'a'),
@@ -471,7 +471,7 @@ describe('MongoMigrationPlanner, a rename onto a name the origin also stores', (
         ),
       ).toEqual([
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary:
             'Cannot rename field "Task.b" to "Task.a": the migration writes a field that another of its operations reads (Rename field b to a in collection tasks; Remove field a from collection tasks in documents whose type is "bug")',
           why: why('field', REMOVE_ADVICE('field')),
@@ -498,7 +498,7 @@ describe('MongoMigrationPlanner, a rename onto a name the origin also stores', (
         ),
       ).toEqual([
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary:
             'Cannot rename field "Task.b" to "Task.a": the migration writes a field that another of its operations reads (Rename field sb to sa in collection tasks; Remove field sa from collection tasks in documents whose type is "bug")',
           why: why('field', REMOVE_ADVICE('field')),
@@ -521,7 +521,7 @@ describe('MongoMigrationPlanner, a rename onto a name the origin also stores', (
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename value object field "Address.b" to "Address.a": the migration writes a key that another of its operations reads (${renameKeyLabel('b', 'a')}; Remove key "a" at path "$[*]" in field addresses of collection users)`,
         why: why('key', REMOVE_ADVICE('key')),
         refusedStatement: renameAddress('b', 'a'),

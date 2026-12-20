@@ -61,6 +61,7 @@ import type {
   MigrationCommandResult,
   RemovedNamespaceJson,
 } from '../../utils/formatters/migrations';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { snapshotRewriteAt } from '../../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import {
@@ -111,6 +112,7 @@ function updatePresentations(inputs: {
   readonly to: string | undefined;
   readonly dryRun: boolean;
   readonly statements: readonly StatementText[];
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { document, database, dryRun } = inputs;
   return {
@@ -128,7 +130,12 @@ function updatePresentations(inputs: {
           ...(dryRun ? [{ label: 'mode', value: 'dry run' }] : []),
         ],
       },
-      ...migrationResultBlocks(document, inputs.invocation, inputs.migrationPlan),
+      ...migrationResultBlocks(
+        document,
+        inputs.invocation,
+        inputs.migrationPlan,
+        inputs.configuredExtensionIds,
+      ),
     ],
     json: () => inputs.output,
     next: () =>
@@ -262,6 +269,9 @@ function updateDocument(inputs: {
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
+    ...ifDefined('removedSignatures', value.removedSignatures),
+    ...ifDefined('signaturesNotRemoved', value.signaturesNotRemoved),
+    ...ifDefined('signaturesToRemove', value.signaturesToRemove),
     ...ifDefined('changedStorageEntities', value.changedStorageEntities),
     ...ifDefined('databasePoliciesUpdated', value.databasePoliciesUpdated),
     ...ifDefined('permitted', value.permitted),
@@ -522,7 +532,7 @@ export function createDbUpdateCommand(
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
-          onPlannerWarnings: run.onPlannerWarnings,
+          onPlannerWarnings: run.onPlannerWarnings(ctx.config.target.targetId),
           onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onUnreadableOrigin: ({ path, reason }) =>
             run.add({
@@ -622,6 +632,7 @@ export function createDbUpdateCommand(
         ctx.present(
           { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           updatePresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document,
             output,
             invocation: {

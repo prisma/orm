@@ -33,7 +33,7 @@
     "@internal/driver-mysql": "workspace:8.0.0-rc.29",
     "@internal/sql-contract-psl": "workspace:8.0.0-rc.29",
     "@internal/sql-operations": "workspace:8.0.0-rc.29",
-    "@prisma/cli-engine": "0.12.3",
+    "@prisma/cli-engine": "0.12.5",
     "@repo/test-utils": "workspace:8.0.0-rc.29",
     "@repo/tsconfig": "workspace:8.0.0-rc.29",
     "@repo/tsdown": "workspace:8.0.0-rc.29",

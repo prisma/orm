@@ -16,7 +16,6 @@ import {
   contractToSchemaIR as contractToSchemaIRImpl,
   sqlTypeLookupsOf,
 } from '@internal/family-sql/control';
-import { detectDestructiveChanges } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';
@@ -518,111 +517,6 @@ describe('planner — additive scenarios', () => {
       expect(ids.some((id) => id.includes('unique') || id.includes('slug'))).toBe(true);
       expect(ids.some((id) => id.includes('index') || id.includes('title'))).toBe(true);
     }
-  });
-});
-
-describe('detectDestructiveChanges', () => {
-  it('rejects column removal with conflict', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            email: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-            name: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            email: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.kind).toBe('columnRemoved');
-    expect(conflicts[0]!.summary).toContain('name');
-  });
-
-  it('rejects table removal with conflict', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-        post: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.kind).toBe('tableRemoved');
-    expect(conflicts[0]!.summary).toContain('post');
-  });
-
-  it('rejects multiple destructive changes with all conflicts', () => {
-    const from: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: {
-            id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }),
-            name: col({ dataType: 'pg/text', codecId: 'pg/text@1' }),
-          },
-          primaryKey: { columns: ['id'] },
-        }),
-        post: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const to: SqlStorageInput = {
-      storageHash: coreHash('test'),
-      ...ns({
-        user: table({
-          columns: { id: col({ dataType: 'pg/uuid', codecId: 'pg/uuid@1' }) },
-          primaryKey: { columns: ['id'] },
-        }),
-      }),
-    };
-
-    const conflicts = detectDestructiveChanges(new SqlStorage(from), new SqlStorage(to));
-
-    expect(conflicts).toHaveLength(2);
-    const kinds = conflicts.map((c) => c.kind);
-    expect(kinds).toContain('columnRemoved');
-    expect(kinds).toContain('tableRemoved');
   });
 });
 

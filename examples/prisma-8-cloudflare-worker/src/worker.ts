@@ -130,8 +130,7 @@ export default {
         await observer.query('SELECT pg_stat_statements_reset()');
 
         const t0 = Date.now();
-        // SELECT bounded to the post-table budget cap (10_000 — see
-        // `src/prisma/db.ts`). `db` was opened from `streamingPostgres`, so the
+        // SELECT bounded to 10_000 rows. `db` was opened from `streamingPostgres`, so the
         // cursor is enabled: the driver opens a
         // server-side cursor and streams in ~100-row batches; an early
         // `break` only fetches one batch and closes. Without the cursor option

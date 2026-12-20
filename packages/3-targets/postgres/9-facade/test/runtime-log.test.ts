@@ -1,4 +1,4 @@
-import { lints } from '@internal/sql-runtime';
+import type { SqlMiddleware } from '@internal/sql-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -39,6 +39,14 @@ const signatureMissing = expect.objectContaining({
   scope: 'contract-signature-verification',
 });
 
+const warningMiddleware: SqlMiddleware = {
+  name: 'warning',
+  familyId: 'sql',
+  beforeEncode(_plan, ctx) {
+    ctx.log.warn({ code: 'TEST.WARNING', message: 'a middleware warning' });
+  },
+};
+
 function spyLog() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 }
@@ -58,18 +66,18 @@ describe('postgres log option', () => {
     await db.close();
   });
 
-  it('receives the lints() warning for an ORM read with no limit', async () => {
+  it('receives the warning a middleware logs during an ORM read', async () => {
     const log = spyLog();
     const db = postgres({
       contract: fixtureContract,
       url,
-      middleware: [lints()],
+      middleware: [warningMiddleware],
       log,
     });
 
     await db.orm.public.User.all().toArray();
 
-    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'LINT.NO_LIMIT' }));
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'TEST.WARNING' }));
     await db.close();
   });
 

@@ -1,18 +1,15 @@
-import pgvector from '@internal/extension-pgvector/control';
+import { readFileSync } from 'node:fs';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
+import { dirname, join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { setUpSupabaseMockSchema } from '../../../packages/3-extensions/supabase/test/fixtures/supabase-reference/set-up-mock-schema';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 
 /**
- * The pgvector pack declares `vector` in the unbound namespace, so `db sign` accepts it in any schema on the connection's search path. Supabase installs extensions in schema `extensions` and puts that schema on the `postgres` role's search path.
+ * The application declares `vector` in the unbound namespace, so `db sign` accepts it in any schema on the connection's search path. Supabase installs extensions in schema `extensions` and puts that schema on the `postgres` role's search path.
  */
 
 const JOURNEY_TIMEOUT = timeouts.spinUpPpgDev + timeouts.typeScriptCompilation;
-
-const space = pgvector.contractSpace;
-if (space === undefined) throw new Error('the pgvector pack declares no contract space');
-const headHash = space.headRef.hash;
 
 async function searchPathOfNewConnection(connectionString: string): Promise<string> {
   return withClient(connectionString, async (client) => {
@@ -21,18 +18,24 @@ async function searchPathOfNewConnection(connectionString: string): Promise<stri
   });
 }
 
-async function pgvectorSignatureHash(connectionString: string): Promise<string | undefined> {
+async function appSignatureHash(connectionString: string): Promise<string | undefined> {
   return withClient(connectionString, async (client) => {
     const exists = await client.query<{ present: boolean }>(
       "SELECT to_regclass('prisma.signatures') IS NOT NULL AS present",
     );
     if (exists.rows[0]?.present !== true) return undefined;
     const result = await client.query<{ core_hash: string }>(
-      'SELECT core_hash FROM prisma.signatures WHERE space = $1',
-      [pgvector.id],
+      "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
     );
     return result.rows[0]?.core_hash;
   });
+}
+
+function storageHashOf(project: { readonly configPath: string }): string {
+  const contract = JSON.parse(
+    readFileSync(join(dirname(project.configPath), 'output/contract.json'), 'utf8'),
+  ) as { readonly storage: { readonly storageHash: string } };
+  return contract.storage.storageHash;
 }
 
 withTempDir(({ createTempDir }) => {
@@ -54,21 +57,24 @@ withTempDir(({ createTempDir }) => {
       );
       const emit = await runOnEngine(project, ['contract', 'emit']);
       expect(emit.exitCode, `contract emit: ${emit.stderr}`).toBe(0);
-      return project;
+      return { project, storageHash: storageHashOf(project) };
     }
 
     it(
-      'signs the pgvector space with Supabase\'s search path, "$user", public, extensions, set on the one PGlite session because ALTER ROLE applies only to new backends',
+      'signs the application\'s unbound vector with Supabase\'s search path, "$user", public, extensions, set on the one PGlite session because ALTER ROLE applies only to new backends',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
-          const project = await setUpSupabase(connectionString, '"$user", public, extensions');
+          const { project, storageHash } = await setUpSupabase(
+            connectionString,
+            '"$user", public, extensions',
+          );
           expect(await searchPathOfNewConnection(connectionString)).toBe(
             '"$user", public, extensions',
           );
 
           const sign = await runOnEngine(project, ['db', 'sign']);
           expect(sign.exitCode, `db sign: ${sign.stdout}${sign.stderr}`).toBe(0);
-          expect(await pgvectorSignatureHash(connectionString)).toBe(headHash);
+          expect(await appSignatureHash(connectionString)).toBe(storageHash);
 
           const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
           expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
@@ -81,7 +87,7 @@ withTempDir(({ createTempDir }) => {
       'refuses to sign when the search path is public only, naming the schema and the search path',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
-          const project = await setUpSupabase(connectionString, 'public');
+          const { project } = await setUpSupabase(connectionString, 'public');
           expect(await searchPathOfNewConnection(connectionString)).toBe('public');
 
           const sign = await runOnEngine(project, ['db', 'sign']);
@@ -89,7 +95,7 @@ withTempDir(({ createTempDir }) => {
           expect(`${sign.stdout}${sign.stderr}`).toContain(
             'extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
           );
-          expect(await pgvectorSignatureHash(connectionString)).toBeUndefined();
+          expect(await appSignatureHash(connectionString)).toBeUndefined();
         });
       },
       JOURNEY_TIMEOUT,

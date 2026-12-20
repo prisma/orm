@@ -10,7 +10,7 @@ describe('a contract emitted by an earlier Prisma version', () => {
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message:
-          'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED',
+          'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.VALIDATION_FAILED',
       }),
     );
   });

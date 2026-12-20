@@ -219,6 +219,8 @@ describe('ControlClient progress emission', () => {
             },
           ],
           changePolicy: ['migrate', 'reconcile'],
+          removedSignatures: [],
+          signaturesNotRemoved: [],
         }),
       );
       expect(

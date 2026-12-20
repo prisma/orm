@@ -16,9 +16,13 @@ type NumericCodecId<CT extends CodecTypesBase> = CodecIdsWithTrait<CT, ['numeric
 
 export type SameCodecIds<CodecId extends string> = { readonly [K in CodecId]: K };
 
+/**
+ * A numeric operation. `Result` is intersected with each result of `impl`, so a lane can add its own members to the expression, as the ORM adds `asc()` and `desc()`; a target leaves it `unknown`.
+ */
 export type NumericOperationEntry<
   CT extends CodecTypesBase,
   ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>,
+  Result = unknown,
 > = {
   readonly impl: {
     <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
@@ -27,12 +31,16 @@ export type NumericOperationEntry<
         | Expression<{ codecId: CodecId; nullable: false; many?: never }>
         | CodecValue<CodecId, false, CT>
       >,
-    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: Nullable }>;
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: Nullable }> & Result;
     <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
       self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
       other: NoInfer<Expression<{ codecId: CodecId; nullable: boolean; many?: never }>>,
-    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: true }>;
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: true }> & Result;
   };
+  /**
+   * Type only: marks the entry as a numeric operation and gives the result codec of each operand codec. A lane that wraps `impl`'s result rebuilds it as `NumericOperationEntry<CT, ResultCodecIds, Result>['impl']`, as TypeScript reads a generic signature's type parameters at their constraints.
+   */
+  readonly numericResultCodecIds?: ResultCodecIds;
 };
 
 export function numericOperationEntry<

@@ -6,7 +6,7 @@
  */
 
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -22,13 +22,15 @@ import { initTestDatabase } from './utils/control-client';
 
 const context = db.context;
 
-async function getRuntime(connectionString: string): Promise<Runtime> {
+async function getRuntime(
+  connectionString: string,
+): Promise<{ runtime: ClientRuntime; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
     extensions: db.stack.extensions,
   });
-  return client.connect();
+  return { runtime: await client.connect(), close: () => client.close() };
 }
 
 const userIds = {
@@ -43,7 +45,7 @@ const postIds = {
   graceOnly: '60000000-0000-0000-0000-000000000003',
 } as const;
 
-async function seed(runtime: Runtime): Promise<void> {
+async function seed(runtime: ClientRuntime): Promise<void> {
   const builder = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text@1' } }).public;
 
   const users = [
@@ -110,7 +112,7 @@ describe('whole-query raw demos', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
         try {
           await seed(runtime);
 
@@ -122,7 +124,7 @@ describe('whole-query raw demos', () => {
             { id: userIds.linus, email: 'linus@example.com', postCount: 0n },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -134,7 +136,7 @@ describe('whole-query raw demos', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
         try {
           await seed(runtime);
 
@@ -143,7 +145,7 @@ describe('whole-query raw demos', () => {
           // Ada has two posts and Grace one; Linus is not an admin.
           expect(stats).toEqual({ affectedRows: 3 });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -155,7 +157,7 @@ describe('whole-query raw demos', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
         try {
           await seed(runtime);
 
@@ -164,7 +166,7 @@ describe('whole-query raw demos', () => {
           // Only Ada clears the two-post threshold the inner query binds.
           expect(rows).toEqual([{ email: 'ada@example.com', postCount: 2n }]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -176,7 +178,7 @@ describe('whole-query raw demos', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
         try {
           await seed(runtime);
 
@@ -184,7 +186,7 @@ describe('whole-query raw demos', () => {
 
           expect(rows).toEqual([{ title: 'Bernoulli numbers', email: 'ada@example.com' }]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -196,7 +198,7 @@ describe('whole-query raw demos', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
         try {
           await seed(runtime);
 
@@ -228,7 +230,7 @@ describe('whole-query raw demos', () => {
             { title: 'Copy of Bernoulli numbers' },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },

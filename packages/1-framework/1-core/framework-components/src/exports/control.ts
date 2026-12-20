@@ -16,9 +16,11 @@ export type {
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   PslSourceSettings,
   SchemaSubjectClassifierCapable,
   SchemaViewCapable,
+  SuppliedCapabilityList,
 } from '../control/control-capabilities';
 export {
   hasContractStore,
@@ -92,7 +94,10 @@ export type {
 } from '../control/control-operation-preview';
 export type {
   ContractSignatureHashes,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   OperationContext,
+  SignSpacesResult,
   SpaceDatabasePoliciesConflict,
   SpaceSignatureHashConflict,
   SpaceSignConflict,

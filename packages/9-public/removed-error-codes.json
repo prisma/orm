@@ -1,5 +1,23 @@
 [
   {
+    "code": "MIGRATION.PLANNER_WARNING",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "Every warning of the migration planner shared this code, with its situation only in meta.kind, so a script could not branch on the code. Each warning now carries its own code, such as MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY, MIGRATION.REQUIRED_FIELD_NOT_FILLED or MIGRATION.DOCUMENTS_NOT_REWRITTEN."
+  },
+  {
+    "code": "CLI.INIT_WARNING",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "Every warning of prisma orm init shared this code, so a script could tell them apart only by their English. Each warning now has a code of its own, such as CLI.INIT_ENV_FILE_KEPT; a warning about a situation init also reports as an error carries that error's code."
+  },
+  {
+    "code": "CLI.INIT_NOTE",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "Every note of prisma orm init shared this code, so a script could tell them apart only by their English. Each note now has a code of its own, such as CLI.INIT_TSCONFIG_UPDATED."
+  },
+  {
     "code": "CONTRACT.SOURCE_IMPORT_DISALLOWED",
     "lastRelease": "8.0.0-rc.28",
     "replacedBy": null,
@@ -94,5 +112,47 @@
     "lastRelease": "8.0.0-rc.28",
     "replacedBy": null,
     "reason": "`orm init` no longer checks its own `--json` output at run time; the result's published schema, `@prisma/orm-toolchain/cli/orm-init-output.schema.json`, and a unit test that validates the output against it take its place."
+  },
+  {
+    "code": "BUDGET.ROWS_EXCEEDED",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `budgets()` middleware that raised it is removed with no replacement; a row or latency limit is a middleware the application writes."
+  },
+  {
+    "code": "BUDGET.TIME_EXCEEDED",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `budgets()` middleware that raised it is removed with no replacement; a row or latency limit is a middleware the application writes."
+  },
+  {
+    "code": "LINT.DELETE_WITHOUT_WHERE",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.NO_LIMIT",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.READ_ONLY_MUTATION",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.SELECT_STAR",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.UPDATE_WITHOUT_WHERE",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
   }
 ]

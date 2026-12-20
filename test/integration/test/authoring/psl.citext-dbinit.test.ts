@@ -12,8 +12,6 @@ import citext from '@internal/extension-citext/control';
 import citextRuntime from '@internal/extension-citext/runtime';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { postgres18, postgresDriver } from '@internal/postgres/config';
 import postgresFacade from '@internal/postgres/runtime';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -38,21 +36,9 @@ const stack = createControlStack({
   extensions: [citext],
 });
 
-async function materialiseCitextPinnedArtifacts(projectRoot: string): Promise<string> {
+function createMigrationsDir(projectRoot: string): string {
   const migrationsDir = join(projectRoot, 'migrations');
   mkdirSync(migrationsDir, { recursive: true });
-  const space = citext.contractSpace;
-  if (space === undefined || space.migrations.length === 0) {
-    throw new Error('the citext descriptor declares a contract space with migrations');
-  }
-  await emitContractSpaceArtifacts(migrationsDir, 'citext', {
-    contract: space.contractJson,
-    contractDts: '// rendered .d.ts for the citext contract space\nexport interface Contract {}\n',
-    headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
-  });
-  for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'citext'), migration);
-  }
   return migrationsDir;
 }
 
@@ -83,7 +69,7 @@ describe('a citext column applied with db init', () => {
 
   async function emitContract(schemaText: string): Promise<Record<string, unknown>> {
     const schemaPath = join(testDir, 'schema.prisma');
-    writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
+    writeFileSync(schemaPath, `// use prisma-8\n\nextension citext {}\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
       requiredCapabilities: [...postgres18, ...postgresDriver],
@@ -117,7 +103,7 @@ describe('a citext column applied with db init', () => {
   email citext.Citext
 }
 `);
-      const migrationsDir = await materialiseCitextPinnedArtifacts(testDir);
+      const migrationsDir = createMigrationsDir(testDir);
 
       await withDevDatabase(async ({ connectionString }) => {
         const before = await withClient(connectionString, (client) =>

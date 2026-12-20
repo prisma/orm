@@ -41,7 +41,7 @@ const FILTER_REASON =
   'One of these operations finds its documents by what another changes, and the order the plan needs runs it on the wrong side of that change.';
 
 const filterRefusal = (earlier: OrderedRewrite, later: OrderedRewrite) => ({
-  kind: 'unsupportedOperation',
+  kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
   summary: `Cannot plan the migration: the filter of one of its operations reads what another changes (${earlier.call.label}; ${later.call.label})`,
   why: `${FILTER_REASON} Make the change as two changes to the contract source. First, make only the part of the change that "${later.call.label}" carries out; then run \`prisma contract emit\`; then apply that, by a migration or by db update. Second, make the rest of the change; then run \`prisma contract emit\`; then apply that.`,
 });

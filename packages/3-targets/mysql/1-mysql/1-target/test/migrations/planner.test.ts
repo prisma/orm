@@ -8,6 +8,8 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import mysqlControlTarget from '../../src/core/migrations/control-target';
+import { conflictForDisallowedCall } from '../../src/core/migrations/issue-planner';
+import { DropTableCall } from '../../src/core/migrations/op-factory-call';
 import {
   contractOf,
   createMysqlPlanner,
@@ -222,7 +224,7 @@ describe('MysqlMigrationPlanner', () => {
     }).toEqual({
       refused: [
         {
-          kind: 'indexIncompatible',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Dropping index Post_authorId_idx, which foreign key Post_authorId_fkey uses, is not yet supported by the migration planner (Post)',
           location: { entityKind: 'table', entityName: 'Post', index: 'Post_authorId_idx' },
@@ -289,7 +291,7 @@ describe('MysqlMigrationPlanner', () => {
       const result = plan(null, contractOf('to', { [table]: user }));
       expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
         expect.objectContaining({
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
           why: reservedTableWhyUnknown(table),
           location: { entityKind: 'table', entityName: table },
@@ -321,6 +323,63 @@ describe('MysqlMigrationPlanner', () => {
     });
     expect(await sqlOf(plan(null, contractOf('to', {}), { schema: withControlTables }))).toEqual(
       [],
+    );
+  });
+
+  it('creates an ordered index with a new table and on an existing table, and writes its columns into the migration', async () => {
+    const ordered = {
+      ...user,
+      columns: { ...user.columns, createdAt: int, score: int },
+      indexes: [
+        {
+          columns: [
+            'email',
+            { name: 'createdAt', direction: 'desc' },
+            { name: 'score', direction: 'asc' },
+          ],
+          name: 'User_ordered_idx',
+        },
+      ],
+    };
+    const from = contractOf(A, {
+      User: { ...user, columns: { ...user.columns, createdAt: int, score: int } },
+    });
+    const to = contractOf(B, { User: ordered });
+    const added = plan(from, to);
+    const createIndexSql =
+      'CREATE INDEX `User_ordered_idx` ON `User` (`email`, `createdAt` DESC, `score` ASC)';
+    expect({
+      created: (await sqlOf(plan(null, to))).filter(({ id }) => id.startsWith('index.')),
+      added: await sqlOf(added),
+      source:
+        added.kind === 'success' &&
+        added.plan
+          .renderTypeScript(workspaceMigrationModule.mysql)
+          .includes(
+            [
+              'this.createIndex({ table: "User", index: "User_ordered_idx", columns: [',
+              '        "email",',
+              '        { name: "createdAt", direction: "desc" },',
+              '        { name: "score", direction: "asc" },',
+              '      ] })',
+            ].join('\n'),
+          ),
+    }).toEqual({
+      created: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      added: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      source: true,
+    });
+  });
+
+  it('refuses an index column that orders nulls', () => {
+    const to = contractOf('to', {
+      User: {
+        ...user,
+        indexes: [{ columns: [{ name: 'email', nulls: 'first' }], name: 'User_email_idx' }],
+      },
+    });
+    expect(() => plan(contractOf('from', { User: user }), to)).toThrow(
+      'Index "User_email_idx" orders nulls in column "email", but MySQL and MariaDB cannot order nulls in an index.',
     );
   });
 
@@ -411,12 +470,25 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('refuses to plan without the additive class', () => {
-    expect(
-      summaries(
-        plan(null, contractOf('to', { User: user }), { policy: { allowedOperationClasses: [] } }),
-      ),
-    ).toEqual(['Migration planner requires additive operations be allowed']);
+  it('refuses an operation the policy leaves out as a policy violation that names the refused class', () => {
+    expect(conflictForDisallowedCall(new DropTableCall('User'), ['additive'])).toMatchObject({
+      kind: 'MIGRATION.POLICY_VIOLATION',
+      refusedOperationClass: 'destructive',
+    });
+  });
+
+  it('refuses to plan without the additive class, as a policy violation that names no class', () => {
+    const result = plan(null, contractOf('to', { User: user }), {
+      policy: { allowedOperationClasses: [] },
+    });
+    if (result.kind !== 'failure') throw new Error('expected the plan to fail');
+    expect(result.conflicts).toEqual([
+      {
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        summary: 'Migration planner requires additive operations be allowed',
+        why: 'The planner requires the "additive" operation class to be allowed in the policy.',
+      },
+    ]);
   });
 
   it('refuses a schema tree MySQL did not build', () => {

@@ -168,6 +168,7 @@ Contract-level default (specifier options bag):
   - `prismaContract(schemaPath, { output?, target, createNamespace, composedExtensionPackRefs?, defaultControlPolicy?, enumInferenceCodecs?, requiredCapabilities?, capabilityMixins?, missingRequiredCapabilities? })` — scalar column descriptors are derived from the composed stack's authoring type namespace at load time.
     - `requiredCapabilities`: the list the author writes in the config, beside the schema's path. A schema with a `capabilities` block lists them there; writing both is refused with `CONTRACT.ARGUMENT_INVALID`.
     - `capabilityMixins`: the named lists a `capabilities` block includes as `+<name>`, which a target's config supplies. The source exposes them, and `interpret` refuses a binder built without them.
+    - The source's `requiredCapabilitiesInConfig` says whether `requiredCapabilities` was given, so a schema may not also have a `capabilities` block; `contract infer` writes none then. It goes when Prisma 9.0 removes the list beside the path.
     - `missingRequiredCapabilities`: what a schema that lists its capabilities in neither place gets: a default list, with a callback `load` calls on the contract it returns, or a refusal with the target's message, reported at the start of the first schema file. With no rule, such a contract requires nothing.
   - Provider input is fully preassembled by composition layers (for example `@internal/family-sql/control` helpers).
 - `@internal/sql-contract-psl/map-names`

@@ -11,6 +11,7 @@ const capabilitiesAsShipped = {
     'db.forNoKeyUpdate',
     'db.forShare',
     'db.forUpdate',
+    'db.fullJoin',
     'db.insertOnConflictSkip',
     'db.insertOnConflictTarget',
     'db.insertOnConflictWithoutTarget',
@@ -22,6 +23,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   16: [
@@ -32,6 +34,7 @@ const capabilitiesAsShipped = {
     'db.forNoKeyUpdate',
     'db.forShare',
     'db.forUpdate',
+    'db.fullJoin',
     'db.insertOnConflictSkip',
     'db.insertOnConflictTarget',
     'db.insertOnConflictWithoutTarget',
@@ -43,6 +46,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   17: [
@@ -53,6 +57,7 @@ const capabilitiesAsShipped = {
     'db.forNoKeyUpdate',
     'db.forShare',
     'db.forUpdate',
+    'db.fullJoin',
     'db.insertOnConflictSkip',
     'db.insertOnConflictTarget',
     'db.insertOnConflictWithoutTarget',
@@ -64,6 +69,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   18: [
@@ -74,6 +80,7 @@ const capabilitiesAsShipped = {
     'db.forNoKeyUpdate',
     'db.forShare',
     'db.forUpdate',
+    'db.fullJoin',
     'db.insertOnConflictSkip',
     'db.insertOnConflictTarget',
     'db.insertOnConflictWithoutTarget',
@@ -85,6 +92,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
 };

@@ -1417,18 +1417,15 @@ export interface PlanDestination {
  * describes nothing to create.
  */
 export function errorPlanProducedNoOperations(destination: PlanDestination): CliStructuredError {
-  return errorMigrationPlanningFailed({
-    conflicts: [
-      {
-        kind: 'nothingToCreate',
-        summary:
-          'This contract describes nothing migration plan can create, so there is no first migration to plan.',
-        why: destination.isEmitted
-          ? 'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.'
-          : '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
-      },
-    ],
-  });
+  return new CliStructuredError(
+    'MIGRATION.NOTHING_TO_CREATE',
+    'This contract describes nothing migration plan can create, so there is no first migration to plan.',
+    {
+      why: destination.isEmitted
+        ? 'If the database needs something the contract does not describe, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.'
+        : '`prisma migration new` writes a migration only to the emitted contract. If the database needs something this contract does not describe, emit it, run `prisma migration new`, add its operations to the new `migration.ts`, then run that `migration.ts` with `node` to write `ops.json`.',
+    },
+  );
 }
 
 const ROLLBACK_IS_DESTRUCTIVE =

@@ -100,6 +100,12 @@ function createSignatureStore(
       });
       return true;
     },
+    async deleteSignature(_driver: unknown, space: string, storageHash: string) {
+      events.push(`delete ${space}`);
+      if (signatures.get(space)?.storageHash !== storageHash) return false;
+      signatures.delete(space);
+      return true;
+    },
   };
   return {
     instance: createSqlFamilyInstance(
@@ -159,7 +165,7 @@ describe('sql family signSpaces', () => {
       [EXT_SPACE_ID]: { storageHash: 'old-ext', profileHash: 'old-ext-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: APP_SPACE_ID, contract: appContract, expected: null },
@@ -198,7 +204,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: appHashes }],
     });
@@ -216,7 +222,7 @@ describe('sql family signSpaces', () => {
       { casLosesOn: EXT_SPACE_ID },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         {
@@ -266,7 +272,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: 'moved-by-migrate', profileHash: 'moved-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: EXT_SPACE_ID, contract: extContract, expected: null },
@@ -307,7 +313,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: EXT_SPACE_ID, contract: extContract, expected: null },
@@ -338,7 +344,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: EXT_SPACE_ID, contract: extContract, expected: null }],
       expectedDatabasePolicies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
@@ -359,7 +365,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: EXT_SPACE_ID, contract: extContract, expected: null }],
       expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
@@ -385,7 +391,7 @@ describe('sql family signSpaces', () => {
   it('compares the policies the config records when the database has no application signature', async () => {
     const store = createSignatureStore({}, { recordedPolicies: { change: ['migrate'] } });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
       expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
@@ -413,7 +419,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: 'written-by-migrate', profileHash: 'migrate-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
     });
@@ -455,10 +461,59 @@ describe('sql family signSpaces', () => {
     expect(store.events).toEqual(['hold lock', 'BEGIN', 'insert app', 'COMMIT', 'release lock']);
   });
 
+  it('removes the leftover signatures it is given in the same transaction, after signing every space, and never the Prisma contract space', async () => {
+    const store = createSignatureStore({
+      citext: { storageHash: 'citext-hash', profileHash: 'p' },
+      moved: { storageHash: 'moved-since', profileHash: 'p' },
+      _prisma: { storageHash: 'prisma-hash', profileHash: 'p' },
+    });
+
+    const { removedSignatures } = await store.instance.signSpaces({
+      driver,
+      spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
+      leftoverSignatures: [
+        { space: 'citext', storageHash: 'citext-hash' },
+        { space: 'moved', storageHash: 'read-before' },
+        { space: '_prisma', storageHash: 'prisma-hash' },
+      ],
+    });
+
+    expect({
+      removedSignatures,
+      events: store.events,
+      left: Object.keys(store.signatures()),
+    }).toEqual({
+      removedSignatures: [{ space: 'citext', storageHash: 'citext-hash' }],
+      events: ['BEGIN', 'lock', 'insert app', 'delete citext', 'delete moved', 'COMMIT'],
+      left: ['moved', '_prisma', APP_SPACE_ID],
+    });
+  });
+
+  it('removes no leftover signature when a space it signs is in conflict', async () => {
+    const store = createSignatureStore({
+      [APP_SPACE_ID]: { storageHash: 'moved', profileHash: 'p' },
+      citext: { storageHash: 'citext-hash', profileHash: 'p' },
+    });
+
+    const { removedSignatures } = await store.instance.signSpaces({
+      driver,
+      spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
+      leftoverSignatures: [{ space: 'citext', storageHash: 'citext-hash' }],
+    });
+
+    expect({
+      removedSignatures,
+      deletes: store.events.filter((e) => e.startsWith('delete')),
+    }).toEqual({ removedSignatures: [], deletes: [] });
+  });
+
   it('opens no transaction when there is no space to sign', async () => {
     const store = createSignatureStore({});
 
-    expect(await store.instance.signSpaces({ driver, spaces: [] })).toEqual([]);
+    expect(await store.instance.signSpaces({ driver, spaces: [] })).toEqual({
+      outcomes: [],
+      removedSignatures: [],
+    });
     expect(store.events).toEqual([]);
   });
 });

@@ -8,7 +8,14 @@ import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import type { KnownDbSignSpaceOutcome } from '../../control-api/operations/db-sign';
 import type { DbVerifyMode } from '../../control-api/types';
-import { everyValueOf, type KnownCases, openSet, targetOutput } from './shapes';
+import {
+  everyValueOf,
+  type KnownCases,
+  leftoverSignatureOutput,
+  openSet,
+  signatureNotRemovedOutput,
+  targetOutput,
+} from './shapes';
 
 const MISMATCH_CAUSES = everyValueOf<KnownCases<MismatchExplanation['cause']>>()([
   'differs',
@@ -103,6 +110,11 @@ export const dbVerifyOutput = type({
   ),
   'missingCodecs?': 'string[]',
   'codecCoverageSkipped?': 'boolean',
+  'leftoverSignatures?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has, which the next command that writes signatures removes. They do not fail the check',
+    ),
 });
 export type DbVerifyOutput = typeof dbVerifyOutput.infer;
 
@@ -127,6 +139,14 @@ export const dbSignOutput = type({
     'previous?': hashesOutput,
   }).array(),
   advancedRefs: advancedRefOutput.array(),
+  'removedSignatures?': leftoverSignatureOutput
+    .array()
+    .describe('Signatures of spaces the project no longer has that the sign removed'),
+  'signaturesNotRemoved?': signatureNotRemovedOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the sign was to remove and did not, each with why; the next command that writes signatures removes them',
+    ),
 });
 export type DbSignOutput = typeof dbSignOutput.infer;
 

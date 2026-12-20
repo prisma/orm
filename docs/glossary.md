@@ -35,13 +35,13 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 A component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
-Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. The citext extension's contract declares the `citext` database extension, so the planner creates it and `db sign` checks a database has it.
+Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. A Prisma extension does not declare the PostgreSQL extension its types need. The application declares it in its own contract, for example `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
 Configured via the `extensions` array in `prisma.config.ts`; emitted into the contract under the top-level `extensions` key. Concept-level type names (`ExtensionPackRef`, `ControlExtensionDescriptor`) keep the "pack" vocabulary.
 
 ### Middleware
 
-An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, which can change or stop a statement while the runtime runs it. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Examples: `budgets()` (cost limits), `lints()` (query checks), the cache middleware.
+An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, which can change or stop a statement while the runtime runs it. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware.
 
 At the framework level, middleware is defined by the `RuntimeMiddleware` interface in `@internal/framework-components`. A middleware can be family-agnostic (runs in any runtime) or scoped to a specific family (`familyId: 'sql'`) and/or target (`targetId: 'postgres'`). Family-specific interfaces (`SqlMiddleware`, `MongoMiddleware`) narrow the plan and context types.
 
@@ -63,7 +63,7 @@ An activity is finalized when its effects are final, and `activityFinalized` rep
 
 ### Plan
 
-The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Guardrails like budgets and lints operate on plans, not raw queries. Each family has its own plan type — `SqlQueryPlan` carries a SQL string and parameters; `MongoQueryPlan` carries a command (find, insert, update, delete, or aggregate pipeline).
+The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. Each family has its own plan type — `SqlQueryPlan` carries a SQL string and parameters; `MongoQueryPlan` carries a command (find, insert, update, delete, or aggregate pipeline).
 
 ### Adapter
 
@@ -192,7 +192,7 @@ The terminology used instead of "inheritance" or "subclassing" for polymorphic m
 A type-safe interface for constructing queries that compile to plans. Each query builder is subject to the **one-query-one-statement rule**: a single builder call produces exactly one SQL statement. Prisma 8 provides several query builders:
 
 - **SQL query builder** — composable, relational query construction via chained method calls (`sql().from(...).select(...).limit(...)`)
-- **Raw SQL query builder** — write SQL directly when the DSL doesn't cover your use case. Raw SQL queries still go through the same guardrails (budgets, lints, telemetry) as builder queries.
+- **Raw SQL query builder** — write SQL directly when the DSL doesn't cover your use case. Raw SQL queries still go through the same middleware as builder queries.
 
 > **Divergence:** Currently named "query lane" / "lane" in code and architecture docs. The desired user-facing term is "query builder". **Status: pending refactor.**
 
@@ -203,6 +203,19 @@ A higher-level query interface that coordinates multiple queries on your behalf.
 ### Collection
 
 The primary ORM abstraction for querying a model. Each aggregate root gets a `Collection` instance (e.g., `db.users` is a `Collection<Contract, 'User'>`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
+
+### Runtime types (SQL)
+
+The SQL family has four types for "something that runs statements". The first three form a chain, from the most members to the fewest; the ORM's `RuntimeQueryable` sits beside the chain, not below it. In `ClientRuntime`, "client" means the object `postgres()`, `mysql()`, `mariadb()` or `sqlite()` returns, as in `PostgresClient`, not the runtime subsystem's sense of code that calls the runtime on the user's behalf.
+
+| Type | Module | What it is |
+| --- | --- | --- |
+| `Runtime` | `@prisma/orm-family-sql/runtime` | The runtime as its owner sees it. It adds `close()`, `prepare()` and `telemetry()` to `ClientRuntime`. Only code that creates a runtime holds one. |
+| `ClientRuntime` | `@prisma/orm-family-sql/runtime` | The runtime a client hands out with `db.runtime()` and `db.connect()`, to code that runs work on it but does not own it: `query`, `execute` and `connection()`. The client closes it, through `db.close()`. |
+| `RuntimeQueryable` | `@prisma/orm-family-sql/runtime` | Any queryable: a runtime, a connection or a transaction. It runs statements and has no `connection()`. |
+| `RuntimeQueryable` | `@prisma/orm-family-sql/orm-client` | What the ORM accepts as its `runtime`: anything that runs statements, with optional `connection()` and `transaction()`. A different type from the runtime module's, with the same name. |
+
+See [Runtime & Middleware Framework](architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md), "Shutdown".
 
 ---
 
@@ -253,7 +266,7 @@ Each plane has its own stack type:
 
 ### Capability
 
-A specific feature that a database version or a connection **provides** and a contract **requires** (e.g., `RETURNING` clauses, interactive transactions). Capabilities are your contract's dependencies. You write the list where you write the contract, from the lists Prisma exports: `requiredCapabilities: [...postgres17, ...postgresDriver]` on PostgreSQL, `[...mysql8_4, ...mysqlDriver]` on MySQL, `[...mariadb10_11, ...mariadbDriver]` on MariaDB, `[...sqlite3_38, ...sqliteDriver]` on SQLite. A contract written in PSL lists them in its `capabilities` block, where the same lists are [supplied mixins](#supplied-mixin): the block holds `+postgres17` and `+postgresDriver`. Until Prisma 9.0 it may list them in the config instead, beside the path, but not in both places. Each key says who provides it: `db.returning` the database, `conn.interactiveTransactions` the connection. `contract.json` stores the list as `requiredCapabilities`, sorted and without duplicates. Signing a database checks that it provides the `db.` capabilities the contract requires, and creating a client checks that its connection provides the `conn.` ones, so you find out about a missing capability before any query runs. A feature whose capability your contract does not require is unavailable until you add it to the list. A database that lacks a capability is not drift: no change to its tables can add it, so it is reported as its own failure, with no advice to update the database.
+A specific feature that a database version or a connection **provides** and a contract **requires** (e.g., `RETURNING` clauses, interactive transactions). Capabilities are your contract's dependencies. You write the list where you write the contract, from the lists Prisma exports: `requiredCapabilities: [...postgres17, ...postgresDriver]` on PostgreSQL, `[...mysql8_4, ...mysqlDriver]` on MySQL, `[...mariadb10_11, ...mariadbDriver]` on MariaDB, `[...sqlite3_39, ...sqliteDriver]` on SQLite 3.39 or newer, and `[...sqlite3_38, ...sqliteDriver]` on SQLite 3.38. A contract written in PSL lists them in its `capabilities` block, where the same lists are [supplied mixins](#supplied-mixin): the block holds `+postgres17` and `+postgresDriver`. Until Prisma 9.0 it may list them in the config instead, beside the path, but not in both places. Each key says who provides it: `db.returning` the database, `conn.interactiveTransactions` the connection. `contract.json` stores the list as `requiredCapabilities`, sorted and without duplicates. Signing a database checks that it provides the `db.` capabilities the contract requires, and creating a client checks that its connection provides the `conn.` ones, so you find out about a missing capability before any query runs. A feature whose capability your contract does not require is unavailable until you add it to the list. A database that lacks a capability is not drift: no change to its tables can add it, so it is reported as its own failure, with no advice to update the database.
 
 ### Mixin
 

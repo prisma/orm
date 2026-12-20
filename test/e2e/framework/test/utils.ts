@@ -11,10 +11,8 @@ import type { Db } from '@prisma/orm-postgres/builder/types';
 import type { Contract } from '@prisma/orm-postgres/contract/types';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
 import type { SqlStorage } from '@prisma/orm-postgres/family-contract/types';
-import type { ExecutionContext, Runtime } from '@prisma/orm-postgres/family-runtime';
-import { materialiseExtensionMigrationPackageIfMissing } from '@prisma/orm-postgres/migration-tools/io';
-import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
-import postgres from '@prisma/orm-postgres/runtime';
+import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
+import postgres, { type PostgresClient } from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { PostgresContractSerializer } from '@prisma/orm-postgres/target/runtime';
 import { withClient, withDevDatabase } from '@repo/test-utils';
@@ -99,33 +97,11 @@ export async function emitAndVerifyContract(
   ) as Contract<SqlStorage>;
 }
 
-/**
- * Materialise pgvector's pinned contract-space artifacts under
- * `<migrationsDir>/pgvector/...`. The e2e contracts declare pgvector
- * in their extension packs, so the per-space `db init` flow requires
- * its head ref and migrations to be present on disk.
- */
-async function materialisePgvectorPinnedArtifacts(migrationsDir: string): Promise<void> {
-  const space = pgvector.contractSpace;
-  if (!space) {
-    throw new Error('pgvector descriptor must declare a contractSpace');
-  }
-  await emitContractSpaceArtifacts(migrationsDir, 'pgvector', {
-    contract: space.contractJson,
-    contractDts: '// rendered .d.ts for pgvector contract space\nexport interface Contract {}\n',
-    headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
-  });
-  for (const migration of space.migrations) {
-    await materialiseExtensionMigrationPackageIfMissing(join(migrationsDir, 'pgvector'), migration);
-  }
-}
-
 export async function withE2eMigrationsDir<T>(
   callback: (migrationsDir: string) => Promise<T>,
 ): Promise<T> {
   const migrationsDir = await mkdtemp(join(tmpdir(), 'prisma-8-e2e-migrations-'));
   try {
-    await materialisePgvectorPinnedArtifacts(migrationsDir);
     return await callback(migrationsDir);
   } finally {
     await rm(migrationsDir, { recursive: true, force: true });
@@ -213,7 +189,9 @@ export interface TestRuntimeContext<TContract extends Contract<SqlStorage>> {
   /** The SQL query context for building queries */
   readonly context: ExecutionContext<TContract>;
   /** The test runtime for executing queries */
-  readonly runtime: Runtime;
+  readonly runtime: ClientRuntime;
+  /** The client's `prepare`, for prepared statements */
+  readonly prepare: PostgresClient<TContract>['prepare'];
   /** The sql-builder proxy for building and executing queries */
   readonly db: Db<TContract>;
   /** The raw pg client for direct SQL queries */
@@ -270,6 +248,7 @@ export async function withTestRuntime<TContract extends Contract<SqlStorage>>(
             contract: postgresClient.contract,
             context: postgresClient.context,
             runtime,
+            prepare: postgresClient.prepare,
             db: postgresClient.sql,
             client,
             sql,

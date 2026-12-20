@@ -1,4 +1,5 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
+import { sql } from '@internal/sql-contract/sql-expression';
 import { autoincrement } from '@internal/sql-contract-ts/contract-builder';
 import { describe, expect, it } from 'vitest';
 import type { DescribeCollectionRowsOptions } from '../../src/collection-dispatch';
@@ -6,6 +7,7 @@ import { createCollectionTables } from '../../src/collection-tables';
 import {
   conflictKeysOf,
   requireRowsThatCanConflict,
+  resolveConflict,
   rowThatCannotConflict,
 } from '../../src/statement-graph/conflict-keys';
 import { createRowsOf } from '../../src/statement-graph/storage-rows';
@@ -28,6 +30,32 @@ describe('conflictKeysOf', () => {
       conflictKeysOf(context.contract, 'public', 'users', onConflict, conflictColumns),
     ).toEqual(keys);
   });
+});
+
+describe('resolveConflict', () => {
+  it.each([
+    ['skip', 'skip on any unique key of the table'],
+    ['connect', 'connect on the primary key'],
+  ] as const)(
+    'refuses an empty conflictOn with %s, saying what leaving it out does',
+    (onConflict, omitted) => {
+      expect(() =>
+        resolveConflict(
+          context.contract,
+          { action: 'create()', modelName: 'User', meta: {} },
+          'public',
+          { onConflict, conflictOn: [] },
+          ['skip', 'connect'],
+          undefined,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.ARGUMENT_INVALID',
+          message: `create() on model "User" takes no empty conflictOn. Leave conflictOn out to ${omitted}, or name the fields of one key: ['id'], ['email'].`,
+        }),
+      );
+    },
+  );
 });
 
 const invitedBy = [['invited_by_id']];
@@ -87,8 +115,48 @@ describe('the row check of onConflict skip on a table', () => {
   const Log = model('Log', { fields: { message: field.column(textColumn) } }).sql({
     table: 'logs',
   });
-  const contract = defineContract({ models: { Badge, Log } });
+  const lowerCodeIndex = (table: string) =>
+    model(table === 'events' ? 'Event' : 'Stamp', {
+      fields:
+        table === 'events'
+          ? { code: field.column(textColumn) }
+          : {
+              id: field.column(int4Column).default(autoincrement()).id(),
+              code: field.column(textColumn),
+            },
+    }).sql(({ constraints }) => ({
+      table,
+      indexes: [
+        constraints.index({ expression: sql`(lower(code))`, unique: true, name: `${table}_code` }),
+      ],
+    }));
+  const Event = lowerCodeIndex('events');
+  const Stamp = lowerCodeIndex('stamps');
+  const contract = defineContract({ models: { Badge, Log, Event, Stamp } });
   const call = { action: 'createAll()', modelName: 'Badge', meta: { method: 'createAll()' } };
+
+  it.each([
+    ['a table whose only unique structure is an expression index', 'Event', 'events'],
+    [
+      'a row that gives only the columns of an expression index next to a generated key',
+      'Stamp',
+      'stamps',
+    ],
+  ])(
+    'accepts %s, since the database decides whether the expression collides',
+    (_case, modelName, tableName) => {
+      expect(() =>
+        requireRowsThatCanConflict(
+          contract,
+          { ...call, modelName },
+          { namespaceId: 'public', tableName },
+          { onConflict: 'skip', columns: [] },
+          [{ code: 'gold' }],
+          () => [],
+        ),
+      ).not.toThrow();
+    },
+  );
 
   it('accepts a row that gives only the column of a unique index next to a generated key', () => {
     expect(
@@ -117,7 +185,7 @@ describe('the row check of onConflict skip on a table', () => {
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         message:
-          'createAll() on model "Log" has nothing to skip on: table "logs" has no primary key, unique constraint or unique index over columns, so onConflict "skip" cannot skip any row',
+          'createAll() on model "Log" has nothing to skip on: table "logs" has no primary key, unique constraint or unique index, so onConflict "skip" cannot skip any row',
         meta: { method: 'createAll()', problem: 'no-conflict-key' },
       }),
     );

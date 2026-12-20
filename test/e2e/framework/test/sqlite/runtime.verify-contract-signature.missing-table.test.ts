@@ -7,7 +7,7 @@ import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
 import type { RuntimeLog } from '@prisma/orm-sqlite/components/runtime';
-import type { Runtime } from '@prisma/orm-sqlite/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-sqlite/family-runtime';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import { SqliteContractSerializer } from '@prisma/orm-sqlite/target/runtime';
 import { timeouts } from '@repo/test-utils';
@@ -19,7 +19,7 @@ const contractJsonPath = resolve(__dirname, 'fixtures/generated/contract.json');
 
 interface Harness {
   readonly db: Db<Contract>;
-  readonly runtime: Runtime;
+  readonly runtime: ClientRuntime;
   readonly cleanup: () => Promise<void>;
 }
 

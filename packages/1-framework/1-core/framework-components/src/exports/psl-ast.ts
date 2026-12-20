@@ -9,6 +9,7 @@ export {
   type PslAttributeNamedArgument,
   type PslAttributePositionalArgument,
   type PslAttributeTarget,
+  type PslCapabilitiesBlock,
   type PslCompositeType,
   type PslDiagnostic,
   type PslDiagnosticCode,

@@ -53,12 +53,10 @@ export function placeholder(slot: string): never {
 }
 
 /**
- * A `dataTransform(endContract, …)` factory was handed a `SqlQueryPlan` whose
- * `meta.storageHash` does not match the `endContract.storage.storageHash` it
- * was configured with. This almost always means the user's query-builder
- * (`sql({ context: createExecutionContext({ contract: endContract, … }) })`)
- * was instantiated from a different contract reference than the one passed
- * to `dataTransform(endContract, …)`.
+ * A `this.dataTransform(this.endContract, …)` factory was handed a
+ * `SqlQueryPlan` whose `meta.storageHash` does not match the storage hash of
+ * the contract passed to it. This almost always means the user's query builder
+ * was built over a different contract than the migration's end contract.
  *
  * Distinct from `errorSignatureMismatch` (`CONTRACT.SIGNATURE_MISMATCH`) which
  * rejects a plan at runtime execution; this is an authoring-time rejection
@@ -73,8 +71,8 @@ export function errorDataTransformContractMismatch(options: {
     'MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH',
     'dataTransform query plan built against wrong contract',
     {
-      why: `Data transform "${options.dataTransformName}" produced a query plan whose storage hash (${options.actual}) does not match the migration's contract (${options.expected}). The query builder was configured with a different contract than the one passed to dataTransform(endContract, ...).`,
-      fix: 'Ensure the `endContract` imported at module scope (used for both `dataTransform(endContract, …)` and `sql({ context: createExecutionContext({ contract: endContract, … }) })`) is the same reference.',
+      why: `Data transform "${options.dataTransformName}" produced a query plan whose storage hash (${options.actual}) does not match the migration's contract (${options.expected}). The query builder was built over a different contract than the one passed to this.dataTransform(...).`,
+      fix: 'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract the migration imports.',
       meta: {
         dataTransformName: options.dataTransformName,
         expected: options.expected,

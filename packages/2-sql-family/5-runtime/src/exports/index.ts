@@ -15,10 +15,6 @@ export { createAstCodecRegistry } from '../codecs/ast-codec-registry';
 export { deriveParamMetadata, encodeParamsWithMetadata } from '../codecs/encoding';
 export { type DelegatingRuntime, delegatingRuntime } from '../delegating-runtime';
 export { type SqlExecutionOptions, toRuntimeOptions } from '../execution-options';
-export type { BudgetsOptions } from '../middleware/budgets';
-export { budgets } from '../middleware/budgets';
-export type { LintsOptions } from '../middleware/lints';
-export { lints } from '../middleware/lints';
 export type { SqlMiddleware, SqlMiddlewareContext } from '../middleware/sql-middleware';
 export {
   type PreparedStatementExecuteTarget as Ea_PreparedStatementExecuteTarget,
@@ -68,6 +64,7 @@ export {
 } from '../sql-context';
 export type {
   ActivityRoute,
+  ClientRuntime,
   CloseRefusal,
   ConnectionProvider,
   Runtime,

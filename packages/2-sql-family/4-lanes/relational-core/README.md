@@ -165,8 +165,7 @@ See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%
 - Lane-agnostic filter interop: `WhereArg` and `ToWhereExpr` for passing filter payloads without lane-specific types
 - Joins: `JoinAst`, `JoinOnExpr` (eqCol or WhereExpr)
 - Inserts: `InsertAst.rows` is row-based and uses `InsertValue` cells (`ColumnRef`, `ParamRef`, or the insert-only `DefaultValueExpr` sentinel for SQL `DEFAULT`) for batched inserts
-- `SelectAst.selectAllIntent` — preserves select-all intent when normalized to explicit columns
-- `DeleteAst.where` and `UpdateAst.where` optional for mutation-without-WHERE lint support
+- `DeleteAst.where` and `UpdateAst.where` are optional; without one the statement has no `WHERE`
 
 ### Functions and index references (`exports/functions.ts`, `exports/index-reference.ts`)
 - `createFunctions` builds the `fns` surface both query lanes hand to their callbacks: the built-in functions (`eq`, `and`, `or`, `in`, `exists`, `raw`, …) and every registered query operation. `Functions<QC>` types it from a context's codec types and query operation types.

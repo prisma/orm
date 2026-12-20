@@ -169,7 +169,7 @@ async function main() {
     console.log('Seeded post_tag junction rows.');
     console.log('Seed completed successfully!');
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

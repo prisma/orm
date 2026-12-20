@@ -163,11 +163,17 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
 }
 
 /**
- * SQL-family runtime interface. Named `Runtime` (not `SqlRuntime`) by deliberate exception
+ * A runtime as code that does not own it sees it, such as what a client's `runtime()` returns: it runs statements and opens connections, and has none of the owner's lifecycle. The client that created the runtime closes it.
+ */
+export interface ClientRuntime extends RuntimeQueryable {
+  connection(): Promise<RuntimeConnection>;
+}
+
+/**
+ * SQL-family runtime interface, as its owner sees it. Named `Runtime` (not `SqlRuntime`) by deliberate exception
  * to avoid a repo-wide rename; see ADR 230 (runtime target layer) for the recorded decision.
  */
-export interface Runtime extends RuntimeQueryable {
-  connection(): Promise<RuntimeConnection>;
+export interface Runtime extends ClientRuntime {
   telemetry(): RuntimeTelemetryEvent | null;
   /**
    * Waits until the runtime has been idle for one turn of the event loop, with no database work in flight and none started since, then closes the driver, unless the runtime was built with `ownsDriver: false`. Runtime-scope work that starts after that, opening a connection included, is refused with `DRIVER.NOT_CONNECTED`. Work on a held connection or transaction is never refused. A statement in flight and a transaction from its start until its commit or rollback settles are work `close()` waits for; a connection held between statements is not, and the driver's close waits for its release. Every call returns the same promise.

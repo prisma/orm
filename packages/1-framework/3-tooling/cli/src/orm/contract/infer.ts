@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
+import type { SuppliedCapabilityList } from '@internal/framework-components/control';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
@@ -55,6 +56,22 @@ function inferPresentations(inputs: {
     ],
     json: () => document,
   };
+}
+
+/**
+ * The lists the configured PSL source supplies, from which the inferred `capabilities` block names the database's version list and the driver list, in the form `init` writes. None when the config lists the capabilities beside the schema's path: a schema that lists them too is refused, so the inferred schema keeps the config's list and has no block.
+ */
+function suppliedCapabilityLists(
+  source:
+    | {
+        readonly format: string;
+        readonly capabilityMixins?: readonly SuppliedCapabilityList[] | undefined;
+        readonly requiredCapabilitiesInConfig?: boolean | undefined;
+      }
+    | undefined,
+): readonly SuppliedCapabilityList[] {
+  if (source?.format !== 'psl' || source.requiredCapabilitiesInConfig === true) return [];
+  return source.capabilityMixins ?? [];
 }
 
 function overwriteQuestion(displayPath: string): string {
@@ -159,7 +176,9 @@ export function createContractInferCommand({
           connection: dbConnection,
           onProgress: controlProgressReporter(ctx.report),
         });
-        const pslContractAst = await client.inferPslContract(schema);
+        const pslContractAst = await client.inferPslContract(schema, {
+          capabilityMixins: suppliedCapabilityLists(ctx.config.contract?.source),
+        });
         if (pslContractAst === undefined) {
           return notOk(
             normalizeError(

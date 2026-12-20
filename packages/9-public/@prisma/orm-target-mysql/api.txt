@@ -516,11 +516,13 @@
 (not exported) class QualifiedNameAst, required method segments(): Iterable<IdentifierAst>
 (not exported) class QualifiedNameAst, required method space(): IdentifierAst | undefined
 (not exported) class QualifiedNameAst, static required method cast(node: SyntaxNode): QualifiedNameAst | undefined
+(not exported) class Scope, abstract protected required method ownCandidates(name: string): Iterable<ScopeResolution>
 (not exported) class Scope, abstract protected required method ownNames(): Iterable<string>
 (not exported) class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 (not exported) class Scope, constructor(parent: Scope | undefined)
 (not exported) class Scope, protected readonly required property parent: Scope | undefined
 (not exported) class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
+(not exported) class Scope, required method lookupQualified(qualifier: string, member: string): undefined | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined; }
 (not exported) class SourceFile
 (not exported) class SourceFile, constructor(filename: string, text: string)
 (not exported) class SourceFile, readonly required property get filename(): string
@@ -829,6 +831,7 @@
 (not exported) interface MysqlForeignKeySpec, readonly required property name: string
 (not exported) interface MysqlForeignKeySpec, readonly required property references: { readonly table: string; readonly columns: readonly string[]; }
 (not exported) interface MysqlIndexRow
+(not exported) interface MysqlIndexRow, readonly optional property collation?: null | string
 (not exported) interface MysqlIndexRow, readonly required property column_name: null | string
 (not exported) interface MysqlIndexRow, readonly required property expression: null | string
 (not exported) interface MysqlIndexRow, readonly required property index_name: string
@@ -985,6 +988,7 @@
 (not exported) type MysqlContract = Contract<SqlStorage>
 (not exported) type MysqlObjectType = NonExhaustive<'column' | 'foreignKey' | 'index' | 'table' | 'unique'>
 (not exported) type MysqlTargetErrorCode = 'CONTRACT.ARGUMENT_INVALID' | 'CONTRACT.CONSTRAINT_INVALID' | 'CONTRACT.IDENTIFIER_INVALID' | 'CONTRACT.INDEX_INVALID' | 'CONTRACT.NAMESPACE_INVALID' | 'CONTRACT.TARGET_MISMATCH' | 'CONTRACT.TYPE_PARAMS_INVALID' | 'MIGRATION.CONTRACT_SPACE_VIOLATION' | 'MIGRATION.MYSQL_CONTROL_STACK_MISSING' | 'MIGRATION.SIGNATURE_LOCK_TIMEOUT' | 'RUNTIME.AST_INVALID' | 'RUNTIME.AST_UNSUPPORTED' | 'RUNTIME.CHARACTER_SET_UNSUPPORTED' | 'RUNTIME.DECODE_FAILED' | 'RUNTIME.ENCODE_FAILED' | 'RUNTIME.SQL_MODE_UNSUPPORTED' | 'RUNTIME.TEMPORAL_UNAVAILABLE'
+(not exported) type NamespaceLikeResolution = Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>
@@ -1325,8 +1329,8 @@
 ./target/migration: class AddUniqueCall, required method renderTypeScript(): string
 ./target/migration: class AddUniqueCall, required method toOp(_lowerer?: ExecuteRequestLowerer, targetId?: string): Op
 ./target/migration: class CreateIndexCall extends MysqlOpFactoryCallNode
-./target/migration: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique: boolean)
-./target/migration: class CreateIndexCall, readonly required property columns: readonly string[]
+./target/migration: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly IndexColumn[], unique: boolean)
+./target/migration: class CreateIndexCall, readonly required property columns: readonly IndexColumn[]
 ./target/migration: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target/migration: class CreateIndexCall, readonly required property indexName: string
 ./target/migration: class CreateIndexCall, readonly required property label: string
@@ -1397,7 +1401,7 @@
 ./target/migration: class MysqlMigrationBase, protected required method addColumn(options: { readonly table: string; readonly column: DdlColumn; }): Promise<Op>
 ./target/migration: class MysqlMigrationBase, protected required method addForeignKey(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; readonly references: { readonly table: string; readonly columns: readonly string[]; }; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method addUnique(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; }): Op
-./target/migration: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Op
+./target/migration: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly IndexColumn[]; readonly unique?: boolean; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method createTable(options: { readonly table: string; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
 ./target/migration: class MysqlMigrationBase, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method dropForeignKey(options: { readonly table: string; readonly name: string; }): Op
@@ -1466,7 +1470,7 @@
 ./target/server-version-range: const MYSQL_NEWEST_VERSION = "8.4"
 ./target/server-version-range: type MysqlVersion = typeof MYSQL_MIN_SERVER_VERSION | typeof MYSQL_NEWEST_VERSION
 ./target/server-version: const MYSQL_VERSION_QUERY = "SELECT VERSION()"
-./target/server-version: const mysqlCapabilitiesByVersion: { readonly '8.4': readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables"]; }
+./target/server-version: const mysqlCapabilitiesByVersion: { readonly '8.4': readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.rightJoin"]; }
 ./target/server-version: function readMysqlVersionText(driver: Pick<SqlControlDriverInstance<string>, 'query'>): Promise<string | undefined>
 ./target/signature-lock: const SIGNATURE_LOCK_TIMEOUT_SECONDS = 60
 ./target/signature-lock: function acquireSignatureLock(driver: SqlControlDriverInstance<string>, timeoutSeconds?: number): Promise<void>
@@ -1526,8 +1530,8 @@
 ./target: class AddUniqueCall, required method renderTypeScript(): string
 ./target: class AddUniqueCall, required method toOp(_lowerer?: ExecuteRequestLowerer, targetId?: string): Op
 ./target: class CreateIndexCall extends MysqlOpFactoryCallNode
-./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique: boolean)
-./target: class CreateIndexCall, readonly required property columns: readonly string[]
+./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly IndexColumn[], unique: boolean)
+./target: class CreateIndexCall, readonly required property columns: readonly IndexColumn[]
 ./target: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target: class CreateIndexCall, readonly required property indexName: string
 ./target: class CreateIndexCall, readonly required property label: string
@@ -1624,7 +1628,7 @@
 ./target: class MysqlMigrationBase, protected required method addColumn(options: { readonly table: string; readonly column: DdlColumn; }): Promise<Op>
 ./target: class MysqlMigrationBase, protected required method addForeignKey(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; readonly references: { readonly table: string; readonly columns: readonly string[]; }; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; }): Op
 ./target: class MysqlMigrationBase, protected required method addUnique(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; }): Op
-./target: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Op
+./target: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly IndexColumn[]; readonly unique?: boolean; }): Op
 ./target: class MysqlMigrationBase, protected required method createTable(options: { readonly table: string; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
 ./target: class MysqlMigrationBase, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Op
 ./target: class MysqlMigrationBase, protected required method dropForeignKey(options: { readonly table: string; readonly name: string; }): Op
@@ -1691,7 +1695,7 @@
 ./target: const mysqlAggregateDescriptors: readonly [{ readonly operation: "count"; readonly input: { readonly kind: "any"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigintnumber@1"; }; readonly nullable: false; readonly emptyResultWire: "0"; }, { readonly operation: "countBigInt"; readonly input: { readonly kind: "any"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1"; }; readonly nullable: false; readonly emptyResultWire: "0"; readonly lower: SqlAggregateLowering; }, ...({ readonly lower: SqlAggregateLowering; readonly operation: "avg"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; } | { readonly lower: SqlAggregateLowering; readonly operation: "sumBigInt"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1"; }; readonly nullable: true; } | { readonly operation: "avg"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/date-string@1" | "mysql/date-temporal@1" | "mysql/datetime-string@1" | "mysql/datetime-temporal@1" | "mysql/datetime@1" | "mysql/time-string@1" | "mysql/time-temporal@1" | "mysql/timestamp-date@1" | "mysql/timestamp-string@1" | "mysql/timestamp-temporal@1"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "trait"; readonly trait: "numeric"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "max"; readonly input: { readonly kind: "trait"; readonly trait: "textual"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/date-string@1" | "mysql/date-temporal@1" | "mysql/datetime-string@1" | "mysql/datetime-temporal@1" | "mysql/datetime@1" | "mysql/time-string@1" | "mysql/time-temporal@1" | "mysql/timestamp-date@1" | "mysql/timestamp-string@1" | "mysql/timestamp-temporal@1"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "trait"; readonly trait: "numeric"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "min"; readonly input: { readonly kind: "trait"; readonly trait: "textual"; }; readonly output: { readonly kind: "self"; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/bigint@1" | "mysql/bigintnumber@1" | "mysql/int@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/bigintnumber@1"; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/decimal-bignumber@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/decimal-bignumber@1"; readonly typeParams: (input: CodecRef | undefined) => JsonValue | undefined; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/decimal@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/decimal@1"; readonly typeParams: (input: CodecRef | undefined) => JsonValue | undefined; }; readonly nullable: true; } | { readonly operation: "sum"; readonly input: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly output: { readonly kind: "codec"; readonly codecId: "mysql/double@1"; }; readonly nullable: true; })[]]
 ./target: const mysqlBigint: SqlDataType<Readonly<Record<string, unknown>>>
 ./target: const mysqlBoolean: SqlDataType<Readonly<Record<string, unknown>>>
-./target: const mysqlCapabilitiesByVersion: { readonly '8.4': readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables"]; }
+./target: const mysqlCapabilitiesByVersion: { readonly '8.4': readonly ["db.defaultInInsert", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.rightJoin"]; }
 ./target: const mysqlChar: SqlDataType<{ length?: number; }>
 ./target: const mysqlCharParams: ObjectType<{ length?: number; }, {}>
 ./target: const mysqlCodecDescriptorRegistry: MysqlCodecDescriptorRegistry

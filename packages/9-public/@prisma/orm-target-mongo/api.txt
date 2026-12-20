@@ -104,6 +104,7 @@
 ./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation: string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
+./adapter/control: class MongoControlAdapterImpl, required method deleteSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
@@ -325,6 +326,8 @@
 ./target/control: interface MongoOperationsLocation
 ./target/control: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target/control: interface MongoOperationsLocation, readonly optional property space?: string
+./target/control: interface MongoPlannerConflict extends MigrationPlannerConflict
+./target/control: interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 ./target/control: interface RenderMigrationMeta
 ./target/control: interface RenderMigrationMeta, readonly required property from: null | string
 ./target/control: interface RenderMigrationMeta, readonly required property migrationModule: string
@@ -334,7 +337,7 @@
 ./target/control: type MongoMigrationRunnerErrorCode = 'MIGRATION.CONCURRENT_CHANGE' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' | (`MIGRATION.${string}` & {})
 ./target/control: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target/control: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
-./target/control: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MigrationPlannerConflict[]; }
+./target/control: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MongoPlannerConflict[]; }
 ./target/data-types: const mongoBinary: MongoDataType
 ./target/data-types: const mongoBool: MongoDataType
 ./target/data-types: const mongoBson: MongoDataType
@@ -634,6 +637,8 @@
 ./target: interface MongoOperationsLocation
 ./target: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target: interface MongoOperationsLocation, readonly optional property space?: string
+./target: interface MongoPlannerConflict extends MigrationPlannerConflict
+./target: interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 ./target: interface MongoRuntimeTargetInstance extends RuntimeTargetInstance<'mongo', 'mongo'>
 ./target: interface MongoTargetPack
 ./target: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
@@ -661,5 +666,5 @@
 ./target: type MongoMigrationRunnerErrorCode = 'MIGRATION.CONCURRENT_CHANGE' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' | (`MIGRATION.${string}` & {})
 ./target: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
-./target: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MigrationPlannerConflict[]; }
+./target: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MongoPlannerConflict[]; }
 ./target: type Vector<N extends number = number> = readonly number[] & { readonly __vectorLength?: N; }

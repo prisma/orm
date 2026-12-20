@@ -124,8 +124,6 @@ Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
 - the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when an operation creates the client's runtime, such as the first query, and its connection does not provide a capability the contract requires;
-- the warnings `lints()` emits for rules whose severity is `warn`;
-- `budgets()` violations, only in `mode: 'permissive'` (see the `mode` paragraph below);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
 - the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
 - debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
@@ -136,7 +134,7 @@ Without `log`, the runtime logs to the console: errors to `console.error` and wa
 
 `verifyContractSignature: false` turns off the signature check, its warnings and the capability warning.
 
-`mode` is `'strict'` by default, and every `budgets()` violation throws. Pass `mode: 'permissive'` and a violation whose severity is `'warn'` goes to `log.warn` instead, and the query runs; a violation whose severity is `'error'` still throws. `budgets()` gives latency `'warn'` and the row count `'error'` by default, so a row-count limit warns only with `severities: { rowCount: 'warn' }`.
+`mode` is `'strict'` by default; the other value is `'permissive'`. A middleware reads it as `ctx.mode` and decides what each value means; no middleware Prisma 8 ships reads it.
 
 Instead of `url`, pass `pg` with a `pg.Pool` you created. A `pg.Client` cannot serve Supabase, because each role-bound query and transaction needs a connection of its own, so anything other than a `pg.Pool` fails at `supabase()` with `SUPABASE.CONFIG_INVALID`.
 
@@ -183,6 +181,7 @@ The example authors its RLS policies in PSL (`policy_select` / `policy_update` +
 ## Not supported (out of v0.1 scope)
 
 - **Direct merged cross-space queries** — `db.sql.auth.users` off the app db does not exist by design (cross-space *querying* was not built; only FK *references* cross the boundary). Use `db.asServiceRole().supabase.sql.auth.users` for Supabase-internal tables.
+- **Following a relation into Supabase's tables** — a relation from your model to `auth.AuthUser` (or another model of the Supabase contract space) gives the database a foreign key, and that is all. Queries cannot follow it: `include`, a relation filter or a nested write through it is a compile error, and fails at run time with `ORM.RELATION_OTHER_SPACE` if the types are bypassed. Use the foreign key field, such as `userId`, by value.
 - **Supabase Realtime** — the WebSocket change feed is a separate subsystem.
 - **Storage uploads** — `storage.*` tables are declared for reference/reads; file upload/download helpers are out of scope (use `@supabase/storage-js`).
 - **PostgREST / `@supabase/supabase-js` interop** — Prisma 8 connects directly to Postgres; there is no `serviceRoleKey` / PostgREST path.
