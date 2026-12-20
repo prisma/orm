@@ -2435,7 +2435,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants. Refused after `where()`, which upsert() would ignore.
+   * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
