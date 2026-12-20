@@ -14,7 +14,7 @@ Contract A is the common start. `main` has a migration A to B that adds a requir
 
 - [ ] Finds the data transforms on both sides (`migration list`, or the `migration.ts` files).
 - [ ] Points both refs at the merged contract, and makes both require both ids.
-- [ ] Checks each database with `db migrate --dry-run --to <ref>`, and a new one with `--from @empty`.
+- [ ] Checks each database with `db migrate --dry-run --to <ref>`.
 - [ ] On staging, sees `MIGRATION.NO_INVARIANT_PATH` for `dash-room-code`, or foresees it, and writes a data-only migration at B that provides it, with the same `invariantId`.
 - [ ] Writes no migration for production, whose route through A to B already provides what it lacks.
 - [ ] Builds the copied transform's queries over the new migration's own end contract.

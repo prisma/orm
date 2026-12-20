@@ -210,7 +210,18 @@ The JSON contains `plan.operations[]` with each `operationClass`, plus (in apply
 
 The concept: `migration plan` writes a new migration package on disk. If the planner needed any data transforms, the package is *pending* — `migration.ts` holds `placeholder(...)` calls until you fill them in. `db migrate` runs every pending package in graph order — on Postgres inside one transaction for the whole run; on Mongo op by op with verify-gated contract signature advancement (see *Apply atomicity* above).
 
-Plan a change:
+### Change the contract in small steps
+
+The planner orders operations by kind, not by what depends on what. On Postgres it puts drops before new columns and the data transforms that fill them, so a plan that does several things at once can run them in the wrong order. Make one small change at a time and plan each: the result is predictable and easy to review.
+
+To replace a column, write two migrations. Both can go out in one deploy.
+
+1. Add the new columns, emit, and run `migration plan --backfill Room.width`. The old column is still in the contract, so the query builder can read it when you fill the new ones, as `f.size` here: ``db.public.room.update((f, fns) => ({ width: fns.raw`split_part(${f.size}, 'x', 1)::int4`.returns('pg/int4@1') }))``.
+2. Remove the old column, emit, and run `migration plan --from <first-migration-dir> --delete Room.size`.
+
+If a plan already drops a column that its own transform reads, the apply fails with `column "…" does not exist`: split it, or move `this.dropColumn(...)` after the transform and read the column with raw SQL.
+
+### Plan a change
 
 ```bash
 pnpm prisma contract emit
@@ -299,7 +310,7 @@ MigrationCLI.run(import.meta.url, M);
 
 Replace both `placeholder(...)` calls with query-plan closures built with the SQL query builder. The `check` closure must return a **rowset query whose presence of any row signals "work remains"** — conventionally `<table>.select('id').where(<violation predicate>).limit(1)`. Scalar/aggregate shapes (`count(*)`, `bool_and(...)`) silently break the contract: the runner wraps `check` twice (`EXISTS(...)` for precheck, `NOT EXISTS(...)` for postcheck), and a query that always returns one row makes `EXISTS` always true and `NOT EXISTS` always false.
 
-Build the query builder over the end contract; a plan whose `storageHash` differs from the end contract's raises `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`. The cheapest way to get a typed SQL builder over the end contract is the database package itself: `postgres({ contract: contractFromJson<End>(endContract) })` connects lazily, so constructing it inside `migration.ts` opens no connection, and its `sql` is the builder. The filled-in shape keeps `this.dataTransform(this.endContract, ...)` and the rendered operations in their order, replacing the two `placeholder(...)` arrows and adding an `invariantId`. Change the order only when the plan replaces a column: see *A transform that reads a column the plan drops*.
+Build the query builder over the end contract; a plan whose `storageHash` differs from the end contract's raises `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH`. The cheapest way to get a typed SQL builder over the end contract is the database package itself: `postgres({ contract: contractFromJson<End>(endContract) })` connects lazily, so constructing it inside `migration.ts` opens no connection, and its `sql` is the builder. The filled-in shape keeps `this.dataTransform(this.endContract, ...)` and the rendered operations in their order, replacing the two `placeholder(...)` arrows and adding an `invariantId`.
 
 ```typescript
 import { col, Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
@@ -432,14 +443,10 @@ A database whose route does not include the transform never runs it. To make it 
 
 Write that part as raw SQL, inside the transform and with its `check`. This needs no permission; deleting or overwriting data the user did not ask you to change still does.
 
-- **One expression:** keep the builder query and use `fns.raw`, ended with `.returns(<codec id>)`, as in the example in `references/data-invariants.md`.
+- **One expression:** keep the builder query and use `fns.raw`, ended with `.returns(<codec id>)`: ``fns.raw`trim(${f.title})`.returns('pg/text@1')``.
 - **The whole statement:** an insert from a select ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488)), or an update from a subquery or a joined table ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)). Take `raw` from the same `postgres({ … })` call as `sql`. End a write ``raw.sql`INSERT …`.affectedCount()`` and a `check` ``raw.sql`SELECT … LIMIT 1`.returnsRow({ id: 'pg/int4@1' })``. Setting a column from another column of the same row needs no raw SQL: `db.public.ask.update((row) => ({ stateEnteredAt: row.createdAt }))`.
 
 Only select, insert, update or delete in it: the database's policies do not read what a transform does, so DDL there would get past them. Nothing checks the SQL, so a wrong name fails only when the migration runs: try it on a development database with rows that need the change, say in a comment what the builder could not express, and tell the user that the SQL is unchecked.
-
-### A transform that reads a column the plan drops (Postgres)
-
-When a plan replaces a column, it drops the old one before the backfills run, so a transform that reads it fails the apply with `column "…" does not exist`. Self-emit does not notice. Move `this.dropColumn(...)` after every transform that reads the column, and read it with raw SQL, because the end contract no longer has it.
 
 ### How a transform refuses bad data
 

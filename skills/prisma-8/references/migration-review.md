@@ -128,7 +128,7 @@ This used to be called *diamond convergence* in some Prisma 8 docs; the situatio
 
 Either way, the on-disk plan is stale.
 
-**Resolution.** Plan from each side's end to the merged contract, and carry both sides' data changes over: `references/data-invariants.md` § *Merging branches, or bringing a hotfix back*. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
+**Resolution.** Plan from each side's end that has no route yet to the merged contract, and carry both sides' data changes over: `references/data-invariants.md` § *Merging branches, or bringing a hotfix back*. Leave the old migration on disk; a database that applied it still needs it. There is no separate "revalidate" step, no special "diamond apply" flow.
 
 ## Workflow — set, list, get, delete refs
 

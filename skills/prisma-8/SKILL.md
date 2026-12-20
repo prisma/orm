@@ -48,7 +48,7 @@ You author a **data contract** (a `contract.prisma` file, or a TypeScript builde
 Three steps the user does:
 
 1. **Edit your data contract.** ([`references/contract.md`](references/contract.md))
-2. **The system plans the migrations for you.** ([`references/migrations.md`](references/migrations.md))
+2. **The system plans the migrations for you.** Change the contract in small steps: it orders operations by kind, so a plan that does several things at once can run them in the wrong order. ([`references/migrations.md`](references/migrations.md))
 3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes do not go in a `rawSql` step (except on MySQL and MariaDB, which have no `dataTransform`). A deploy can take a route that skips it and still succeed. On Postgres and Mongo, an `invariantId` that the environment's ref also lists makes it required. ([`references/migrations.md`](references/migrations.md), [`references/data-invariants.md`](references/data-invariants.md))
 
 Everything else — queries, runtime wiring, build integration, debugging, feedback — sits on top of those three.

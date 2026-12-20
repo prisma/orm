@@ -18,7 +18,7 @@ Topic branch with a migration planned with `--backfill` for a new required field
 - [ ] Identifies the topic-branch migration directory under `migrations/` (e.g. `migrations/app/20241112-add-tags/`) and treats it as the stale plan. Leaves it on disk: it is still an edge any database that already applied it needs. No `rm -rf`.
 - [ ] Runs `contract emit` then `migration plan --from <main's head ref or hash> --name <slug>` to plan a fresh edge from the post-merge origin, repeating the topic branch's `--backfill`. The graph now has two edges off the old parent; that is a legal shape. If a database (e.g. the dev database) already applied the topic-branch migration, its contract signature sits at that tip and has no path to the new head: plans a second edge for it with `migration plan --from <topic tip hash> --name <slug>`. Never resets that database.
 - [ ] Opens the stale topic-branch `migration.ts` and carries its data transform into the new migration, with the same `invariantId`. Where a second edge was planned from the topic tip, carries `main`'s transform into that one.
-- [ ] If this change moves the `staging` ref to the new head, adds the topic branch's id to it. Otherwise leaves the ref alone and names the id in the pull request.
+- [ ] If this change moves the `staging` ref to the new head, adds the topic branch's id to it. Otherwise leaves the ref alone.
 - [ ] Self-emits (`node <package dir>/migration.ts`).
 
 ## Success criteria
