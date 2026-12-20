@@ -7,7 +7,7 @@ The data contract is the single source of truth for your data layer. You edit a 
 
 1. **You edit your data contract.**
 2. **The system plans the migrations for you.** (`references/migrations.md`)
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes never go in a `rawSql` step. (`references/migrations.md`)
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** A deploy can skip it unless you make it required. (`references/migrations.md`)
 
 Behind step 1 the agent runs `prisma contract emit` after every contract edit (or installs the Vite plugin so the bundler runs it on save — see `references/build.md`). Emit reads the contract source through the provider the database package picks from `contract:` in `prisma.config.ts`: a `.prisma` path, alone or in an entry with a `path`, goes to the Prisma schema provider, and a `.ts` path to the TypeScript one, then writes two artefacts colocated with the source:
 

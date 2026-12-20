@@ -33,11 +33,11 @@ Consequences worth internalising:
 
 ### What a migration may contain
 
-Because a migration is an edge, `db migrate` can run it on any database whose contract signature is at its `from` hash, however that database got there: created by `db init`, adopted with `db sign`, restored from a backup, or brought along a different path through the graph. Those databases share a schema but not their rows, so every operation must be correct on any of them. A schema change tests the live schema before and after it runs. Most operation factories do this for you, but not all: on Postgres, `createNativeEnumType` and `dropNativeEnumType` emit no checks. A `rawSql` DDL step you write must carry its own precheck and postcheck. A data change is a data transform; on Postgres and Mongo its `check` decides on each database whether there is work to do. `references/migrations.md` § *Data changes go in a data transform* gives the rule, the reason, and what each target checks.
+Because a migration is an edge, `db migrate` can run it on any database whose contract signature is at its `from` hash, however that database got there: created by `db init`, adopted with `db sign`, restored from a backup, or brought along a different path through the graph. Those databases share a schema but not their rows, so every operation must be correct on any of them. A schema change tests the live schema before and after it runs. Most operation factories do this for you, but not all: on Postgres, `createNativeEnumType` and `dropNativeEnumType` emit no checks. A `rawSql` DDL step you write must carry its own. A data change is a data transform; on Postgres and Mongo its `check` decides on each database whether there is work to do. `references/migrations.md` § *Data changes go in a data transform* gives the rule, the reason, and what each target checks.
 
 ### Refs — version-controlled pointers
 
-A ref is a small committed file, `migrations/<space>/refs/<name>.json` (for your app: `migrations/app/refs/<name>.json`), containing `{ hash, invariants }` and, optionally, `policies`: the change policy and data protection policy its database should have (`references/migrations.md` § *Policies*). Two roles, by convention:
+A ref is a small committed file, `migrations/<space>/refs/<name>.json` (for your app: `migrations/app/refs/<name>.json`), containing `{ hash, invariants }` (the contract the database must reach, and the data changes it must have had: *Data invariants* below) and, optionally, `policies`: the change policy and data protection policy its database should have (`references/migrations.md` § *Policies*). Two roles, by convention:
 
 - **The `db` ref** records which contract hash the project's dev database has been brought to. It is a **checkpoint, not a promise**: dev commands write it after the fact so the offline planner knows where dev iteration left off, without opening a database connection.
 - **Environment refs** (`staging`, `production`, …) name **the contract CD will migrate that environment to** — a forward promise the repo makes, consumed at deploy time. See `references/migration-review.md` for the deploy-side workflows.
@@ -55,6 +55,16 @@ pnpm prisma migration ref delete <name>
 A ref's `policies` are read and written with `migration ref policy show`, `set` and `delete`; `references/migrations.md` § *Policies* says what each does.
 
 `migration ref set` requires the target to be the `to` hash of an on-disk migration. A hash outside the graph is refused (`MIGRATION.HASH_NOT_IN_GRAPH`); a hash that appears in the graph only as a `from` — no bundle produces it — is refused too (`MIGRATION.REF_SET_BUNDLE_NOT_FOUND`). Find node hashes with `migration list`.
+
+### Data invariants — making a data change required
+
+`db migrate` finds a path through the graph to the contract a ref names. Every path gives the same structure, so a path can leave out a data change and the deploy still succeeds. To make a data change required, give its `dataTransform` an `invariantId` and add the same id to the `invariants` in the ref's file, by hand. `db migrate --to <ref>` then takes a path that includes it, or refuses if there is none. Without `--to <ref>`, nothing is required.
+
+Do this for every data transform. A migration that only changes rows needs it to run at all, because the database is already at its contract.
+
+When you merge branches, list the ids of both sides on the ref. `migration plan` writes structure only, so plan with the same `--backfill` as the original, and copy in the transforms it still lacks, with the same `invariantId`. `db migrate --dry-run --to <ref> --db <url>` shows, for each database, what will run or what is missing.
+
+If a deploy refuses, supply the data change. Don't take the id off the ref or point the ref elsewhere to get past it.
 
 ### Who advances refs
 
@@ -117,7 +127,7 @@ Full mechanics, refusals, and recovery: `references/migrations.md` § *Dev → s
 
 ## Workflow — the deploy-first loop (Composer / CD-managed databases)
 
-The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. A deploy runs `db migrate --to <target>` on each database it manages and applies whatever is pending from the database's contract signature. Composer takes the target from the database node's required `targetRef`: a ref name migrates to the contract that ref names, under the policies it declares, and `@contract` migrates to the contract emitted at build time. Deploys never write to `migrations/app/refs/`, so for a database whose `targetRef` names a ref, moving that ref to a new migration (`migration ref set <ref> <hash>`) and committing it is what makes the next deploy go there; with `@contract`, the next deploy goes to the contract emitted with it. Two disciplines keep this loop safe:
+The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. A deploy runs `db migrate --to <target>` on each database it manages and applies whatever is pending from the database's contract signature. Composer takes the target from the database node's required `targetRef`: a ref name migrates to the contract that ref names, under the policies it declares, and `@contract` migrates to the contract emitted at build time. Deploys never write to `migrations/app/refs/`, so for a database whose `targetRef` names a ref, moving that ref to a new migration (`migration ref set <ref> <hash>`) and committing it is what makes the next deploy go there; with `@contract`, the next deploy goes to the contract emitted with it and requires no data invariants. Two disciplines keep this loop safe:
 
 **Author the baseline before the first deploy.** Before anything is deployed:
 
