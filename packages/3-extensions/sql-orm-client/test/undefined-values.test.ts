@@ -277,6 +277,17 @@ describe('an argument that was passed and is undefined, or is no filter at all',
       'Pass an object or a function, and check it before the call if it may be missing. If the filter is optional, write .with((q) => filter !== undefined && q.where(filter)), which matches more rows when there is no filter.',
     ],
     [
+      'where with a Map',
+      ({ Post }) => Post.where(blindCast<Filter, 'a JavaScript caller'>(new Map([['id', 1]]))),
+      'Pass an object or a function.',
+    ],
+    [
+      'where with a list',
+      ({ Post }) =>
+        Post.where(blindCast<Filter, 'a JavaScript caller'>([{ title: 'a' }, { title: 'b' }])),
+      'Pass one object. For several conditions, use or(…) in a callback.',
+    ],
+    [
       'first',
       ({ Post }) => Post.first(undefined),
       'Pass an object or a function, and check it before the call if it may be missing. To read the first row, call first() without an argument.',

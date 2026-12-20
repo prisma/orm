@@ -477,6 +477,14 @@ export class CollectionBase<
     this: Self,
     filters: CheckedFilter<Given, ShorthandWhereFilter<TContract, State['nsId'], ModelName>>,
   ): Filtered<Self>;
+  where<Given>(
+    filters: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
+      'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows'
+    >,
+  ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
     const input = blindCast<
       | WhereDirectInput
@@ -556,7 +564,7 @@ export class CollectionBase<
    * await db.orm.Session.everyRow().deleteAll();
    * ```
    */
-  everyRow<Self extends HasNoFilter>(this: Self): Filtered<Self>;
+  everyRow<Self extends HasNoFilter>(this: Self): Filtered<Self & this>;
   everyRow(): Filtered<this> {
     if (this.includeRefinementMode) {
       throw ormError(
@@ -1386,7 +1394,7 @@ export class CollectionBase<
     cursorValues: CheckedFilter<
       Given,
       CursorValues<TContract, ModelName, State['nsId']>,
-      'this value may be undefined; check it first, or use with() if the cursor is optional'
+      'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
   ): Self;
   cursor<Self extends HasOrderBy & HasNoUniqueFilter, Given extends object>(
@@ -1394,7 +1402,7 @@ export class CollectionBase<
     cursorValues: CheckedFilter<
       Given,
       CursorValues<TContract, ModelName, State['nsId']>,
-      'this value may be undefined; check it first, or use with() if the cursor is optional'
+      'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
   ): Self;
   cursor(
@@ -1824,7 +1832,7 @@ export class CollectionBase<
     filter: CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
-      'this value may be undefined; check it first, or pass null for no value'
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self> | null>;
   async first<Self extends HasRow<this[typeof RowType]>>(
@@ -1855,10 +1863,19 @@ export class CollectionBase<
     filter: CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
-      'this value may be undefined; check it first, or pass null for no value'
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
+  async first<Given>(
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null',
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row'
+    >,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<this> | null>;
   async first(): Promise<CollectionRowOf<this> | null>;
   async first(...args: FirstArguments): Promise<unknown> {
     const [, configure] = args;
@@ -1877,7 +1894,7 @@ export class CollectionBase<
     filter: CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
-      'this value may be undefined; check it first, or pass null for no value'
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
@@ -1908,10 +1925,19 @@ export class CollectionBase<
     filter: CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
-      'this value may be undefined; check it first, or pass null for no value'
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Given>(
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null',
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row'
+    >,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<this>>;
   async firstOrThrow(): Promise<CollectionRowOf<this>>;
   async firstOrThrow(...args: FirstArguments): Promise<unknown> {
     const [, configure] = args;

@@ -14090,7 +14090,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1c2775a3caf693ed",
+    "fingerprint": "1e943b189a7f4ab2",
     "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -14450,7 +14450,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "08f950384b85dd3c",
+    "fingerprint": "b6a1699566e9606d",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -18347,7 +18347,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1c2775a3caf693ed",
+    "fingerprint": "1e943b189a7f4ab2",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -18356,7 +18356,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "50136796c14e383e",
+    "fingerprint": "9b94cafacd734aae",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -18365,7 +18365,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c5374eb76aec5ca9",
+    "fingerprint": "019f71a21d1968cb",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -18374,7 +18374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c5374eb76aec5ca9",
+    "fingerprint": "019f71a21d1968cb",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values."
   }
 ]

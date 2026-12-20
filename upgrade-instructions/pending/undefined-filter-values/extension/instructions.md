@@ -103,7 +103,7 @@ A conditional that ends in the collection itself, `with((posts) => (search ? pos
 
 ## `every-row-member`
 
-Rename a member called `everyRow` of a custom collection class, and an aggregate operation of that name, which `orm()` refuses. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Replace code that got past the compile error another way, such as `where({}).deleteAll()`, with `everyRow()`; a later release may refuse it.
+Rename a member called `everyRow` of a custom collection class, and an aggregate operation of that name, which `orm()` refuses. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `everyRow()` in its place.
 
 ## `write-constraint-name`
 

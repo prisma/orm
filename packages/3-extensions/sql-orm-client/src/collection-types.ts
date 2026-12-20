@@ -28,7 +28,10 @@ export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {
 
 /** What `everyRow` needs: a collection that is not known to be filtered, with no variant selected. */
 export interface HasNoFilter
-  extends HasTypeState<{ readonly hasWhere: boolean; readonly variantValue: undefined }> {
+  extends HasTypeState<{
+    readonly hasWhere: boolean;
+    readonly variantValue: undefined | 'variant() adds a filter; call everyRow() before variant()';
+  }> {
   readonly [FilterApplied]?: 'this collection already has a filter; remove everyRow()';
 }
 

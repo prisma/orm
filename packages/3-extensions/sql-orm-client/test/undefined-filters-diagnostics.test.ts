@@ -17,25 +17,35 @@ const calls = [
   'Post.with((posts) => views && posts.where({ views }))',
   'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))',
   'Post.deleteAll()',
-  'Post.where({ id: 1 }).everyRow()',
+  'Post.where({ id: 1 }).everyRow().deleteAll()',
   'Post.first({ title }, () => {})',
   'Post.firstOrThrow({ title })',
   'Post.prepared.first({ title })',
   "Post.where([{ title: 'a' }, { title: 'b' }])",
+  'Post.where({ userId: 1, title, views })',
+  'User.where((user) => user.posts.some({ title, views }))',
+  'Post.where(maybeFilter)',
+  'Post.first(maybeFilter)',
+  'Post.firstOrThrow(maybeFilter, () => {})',
+  "tasks.variant('bug').everyRow()",
 ] as const;
 
 const fixture = `
+import type { Collection } from '../src/collection';
 import { createChainingOrm } from './collection-chaining-fixture';
+import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 
 const { Post, User } = createChainingOrm().plain;
 declare const title: string | undefined;
 declare const views: number | undefined;
 declare const onlyMine: boolean | undefined;
+declare const maybeFilter: { title: string } | undefined;
+declare const tasks: Collection<PolyContract, 'Task'>;
 ${calls.map((call) => `${call};`).join('\n')}
 `;
 
-/** The whole message of each call in `calls`. */
-function messages(): ReadonlyMap<string, string> {
+/** The messages of the errors on the line of each call in `calls`. */
+function messages(): ReadonlyMap<string, readonly string[]> {
   const config = ts.getParsedCommandLineOfConfigFile(
     resolve(testDirectory, '../tsconfig.json'),
     {},
@@ -57,15 +67,16 @@ function messages(): ReadonlyMap<string, string> {
   const source = program.getSourceFile(fixturePath);
   if (source === undefined) throw new Error('fixture not in program');
   const lines = fixture.split('\n');
-  return new Map(
-    program.getSemanticDiagnostics(source).map((diagnostic) => {
-      const { line } = source.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
-      return [
-        lines[line]?.replace(/;$/, '') ?? '',
-        ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-      ];
-    }),
-  );
+  const printed = new Map<string, string[]>();
+  for (const diagnostic of program.getSemanticDiagnostics(source)) {
+    const { line } = source.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
+    const call = lines[line]?.replace(/;$/, '') ?? '';
+    printed.set(call, [
+      ...(printed.get(call) ?? []),
+      ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+    ]);
+  }
+  return printed;
 }
 
 const skipHint =
@@ -79,32 +90,46 @@ describe('the compile errors for a filter that may be lost', () => {
       expect([...printed.keys()]).toEqual(calls);
       const contains: Record<(typeof calls)[number], string> = {
         'Post.where({ title })':
-          'this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value',
+          'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
         'Post.first({ title })':
-          'this value may be undefined; check it first, or pass null for no value',
+          'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'User.where((user) => user.posts.some({ title }))':
-          'this value may be undefined; check it first, put the whole relation condition inside with() if it is optional, or pass null for no value',
+          'this value may be undefined; if it is required, check it before the query; if the condition is optional, put the whole relation condition inside with(), which then matches more rows; to match rows that have no value, pass null',
         'User.where({ id: 1 }).updateFirst({ posts: (posts) => posts.where({ title }).deleteAll() })':
-          'this value may be undefined; check it first, call where() only when there is a value, or pass null for no value',
+          'this value may be undefined; if it is required, check it before the query; if the filter is optional, call where() only when there is a value, which then writes every related row; to match rows that have no value, pass null',
         'Post.orderBy((post) => post.title.asc()).cursor({ title })':
-          'this value may be undefined; check it first, or use with() if the cursor is optional',
+          'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()',
         'Post.with((posts) => { posts.where({ id: 1 }); })': skipHint,
         'Post.with((posts) => views && posts.where({ views }))': skipHint,
         'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))': skipHint,
         'Post.deleteAll()': "'this' of type 'CallWhereOrEveryRowFirst & HasNoUniqueFilter'",
-        'Post.where({ id: 1 }).everyRow()':
+        'Post.where({ id: 1 }).everyRow().deleteAll()':
           'this collection already has a filter; remove everyRow()',
         'Post.first({ title }, () => {})':
-          'this value may be undefined; check it first, or pass null for no value',
+          'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'Post.firstOrThrow({ title })':
-          'this value may be undefined; check it first, or pass null for no value',
+          'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'Post.prepared.first({ title })':
-          'this value may be undefined; check it first, or pass null for no value',
+          'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         "Post.where([{ title: 'a' }, { title: 'b' }])":
           'pass one object; for several conditions use or(…) in a callback',
+        'Post.where({ userId: 1, title, views })':
+          'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
+        'User.where((user) => user.posts.some({ title, views }))':
+          'this value may be undefined; if it is required, check it before the query; if the condition is optional, put the whole relation condition inside with(), which then matches more rows; to match rows that have no value, pass null',
+        'Post.where(maybeFilter)':
+          'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows',
+        'Post.first(maybeFilter)':
+          'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+        'Post.firstOrThrow(maybeFilter, () => {})':
+          'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+        "tasks.variant('bug').everyRow()":
+          'variant() adds a filter; call everyRow() before variant()',
       };
       for (const call of calls) {
-        expect(printed.get(call)).toContain(contains[call]);
+        for (const message of printed.get(call) ?? []) {
+          expect(message).toContain(contains[call]);
+        }
       }
     },
     timeouts.typeScriptCompilation,

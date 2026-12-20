@@ -83,7 +83,7 @@ Which test to write:
 
 The compiler refuses the short form for a number and for an optional boolean. Destructure the input first: TypeScript forgets a check on `input.since` inside a nested function.
 
-**A filter object may not hold `undefined`.** Prisma 7 left such a field out. Here it throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it: "this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value". Choose by what the value means:
+**A filter object may not hold `undefined`.** Prisma 7 left such a field out. Here it throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it: "this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null". Choose by what the value means:
 
 - **Required:** check it before the query, and stop when it is missing.
 - **Optional filter:** `.with(...)`. There is no `Prisma.skip`.

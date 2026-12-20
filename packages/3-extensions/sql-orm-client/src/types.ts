@@ -726,7 +726,9 @@ type CheckedRelationPredicateInput<
   | CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, NsId, ModelName>,
-      'this value may be undefined; check it first, put the whole relation condition inside with() if it is optional, or pass null for no value'
+      {
+        readonly 'this value may be undefined; if it is required, check it before the query; if the condition is optional, put the whole relation condition inside with(), which then matches more rows; to match rows that have no value, pass null': never;
+      }
     >;
 
 export type RelationFilterAccessor<
@@ -1587,17 +1589,19 @@ type KeysThatMayBeUndefined<Given> = Given extends unknown
 export type CheckedFilter<
   Given,
   Filter,
-  Hint extends
-    string = 'this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value',
+  Hint = 'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
+  Missing = never,
 > = [Given] extends [unknown]
-  ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
-    ? { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: Hint } & Omit<
-        Filter,
-        KeysThatMayBeUndefined<Given> & string
-      > & {
-          readonly [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback';
-        }
-    : Filter
+  ? [true] extends [[Missing] extends [never] ? false : [undefined] extends [Given] ? true : false]
+    ? Missing
+    : [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
+      ? { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: Hint } & Omit<
+          Filter,
+          KeysThatMayBeUndefined<Given> & string
+        > & {
+            readonly [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback';
+          }
+      : Filter
   : Given;
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
@@ -2442,7 +2446,9 @@ type CheckedRelationMutationFilter<
   | CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
-      'this value may be undefined; check it first, call where() only when there is a value, or pass null for no value'
+      {
+        readonly 'this value may be undefined; if it is required, check it before the query; if the filter is optional, call where() only when there is a value, which then writes every related row; to match rows that have no value, pass null': never;
+      }
     >;
 
 export type RelationMutationUpdateAllData<

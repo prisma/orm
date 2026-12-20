@@ -56,6 +56,9 @@ function argumentFix(filter: unknown, { method, nestedWrite, relation }: FilterP
   if (method === 'connect' || method === 'disconnect') {
     return `Pass an object with the values of a key, as in ${method === 'connect' ? 'connect({ id: 1 })' : 'disconnect([{ id: 1 }])'}, and check it before the call if it may be missing.`;
   }
+  if (Array.isArray(filter))
+    return 'Pass one object. For several conditions, use or(…) in a callback.';
+  if (filter !== undefined && filter !== null) return 'Pass an object or a function.';
   const given = 'Pass an object or a function, and check it before the call if it may be missing.';
   if (relation !== undefined) {
     return method === 'every'
