@@ -6,6 +6,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { withScopeCopy } from './collection-tables';
 import { createModelAccessor, createModelCallbackTools } from './model-accessor';
+import { ormError } from './orm-errors';
 import type {
   CollectionState,
   ConflictRowCreateInput,
@@ -22,6 +23,8 @@ import type {
   RelationMutator,
   VariantAwareModelAccessor,
 } from './types';
+import { assertFilter, describeGiven } from './undefined-values';
+import { isWhereDirectInput } from './where-interop';
 
 export interface RelationCollection<
   TContract extends Contract<SqlStorage>,
@@ -74,6 +77,8 @@ function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string
   };
 }
 
+type DisconnectArguments = [criteria?: readonly Record<string, unknown>[]];
+
 function createFilteredRelationMutator<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -82,6 +87,9 @@ function createFilteredRelationMutator<
 ): FilteredRelationMutator<TContract, ModelName> {
   return {
     where(input) {
+      if (typeof input !== 'function' && !isWhereDirectInput(input)) {
+        assertFilter(input, { model: related.modelName, method: 'where', nestedWrite: true });
+      }
       return createFilteredRelationMutator<TContract, ModelName>(
         related.where(
           blindCast<
@@ -155,9 +163,9 @@ export function createRelationMutator<
           state,
         }),
         disconnect: (
-          criteria?: readonly Record<string, unknown>[],
+          ...criteria: DisconnectArguments
         ): RelationMutationDisconnect<TContract, ModelName> => ({
-          ...mutator.disconnect(criteria),
+          ...mutator.disconnect(...criteria),
           state,
         }),
       };
@@ -169,8 +177,24 @@ export function createRelationMutator<
         criteria: values,
       } as RelationMutationConnect<TContract, ModelName>;
     },
-    disconnect(criteria?: readonly Record<string, unknown>[]) {
-      if (!criteria) {
+    disconnect(...args: DisconnectArguments) {
+      const [criteria] = args;
+      if (args.length > 0 && !Array.isArray(criteria)) {
+        throw ormError(
+          'ORM.ARGUMENT_INVALID',
+          `Cannot disconnect ${related.modelName}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
+          {
+            why: 'Without criteria, disconnect unlinks every related row.',
+            fix: 'Check the criteria before the call. To unlink every related row, call disconnect() without an argument.',
+            meta: {
+              model: related.modelName,
+              method: 'disconnect',
+              problem: criteria === undefined ? 'undefined-filter-value' : 'not-a-filter',
+            },
+          },
+        );
+      }
+      if (criteria === undefined) {
         return {
           kind: 'disconnect',
         } as RelationMutationDisconnect<TContract, ModelName>;

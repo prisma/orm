@@ -91,6 +91,7 @@ export type IncludeRefinementCollection<
   Collection<TContract, ModelName, Row, State>,
   | IncludeRefinementTerminals
   | 'whereUnique'
+  | 'everyRow'
   | (IsToMany extends true ? never : IncludeRefinementScalarMethods<TContract>)
 >;
 
@@ -173,7 +174,7 @@ export type CheckedWhereInput<
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
-  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>>;
+  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'first'>;
 
 export interface IncludeRefinementEvaluation {
   readonly nestedState: import('./types').CollectionState;

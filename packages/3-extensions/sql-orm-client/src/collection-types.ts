@@ -21,9 +21,9 @@ export declare const FilterApplied: unique symbol;
 /** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter. */
 export interface CallWhereOrEveryRowFirst extends HasTypeState<{ readonly hasWhere: true }> {}
 
-/** The fact that a filter has been applied: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection; error messages print `HasWhere`. */
+/** The fact that the chain has said which rows a write covers, with a filter or with `everyRow()`: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for such a collection; error messages print `HasWhere`. */
 export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {
-  readonly [FilterApplied]: true;
+  readonly [FilterApplied]?: true;
 }
 
 /** What `everyRow` needs: a collection that is not known to be filtered. */
@@ -54,7 +54,7 @@ export type WithoutUniqueFilter<Self> = [Self] extends [
   ? never
   : unknown;
 
-/** A collection with a filter applied: `C & HasWhere`. */
+/** A collection whose chain has said which rows a write covers, with a filter or with `everyRow()`: `C & HasWhere`. */
 export type Filtered<C> = C & HasWhere;
 
 export type UniquelyFiltered<C> = C & HasWhere & HasUniqueFilter;
@@ -76,6 +76,17 @@ export type QueryFragment<In, Out> = (collection: In) => Out;
 export type OptionalFragment<In, Out> =
   | ((collection: In) => Out | false | '')
   | ((collection: In) => Out | undefined | null | '');
+
+declare const onlyAny: unique symbol;
+
+/** A type that only `any` can be given to. `with` uses it to give the receiver's type to a function that returns `any`. */
+export interface OnlyAny {
+  readonly [onlyAny]: never;
+}
+
+/** What the compiler prints when the function given to `with` may return `false`, `0` or nothing where a filter would be lost. */
+export type SkipHint =
+  'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …';
 
 /** What a fragment made by `collection.fragment` accepts: a collection of the model, in the same namespace when the fragment's collection names one, whose rows have every field of the model and that is not narrowed to a variant. */
 export type ModelFragmentReceiver<

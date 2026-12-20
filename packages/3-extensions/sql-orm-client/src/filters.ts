@@ -17,6 +17,7 @@ import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import type { AliasedTable } from './table-scope';
 import type { Condition, ShorthandWhereFilter } from './types';
+import { assertFilter, type FilterPlace } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 
 type AnyCondition = Condition<Contract<SqlStorage>>;
@@ -104,16 +105,14 @@ export function shorthandToWhereExpr<
   modelName: ModelName,
   filters: ShorthandWhereFilter<TContract, NsId, ModelName>,
   table: AliasedTable,
+  method: FilterPlace['method'] = 'where',
 ): AnyExpression | undefined {
+  assertFilter(filters, { model: modelName, method });
   const contract = context.contract;
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
 
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(filters)) {
-    if (value === undefined) {
-      continue;
-    }
-
     const columnName = columnOfCallerField(
       contract,
       namespaceId,

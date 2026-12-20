@@ -2,37 +2,61 @@
 
 The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull request.
 
+**Deadline.** Slices 1 to 3 must merge before the GA release candidate is published. 8.0.1 is the same code, so nothing that changes behaviour can land between the two. Slice 4 is for an Early Access package: it may follow 8.0, but must land before MongoDB is generally available.
+
 | Slice | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| 1. SQL: refuse `undefined`, optional filters through `with` | An `undefined` filter value is a compile error and a run-time error, `with` accepts a skipped filter, and `everyRow()` says every row | — | Types built and measured; run-time checks in progress |
+| 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `everyRow()` says every row | — | Types built and measured; run-time checks in progress |
 | 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included | 1 | Not started |
-| 3. MongoDB | The same rules in the MongoDB client | 1, 2 | Not started |
+| 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
+| 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |
 
-Slices 1 and 2 must land before 8.0. Slice 3 is for an Early Access package, so it may follow, but must land before MongoDB is generally available. Every slice updates the documents, decision records, skill pages and upgrade notes for the behaviour it changes, so `main` never teaches something that is not true.
+Slice 2 comes before slice 3 because it stops the writes that empty a table.
 
-## Slice 1. SQL: refuse `undefined`, optional filters through `with`
+## Every slice
 
-Started with an experiment in the real client, because the type inference was the riskiest assumption. It held; the spec records the results and the cost in section 3. The experiment also built `everyRow()` (section 5), because the compile error for a write with no filter names it, so it ships here instead of in slice 2.
+- **Documents are true when it merges.** A slice updates the documents, decision records, skill pages and error reference for what it changes, and says where something holds only for SQL until slice 4. It carries an upgrade instruction for applications and one for extensions. CI does not notice a missing one outside `examples/`, `packages/3-extensions/` and the target facades, so the reviewer checks it.
+- **Validation:** the touched test files; `test --coverage` in each touched package; type-check of those packages, Better Auth, the SQL facades, `test/integration` and the demo; lint; `lint:ratchets`, `lint:deps`, `lint:doc-links`, `check:error-reference`, `check:upgrade-coverage`, `api:check`, `api:compat` and `api:compat:examples`. Where a check covers the whole repository, its result comes from CI.
+- **Integration tests** run only in the merge queue, so before asking for approval we run `integration.yml` on the branch, on GitHub.
+- **Review:** the in-loop reviewer, then the two independent passes, then a manual QA report that follows each printed error's fix literally.
 
-- **Covers:** spec sections 1, 2, 3 and 5 for SQL, pgvector's `_nearest`, SQL prepared parameters. ADR 175, 259, 265, 272 and 299 with its index entries, the README, the error reference, `queries-postgres.md`.
-- **Acceptance criteria:** 1 (the SQL refusals of section 2), 2, 3, 4, 5, 8, and 9 for the SQL skill page.
-- **Validation:** the touched test files of `sql-orm-client`, the SQL runtime and pgvector; type-check of those packages, the PostgreSQL facade and the demo; lint; `lint:ratchets` and `check:upgrade-coverage`.
-- **Pull request:** prisma/orm#31494, which holds the design.
+## Acceptance criteria by slice
 
-## Slice 2. SQL: writes need a condition
+| Criterion in the spec | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| 1. Refusals | filter objects, relation filters, criteria, `cursor` | section 4, nested writes | comparisons, callbacks, `_nearest`, prepared parameters | MongoDB's |
+| 2. Types | SQL | | | MongoDB |
+| 3. Examples | SQL | | | MongoDB's own table |
+| 4. `with` | all but the run-time refusal of a write | that refusal | | MongoDB |
+| 5. `everyRow()` | recorded in the state, live writes | still passes with the check | | MongoDB |
+| 6. `variant` and nested bulk writes | | SQL | | MongoDB |
+| 7. Better Auth | still type-checks | all | | |
+| 8. Type cost | SQL | | | MongoDB |
+| 9. Agent trial | SQL skill page | | | MongoDB skill page |
+| 10. Documents | yes | yes | yes | yes |
 
-- **Covers:** spec section 4 for SQL, nested writes, Better Auth. ADR 265, the README, the error reference, `queries-postgres.md`, `debug.md`, the rc.17 to rc.18 instruction.
-- **Acceptance criteria:** 1 (section 4), 6 and 7 for SQL.
-- **Validation:** as slice 1, plus the Better Auth tests and `methods-updateManyAndReturn.test.ts`.
+## Slice notes
 
-## Slice 3. MongoDB
+**1.** Covers spec sections 1, 3 and 5, and the parts of section 2 that take an object or a relation filter's argument. `everyRow()` must record itself in the collection's state here, with a test that the mark survives later calls, because slice 2's check reads it. ADR 175, 259, 265 (the meaning of `hasWhere`) and 299. Pull request: prisma/orm#31494, retitled.
 
-- **Covers:** every section for MongoDB, including `with`, prepared parameters and the shared match-all filter; `queries-mongo.md`.
-- **Acceptance criteria:** 1, 4, 5, 6 and 9 for MongoDB.
+**2.** Covers spec section 4. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide keeps its example, because `everyRow()` does not exist in that release, and gains a sentence that points forward.
 
-## After the slices
+**3.** The rest of spec section 2, including PostgreSQL's full-text `using` method. ADR 272.
 
-- Manual QA against a real PostgreSQL and MongoDB database, then close-out.
-- The public documentation in prisma/web: the side-by-side table. Goes to the session that owns the Prisma 8 documentation there.
+**4.** Starts with a short type experiment, as slice 1 did: its `where` takes other types and has its own handling of placeholders. Its filters are not callbacks, so it needs its own side-by-side table.
+
+## Work that overlaps
+
+- prisma/orm#31404 (typed results for operations) edits `model-accessor.ts` and `types.ts`. Whichever lands second merges `main` and gets a review round on the merge.
+- prisma/orm#31368 (deprecated `update` and `delete` aliases, approved) edits `collection.ts` and the relation mutator. Once it lands, slices 2 and 4 test their refusals through the aliases too.
+
+## After slice 3, before the GA release candidate
+
+- Manual QA of the SQL behaviour on PostgreSQL and SQLite, and the upgrade instruction tried on a real application.
+- The side-by-side table on the public documentation site (prisma/web).
+- The large-schema type benchmark (GA plan, stream 6 row 20) run on these types.
+
+## Later
+
 - A ticket for comparisons with `undefined` in the MongoDB query builder, due before MongoDB is generally available.
-- The GA plan's coordinator (ophelia-17) is told when each slice merges.
+- Close-out after slice 4.

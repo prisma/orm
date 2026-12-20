@@ -134,6 +134,8 @@ export interface CollectionState {
   /** The discriminator filter `variant()` added to `filters`, which the contract implies, apart from the caller's own filters. */
   readonly variantFilter: AnyExpression | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
+  /** Whether `everyRow()` said that a write covers every row. */
+  readonly everyRow: boolean;
 }
 
 export function emptyState(tables: CollectionTables): CollectionState {
@@ -151,6 +153,7 @@ export function emptyState(tables: CollectionTables): CollectionState {
     variantValue: undefined,
     variantFilter: undefined,
     locking: undefined,
+    everyRow: false,
   };
 }
 
@@ -720,7 +723,7 @@ type CheckedRelationPredicateInput<
   Given,
 > =
   | RelationPredicate<TContract, NsId, ModelName>
-  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>>;
+  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'relationFilter'>;
 
 export type RelationFilterAccessor<
   TContract extends Contract<SqlStorage>,
@@ -1580,9 +1583,17 @@ type KeysThatMayBeUndefined<Given> = Given extends unknown
 
 type MayHoldUndefined<Given> = [KeysThatMayBeUndefined<Given>] extends [never] ? false : true;
 
-type RefusedFilter<Given, Filter> = {
-  [K in KeysThatMayBeUndefined<Given> &
-    keyof Filter]: 'this value may be undefined; use with() for an optional filter, or null for no value';
+/** What the compiler prints for a value that may be `undefined`, by the place the filter is written. */
+export interface UndefinedValueHints {
+  readonly where: 'this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value';
+  readonly first: 'this value may be undefined; check it first, or pass null for no value';
+  readonly relationFilter: 'this value may be undefined; check it first, put the whole relation condition inside with() if it is optional, or pass null for no value';
+  readonly nestedWrite: 'this value may be undefined; check it first, call where() only when there is a value, or pass null for no value';
+  readonly cursor: 'this value may be undefined; check it first, or use with() if the cursor is optional';
+}
+
+type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = {
+  [K in KeysThatMayBeUndefined<Given> & keyof Filter]: UndefinedValueHints[Place];
 } & Omit<Filter, KeysThatMayBeUndefined<Given> & string>;
 
 /**
@@ -1590,9 +1601,11 @@ type RefusedFilter<Given, Filter> = {
  *
  * `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union.
  */
-export type CheckedFilter<Given, Filter> = [Given] extends [unknown]
+export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [
+  Given,
+] extends [unknown]
   ? [true] extends [MayHoldUndefined<Given>]
-    ? RefusedFilter<Given, Filter>
+    ? RefusedFilter<Given, Filter, Place>
     : NoKeys extends Given
       ? Filter
       : Filter & {
@@ -2447,7 +2460,7 @@ type CheckedRelationMutationFilter<
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
-  | CheckedFilter<Given, RelationShorthandFilter<TContract, ModelName, NsId>>;
+  | CheckedFilter<Given, RelationShorthandFilter<TContract, ModelName, NsId>, 'nestedWrite'>;
 
 export type RelationMutationUpdateAllData<
   TContract extends Contract<SqlStorage>,

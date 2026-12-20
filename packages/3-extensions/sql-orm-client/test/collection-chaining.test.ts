@@ -44,16 +44,58 @@ describe('with', () => {
 });
 
 describe('everyRow', () => {
-  it('returns the collection', () => {
+  it('records that every row is meant, adds no filter, and keeps the class', () => {
     const { db } = createChainingOrm();
-    expect(db.Post.everyRow()).toBe(db.Post);
+    const everyPost = db.Post.everyRow();
+    expect(everyPost).toBeInstanceOf(PostCollection);
+    expect(everyPost.state).toEqual({ ...db.Post.state, everyRow: true });
+    expect(db.Post.state.everyRow).toBe(false);
   });
 
-  it('is refused on a collection that has a filter', () => {
+  it('is remembered by every later call', () => {
     const { db } = createChainingOrm();
-    const posts: PostCollection = db.Post.published();
-    expect(() => posts.everyRow()).toThrow(
-      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }),
+    const everyPost = db.Post.everyRow();
+    for (const later of [
+      everyPost.orderBy((p) => p.id.asc()),
+      everyPost.select('id'),
+      everyPost.include('author'),
+      everyPost.where({ id: 1 }),
+      everyPost.limit(1),
+      everyPost.with((posts) => posts.published()),
+      everyPost.with(() => undefined),
+    ]) {
+      expect(later.state.everyRow).toBe(true);
+    }
+    expect(everyPost.where({ id: 1 }).state.filters).toHaveLength(1);
+  });
+
+  it.each<[string, () => { everyRow(): unknown }]>([
+    ['where', () => createChainingOrm().plain.Post.where({ id: 1 }) as never],
+    ['select after where', () => createChainingOrm().plain.Post.where({ id: 1 }).select('id')],
+    ['a class method that filters', () => createChainingOrm().db.Post.published() as never],
+  ])('is refused after %s', (_name, filtered) => {
+    expect(() => filtered().everyRow()).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call everyRow on Post: the collection already has a filter',
+        meta: { method: 'everyRow', model: 'Post' },
+      }),
+    );
+  });
+
+  it('is refused inside an include refinement, which never writes', () => {
+    const { plain } = createChainingOrm();
+    const everyRow = plain.Post.fragment((posts) => posts.everyRow());
+    expect(() => plain.User.include('posts', (posts) => posts.with(everyRow))).toThrow(
+      expect.objectContaining({ code: 'ORM.INCLUDE_INVALID' }),
+    );
+  });
+
+  it('makes a fragment for one model refuse the collection as its source', () => {
+    const { plain } = createChainingOrm();
+    const everyPost = plain.Post.everyRow() as unknown as typeof plain.Post;
+    expect(() => everyPost.fragment((posts) => posts.limit(1))).toThrow(
+      expect.objectContaining({ meta: expect.objectContaining({ state: 'everyRow' }) }),
     );
   });
 });

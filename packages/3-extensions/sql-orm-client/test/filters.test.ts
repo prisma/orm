@@ -194,7 +194,7 @@ describe('filters', () => {
     );
   });
 
-  it('shorthandToWhereExpr() maps nulls, skips undefined, and combines multiple fields', () => {
+  it('shorthandToWhereExpr() maps nulls, and combines multiple fields', () => {
     const expr = shorthandToWhereExpr(
       context,
       'public',
@@ -202,7 +202,6 @@ describe('filters', () => {
       {
         id: 1,
         userId: null,
-        views: undefined,
       },
       createCollectionTables(context.contract, 'public', 'Post').root,
     );

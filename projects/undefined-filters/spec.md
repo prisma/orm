@@ -4,7 +4,7 @@
 
 In both Prisma 8 ORMs, a field of an object filter whose value is `undefined` is dropped without a word, and a filter that ends up with no conditions still lets a bulk write run. Code that looks filtered then writes every row, or reads some arbitrary row. After this project, both ORMs refuse those calls, and users have a short way to write a filter that is optional on purpose.
 
-The SQL half must land before 8.0. The compatibility policy says that code which compiles against one release of a generally available package compiles against every later one, so a stricter type or a new refusal cannot be added inside 8.x. The reverse is allowed: a refusal can be relaxed later. MongoDB is Early Access at 8.0, so its half may follow, but must land before MongoDB is generally available.
+The SQL half must land before the GA release candidate, whose code becomes 8.0. The compatibility policy says that code which compiles against one release of a generally available package compiles against every later one, so a stricter type or a new refusal cannot be added inside 8.x. The reverse is allowed: a refusal can be relaxed later. MongoDB is Early Access at 8.0, so its half may follow, but must land before MongoDB is generally available.
 
 ## Principles
 
@@ -57,21 +57,21 @@ db.Article.everyRow().deleteAll();
 | `cursor: lastId ? { id: lastId } : undefined` | `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))` |
 | `include: { comments: { where: { approved } } }` | `.include('comments', (c) => c.with((q) => approved !== undefined && q.where({ approved })))` |
 
-**The rule we teach:** write `value && …` for strings, dates and objects, and `value !== undefined && …` for numbers and booleans. `value && …` also skips the filter for `null` and `''`, so `?status=` in a URL means "no status filter". `value !== undefined && …` turns a `null` into "is null". The compiler enforces the rule for numbers and for optional booleans (section 1).
+**The rule we teach:** `value !== undefined && …` is always right, and keeps `null`, `''`, `0` and `false` as values to filter by, as Prisma 7 did. `value && …` is the short form for text, dates and objects where a blank means "no filter", such as a search box. Use the long form for identifiers. The compiler refuses the short form for numbers and optional booleans (section 1).
 
-`with` works on a whole condition, so it does not reach inside `or(…)` or a relation filter. Optional parts there are plain JavaScript, and are longer than in Prisma 7:
+`with` works on a whole condition, so it does not reach inside `or(…)` or a relation filter. Optional parts there are plain JavaScript, are longer than in Prisma 7, and are not checked by the compiler, so they use `!== undefined`:
 
 ```ts
 // Prisma 7: OR: [{ title }, { slug }], each optional
-.with((q) => (title || slug) && q.where((a) => or(
-  ...(title ? [a.title.eq(title)] : []),
-  ...(slug ? [a.slug.eq(slug)] : []),
+.with((q) => (title !== undefined || slug !== undefined) && q.where((a) => or(
+  ...(title !== undefined ? [a.title.eq(title)] : []),
+  ...(slug !== undefined ? [a.slug.eq(slug)] : []),
 )))
 
 // Prisma 7: tags: { some: { name, kind } }, each optional. One tag must match both.
-.with((q) => (name || kind) && q.where((a) => a.tags.some((t) => and(
-  ...(name ? [t.name.eq(name)] : []),
-  ...(kind ? [t.kind.eq(kind)] : []),
+.with((q) => (name !== undefined || kind !== undefined) && q.where((a) => a.tags.some((t) => and(
+  ...(name !== undefined ? [t.name.eq(name)] : []),
+  ...(kind !== undefined ? [t.kind.eq(kind)] : []),
 ))))
 ```
 
@@ -113,9 +113,9 @@ Prisma 7 treated `undefined` in a query as "leave this out", with the same conse
 ## Non-goals
 
 - Proving that a filter limits any rows. `notIn([])` is true for every row, as it was in Prisma 7, so `where((m) => m.id.notIn([])).deleteAll()` still changes every row. `or(all())`, `not(or())` and a raw `TRUE` fragment are not recognised as always true either.
-- Detecting every filter that `with` skipped by mistake. A plain `boolean` that is `false`, and an empty string, skip the filter; the user wrote that test. In plain JavaScript a forgotten `return` inside `with` skips it too.
+- Detecting every filter that `with` skipped by mistake. A plain `boolean` that is `false`, and an empty string, skip the filter; the user wrote that test. In plain JavaScript a forgotten `return` inside `with` skips it too, and `first(undefined, configure)` with a filter variable that is `undefined` reads the first row.
 - Reads with no filter. `first()`, `first({})` and `all()` read the first row or every row, as they should.
-- What `undefined` means in written data. In `create`, `update` and `upsert` data an `undefined` field is left out, as today; that never widens what a statement touches.
+- What `undefined` means in written data. In `create`, `update` and `upsert` data an `undefined` field is left out, as today; that never widens what a statement touches. One exception: a prepared parameter bound to `undefined` is refused everywhere, query builder statements included, because the check is in the shared runtime.
 - An `undefined` inside the value of a `Json` field, which is the JSON codec's concern and another GA item.
 - The query builders. Their `delete()` and `update()` without `where` are the documented way to change every row. A comparison with `undefined` in the MongoDB query builder can widen and is recorded as a follow-up, to be done before MongoDB is generally available.
 - A record in MongoDB's types that a filter was applied. Its bulk writes are refused at run time only, as today; aligning its collection with ADR 265 is a separate decision.
@@ -126,10 +126,11 @@ Prisma 7 treated `undefined` in a query as "leave this out", with the same conse
 
 ### 1. `with` accepts a skipped result
 
-`collection.with(fn)` calls `fn` with the collection. When `fn` returns `undefined`, `null`, `false` or `''`, `with` returns the collection it was called on, unchanged. Otherwise it returns the result, as today.
+`collection.with(fn)` calls `fn` with the collection. When `fn` returns `undefined`, `null`, `false` or `''`, `with` returns the collection it was called on, unchanged. Any other result must be an object, such as a collection or a promise, and is returned as today.
 
 - **`0`, `0n` and `NaN` are refused**, in the types and at run time with `ORM.ARGUMENT_INVALID`. `stock && q.where({ stock })` with `stock = 0` would drop the filter, and nobody returns a number to mean "skip".
-- **A result type that includes `false` next to `undefined` or `null` is refused** in the types. It is what `published && q.where({ published })` gives for an optional boolean, where `false` would drop the filter; `published !== undefined && …` gives only `false` and compiles. This also refuses some correct code: `user?.isAdmin && …`, whose fix is `=== true`, and `since && flag && …`, whose fix is `since !== undefined && flag && …`. The fix is short, the silent alternative reads or changes extra rows, and the rule can be relaxed later but not added. TypeScript's message says only that `false` is not assignable, so the documentation explains why.
+- **A result type that includes `false` next to `undefined` or `null` is refused** in the types. It is what `published && q.where({ published })` gives for an optional boolean, where `false` would drop the filter; `published !== undefined && …` gives only `false` and compiles. This also refuses some correct and ordinary code: an optional flag that decides whether to add another filter, such as `onlyMine && q.where({ authorId: me })`, whose fix is `onlyMine === true && …`, and `since && flag && …`, whose fix is `since !== undefined && flag && …`. The fix is short, the silent alternative reads or changes extra rows, and the rule can be relaxed later but not added. The error must say what to write, so the hint goes in the type the compiler prints.
+- **An `any` value** must not turn the result of `with` into `any`, because later calls would lose their types and the refusal of `deleteAll()`. The result is then the receiver's type.
 - **A function that returns nothing**, such as `(q) => { q.where({ status }); }`, is a compile error, because a forgotten `return` would drop the filter.
 - **The result type**, with `Out` the type the function returns: with no falsy member it is `Out`, as today, so terminals and fragments are unaffected. Otherwise it is the receiver's type when the rest of `Out` is assignable to it, and a union of the two when it is not, as for a conditional `select` or `variant`.
 - **A bulk write after a skipped filter.** The result is not known to be filtered unless the receiver already was, because a filtered collection is a subtype of the same collection without the fact (ADR 265). So `deleteAll()` is a compile error when the only filter is optional, and compiles after `where({ tenantId })`.
@@ -143,10 +144,10 @@ This keeps the control flow in the user's JavaScript. ADR 259 rejected a `when(v
 
 Every place that turns a caller's object into a condition refuses a field whose value is `undefined`, before any statement is built:
 
-- `where(object)`, `first(object)` and `firstOrThrow(object)` on SQL collections, and through them include refinements, the relation mutator's `where`, fragments and `prepared.first(filter)`. `first()` and `first(undefined, configure)` stay a read of the first row.
+- `where(object)`, `first(object)` and `firstOrThrow(object)` on SQL collections, and through them include refinements, the relation mutator's `where`, fragments and `prepared.first(filter)`. `first()` and `first(undefined, configure)` stay a read of the first row, but `first(filter)` with a `filter` that is `undefined` is refused.
 - The relation filters `some`, `every`, `none` and `count`: an `undefined` field in their object form, and an argument that was passed but is `undefined` or otherwise not an object or a function. Today `some(undefined)` means "has any". `some()` with no argument keeps that meaning.
 - `whereUnique` and the unique-key check `hasCompleteUniqueKey`.
-- Nested `connect` and `disconnect` criteria, and a `disconnect(undefined)`, which today unlinks every related row as `disconnect()` does.
+- Nested `connect` and `disconnect` criteria, and a `disconnect(undefined)`, which today unlinks every related row as `disconnect()` does. Each public method checks this itself, before it forwards its arguments, so that `variant('x').disconnect()` still works.
 - `cursor(object)`: a cursor with every field `undefined` throws `ORM.CURSOR_VALUE_MISSING`, as a partly `undefined` one already does. A dropped cursor makes a pagination loop return the first page forever. `cursor({})` stays the documented no-op.
 - A `where` or `first` callback that returns anything but a condition, and a non-condition passed to `and`, `or` or `not`. Today `where((a) => status && a.status.eq(status))` silently adds nothing in JavaScript; the error points to `with`.
 - Contributed collection methods, which build their own conditions. pgvector's `<field>_nearest(vector, maxDistance)` refuses a `maxDistance` that was passed as `undefined`; leaving it out stays allowed. ADR 272 gains the principle for authors: a method must not drop a condition because an argument is `undefined`.
@@ -156,12 +157,14 @@ Every place that turns a caller's object into a condition refuses a field whose 
 Comparisons with an `undefined` operand are refused the same way:
 
 - the SQL ORM's built-in comparisons, on fields, in the `tools.fns` a callback receives (in the ORM's own `createOrmFunctions` wrapper, because the functions below it also serve the query builder) and in `having`, and an `undefined` item in an `in` or `notIn` list;
-- contributed operations such as `ilike`: their operands, but not trailing options, which may be left out;
+- contributed operations such as `ilike`: refused when the expression they build holds a parameter whose value is `undefined`. An option that was left out creates no parameter, so this needs no declaration from the operation's author;
 - the MongoDB ORM's field filters: the filter's value is checked first, for every operator and path, through plain objects and arrays, because some paths and operators skip the encoder. Values of `Json` fields are excluded.
 
 `null` keeps its meaning: "is null".
 
-The error is `ORM.ARGUMENT_INVALID` with `meta: { model, field, method, problem: 'undefined-filter-value' }`, where `field` is a dotted path for a nested key. For a comparison, `problem` is `'undefined-comparison-value'` and `meta.operator` names it. Example: message "Cannot filter Article on status: its value is undefined"; why "Leaving the field out would match rows the filter does not name."; fix "To filter only when there is a value, write .with((q) => status !== undefined && q.where({ status })). To match rows that have no value, pass null."
+The error is `ORM.ARGUMENT_INVALID` with `meta: { model, field, method, problem: 'undefined-filter-value' }`, where `field` is a dotted path for a nested key. For a comparison, `problem` is `'undefined-comparison-value'` and `meta.operator` names it; `model` and `field` are present where they are known.
+
+**The fix text puts the required value first.** Suggesting `with` for a value that was meant to be there leads back to the bug: `.with((q) => email !== undefined && q.where({ email })).first()` returns an arbitrary user. Example for `where`: message "Cannot filter Article on status: its value is undefined"; why "Leaving the field out would match rows the filter does not name."; fix "If status is required, check it before the query. If the filter is optional, write .with((q) => status !== undefined && q.where({ status })), which matches more rows when there is no value. To match rows that have no value, pass null." Calls that name one row (`first(object)`, `firstOrThrow(object)`, `whereUnique`, `connect`, `disconnect`) leave out `with`. So do the relation mutator's `where`, which has no `with`, and relation filters, whose text says to put the whole relation condition inside `with`. The hints in the types follow the same order.
 
 The refusal is one function per family that every place above calls. The two SQL object-filter compilers (`shorthandToWhereExpr` and `toRelationWhereExpr`) also differ in how they bind values and name errors; merging them is not needed here, so they stay separate and both call it.
 
@@ -184,7 +187,7 @@ Catching mistakes in queries while they are written is the reason to use a typed
 
 The signatures this covers in SQL are `where`, `first`, `firstOrThrow` and their `prepared` forms, the relation filters, the relation mutator's `where`, and `connect` and `disconnect` criteria. Relation filters are typed `Record<string, unknown>` today, so they take the related model's filter type instead, which also catches a misspelled field. `cursor` takes the model's value types in place of `unknown`, with its own wording for a possibly-`undefined` value. On MongoDB, `where(object)` gets the same refusal; the fields of an embedded document are typed `unknown`, so inside one only the run-time check applies.
 
-**The compile errors must lead to the fix**, because most users meet this here. The one on `where` says in words that the value may be `undefined` and names `with` and `null`. The one on a bulk write with no filter names `where` and `everyRow()`, where today it prints only `HasWhere`.
+**The compile errors must lead to the fix**, because most users meet this here. The one on `where` says in words that the value may be `undefined`, and to check it first, use `with` if the filter is optional, or pass `null`. The one on a bulk write with no filter names `where` and `everyRow()`, where today it prints only `HasWhere`.
 
 **This was the riskiest assumption in the design**, so it was tested in the real client first. It holds with and without `exactOptionalPropertyTypes`, inside custom collection classes, include refinements, named namespaces, generic helpers and emitted declarations, and completion of field names is unchanged (relation filters gain it).
 
@@ -200,7 +203,7 @@ The cost, in type instantiations with TypeScript 5.9.3:
 
 Declaring the variance (`in out`) saves TypeScript from working it out by comparing structures. It would also make today's code cheaper, so against that baseline this feature costs 7.7% and 8.6%, most of it from checking the relation mutator's `where`. We keep that check: it guards nested `deleteAll` and `updateAll`, and users end up with cheaper type checking than today. If it has to go, the run-time check still covers it.
 
-What stops compiling besides a possibly-`undefined` value: a filter whose whole type is a type parameter (`<T extends ShorthandWhereFilter<…>>(f: T) => c.where(f)`; annotate the parameter with the filter type instead), a generic wrapper around `with` whose result has no constraint (add `extends object`), and `prepared[method]()` with a computed method name. The upgrade instruction lists them.
+What stops compiling besides a possibly-`undefined` value: a filter whose whole type is a type parameter (`<T extends ShorthandWhereFilter<…>>(f: T) => c.where(f)`; annotate the parameter with the filter type instead), a generic wrapper around `with` whose result has no constraint (add `extends object`), and `prepared[method]()` with a computed method name. Relation mutators with different type arguments are no longer assignable to each other. The upgrade instruction lists all of these.
 
 What the types cannot see, and the run-time check covers: an optional property, a variable annotated with the filter type, and `flag ? variable : {}`, which TypeScript reduces to `{}` before it checks the call.
 
@@ -222,10 +225,10 @@ Upserts and creates:
 
 Nested writes on a to-many relation:
 
-- `updateAll` and `deleteAll` without a `where` keep changing every row related to the parent, as documented: the parent is the filter. With a `where` that came out empty, such as `posts.where({}).deleteAll()`, they throw `ORM.WHERE_MISSING`; the relation mutator records that `where` was called, because today an empty one leaves no trace.
+- `updateAll` and `deleteAll` without a `where` keep changing every row related to the parent, as documented: the parent is the filter. With a `where` that came out empty, such as `posts.where({}).deleteAll()`, they throw `ORM.WHERE_MISSING`, also after `variant(...)`, whose condition does not count once `where` was called; the relation mutator records that `where` was called, because today an empty one leaves no trace.
 - `updateFirst` and `deleteFirst` keep their own refusal, which adopts the trivially-true rule and moves from `ORM.ARGUMENT_INVALID` with `problem: 'missing-where'` to `ORM.WHERE_MISSING`. A `variant(...)` condition does not count there, as today.
 
-`ORM.WHERE_MISSING` has `meta: { model, method }`. Example: message "Cannot deleteAll Post: the collection has no filter"; why "deleteAll changes every row that matches the filter, and this filter has no conditions."; fix "Add a where with at least one condition. To change every row on purpose, write everyRow() before deleteAll()."
+`ORM.WHERE_MISSING` has `meta: { model, method }`. Example: message "Cannot deleteAll Post: the collection has no filter"; why "deleteAll changes every row that matches the filter, and this filter has no conditions."; fix "Add a where with at least one condition. To change every row on purpose, write everyRow() before deleteAll()." Where `everyRow()` is not available, the fix does not mention it: MongoDB's `updateFirst`, `deleteFirst` and `upsert`, and nested writes. A nested `where({}).deleteAll()` says to remove the `where` to change every related row.
 
 Nested `connect` and `disconnect`, and `whereUnique`, keep their own errors for a missing or incomplete criterion: they name one row, so `everyRow()` is no answer to them. An `undefined` field is reported first, as section 2 says.
 
@@ -238,7 +241,7 @@ await db.Article.everyRow().updateAll({ archived: true });
 
 - It adds no condition. It records in the collection's state that the user means every row. A later `where` still narrows.
 - In SQL it returns `Filtered<Self>`, so the writes compile after it and the user's class is kept. The type-state fact `hasWhere` then means "the chain has said which rows a write covers", by a `where` or by `everyRow()`. The doc comments on `HasWhere` and `Filtered` say so, because a function that takes `Filtered<C>` now accepts such a collection. A second fact was rejected: it puts a union in the `this` type of six methods and in every message that prints it. The facts of a `db.fragment` body keep their narrow meaning.
-- It is refused on a collection that already holds a condition, in the types where the filter is known and always at run time, also after `variant(...)`, because `where({ tenantId }).everyRow().deleteAll()` would say every row and delete one tenant's.
+- It is refused on a collection that already holds a condition, in the types where the filter is known and always at run time, also after `variant(...)`, because `everyRow()` is a starting point that later calls narrow. After a condition, as in `where({ tenantId }).everyRow()`, it is a mistake or has no effect. Any recorded filter counts. `everyRow().with((q) => status && q.where({ status })).deleteAll()` is how to write a bulk write whose filter is optional, and the documentation shows it.
 - In SQL it satisfies `updateFirst` and `deleteFirst`, choosing from every row: `Job.everyRow().orderBy((j) => j.createdAt.asc()).deleteFirst()` removes the oldest job.
 - It is refused inside `include` refinements, as `whereUnique` is, because a refinement never writes; it joins the names `IncludeRefinementCollection` omits. It is not on the nested relation mutator or in the body of a `db.fragment`. The body of a model fragment (`Post.fragment`) has it, as a class method does.
 - It joins `firstQueryState`, so `Post.everyRow().fragment(...)` is refused, and `reservedCollectionMembers`, a list that cannot grow after 8.0.
@@ -268,7 +271,7 @@ Marking the result of a skipped `with` would cover only the first. Plain `delete
 - **ADR 299** and its two entries in the ADR index (no `Prisma.skip`): the decision stands. It gives as its reason that skip "only made sense for Prisma 7's object-style queries", but Prisma 8 has object filters too, and it says that no document names what to use instead. It gains both: `with` is what to use, and the reason is that the test belongs in the user's JavaScript, not in a special value.
 - **The SQL ORM client README**: the sentence "A collection's own `where({}).updateFirst()` is not refused" is reversed; the sections on the type state, `with` and nested writes are updated. The doc comment on `upsert` that says it is refused after `where()` is corrected.
 - **The error reference**: `ORM.WHERE_MISSING` covers both ORMs and nested writes; `ORM.ARGUMENT_INVALID` lists the two new problems and drops `missing-where`; `ORM.CURSOR_VALUE_MISSING` covers a cursor with every field `undefined`.
-- **The shipped `prisma-8` skill**: `queries-postgres.md` and `queries-mongo.md` teach optional filters with the side-by-side table, and `everyRow()`; the passage on an empty cursor and the row for `missing-where` in `debug.md` are corrected. The upgrade notes gain the instruction below, and the rc.17 to rc.18 instruction that teaches `rows.where({}).updateAndCount(data)` is corrected.
+- **The shipped `prisma-8` skill**: `queries-postgres.md` and `queries-mongo.md` teach optional filters with the side-by-side table, and `everyRow()`; the passage on an empty cursor and the row for `missing-where` in `debug.md` are corrected. The upgrade notes gain the instruction below, and the rc.17 to rc.18 instruction that teaches `rows.where({}).updateAndCount(data)` gains a sentence pointing to `everyRow()`, which that release does not have.
 - **The public documentation** (the prisma/web repository) needs the same table, findable by "optional filters", `Prisma.skip` and `strictUndefinedChecks`. That is a pull request there, tracked in the plan.
 
 ## What else changes in this repository
@@ -279,6 +282,8 @@ Marking the result of a skipped `with` would cover only the first. Plain `delete
 ## What users change
 
 - A filter value may no longer be `undefined`. Such a field used to be left out. For an optional filter, write `.with((q) => email !== undefined && q.where({ email }))`. To match rows with no value, pass `null`. The same holds for comparisons such as `eq(undefined)`, and for a cursor whose fields are all `undefined`.
+- These are refused too: a relation filter or `disconnect` given `undefined`, a `where` callback that returns no condition, pgvector's `_nearest` given an `undefined` distance, and a prepared parameter bound to `undefined`. Leave the argument out, or add the call only when there is a value.
+- A misspelled field or a value of the wrong type in the object form of a relation filter is now a compile error.
 - The compiler does not find every case. An object typed with optional properties (`where(input)` with `input: { status?: string }`), a variable annotated with the filter type, and plain JavaScript fail only when the call runs. Search for `where(` and `first(` given a variable. Turning on `exactOptionalPropertyTypes` finds more of them, where the object is built.
 - A write after `where({})`, `where(all())` or a filter that came out empty throws `ORM.WHERE_MISSING`. To change every row on purpose, write `everyRow()` before the write.
 - `ORM.ARGUMENT_INVALID` with `problem: 'missing-where'` is now `ORM.WHERE_MISSING`.
@@ -303,7 +308,7 @@ Marking the result of a skipped `with` would cover only the first. Plain `delete
 6. `variant(...).deleteAll()` runs in both ORMs, and nested to-many `updateAll` and `deleteAll` without a `where` still run.
 7. Better Auth's `updateMany` and `deleteMany` with no clauses, and `deleteMany` with an empty `not_in`, still work; `update` and `delete` with no clauses are refused.
 8. The type-checking cost of sections 1 and 3 is measured and recorded in section 3, and type-checking the demo costs no more than 5% over the release before.
-9. An agent given only the shipped skill and the error texts converts a Prisma 7 list endpoint, with an optional string, number and boolean filter, and the result filters correctly on `false` and `0`.
+9. An agent given only the shipped skill and the error texts converts a Prisma 7 list endpoint, with an optional string, number and boolean filter, and the result filters correctly on `false` and `0`. Given a `where({ tenantId, id }).deleteAll()` whose `id` may be `undefined`, it adds a check and does not use `with`.
 10. The documents in "Decisions this changes" are updated and the upgrade instruction is published.
 
 ## Open questions
