@@ -100,6 +100,24 @@ test('where still refuses a wrong value, an unknown field and a value that is no
   Post.where('title');
   // @ts-expect-error not a filter
   Post.where(undefined);
+  // @ts-expect-error not a filter
+  Post.where(1);
+  // @ts-expect-error not a filter
+  Post.where(flag);
+  // @ts-expect-error not a filter
+  Post.where(10n);
+  // @ts-expect-error not a filter
+  Post.first(flag);
+  // @ts-expect-error not a filter
+  Post.firstOrThrow(1, () => {});
+  // @ts-expect-error not a filter
+  Post.prepared.first(true);
+  // @ts-expect-error not a filter
+  Post.prepared.firstOrThrow(1);
+  // @ts-expect-error the callback must return a condition
+  Post.where((p) => title && p.title.eq(title));
+  // @ts-expect-error the callback must return a condition
+  Post.first((p) => title && p.title.eq(title));
   // @ts-expect-error one object, not a list
   Post.where([]);
   // @ts-expect-error one object, not a list

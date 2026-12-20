@@ -1591,9 +1591,22 @@ export type CheckedFilter<
   Filter,
   Hint = 'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
   Missing = never,
+  Callback = never,
 > = [Given] extends [unknown]
-  ? [true] extends [[Missing] extends [never] ? false : [undefined] extends [Given] ? true : false]
-    ? Missing
+  ? [true] extends [
+      [Missing] extends [never]
+        ? false
+        : [Given] extends [object]
+          ? [Given] extends [(...args: never[]) => unknown]
+            ? true
+            : false
+          : true,
+    ]
+    ? [undefined] extends [Given]
+      ? Missing
+      : [Given] extends [(...args: never[]) => unknown]
+        ? Callback
+        : 'pass an object or a function'
     : [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
       ? { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: Hint } & Omit<
           Filter,

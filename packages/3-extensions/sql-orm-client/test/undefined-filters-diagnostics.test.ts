@@ -28,6 +28,9 @@ const calls = [
   'Post.first(maybeFilter)',
   'Post.firstOrThrow(maybeFilter, () => {})',
   "tasks.variant('bug').everyRow()",
+  'Post.where(count)',
+  'Post.where((post) => title && post.title.eq(title))',
+  'Post.first((post) => title && post.title.eq(title))',
 ] as const;
 
 const fixture = `
@@ -39,6 +42,7 @@ const { Post, User } = createChainingOrm().plain;
 declare const title: string | undefined;
 declare const views: number | undefined;
 declare const onlyMine: boolean | undefined;
+declare const count: number;
 declare const maybeFilter: { title: string } | undefined;
 declare const tasks: Collection<PolyContract, 'Task'>;
 ${calls.map((call) => `${call};`).join('\n')}
@@ -125,6 +129,11 @@ describe('the compile errors for a filter that may be lost', () => {
           'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
         "tasks.variant('bug').everyRow()":
           'variant() adds a filter; call everyRow() before variant()',
+        'Post.where(count)': 'pass an object or a function',
+        'Post.where((post) => title && post.title.eq(title))':
+          'the callback must return a condition; for an optional condition, use with((q) => value !== undefined && q.where(…))',
+        'Post.first((post) => title && post.title.eq(title))':
+          'the callback must return a condition; check an optional value before the query',
       };
       for (const call of calls) {
         for (const message of printed.get(call) ?? []) {

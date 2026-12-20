@@ -41,7 +41,33 @@ const calls = {
     'this collection already has a filter; remove everyRow()',
   "orm.Task0.where([{ title: 'a' }, { title: 'b' }])":
     'pass one object; for several conditions use or(…) in a callback',
+  'orm.Task0.where(1)': 'pass an object or a function',
+  'orm.Task0.where(flag)': 'pass an object or a function',
+  'orm.Task0.where(10n)': 'pass an object or a function',
+  'orm.Task0.first(flag)': 'pass an object or a function',
+  'orm.Task0.firstOrThrow(priority ?? 1, () => {})': 'pass an object or a function',
+  'orm.Task0.prepared.first(true)': 'pass an object or a function',
+  'orm.Task0.where((task) => title && task.title.eq(title))':
+    'the callback must return a condition; for an optional condition, use with((q) => value !== undefined && q.where(…))',
+  'orm.Task0.first((task) => title && task.title.eq(title))':
+    'the callback must return a condition; check an optional value before the query',
 } as const;
+
+/** Calls that must compile on both compilers. */
+const controls = [
+  'orm.Task0.where({ projectId }).all()',
+  'orm.Task0.where({ projectId, title: title ?? null }).all()',
+  'orm.Task0.where((task) => task.projectId.eq(projectId)).all()',
+  'orm.Task0.where({ projectId }).with((q) => title !== undefined && q.where({ title })).deleteAll()',
+  'orm.Task0.first()',
+  'orm.Task0.first({ projectId })',
+  'orm.Task0.first(undefined, () => {})',
+  'orm.Task0.firstOrThrow((task) => task.projectId.eq(projectId), () => {})',
+  'orm.Task0.prepared.first({ projectId })',
+  'orm.Task0.everyRow().deleteAll()',
+  'orm.Organization0.where((org) => org.users.some({ name: name ?? null }))',
+  'orm.Task0.orderBy((task) => task.id.asc()).cursor({ id: projectId })',
+];
 
 const program = `import { db } from '#db';
 
@@ -52,9 +78,8 @@ declare const title: string | undefined;
 declare const priority: number | undefined;
 declare const name: string | undefined;
 declare const filter: { id: string } | undefined;
-${Object.keys(calls)
-  .map((call) => `${call};`)
-  .join('\n')}
+declare const flag: boolean;
+${[...Object.keys(calls), ...controls].map((call) => `${call};`).join('\n')}
 `;
 
 const optionSets = {
@@ -121,7 +146,7 @@ describe('the compile errors for a filter value that may be undefined', () => {
   for (const [optionsName, options] of Object.entries(optionSets)) {
     const project = writeProject(optionsName, options);
     for (const compiler of ['5.9', '7.0'] as const) {
-      it(`show the hint on TypeScript ${compiler}, ${optionsName}`, async () => {
+      it(`show the hint, and only for the wrong calls, on TypeScript ${compiler}, ${optionsName}`, async () => {
         const errors = await errorsByCall(compiler, project);
         expect([...errors.keys()]).toEqual(Object.keys(calls));
         for (const [call, expected] of Object.entries(calls)) {

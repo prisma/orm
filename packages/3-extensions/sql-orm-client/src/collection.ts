@@ -482,7 +482,8 @@ export class CollectionBase<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
-      'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows'
+      'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows',
+      'the callback must return a condition; for an optional condition, use with((q) => value !== undefined && q.where(…))'
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
@@ -1872,7 +1873,8 @@ export class CollectionBase<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
-      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row'
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+      'the callback must return a condition; check an optional value before the query'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this> | null>;
@@ -1934,7 +1936,8 @@ export class CollectionBase<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
-      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row'
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+      'the callback must return a condition; check an optional value before the query'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this>>;
