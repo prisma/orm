@@ -6,7 +6,7 @@ The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull req
 
 | Slice | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `everyRow()` says every row | — | Types built and measured; run-time checks in progress |
+| 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `everyRow()` says every row | — | Merged (#31494) |
 | 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included | 1 | Not started |
 | 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
 | 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |

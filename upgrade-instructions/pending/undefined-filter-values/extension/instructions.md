@@ -71,7 +71,7 @@ In every file matched by `detection` in an extension, its example projects or it
 
 Build such a filter without the missing keys, or write each condition with `with`.
 
-**Arguments that are `undefined`.** `first(filter)` and `firstOrThrow(filter)` with a `filter` that is `undefined` used to read the first row and are refused; `first()` and `first(undefined, configure)` still read it. `some(undefined)`, `none(undefined)` and `count(undefined)` used to mean any related row, and `disconnect(undefined)` used to unlink every related row; they are refused. Leave the argument out where that was meant.
+**Arguments that are `undefined`.** `first(filter)` and `firstOrThrow(filter)` with a `filter` that is `undefined` used to read the first row and are refused; `first()` and `first(undefined, configure)` still read it. In TypeScript, `first(filter, configure)` with a `filter` that may be `undefined` does not compile: check the filter first, or pass `undefined` itself when every row is meant. `some(undefined)`, `none(undefined)` and `count(undefined)` used to mean any related row, and `disconnect(undefined)` used to unlink every related row; they are refused. Leave the argument out where that was meant.
 
 **`whereUnique`** used to leave out an `undefined` field next to a complete key, and refuses it now. Remove the field.
 
@@ -103,7 +103,7 @@ A conditional that ends in the collection itself, `with((posts) => (search ? pos
 
 ## `every-row-member`
 
-Rename a member called `everyRow` of a custom collection class, and an aggregate operation of that name, which `orm()` refuses. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, still works, and is clearer with `everyRow()`.
+Rename a member called `everyRow` of a custom collection class, and an aggregate operation of that name, which `orm()` refuses. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Replace code that got past the compile error another way, such as `where({}).deleteAll()`, with `everyRow()`; a later release may refuse it.
 
 ## `write-constraint-name`
 

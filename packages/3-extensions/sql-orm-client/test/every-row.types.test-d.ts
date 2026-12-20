@@ -73,3 +73,8 @@ test('a conditional between a filter and everyRow unlocks the writes', () => {
   // @ts-expect-error one branch has no filter
   (flag ? Post.where({ id: 1 }) : Post).deleteAll();
 });
+
+test('everyRow is refused after variant, which adds a filter', () => {
+  // @ts-expect-error variant adds a filter
+  tasks.variant('bug').everyRow();
+});

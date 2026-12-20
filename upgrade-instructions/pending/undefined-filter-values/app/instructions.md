@@ -23,6 +23,14 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\beveryRow\b'
+  - id: filtered-accepts-every-row
+    summary: |
+      In the SQL ORM client, `Filtered<C>` and `HasWhere` now also accept a collection after `everyRow()`, which has no filter. A helper typed with them may receive every row of the table.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\bFiltered<'
+        - '\bHasWhere\b'
 ---
 
 ## `undefined-in-filter-objects`
@@ -55,7 +63,7 @@ In every file matched by `detection`, look at the calls of the SQL ORM client. `
 
 Build such a filter without the missing keys, or write each condition with `with`.
 
-**Arguments that are `undefined`.** `first(filter)` and `firstOrThrow(filter)` with a `filter` that is `undefined` used to read the first row and are refused; `first()` and `first(undefined, configure)` still read it. `some(undefined)`, `none(undefined)` and `count(undefined)` used to mean any related row, and `disconnect(undefined)` used to unlink every related row; they are refused. Leave the argument out where that was meant.
+**Arguments that are `undefined`.** `first(filter)` and `firstOrThrow(filter)` with a `filter` that is `undefined` used to read the first row and are refused; `first()` and `first(undefined, configure)` still read it. In TypeScript, `first(filter, configure)` with a `filter` that may be `undefined` does not compile: check the filter first, or pass `undefined` itself when every row is meant. `some(undefined)`, `none(undefined)` and `count(undefined)` used to mean any related row, and `disconnect(undefined)` used to unlink every related row; they are refused. Leave the argument out where that was meant.
 
 **`whereUnique`** used to leave out an `undefined` field next to a complete key, and refuses it now. Remove the field.
 
@@ -87,4 +95,8 @@ A conditional that ends in the collection itself, `with((posts) => (search ? pos
 
 ## `every-row-member`
 
-Rename a member called `everyRow` of a custom collection class. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, still works, and is clearer with `everyRow()`.
+Rename a member called `everyRow` of a custom collection class. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Replace code that got past the compile error another way, such as `where({}).deleteAll()`, with `everyRow()`; a later release may refuse it.
+
+## `filtered-accepts-every-row`
+
+`Filtered<C>` and `HasWhere` mean that the chain has said which rows a write covers, with a filter or with `everyRow()`. Before, only a filter satisfied them. Look at each helper typed with them. If the helper relies on a real filter, for example because it deletes or updates the rows it receives, check that no caller passes a collection after `everyRow()`.

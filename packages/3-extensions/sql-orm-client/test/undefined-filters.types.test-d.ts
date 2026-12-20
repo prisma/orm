@@ -129,7 +129,14 @@ test('where behaves the same in a custom class and after other methods', () => {
 test('first, firstOrThrow and their prepared forms refuse undefined too', () => {
   Post.first({ title: knownTitle });
   Post.first(undefined, () => {});
+  // @ts-expect-error the filter may be undefined
   Post.first(maybeFilter, () => {});
+  // @ts-expect-error the filter may be undefined
+  Post.firstOrThrow(maybeFilter, () => {});
+  // @ts-expect-error the filter may be undefined
+  Post.prepared.first(maybeFilter, () => {});
+  Post.firstOrThrow(undefined, () => {});
+  Post.prepared.first(undefined, () => {});
   // @ts-expect-error the filter may be undefined
   Post.first(maybeFilter);
   // @ts-expect-error the filter may be undefined

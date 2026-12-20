@@ -413,14 +413,26 @@ describe('cursor', () => {
     });
   });
 
-  it.each<[string, unknown, string]>([
-    ['a promise', Promise.resolve({ id: 1 }), 'Await the promise, and pass its result.'],
+  it.each<[string, unknown, string, string]>([
+    [
+      'undefined',
+      undefined,
+      'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+      'undefined-filter-value',
+    ],
+    [
+      'a promise',
+      Promise.resolve({ id: 1 }),
+      'Await the promise, and pass its result.',
+      'not-a-filter',
+    ],
     [
       'a Map',
       new Map([['id', 1]]),
       'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+      'not-a-filter',
     ],
-  ])('refuses %s', async (_name, values, fix) => {
+  ])('refuses %s', async (_name, values, fix, problem) => {
     expect(
       await refusal((client) =>
         ordered(client).cursor(blindCast<Filter, 'a JavaScript caller'>(values)),
@@ -428,7 +440,7 @@ describe('cursor', () => {
     ).toMatchObject({
       code: 'ORM.ARGUMENT_INVALID',
       fix,
-      meta: { model: 'Post', method: 'cursor', problem: 'not-a-filter' },
+      meta: { model: 'Post', method: 'cursor', problem },
     });
   });
 

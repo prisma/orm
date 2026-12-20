@@ -62,10 +62,8 @@ import {
   runQuery,
 } from './collection-dispatch';
 import type {
-  CheckedWhereObject,
   CollectionConstructor,
   CollectionInit,
-  FirstCallback,
   IncludedRelationsForRow,
   IncludeRefinementCollection,
   IncludeRefinementCollectionResult,
@@ -95,7 +93,6 @@ import type {
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
-  FragmentReturning,
   HasNoFilter,
   HasNoUniqueFilter,
   HasNoVariant,
@@ -106,12 +103,9 @@ import type {
   HasWhere,
   Including,
   ModelFragmentReceiver,
-  OnlyAny,
-  OptionalFragment,
   Ordered,
   QueryFragment,
   RowType,
-  SkipHint,
   TypeState,
   UniquelyFiltered,
   WithoutUniqueFilter,
@@ -578,7 +572,7 @@ export class CollectionBase<
         {
           why: 'everyRow says that a write covers every row, and the filter already limits the rows.',
           fix: 'Remove everyRow() to write the rows the filter matches, or remove the filter, which may be the one variant() adds.',
-          meta: { method: 'everyRow', model: this.modelName },
+          meta: { method: 'everyRow', model: this.modelName, problem: 'every-row-filtered' },
         },
       );
     }
@@ -641,16 +635,35 @@ export class CollectionBase<
     this: Self,
     fragment: ((collection: NoInfer<Self>) => unknown) & { readonly [FragmentFactsType]: Facts },
   ): WithFacts<Self, Facts>;
-  with<Self>(this: Self, fn: (collection: Self) => OnlyAny): Self;
-  with<Self, Out extends object>(this: Self, fn: FragmentReturning<Self, Out>): Out;
-  with<Self>(this: Self, fn: OptionalFragment<Self, NoInfer<Self>>): Self;
+  with<Self>(this: Self, fn: (collection: Self) => { readonly any: never }): Self;
   with<Self, Out extends object>(
     this: Self,
-    fn: FragmentReturning<Self, Out | false | ''>,
+    fn: ((collection: Self) => Out) & { readonly 'not a function'?: never },
+  ): Out;
+  with<Self>(
+    this: Self,
+    fn:
+      | (((collection: Self) => NoInfer<Self> | false | '') & { readonly 'not a function'?: never })
+      | (((collection: Self) => NoInfer<Self> | undefined | null | '') & {
+          readonly 'not a function'?: never;
+        }),
+  ): Self;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((collection: Self) => Out | false | '') & { readonly 'not a function'?: never },
   ): Self | Out;
   with<Self, Out extends object>(
     this: Self,
-    fn: FragmentReturning<Self, Out | undefined | null | '' | SkipHint>,
+    fn: ((
+      collection: Self,
+    ) =>
+      | Out
+      | undefined
+      | null
+      | ''
+      | 'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …') & {
+      readonly 'not a function'?: never;
+    },
   ): Self | Out;
   with(fn: (collection: unknown) => unknown): unknown {
     const result = fn(this);
@@ -662,9 +675,12 @@ export class CollectionBase<
         'ORM.ARGUMENT_INVALID',
         `Cannot apply with to ${this.modelName}: its function returned ${describeGiven(result)}`,
         {
-          why: 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.',
+          why:
+            typeof result === 'number' || typeof result === 'bigint'
+              ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
+              : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
           fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
-          meta: { method: 'with', model: this.modelName },
+          meta: { method: 'with', model: this.modelName, problem: 'with-result-invalid' },
         },
       );
     }
@@ -1367,11 +1383,19 @@ export class CollectionBase<
    */
   cursor<Self extends HasOrderBy & WithoutUniqueFilter<Self>, Given extends object>(
     this: Self,
-    cursorValues: CheckedFilter<Given, CursorValues<TContract, ModelName, State['nsId']>, 'cursor'>,
+    cursorValues: CheckedFilter<
+      Given,
+      CursorValues<TContract, ModelName, State['nsId']>,
+      'this value may be undefined; check it first, or use with() if the cursor is optional'
+    >,
   ): Self;
   cursor<Self extends HasOrderBy & HasNoUniqueFilter, Given extends object>(
     this: Self,
-    cursorValues: CheckedFilter<Given, CursorValues<TContract, ModelName, State['nsId']>, 'cursor'>,
+    cursorValues: CheckedFilter<
+      Given,
+      CursorValues<TContract, ModelName, State['nsId']>,
+      'this value may be undefined; check it first, or use with() if the cursor is optional'
+    >,
   ): Self;
   cursor(
     cursorValues: Partial<
@@ -1663,7 +1687,10 @@ export class CollectionBase<
     const prepared: Pick<
       PreparedCollection<TContract, ModelName, Row, State>,
       'aggregate' | 'all'
-    > & { [Method in 'first' | 'firstOrThrow']: (...args: FirstArguments) => unknown } = {
+    > & {
+      first(...args: FirstArguments): Preparable<Record<string, unknown>, Promise<Row | null>>;
+      firstOrThrow(...args: FirstArguments): Preparable<Record<string, unknown>, Promise<Row>>;
+    } = {
       aggregate: (fn, configure) => this.#preparedAggregate(fn, configure),
       all: (configure) => {
         assertPreparableIncludes(this.contract, this.state, 'all');
@@ -1699,7 +1726,7 @@ export class CollectionBase<
     };
     return blindCast<
       PreparedCollection<TContract, ModelName, CollectionRowOf<this>, CollectionTypeStateOf<this>>,
-      'the row this collection reads is the row its type carries'
+      'the row this collection reads is the row its type carries; first and firstOrThrow have one implementation for all their overloads; the row and type-state members exist only in the type'
     >(prepared);
   }
 
@@ -1794,34 +1821,43 @@ export class CollectionBase<
    */
   async first<Self extends HasRow, Given extends object>(
     this: Self,
-    filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it first, or pass null for no value'
+    >,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
   ): Promise<CollectionRowOf<Self> | null>;
   async first(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this> | null>;
-  async first(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<this> | null>;
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow>(
+    this: Self,
+    filter: undefined,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self> | null>;
   async first<Self extends HasRow, Given extends object>(
     this: Self,
-    filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it first, or pass null for no value'
+    >,
+    configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
   async first(): Promise<CollectionRowOf<this> | null>;
   async first(...args: FirstArguments): Promise<unknown> {
@@ -1838,34 +1874,43 @@ export class CollectionBase<
 
   async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
-    filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it first, or pass null for no value'
+    >,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this>>;
-  async firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<this>>;
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow>(
+    this: Self,
+    filter: undefined,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
-    filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it first, or pass null for no value'
+    >,
+    configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow(): Promise<CollectionRowOf<this>>;
   async firstOrThrow(...args: FirstArguments): Promise<unknown> {

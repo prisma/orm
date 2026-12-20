@@ -25,10 +25,20 @@ describe('with', () => {
     },
   );
 
-  it.each([0, 0n, Number.NaN, true, 'text'])('refuses a function that returns %s', (result) => {
+  it.each([
+    [0, 'A number that is 0 would drop a filter that was meant.'],
+    [0n, 'A number that is 0 would drop a filter that was meant.'],
+    [Number.NaN, 'A number that is 0 would drop a filter that was meant.'],
+    [true, 'Any other value that is not a collection is a mistake in the function.'],
+    ['text', 'Any other value that is not a collection is a mistake in the function.'],
+  ])('refuses a function that returns %s', (result, reason) => {
     const { db } = createChainingOrm();
     expect(() => Reflect.apply(db.Post.with, db.Post, [() => result])).toThrow(
-      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }),
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        why: expect.stringContaining(reason),
+        meta: expect.objectContaining({ problem: 'with-result-invalid' }),
+      }),
     );
   });
 
@@ -99,7 +109,7 @@ describe('everyRow', () => {
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         message: 'Cannot call everyRow on Post: the collection already has a filter',
-        meta: { method: 'everyRow', model: 'Post' },
+        meta: { method: 'everyRow', model: 'Post', problem: 'every-row-filtered' },
       }),
     );
   });

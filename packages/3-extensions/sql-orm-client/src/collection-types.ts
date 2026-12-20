@@ -21,13 +21,14 @@ export declare const FilterApplied: unique symbol;
 /** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter. */
 export interface CallWhereOrEveryRowFirst extends HasTypeState<{ readonly hasWhere: true }> {}
 
-/** The fact that the chain has said which rows a write covers, with a filter or with `everyRow()`: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for such a collection; error messages print `HasWhere`. */
+/** The fact that the chain has said which rows a write covers, with a filter or with `everyRow()`: the type-state flag `hasWhere` is `true`. `Filtered<C>` adds it. A write on a collection without it is refused with an error that names `CallWhereOrEveryRowFirst`. */
 export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {
   readonly [FilterApplied]?: true;
 }
 
-/** What `everyRow` needs: a collection that is not known to be filtered. */
-export interface HasNoFilter extends HasTypeState<{ readonly hasWhere: boolean }> {
+/** What `everyRow` needs: a collection that is not known to be filtered, with no variant selected. */
+export interface HasNoFilter
+  extends HasTypeState<{ readonly hasWhere: boolean; readonly variantValue: undefined }> {
   readonly [FilterApplied]?: 'this collection already has a filter; remove everyRow()';
 }
 
@@ -67,32 +68,6 @@ export type Including<C extends HasRow, Added> = C & HasRow<CollectionRowOf<C> &
 
 /** A query fragment: a function from one collection to another. `collection.with(fragment)` runs it. A fragment that only adds conditions is also called a scope. */
 export type QueryFragment<In, Out> = (collection: In) => Out;
-
-/**
- * A query fragment that may leave the collection unchanged, such as `(posts) => title && posts.where({ title })`.
- *
- * `false` is refused next to `undefined` or `null`. A value typed `boolean | undefined` gives both, and there `flag && posts.where({ flag })` would drop the filter for `false`.
- */
-export type OptionalFragment<In, Out> =
-  | FragmentReturning<In, Out | false | ''>
-  | FragmentReturning<In, Out | undefined | null | ''>;
-
-declare const onlyAny: unique symbol;
-declare const triedLast: unique symbol;
-
-/** A type that only `any` can be given to. `with` uses it to give the receiver's type to a function that returns `any`. */
-export interface OnlyAny {
-  readonly [onlyAny]: never;
-}
-
-/** A function from `In` to `Out`, as an overload of `with` takes it. TypeScript compares arguments with every overload strictly before it accepts `any` for another type, and the optional property no function has fails that first comparison, so a function that returns `any` reaches the overload for `OnlyAny`. */
-export type FragmentReturning<In, Out> = ((collection: In) => Out) & {
-  readonly [triedLast]?: never;
-};
-
-/** What the compiler prints when the function given to `with` may return `false`, `0` or nothing where a filter would be lost. */
-export type SkipHint =
-  'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …';
 
 /** What a fragment made by `collection.fragment` accepts: a collection of the model, in the same namespace when the fragment's collection names one, whose rows have every field of the model and that is not narrowed to a variant. */
 export type ModelFragmentReceiver<

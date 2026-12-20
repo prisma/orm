@@ -723,7 +723,11 @@ type CheckedRelationPredicateInput<
   Given,
 > =
   | RelationPredicate<TContract, NsId, ModelName>
-  | CheckedFilter<Given, ShorthandWhereFilter<TContract, NsId, ModelName>, 'relationFilter'>;
+  | CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, NsId, ModelName>,
+      'this value may be undefined; check it first, put the whole relation condition inside with() if it is optional, or pass null for no value'
+    >;
 
 export type RelationFilterAccessor<
   TContract extends Contract<SqlStorage>,
@@ -1576,35 +1580,23 @@ type KeysThatMayBeUndefined<Given> = Given extends unknown
     }[keyof Given]
   : never;
 
-/** What the compiler prints for a value that may be `undefined`, by the place the filter is written. */
-export interface UndefinedValueHints {
-  readonly where: 'this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value';
-  readonly first: 'this value may be undefined; check it first, or pass null for no value';
-  readonly relationFilter: 'this value may be undefined; check it first, put the whole relation condition inside with() if it is optional, or pass null for no value';
-  readonly nestedWrite: 'this value may be undefined; check it first, call where() only when there is a value, or pass null for no value';
-  readonly cursor: 'this value may be undefined; check it first, or use with() if the cursor is optional';
-}
-
-/** Refuses a list, a `Map` or a `Set` where one filter object goes: each has `Symbol.iterator`, which no filter object has. */
-interface NotAList {
-  readonly [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback';
-}
-
-type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = {
-  [K in KeysThatMayBeUndefined<Given> & keyof Filter]: UndefinedValueHints[Place];
-} & Omit<Filter, KeysThatMayBeUndefined<Given> & string> &
-  NotAList;
-
 /**
- * What a method that takes a filter object accepts, when the object it is given has the type `Given`: `Filter`, without `undefined` as the value of a key that `Given` always has. A key that may be missing stays allowed.
- *
- * `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union. Constrain `Given` to `object`, not to `Filter`: TypeScript evaluates this type for the constraint too, and `Filter` would make it resolve every field of the model, about 3,500 instantiations for each model.
+ * A filter object of type `Filter` that has no `undefined` value where `Given`, the type of the object given, may hold one. `Hint` is the text the compile error shows.
  */
-export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [
+// `Given` is inferred from the last branch, which is never taken; the other branches would infer one member of a union. Callers constrain `Given` to `object`, not to `Filter`: TypeScript evaluates this type for the constraint too, and `Filter` would make it resolve every field of the model, about 3,500 instantiations for each model.
+export type CheckedFilter<
   Given,
-] extends [unknown]
+  Filter,
+  Hint extends
+    string = 'this value may be undefined; check it first, use with() if the filter is optional, or pass null for no value',
+> = [Given] extends [unknown]
   ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
-    ? RefusedFilter<Given, Filter, Place>
+    ? { [K in KeysThatMayBeUndefined<Given> & keyof Filter]: Hint } & Omit<
+        Filter,
+        KeysThatMayBeUndefined<Given> & string
+      > & {
+          readonly [Symbol.iterator]?: 'pass one object; for several conditions use or(…) in a callback';
+        }
     : Filter
   : Given;
 
@@ -2450,7 +2442,7 @@ type CheckedRelationMutationFilter<
   | CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
-      'nestedWrite'
+      'this value may be undefined; check it first, call where() only when there is a value, or pass null for no value'
     >;
 
 export type RelationMutationUpdateAllData<

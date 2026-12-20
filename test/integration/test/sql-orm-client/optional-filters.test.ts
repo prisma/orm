@@ -307,7 +307,9 @@ describe('everyRow() against a database', { timeout: timeouts.spinUpPpgDev }, ()
   it('updateAll and deleteAll change every row', async () => {
     await withArticles(async (db) => {
       const updated = await db.Comment.everyRow().updateAll({ approved: true }).toArray();
-      expect(updated.map(({ id, approved }) => ({ id, approved }))).toEqual([
+      expect(
+        updated.map(({ id, approved }) => ({ id, approved })).sort((a, b) => a.id - b.id),
+      ).toEqual([
         { id: 1, approved: true },
         { id: 2, approved: true },
       ]);

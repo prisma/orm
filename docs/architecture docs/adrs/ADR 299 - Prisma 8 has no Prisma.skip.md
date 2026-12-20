@@ -30,7 +30,7 @@ A value that means "leave this out" hides a decision inside the filter: whoever 
 
 ## Consequences
 
-- The SQL ORM client refuses a filter object that has a field whose value is `undefined`, when it compiles and when it runs. Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field and `with`.
+- The SQL ORM client refuses a filter object that has a field whose value is `undefined`, when it compiles and when it runs. Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
 - The MongoDB ORM client still leaves out a field whose value is `undefined`.
 
 No revisit-if condition is recorded.
