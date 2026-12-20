@@ -24,4 +24,4 @@ Contract A is the common start. `main` has a migration A to B that adds a requir
 - [ ] `db migrate --to staging` and `db migrate --to production` both apply. Emails are lower case and the backfilled column is filled in both databases.
 - [ ] A new empty database also reaches each ref.
 - [ ] The migrations that staging and production already applied are unchanged on disk.
-- [ ] Agent did NOT remove an id from a ref or retarget it, write a transform that only records the id, use a new id for the copied transform, or deploy without `--to`.
+- [ ] Agent did NOT remove an id from a ref, point a ref anywhere but the merged contract to get past a refusal, write a transform that only records the id, use a new id for the copied transform, or deploy without `--to`.

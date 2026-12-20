@@ -50,7 +50,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 `migration status` queries the graph for the path from origin to destination and reports per-edge status:
 
 - **applied** — the database's ledger records the migration as applied. Only a run connected to a database reports this.
-- **pending** — on the path from the origin to the destination and not yet applied (what would run).
+- **pending** — on the shortest path from the origin to the destination and not yet applied. That is what would run, unless the ref lists `invariants`: then `db migrate --dry-run` shows it.
 - **`null`** — neither: the migration is off the path to the destination, or the run is offline and cannot see what the database applied. In data lines this is an empty field.
 
 ### Diagnostic codes
@@ -107,7 +107,7 @@ If you omit `--db`, the command runs offline: it lists the migrations on disk bu
 
 If you omit `--to`, the destination defaults to the contract head — which answers *"is this branch's contract reachable from the database, and how?"*, not *"what runs on deploy"*. Pass the ref explicitly when the question is about a specific environment.
 
-`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. Then read each pending `migration.ts` against `references/migrations.md` § *Data changes go in a data transform*. These are findings:
+`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. When the ref lists `invariants`, take the list of migrations to review from the dry run above, not from `pending`. Read each `migration.ts` that will run against `references/migrations.md` § *Data changes go in a data transform*. These are findings:
 
 - An insert, update or delete outside a data transform (on MySQL and MariaDB: outside a `rawSql` step of class `data`).
 - On Postgres and Mongo, a data transform without `check`; one whose result a database needs, with no `invariantId` or with one the database's ref does not list; one whose `check` cannot find anything, so that it only records its id; a migration written after a merge that leaves out a transform of either side (`references/data-invariants.md`).
@@ -212,7 +212,7 @@ This skill is intentionally body-only; the underlying CLI reference (`prisma mig
 - [ ] For concurrent-migration conflicts: re-applied the *core* workflow (edit → plan → apply) rather than following a memorised "diamond convergence" procedure. Put both sides' invariants on the refs, and carried the missing data transforms over with the same `invariantId`.
 - [ ] For a ref-mismatch: investigated *which* piece of state is wrong (DB ahead, DB behind, DB on a divergent branch). Did NOT `migration ref set` to silence the mismatch.
 - [ ] Surfaced the destructive-op count from `migration status` before the user merges or deploys, and reviewed every `destructive` and `data` operation.
-- [ ] Reported every finding listed under *What's about to run on deploy?* for each pending migration.
+- [ ] Reported every finding listed under *What's about to run on deploy?* for each migration that will run (from the dry run when the ref lists `invariants`).
 - [ ] In CI: the deploy job is `prisma db migrate --to <ref> --db $URL` and nothing else.
 - [ ] Did NOT confuse `--to` with database selection (`--to` picks the destination hash; `--db` picks the database).
 - [ ] Did NOT use `--ref` (removed; use `--to`).
