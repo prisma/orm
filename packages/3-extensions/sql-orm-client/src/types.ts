@@ -1566,22 +1566,15 @@ export type ShorthandWhereFilter<
     | undefined;
 }>;
 
-type NoKeys = Record<never, never>;
-
-/** Any value except `undefined`. */
-type Defined = NonNullable<unknown> | null;
-
 type KeysThatMayBeUndefined<Given> = Given extends unknown
   ? {
-      [K in keyof Given]-?: NoKeys extends Pick<Given, K>
+      [K in keyof Given]-?: Record<never, never> extends Pick<Given, K>
         ? never
-        : [Given[K]] extends [Defined]
+        : [Given[K]] extends [NonNullable<unknown> | null]
           ? never
           : K;
     }[keyof Given]
   : never;
-
-type MayHoldUndefined<Given> = [KeysThatMayBeUndefined<Given>] extends [never] ? false : true;
 
 /** What the compiler prints for a value that may be `undefined`, by the place the filter is written. */
 export interface UndefinedValueHints {
@@ -1604,7 +1597,7 @@ type RefusedFilter<Given, Filter, Place extends keyof UndefinedValueHints> = {
 export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints = 'where'> = [
   Given,
 ] extends [unknown]
-  ? [true] extends [MayHoldUndefined<Given>]
+  ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
     ? RefusedFilter<Given, Filter, Place>
     : Filter
   : Given;
@@ -2436,12 +2429,6 @@ export type RelationMutationFilter<
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
 
-type RelationShorthandFilter<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string,
-> = ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
-
 type CheckedRelationMutationFilter<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2454,7 +2441,11 @@ type CheckedRelationMutationFilter<
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
-  | CheckedFilter<Given, RelationShorthandFilter<TContract, ModelName, NsId>, 'nestedWrite'>;
+  | CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+      'nestedWrite'
+    >;
 
 export type RelationMutationUpdateAllData<
   TContract extends Contract<SqlStorage>,
