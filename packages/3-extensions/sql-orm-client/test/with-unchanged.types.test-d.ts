@@ -97,7 +97,7 @@ test('a function that returns nothing, or may return a value that hides a filter
   Post.with((q) => bigViews && q.where({ id: 1 }));
   // @ts-expect-error false would drop the filter
   Post.with((q) => optionalFlag && q.where({ id: 1 }));
-  // @ts-expect-error a list that is never empty for the && operator, but true is not a collection
+  // @ts-expect-error true is not a collection
   Post.with((q) => flag || q.where({ id: 1 }));
 });
 
@@ -127,6 +127,16 @@ test('a conditional select, include, variant or terminal', () => {
   >();
 });
 const firstPost = () => Post.first();
+
+test('a value typed any does not turn the result into any', () => {
+  const body = JSON.parse('{}');
+  const searched = Post.with((q) => body.title && q.where({ title: body.title }));
+  expectTypeOf(searched).not.toBeAny();
+  expectTypeOf(searched).toEqualTypeOf<PlainPost>();
+  expectTypeOf(Post.with(() => body)).toEqualTypeOf<PlainPost>();
+  // @ts-expect-error the filter may not have been applied
+  searched.deleteAll();
+});
 
 test('in an include refinement and after select, include and variant', async () => {
   const users = User.include('posts', (related) =>

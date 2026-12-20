@@ -94,6 +94,7 @@ import type {
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
+  FragmentReturning,
   HasNoFilter,
   HasNoUniqueFilter,
   HasNoVariant,
@@ -212,7 +213,7 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
-import { assertFilter } from './undefined-values';
+import { assertFilter, describeGiven } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
@@ -637,15 +638,15 @@ export class CollectionBase<
     fragment: ((collection: NoInfer<Self>) => unknown) & { readonly [FragmentFactsType]: Facts },
   ): WithFacts<Self, Facts>;
   with<Self>(this: Self, fn: (collection: Self) => OnlyAny): Self;
-  with<Self, Out extends object>(this: Self, fn: (collection: Self) => Out): Out;
+  with<Self, Out extends object>(this: Self, fn: FragmentReturning<Self, Out>): Out;
   with<Self>(this: Self, fn: OptionalFragment<Self, NoInfer<Self>>): Self;
   with<Self, Out extends object>(
     this: Self,
-    fn: (collection: Self) => Out | false | '',
+    fn: FragmentReturning<Self, Out | false | ''>,
   ): Self | Out;
   with<Self, Out extends object>(
     this: Self,
-    fn: (collection: Self) => Out | undefined | null | '' | SkipHint,
+    fn: FragmentReturning<Self, Out | undefined | null | '' | SkipHint>,
   ): Self | Out;
   with(fn: (collection: unknown) => unknown): unknown {
     const result = fn(this);
@@ -655,8 +656,12 @@ export class CollectionBase<
     if (typeof result !== 'object' && typeof result !== 'function') {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `with() on model "${this.modelName}" needs a function that returns a collection, the result of a terminal, or undefined, null, false or '' to leave the collection unchanged; it returned ${typeof result === 'string' ? 'a string' : String(result)}`,
-        { meta: { method: 'with', argument: 'fn', model: this.modelName } },
+        `Cannot apply with to ${this.modelName}: its function returned ${describeGiven(result)}`,
+        {
+          why: 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.',
+          fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+          meta: { method: 'with', model: this.modelName },
+        },
       );
     }
     return result;
@@ -1668,9 +1673,12 @@ export class CollectionBase<
           preparedRowsCall('all', annotations, description.consume),
         );
       },
-      first: (...args) => {
+      first: (...args: readonly unknown[]) => {
         assertPreparableIncludes(this.contract, this.state, 'first');
-        const [, configure] = args;
+        const configure = blindCast<
+          ((meta: MetaBuilder<'read'>) => void) | undefined,
+          'the second argument of a prepared read configures it'
+        >(args[1]);
         const scoped = this.#forFirst('first', args);
         const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'first');
         const description = describeCollectionFirst<Row>(scoped.#descriptionOptions());
@@ -1679,9 +1687,12 @@ export class CollectionBase<
           preparedValueCall('first', annotations, description.consume, ormResults.rowOrNull<Row>),
         );
       },
-      firstOrThrow: (...args) => {
+      firstOrThrow: (...args: readonly unknown[]) => {
         assertPreparableIncludes(this.contract, this.state, 'firstOrThrow');
-        const [, configure] = args;
+        const configure = blindCast<
+          ((meta: MetaBuilder<'read'>) => void) | undefined,
+          'the second argument of a prepared read configures it'
+        >(args[1]);
         const scoped = this.#forFirst('firstOrThrow', args);
         const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'firstOrThrow');
         const description = describeCollectionFirstOrThrow<Row>(scoped.#descriptionOptions());
@@ -1791,12 +1802,46 @@ export class CollectionBase<
     Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
   >(
     this: Self,
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<
+    Self extends HasRow<this[typeof RowType]>,
+    Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+  >(
+    this: Self,
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Promise<CollectionRowOf<Self> | null>;
   async first<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<this> | null>;
+  async first<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Promise<CollectionRowOf<this> | null>;
   async first(
     ...args: [
@@ -1820,12 +1865,46 @@ export class CollectionBase<
     Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
   >(
     this: Self,
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<
+    Self extends HasRow<this[typeof RowType]>,
+    Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+  >(
+    this: Self,
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<this>>;
+  async firstOrThrow<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Promise<CollectionRowOf<this>>;
   async firstOrThrow(
     ...args: [

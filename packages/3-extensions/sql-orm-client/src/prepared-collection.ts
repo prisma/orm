@@ -28,11 +28,41 @@ export interface PreparedCollection<
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, AsyncIterableResult<Row>>;
   first<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Preparable<Record<string, unknown>, Promise<Row | null>>;
+  first<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
   firstOrThrow<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
-    filter?: CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
+    filter:
+      | CheckedWhereInput<TContract, State['nsId'], ModelName, State['variantValue'], Given>
+      | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Preparable<Record<string, unknown>, Promise<Row>>;
+  firstOrThrow<Given extends ShorthandWhereFilter<TContract, State['nsId'], ModelName>>(
+    ...filter:
+      | []
+      | [
+          filter: CheckedWhereInput<
+            TContract,
+            State['nsId'],
+            ModelName,
+            State['variantValue'],
+            Given
+          >,
+        ]
   ): Preparable<Record<string, unknown>, Promise<Row>>;
 }

@@ -74,15 +74,21 @@ export type QueryFragment<In, Out> = (collection: In) => Out;
  * `false` is refused next to `undefined` or `null`. A value typed `boolean | undefined` gives both, and there `flag && posts.where({ flag })` would drop the filter for `false`.
  */
 export type OptionalFragment<In, Out> =
-  | ((collection: In) => Out | false | '')
-  | ((collection: In) => Out | undefined | null | '');
+  | FragmentReturning<In, Out | false | ''>
+  | FragmentReturning<In, Out | undefined | null | ''>;
 
 declare const onlyAny: unique symbol;
+declare const triedLast: unique symbol;
 
 /** A type that only `any` can be given to. `with` uses it to give the receiver's type to a function that returns `any`. */
 export interface OnlyAny {
   readonly [onlyAny]: never;
 }
+
+/** A function from `In` to `Out`, as an overload of `with` takes it. TypeScript compares arguments with every overload strictly before it accepts `any` for another type, and the optional property no function has fails that first comparison, so a function that returns `any` reaches the overload for `OnlyAny`. */
+export type FragmentReturning<In, Out> = ((collection: In) => Out) & {
+  readonly [triedLast]?: never;
+};
 
 /** What the compiler prints when the function given to `with` may return `false`, `0` or nothing where a filter would be lost. */
 export type SkipHint =

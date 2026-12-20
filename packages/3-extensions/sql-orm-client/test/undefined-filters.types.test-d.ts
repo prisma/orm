@@ -16,6 +16,7 @@ declare const optionalTitle: { title?: string };
 declare const optionalOrUndefinedTitle: { id: number; title?: string | undefined };
 declare const titleOrUndefined: { title: string | undefined };
 declare const inferred: { title: string; extra: number };
+declare const maybeFilter: ShorthandWhereFilter<TestContract, 'public', 'Post'> | undefined;
 const anything = JSON.parse('null');
 
 class TitledPostCollection extends Collection<TestContract, 'Post'> {
@@ -116,7 +117,14 @@ test('where behaves the same in a custom class and after other methods', () => {
 
 test('first, firstOrThrow and their prepared forms refuse undefined too', () => {
   Post.first({ title: knownTitle });
-  Post.first(undefined);
+  Post.first(undefined, () => {});
+  Post.first(maybeFilter, () => {});
+  // @ts-expect-error the filter may be undefined
+  Post.first(maybeFilter);
+  // @ts-expect-error the filter may be undefined
+  Post.firstOrThrow(maybeFilter);
+  // @ts-expect-error the filter may be undefined
+  Post.prepared.first(maybeFilter);
   Post.first((p) => p.title.eq(knownTitle));
   Post.first(optionalTitle);
   // @ts-expect-error title may be undefined
