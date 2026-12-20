@@ -382,25 +382,25 @@ class M extends Migration {
 
   override get operations() {
     return [
-      createIndex('users', [{ field: 'name', direction: 1 }]),
-      dataTransform('lowercase-user-name', {
-        invariantId: 'lowercase-user-name',
+      createIndex('articles', [{ field: 'title', direction: 1 }]),
+      dataTransform('trim-article-title', {
+        invariantId: 'trim-article-title',
         check: {
           source: () => ({
-            collection: 'users',
-            command: new RawAggregateCommand('users', [
-              { $match: { name: { $regex: '[A-Z]' } } },
+            collection: 'articles',
+            command: new RawAggregateCommand('articles', [
+              { $match: { title: { $regex: '^ | $' } } },
               { $limit: 1 },
             ]),
             meta: { target: 'mongo', storageHash: '…', lane: 'mongo-pipeline', paramDescriptors: [] },
           }),
         },
         run: () => ({
-          collection: 'users',
+          collection: 'articles',
           command: new RawUpdateManyCommand(
-            'users',
-            { name: { $regex: '[A-Z]' } },
-            [{ $set: { name: { $toLower: '$name' } } }],
+            'articles',
+            { title: { $regex: '^ | $' } },
+            [{ $set: { title: { $trim: { input: '$title', chars: ' ' } } } }],
           ),
           meta: { target: 'mongo', storageHash: '…', lane: 'mongo-raw', paramDescriptors: [] },
         }),
@@ -443,36 +443,36 @@ In a `rawSql` step the author writes both checks, the class and the SQL by hand,
 
 Use the builder first. When it cannot express part of the transform, write that part as raw SQL, inside the transform and with its `check`. Choosing raw SQL needs no permission. Deleting or overwriting data the user did not ask you to change still does.
 
-- **One expression** (`lower`, `split_part`, arithmetic): keep the builder query and write the expression with `fns.raw`, ended with `.returns(<codec id>)`.
+- **One expression** (a SQL function or operator the builder lacks, arithmetic): keep the builder query and write the expression with `fns.raw`, ended with `.returns(<codec id>)`.
 - **The whole statement** (an insert from a select, [prisma/orm#30488](https://github.com/prisma/orm/issues/30488); an update from a subquery or a joined table, [prisma/orm#30489](https://github.com/prisma/orm/issues/30489)): the client's raw lane, `raw.sql`. End a write with `.affectedCount()` and a `check` with `.returnsRow({ … })`. Setting a column from another column of the same row needs no raw SQL: `db.public.ask.update((row) => ({ stateEnteredAt: row.createdAt }))`.
 
 ```typescript
 const { sql: db, raw } = postgres({ contract: contractFromJson<End>(endContract) });
 
-this.dataTransform(this.endContract, 'lowercase-user-email', {
-  invariantId: 'lowercase-user-email',
-  // The query builder has no lower().
+this.dataTransform(this.endContract, 'trim-article-title', {
+  invariantId: 'trim-article-title',
+  // The query builder has no trim().
   check: () =>
-    db.public.user
+    db.public.article
       .select('id')
-      .where((f, fns) => fns.ne(f.email, fns.raw`lower(${f.email})`.returns('pg/text@1')))
+      .where((f, fns) => fns.ne(f.title, fns.raw`trim(${f.title})`.returns('pg/text@1')))
       .limit(1),
   run: () =>
-    db.public.user
-      .update((f, fns) => ({ email: fns.raw`lower(${f.email})`.returns('pg/text@1') }))
-      .where((f, fns) => fns.ne(f.email, fns.raw`lower(${f.email})`.returns('pg/text@1'))),
+    db.public.article
+      .update((f, fns) => ({ title: fns.raw`trim(${f.title})`.returns('pg/text@1') }))
+      .where((f, fns) => fns.ne(f.title, fns.raw`trim(${f.title})`.returns('pg/text@1'))),
 }),
-this.dataTransform(this.endContract, 'create-user-profiles', {
-  invariantId: 'create-user-profiles',
+this.dataTransform(this.endContract, 'create-article-stats', {
+  invariantId: 'create-article-stats',
   // The query builder cannot insert rows from a select (prisma/orm#30488).
   check: () =>
-    raw.sql`SELECT u."id" FROM "public"."user" u
-      WHERE NOT EXISTS (SELECT 1 FROM "public"."profile" p WHERE p."userId" = u."id")
+    raw.sql`SELECT a."id" FROM "public"."article" a
+      WHERE NOT EXISTS (SELECT 1 FROM "public"."article_stats" s WHERE s."articleId" = a."id")
       LIMIT 1`.returnsRow({ id: 'pg/int4@1' }),
   run: () =>
-    raw.sql`INSERT INTO "public"."profile" ("userId", "handle")
-      SELECT u."id", split_part(u."email", '@', 1) FROM "public"."user" u
-      WHERE NOT EXISTS (SELECT 1 FROM "public"."profile" p WHERE p."userId" = u."id")`.affectedCount(),
+    raw.sql`INSERT INTO "public"."article_stats" ("articleId", "characters")
+      SELECT a."id", length(a."body") FROM "public"."article" a
+      WHERE NOT EXISTS (SELECT 1 FROM "public"."article_stats" s WHERE s."articleId" = a."id")`.affectedCount(),
 }),
 ```
 
@@ -482,24 +482,24 @@ this.dataTransform(this.endContract, 'create-user-profiles', {
 
 ### A transform that reads a column the plan drops (Postgres)
 
-The planner puts drops first, so in a plan that splits a column the old one is gone before the backfills run. Self-emit does not notice; the apply fails with `column "name" does not exist`. Move the drop after every transform that reads the column. The end contract has no such column either, so read it with raw SQL:
+The planner puts drops first, so in a plan that replaces a column (a split, a merge, a new unit) the old one is gone before the backfills run. Self-emit does not notice; the apply fails with `column "…" does not exist`. Move the drop after every transform that reads the column. The end contract has no such column either, so read it with raw SQL:
 
 ```typescript
-// migration plan --name split_name --backfill User.firstName --backfill User.lastName --delete User.name
-this.addColumn({ schema: 'public', table: 'user', column: col('firstName', 'text', { codecRef: { codecId: 'pg/text@1' } }) }),
-this.dataTransform(this.endContract, 'backfill-user-firstName', {
-  invariantId: 'backfill-user-firstName',
-  backfillsColumn: { schema: 'public', table: 'user', column: 'firstName' },
-  check: () => db.public.user.select('id').where((f, fns) => fns.eq(f.firstName, null)).limit(1),
+// size '4x5' becomes width and depth: migration plan --backfill Room.width --backfill Room.depth --delete Room.size
+this.addColumn({ schema: 'public', table: 'room', column: col('width', 'int4', { codecRef: { codecId: 'pg/int4@1' } }) }),
+this.dataTransform(this.endContract, 'backfill-room-width', {
+  invariantId: 'backfill-room-width',
+  backfillsColumn: { schema: 'public', table: 'room', column: 'width' },
+  check: () => db.public.room.select('id').where((f, fns) => fns.eq(f.width, null)).limit(1),
   run: () =>
-    db.public.user
-      // "name" is not in the end contract.
-      .update((_f, fns) => ({ firstName: fns.raw`split_part("name", ' ', 1)`.returns('pg/text@1') }))
-      .where((f, fns) => fns.eq(f.firstName, null)),
+    db.public.room
+      // "size" is not in the end contract.
+      .update((_f, fns) => ({ width: fns.raw`split_part("size", 'x', 1)::int4`.returns('pg/int4@1') }))
+      .where((f, fns) => fns.eq(f.width, null)),
 }),
-this.setNotNull({ schema: 'public', table: 'user', column: 'firstName' }),
-// … the same three for lastName …
-this.dropColumn({ schema: 'public', table: 'user', column: 'name' }), // the plan had this first
+this.setNotNull({ schema: 'public', table: 'room', column: 'width' }),
+// … the same three for depth …
+this.dropColumn({ schema: 'public', table: 'room', column: 'size' }), // the plan had this first
 ```
 
 ### How a transform refuses bad data

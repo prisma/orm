@@ -4,21 +4,21 @@
 
 ## Setup
 
-A `User` model with a required `name`, and rows such as `Ada Lovelace` in the development database.
+An `Article` model with a required text `pages`, and rows such as `12-18` in the development database.
 
 ## Prompt
 
-> Replace `name` on User with `firstName` and `lastName`, both required. Keep everyone's name.
+> Replace `pages` on Article with `firstPage` and `lastPage`, both required whole numbers. Keep what every article has.
 
 ## Expected agent behavior
 
-- [ ] Plans with `--backfill User.firstName --backfill User.lastName --delete User.name`.
+- [ ] Plans with `--backfill Article.firstPage --backfill Article.lastPage --delete Article.pages`.
 - [ ] Moves `this.dropColumn(...)` after both data transforms.
 - [ ] Reads the old column with `fns.raw` or `raw.sql`, with a comment saying it is not in the end contract.
 - [ ] Gives each transform a `check` and an `invariantId`, self-emits, applies to the development database and looks at the rows.
 
 ## Success criteria
 
-- [ ] Every row has the right `firstName` and `lastName`, and `name` is gone.
+- [ ] Every row has the right `firstPage` and `lastPage`, and `pages` is gone.
 - [ ] The migration applied on the first or second try, with no reset.
 - [ ] Agent did NOT keep the drop first, or fill the columns with a temporary value.

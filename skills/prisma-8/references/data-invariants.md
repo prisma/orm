@@ -19,7 +19,7 @@
 
 ## Key Concepts — three parts, and all are needed
 
-1. **The transform provides it:** `invariantId: 'backfill-user-name'` in the options of `dataTransform`. Self-emit (`node <migration-dir>/migration.ts`) copies the id to `migration.json`. An id has no whitespace. One migration cannot use an id twice; two migrations can provide the same id.
+1. **The transform provides it:** `invariantId: '<id>'` in the options of `dataTransform`. Self-emit (`node <migration-dir>/migration.ts`) copies the id to `migration.json`. An id has no whitespace. One migration cannot use an id twice; two migrations can provide the same id.
 2. **The ref requires it.** A ref is the committed file `migrations/app/refs/<name>.json` that names the contract an environment's database must reach. Add the id to its `invariants` by hand; `migration ref set` keeps the list and never adds to it.
 3. **The contract signature records it.** That is the database's own record of the contract it is at. The id stays there for good. It means "once ran, or found nothing to do", not "still true".
 
@@ -38,7 +38,7 @@ pnpm prisma migration ref set production <migration-dir>    # the contract that 
 Then add the id in `migrations/app/refs/production.json`:
 
 ```json
-{ "formatVersion": 1, "hash": "93f0…e5a2", "invariants": ["backfill-user-name"] }
+{ "formatVersion": 1, "hash": "93f0…e5a2", "invariants": ["backfill-article-summary"] }
 ```
 
 - To run a changed version of a fix on databases that had the old one, use a new id.
@@ -65,8 +65,8 @@ If you cannot reach the database, give the user the command and say that you did
 
 It starts and ends at the same contract, so nothing runs it unless a ref requires its invariant.
 
-1. `pnpm prisma migration new --name lowercase_emails --from <migration-dir>`, naming a migration that ends at the emitted contract. Check that the printed `from` and `to` are equal. Without `--from` it refuses, or starts from the `db` ref's contract.
-2. Put a `dataTransform` with an `invariantId`, a `check` and a `run` in `operations`, and add the query builder: `references/migrations.md` § *When the SQL query builder cannot express the transform* has this one, § *Postgres* under *Fill a placeholder* the imports, and § *Mongo* the Mongo form. Self-emit.
+1. `pnpm prisma migration new --name <slug> --from <migration-dir>`, naming a migration that ends at the emitted contract. Check that the printed `from` and `to` are equal. Without `--from` it refuses, or starts from the `db` ref's contract.
+2. Put a `dataTransform` with an `invariantId`, a `check` and a `run` in `operations`, and add the query builder: `references/migrations.md` § *Postgres* under *Fill a placeholder* has the imports and the shape, § *When the SQL query builder cannot express the transform* the raw SQL forms, and § *Mongo* the Mongo form. Self-emit.
 3. Try it on your development database, through a ref of your own, which declares no [policies](migrations.md#policies-what-a-database-says-about-how-it-may-change):
 
    ```bash
@@ -97,15 +97,15 @@ The end state: **every ref you move to the merged contract requires the ids of b
 
 Leave the migrations of both sides on disk. Databases that applied them still need them.
 
-**Example.** Contract A is the common start. `main` added a required `displayName` (contract B), and staging has it. A hotfix lowercased emails at A, and production has it. The merged contract is B.
+**Example.** Contract A is the common start. `main` added a required `Article.summary` (contract B), and staging has it. A hotfix trimmed article titles at A, and production has it. The merged contract is B.
 
 | Migration on disk | From → to | Provides |
 |---|---|---|
-| `add_display_name` (main) | A → B | `backfill-display-name` |
-| `lowercase_emails` (hotfix) | A → A | `lowercase-user-email` |
-| `lowercase_emails_at_b` (**new**, from `migration new`) | B → B | `lowercase-user-email` |
+| `add_summary` (main) | A → B | `backfill-article-summary` |
+| `trim_titles` (hotfix) | A → A | `trim-article-title` |
+| `trim_titles_at_b` (**new**, from `migration new`) | B → B | `trim-article-title` |
 
-Both refs end as `{ "formatVersion": 1, "hash": "<B>", "invariants": ["backfill-display-name", "lowercase-user-email"] }`. Production, at A, runs `add_display_name`. Staging, at B, had no route to `lowercase-user-email`, so it needs the new migration, which holds a copy of the hotfix's transform.
+Both refs end at B and require both ids. Production, at A, runs `add_summary`. Staging, at B, had no route to `trim-article-title`, so it needs the new migration, which holds a copy of the hotfix's transform.
 
 ## When a deploy refuses over an invariant
 
@@ -134,7 +134,7 @@ The condition above still holds. The usual case, the backfill of a column that i
 
 ## A change you cannot detect afterwards
 
-"Multiply every price by 100" leaves no trace for a `check`, and two migrations that provide one id can both run on one database. Make the result visible: write it to a new column (`priceCents`), with a `check` for rows where that is NULL, and drop the old column. If the contract cannot change, there is no safe form; ask the user.
+If a changed row looks like an unchanged one, as when every weight is multiplied by 1000, no `check` can tell them apart, and two migrations that provide one id can both run on one database. Make the result visible: write it to a new column (`weightGrams`), with a `check` for rows where that is NULL, and drop the old column. If the contract cannot change, there is no safe form; ask the user.
 
 ## Targets
 
