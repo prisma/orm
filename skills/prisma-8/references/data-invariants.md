@@ -111,7 +111,14 @@ Both refs end as `{ "formatVersion": 1, "hash": "<B>", "invariants": ["backfill-
 
 Nothing ran. Had the deploy gone ahead, it may have left the data wrong. **Do not get past it by taking the id off the ref, by deploying to `@contract` or a hash, or by retargeting the ref, though the error offers that last one.**
 
-First check that `migration list` shows the id. If it does not, look for a typo in the ref, a migration that was not self-emitted, or one missing from this checkout (`git log --all -S '<id>' -- migrations`), and fix that; a second transform would do the work twice. Only if none of these is the cause was the transform never written: write it as described below. `db migrate` calls this `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
+First check that `migration list` shows the id. If it does not, find out why before you write a transform, because a second one could do the work twice:
+
+- The ref has a typo, or the migration was not self-emitted. Fix that.
+- The migration is not in this checkout: `git log --all -S '<id>' -- migrations`. Bring it in.
+- A transform on disk does this work but has no id. See *A transform that was applied without an id*; if no database has applied it, add the id to it.
+- None of these: the work was never written. Write it as described below.
+
+`db migrate` calls a missing id `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
 
 **Provide an id only with a transform that does the work, or whose `check` proves the work is done.** Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you can do neither, for example because the source column is gone, stop and tell the user which database lacks what. If you cannot tell whether a database has applied a migration, treat it as applied.
 
