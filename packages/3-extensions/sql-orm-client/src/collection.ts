@@ -1792,32 +1792,32 @@ export class CollectionBase<
    * );
    * ```
    */
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-  ): Promise<CollectionRowOf<Self> | null>;
-  async first(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<this> | null>;
-  async first(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<this> | null>;
   async first<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<this> | null>;
+  async first(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<this> | null>;
   async first<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,
@@ -1836,32 +1836,32 @@ export class CollectionBase<
     );
   }
 
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-  ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
-    configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<CollectionRowOf<this>>;
-  async firstOrThrow(
-    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
-  ): Promise<CollectionRowOf<this>>;
   async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']>,
+    configure?: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<this>>;
+  async firstOrThrow(
+    filter: FirstCallback<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
+    configure: ((meta: MetaBuilder<'read'>) => void) | undefined,
+  ): Promise<CollectionRowOf<this>>;
   async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedWhereObject<TContract, State['nsId'], ModelName, Given> | undefined,

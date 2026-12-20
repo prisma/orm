@@ -1605,7 +1605,7 @@ export type CheckedFilter<Given, Filter, Place extends keyof UndefinedValueHints
 ] extends [unknown]
   ? [true] extends [[KeysThatMayBeUndefined<Given>] extends [never] ? false : true]
     ? RefusedFilter<Given, Filter, Place>
-    : Filter & NotAList
+    : Filter
   : Given;
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
