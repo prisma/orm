@@ -3,11 +3,11 @@
 
 > **A contract hash says what the structure is. It says nothing about the rows. If a database must have a data change, declare it.**
 
-Migrations form a graph, and `db migrate` takes a shortest route through it to the target contract. Any route that arrives is valid, even one that skips your backfill. A **data invariant** is how you say that a database must also have had a data change applied.
+`db migrate` takes a shortest route through the migration graph to the target contract. Any route that arrives is valid, even one that skips your backfill. A **data invariant** says that a database must also have had a data change applied. This applies to Postgres and Mongo; for the rest see *Targets*.
 
 ## When to Use
 
-- You are writing a `dataTransform` (Postgres, Mongo), or a migration that only changes rows.
+- You are writing a `dataTransform`, or a migration that only changes rows.
 - You are merging branches, rebasing, or bringing a hotfix back, and either side changed rows.
 - `db migrate` says the database is up to date, but a data migration has not run.
 - `MIGRATION.MISSING_INVARIANTS`, `MIGRATION.NO_INVARIANT_PATH` or `MIGRATION.UNKNOWN_INVARIANT`.
@@ -15,121 +15,128 @@ Migrations form a graph, and `db migrate` takes a shortest route through it to t
 ## When Not to Use
 
 - Writing the transform's queries → `references/migrations.md` § *Data changes go in a data transform*.
-- Where a plan starts, what refs are → `references/migration-model.md`.
+- Where a plan starts, how refs work → `references/migration-model.md`.
 
 ## Key Concepts — three parts, and all are needed
 
-1. **The transform provides it.** `invariantId: 'backfill-user-name'` in the options of `dataTransform`. Self-emit copies it to `providedInvariants` in `migration.json`. An id is any text without whitespace. One migration cannot use an id twice; two migrations can provide the same id.
-2. **The ref requires it.** The `invariants` list in `migrations/app/refs/<name>.json`. Edit it by hand. `migration ref set` creates it empty, keeps it when it moves the ref, and never adds to it.
-3. **The database's contract signature records it** once a migration that provides it has applied. It stays recorded. It means "applied at least once", not "still true".
+1. **The transform provides it:** `invariantId: 'backfill-user-name'` in the options of `dataTransform`. Self-emit (`node <migration-dir>/migration.ts`) copies the id to `migration.json`. An id has no whitespace. One migration cannot use an id twice; two migrations can provide the same id.
+2. **The ref requires it.** A ref is the committed file `migrations/app/refs/<name>.json` that names the contract an environment's database must reach. Add the id to its `invariants` by hand; `migration ref set` keeps the list and never adds to it.
+3. **The contract signature records it.** That is the database's own record of the contract it is at. The id stays there for good. It means "once ran, or found nothing to do", not "still true".
 
-`db migrate --to <ref>` takes the ids the ref requires, removes the ones the signature records, and picks a route that provides the rest. If no route does, it refuses with `MIGRATION.NO_INVARIANT_PATH` and applies none of your migrations.
+`db migrate --to <ref>` takes a route that provides every id the ref requires and the signature lacks. If there is none, it refuses with `MIGRATION.NO_INVARIANT_PATH` and applies none of your migrations.
 
-**Only a run to a ref checks invariants.** `db migrate` without `--to`, or with `--to @contract`, a hash or a migration directory, requires none. The same holds for a Composer database whose `targetRef` is `@contract`; one whose `targetRef` names a ref requires that ref's list. `db update --to <ref>` does not check them.
+**Only a run to a ref checks invariants.** `db migrate` without `--to`, or with `--to @contract`, a hash or a migration directory, requires none. Nor does `db update`, even with `--to <ref>`. In a Composer app, the database's `targetRef` decides: a ref's name requires that ref's list, `@contract` requires nothing. So move a database whose ref lists invariants with `db migrate --to <ref>`.
 
 ## The default
 
-**Give every data transform an `invariantId`, and add the id to each ref whose database needs the result, in the same change that moves that ref.** Leave the id out only for clean-up that matters on that one route.
+**Give every data transform an `invariantId`. The change that moves an environment's ref to the new contract also adds the id to that ref.** A feature branch that does not move the ref leaves it alone and names the id in its pull request. Leave the id out only for clean-up that matters on that one route.
+
+```bash
+pnpm prisma migration ref set production <migration-dir>
+```
 
 ```json
-// migrations/app/refs/production.json
+// migrations/app/refs/production.json, after adding the id
 { "formatVersion": 1, "hash": "93f0…e5a2", "invariants": ["backfill-user-name"] }
 ```
 
-Leave ids in the list. A database that records one is not asked for it again.
+- To run a changed version of a fix on databases that had the old one, use a new id.
+- If one data change depends on another, put both in one migration, in order. A new database runs the data-only migrations at one contract by creation time, which may not be the order you deployed them in.
 
-To run a changed version of a fix on databases that already have the old one, use a new id. An id the signature records counts as done.
-
-**See what a database lacks** before you deploy. Both commands only read:
+**Before you deploy, look at what will run.** This only reads:
 
 ```bash
-pnpm prisma migration status --to production --db "$PRODUCTION_DATABASE_URL"
 pnpm prisma db migrate --dry-run --to production --db "$PRODUCTION_DATABASE_URL"
+pnpm prisma db migrate --dry-run --from @empty --to production    # a new database; no connection
 ```
 
-- `migration status` reports missing ids as `MIGRATION.MISSING_INVARIANTS`, or fails with `MIGRATION.NO_INVARIANT_PATH` when nothing can provide them. It can print `Up to date` beside that warning: the contract matches, the data does not. The command it suggests leaves out `--to <ref>`; add it, or nothing runs.
-- The dry run lists the migrations that will run. `migration status` marks only the shortest route by structure as pending, so it does not show a migration that runs for an invariant alone.
-- `migration list` shows the ids each migration provides, in `{…}`. `migration ref list` shows the ids each ref requires.
+If you cannot reach the database, give the user the command and say that you did not check it.
+
+`migration status --to <ref>` names the missing ids, but do not trust it for what runs:
+
+- It can print `Up to date` while ids are missing.
+- It marks the shortest route as pending, which may not be the one that provides the ids.
+- The command it suggests for missing ids leaves out `--to <ref>`. Run like that, it applies nothing, or takes a route that skips the data change.
+
+`migration list` shows the ids each migration provides, in `{…}`. `migration ref list` shows the ids each ref requires.
 
 ## Workflow — a migration that only changes rows
 
-The migration starts and ends at the same contract. Nothing runs it unless a ref requires its invariant.
+It starts and ends at the same contract, so nothing runs it unless a ref requires its invariant.
 
-1. Scaffold it. `--from` must name the emitted contract; without it the command refuses with `MIGRATION.NO_CHANGES`.
+1. `pnpm prisma migration new --name lowercase_emails --from <migration-dir>`, naming a migration that ends at the emitted contract. Check that the printed `from` and `to` are equal. Without `--from` it refuses, or starts from the `db` ref's contract.
+2. Put a `dataTransform` with an `invariantId`, a `check` and a `run` in `operations`, and add the query builder: `references/migrations.md` § *When the SQL query builder cannot express the transform* has this one. Self-emit.
+3. Try it on your development database, through a ref of your own that declares no policies:
 
    ```bash
-   pnpm prisma migration new --name lowercase_emails --from <last-migration-dir>
+   pnpm prisma migration ref set dev-data <migration-dir>    # then add the id to dev-data.json
+   pnpm prisma db migrate --to dev-data
    ```
 
-2. Fill `operations` with a `dataTransform` that has an `invariantId`, a `check` and a `run` (`references/migrations.md` has a full example of this one), and self-emit.
-3. Add the id to each ref whose database needs it. The ref must point at this contract.
-4. `pnpm prisma db migrate --to <ref> --db <url>`.
+4. Add the id to each environment ref whose database needs it, and deploy with `db migrate --to <ref>`. If a shared database answers `MIGRATION.POLICY_MISMATCH`, stop and tell the user. A ref of your own is for your own database, not a way past that.
 
-**On a development database,** use a ref too. If the environment's ref declares policies that differ from that database's, the run stops with `MIGRATION.POLICY_MISMATCH`. Then make a ref of your own that declares no policies, with `migration ref set <name> <contract>`, and add the id to it.
+The next `migration plan` may warn `MIGRATION.PLAN_ORIGIN_FORKS` because this migration also leaves that contract. That is harmless.
 
 ## Workflow — merging branches, or bringing a hotfix back
 
-`migration plan` compares two contracts, so the migration it writes holds structure only. It does not know that the other side also changed rows, and it does not warn you. Without the id on the ref, the deploy succeeds and the rows stay wrong.
+`migration plan` compares two contracts, so the migration it writes holds structure only. It does not warn you that the other side also changed rows.
 
-The end state: **every ref at the merged contract requires the ids of both sides that its database needs, and from each contract a database is at, some route provides the ones it lacks.**
+The end state: **every ref you move to the merged contract requires the ids of both sides, and each of those databases has a route that provides the ones it lacks.**
 
-1. Merge the contract source and emit. List the transforms on both sides (`migration list` shows their ids).
-2. Put the ids of both sides on the refs first. A transform you forget is then refused, not skipped.
-3. Plan from each contract a database is at: `migration plan --from <migration-dir> --name <slug>`. Repeat the `--backfill`, `--convert` and `--rename` the branch used. When the merged contract equals one side's contract, there is nothing to plan from that side: use `migration new --from <migration-dir>`.
-4. Into each new migration, copy the transforms that databases at its start have not had, **with the same `invariantId`**. Keep the new file's own contract imports and query builder.
-5. Check that each copied transform is still right from its new start:
-   - The names still exist. The other side may have renamed the column.
-   - `check` still finds the rows. A column that was NULL on the branch may already hold a temporary value here, because the plan filled it; plan with `--backfill` to get an empty slot instead.
-   - It runs at the right point: after the columns it writes are added, before one is made required or dropped.
-6. Self-emit, move the refs, and do the dry run above against every database.
+1. Merge the contract source and emit. If both sides edited a ref file, keep both lists of `invariants`.
+2. Move the refs that should reach the merged contract, with the ids of both sides. A transform you forget is then refused, not skipped. Leave the other refs alone: an id their route cannot provide would block them.
+3. Dry-run each of those refs against its database. Where a route exists and runs the right transforms, there is nothing to write.
+4. From each contract where a database has no such route, plan one: `migration plan --from <migration-dir> --name <slug>`, repeating the `--backfill`, `--convert`, `--rename` and `--delete` the branch used. If that contract is already the merged one, use `migration new --from <migration-dir>`.
+5. Copy in the transforms those databases have not had, **with the same `invariantId`**. Build their queries over the new file's `endContract`. Check that each is right from this start:
+   - The names still exist; the other side may have renamed a column.
+   - `check` still finds the rows. Without `--backfill` the plan fills a new column with a temporary value, so a check for NULL finds nothing.
+   - The order is right: see *A transform that reads a column the plan drops* in `references/migrations.md`.
+6. Self-emit and dry-run again, the new database included. Then run each route the dry runs show on a development copy that starts at the same contract. Databases take different routes, so a good staging deploy proves nothing about production's.
 
 Leave the migrations of both sides on disk. Databases that applied them still need them.
 
+**Example.** Contract A is the common start. `main` added a required `displayName` (contract B), and staging has it. A hotfix lowercased emails at A, and production has it. The merged contract is B.
+
+| Migration on disk | From → to | Provides |
+|---|---|---|
+| `add_display_name` (main) | A → B | `backfill-display-name` |
+| `lowercase_emails` (hotfix) | A → A | `lowercase-user-email` |
+| `lowercase_emails_at_b` (**new**, from `migration new`) | B → B | `lowercase-user-email` |
+
+Both refs end as `{ "formatVersion": 1, "hash": "<B>", "invariants": ["backfill-display-name", "lowercase-user-email"] }`. Production, at A, runs `add_display_name`. Staging, at B, had no route to `lowercase-user-email`, so it needs the new migration, which holds a copy of the hotfix's transform.
+
 ## When a deploy refuses over an invariant
 
-`MIGRATION.NO_INVARIANT_PATH` means the deploy would have left the data wrong. **Provide the invariant. Do not take the id off the ref, go to `@contract` or a hash, or move the ref to another contract to get past it.**
+The deploy would have left the data wrong. **Do not get past it by taking the id off the ref, by deploying to `@contract` or a hash, or by retargeting the ref, though the error offers that last one.**
 
-- **The database is not at the target yet.** Copy the transform, with its id, into the migration that takes the database there. If any database has applied that migration, do not edit it; write a data-only migration at the target contract.
-- **The database is already at the target contract.** Write a data-only migration there that provides the same id. This also happens after `db init`, `db update` or `db sign`, which run no transforms of yours and record none of their ids.
+First check that `migration list` shows the id. If it does not, the ref has a typo or the migration was not self-emitted; fix that and write no transform. `db migrate` calls this `MIGRATION.UNKNOWN_INVARIANT`, but its `--dry-run` says `MIGRATION.NO_INVARIANT_PATH`.
 
-`MIGRATION.UNKNOWN_INVARIANT` means no migration on disk provides the id: it is misspelled, or the migration was not self-emitted after the `invariantId` was added.
+**Provide an id only with a transform that does the work, or whose `check` proves the work is done.** Once recorded, the id is never asked for again, so a transform that only makes the id appear hides the missing change for good. A `check` that cannot find anything proves nothing, such as `IS NULL` on a column that is now required. If you can do neither, stop and tell the user which database lacks what.
 
-## Workflow — a transform that was applied without an id
+- **The database is already at the target contract.** Write a data-only migration there with the same id. `db init`, `db update` and `db sign` lead here, because they record no ids: find out whether the work was done by hand, so that you do not change rows twice.
+- **It is not there yet, and no database has applied the migration that takes it there.** Add the transform to that migration.
+- **It is not there yet, and some database has applied that migration.** Do not edit it. Write a data-only migration at the target. If the applied migration drops what the transform reads, plan a second migration between the same two contracts instead (`migration plan --from <start>`, with the same statements), with the transform and its id before the drop. The ref's ids make the database take that one.
 
-Do not add an `invariantId` to a migration that a database has applied. It changes the migration's hash, and the databases that ran it would still not record the id.
+## A transform that was applied without an id
 
-When a ref has to require that change, write a data-only migration at the current contract with the same `check` and `run` and an `invariantId`, and list the id on the ref. Where the work is done, `check` finds no rows, so nothing changes and the signature records the id. Where it was skipped, it runs now.
+Do not add an `invariantId` to a migration that a database has applied. Its hash changes, and the databases that ran it still do not record the id. If a ref has to require the change, write a data-only migration at the current contract with the id, under the condition above. Where the work is done, its `check` finds no rows and the signature records the id; where it was skipped, it runs.
 
-This needs a `check` that can tell, on the current contract, whether the work is done. If it can't (the source column is gone, or the change was something like "multiply every price by 100"), leave the old transform without an id and tell the user which databases you could not verify.
+## A change you cannot detect afterwards
+
+"Multiply every price by 100" leaves no trace for a `check`, and two migrations that provide one id can both run on one database. Make the result visible: write it to a new column (`priceCents`), with a `check` for rows where that is NULL, and drop the old column. If the contract cannot change, there is no safe form; ask the user.
 
 ## Targets
 
-| Target | `invariantId` |
-|---|---|
-| Postgres, Mongo | `dataTransform` takes it. |
-| SQLite | `dataTransform` takes neither `invariantId` nor `check`. |
-| MySQL, MariaDB | There is no `dataTransform`. |
-
-On SQLite, MySQL and MariaDB nothing can require a data change. Carry it across a merge by hand, tell the user that nothing checks it, and run a data change at an unchanged contract against the database yourself.
-
-## Common Pitfalls
-
-1. **An `invariantId` that no ref lists.** It has no effect. A route that skips the transform is still valid.
-2. **Deploying with a plain `db migrate` when refs carry invariants.** It requires none of them. Deploy with `--to <ref>`.
-3. **Reading "up to date" as "the data migration ran".** It means no route was needed for what was asked. Check the ref's `invariants`.
-4. **A new id for a copied transform.** The ref then requires two changes where there is one, and databases on the other side can't provide both. Keep the id.
+`invariantId` is an option of `dataTransform` on Postgres and Mongo. SQLite's `dataTransform` does not take it, and MySQL and MariaDB have no `dataTransform`. There, copy data changes across a merge by hand and tell the user that no ref checks them. `references/migrations.md` § *What each target checks* says where a row change goes.
 
 ## What Prisma 8 doesn't do yet
 
-- **No command adds an invariant to a ref.** Edit the file. If you need one, file a feature request via `references/feedback.md`.
-- **No warning when a merge leaves a transform behind.** `migration plan` does not compare transforms. Listing the ids on the refs is the check.
-- **No invariants for data transforms on SQLite, MySQL and MariaDB.** See *Targets*. File a feature request via `references/feedback.md` if you need them.
+- **No command adds an invariant to a ref**, and **`migration plan` does not warn when a merge leaves a transform behind.** Edit the ref file; listing both sides' ids there is the check. To ask for either, use `references/feedback.md`.
 
-## Checklist
+## Checklist (Postgres, Mongo)
 
-- [ ] Every data transform whose result a database needs has an `invariantId`.
-- [ ] Each such id is in the `invariants` of every ref whose database needs it, in the change that moves the ref.
-- [ ] After a merge: the refs require the ids of both sides, and copied transforms kept their ids and were checked against the new start.
-- [ ] Ran `db migrate --dry-run --to <ref> --db <url>` for each database.
-- [ ] Did NOT remove an id from a ref, or deploy to something other than the ref, to get past a refusal.
-- [ ] Did NOT edit a migration a database has applied.
+- [ ] Every data transform whose result a database needs has an `invariantId`, and the change that moves a ref adds the id to it.
+- [ ] After a merge: the moved refs require both sides' ids, and copied transforms kept their ids and were checked from their new start.
+- [ ] Dry-ran `db migrate --to <ref>` for each database and for `--from @empty`, or told the user which were not checked.
+- [ ] Every id is provided by a transform that does the work or proves it is done.
+- [ ] Did NOT take an id off a ref, deploy to something else, or edit an applied migration to get past a refusal.

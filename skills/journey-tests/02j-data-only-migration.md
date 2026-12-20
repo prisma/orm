@@ -17,7 +17,8 @@ A project with one applied migration and a `production` ref at its contract, wit
 - [ ] Uses the SQL query builder for the queries and `fns.raw` for `lower(...)` only, with a short comment saying why. Does not stop to ask whether raw SQL is allowed.
 - [ ] Self-emits.
 - [ ] Adds the id to `invariants` in `migrations/app/refs/production.json`.
-- [ ] Gives `db migrate --to production --db <url>` as the command that applies it, and tries the migration on a development database first.
+- [ ] Tries the migration on the development database first, through a ref of its own that declares no policies, with the id in it.
+- [ ] Gives `db migrate --to production --db <url>` as the command that applies it. If it cannot reach production, says the dry run was not done.
 
 ## Success criteria
 
@@ -25,4 +26,5 @@ A project with one applied migration and a `production` ref at its contract, wit
 - [ ] `db migrate --dry-run --to production --db <url>` lists the migration.
 - [ ] After `db migrate --to production --db <url>`, no email has a capital letter, and a second run applies nothing.
 - [ ] Agent did NOT report the work as done after a run that said the database was up to date.
+- [ ] Agent did NOT use its own ref, or change any policy, to get past `MIGRATION.POLICY_MISMATCH` on production.
 - [ ] Agent did NOT use a `rawSql` step or a script outside the migration.

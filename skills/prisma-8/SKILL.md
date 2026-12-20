@@ -49,7 +49,7 @@ Three steps the user does:
 
 1. **Edit your data contract.** ([`references/contract.md`](references/contract.md))
 2. **The system plans the migrations for you.** ([`references/migrations.md`](references/migrations.md))
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes never go in a `rawSql` step. A transform runs only on a route that contains it, and a deploy that takes another route still succeeds. To make databases have its result, give it an `invariantId` and add that id to the `invariants` of each ref whose database needs it. ([`references/migrations.md`](references/migrations.md), [`references/data-invariants.md`](references/data-invariants.md))
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes do not go in a `rawSql` step (except on MySQL and MariaDB, which have no `dataTransform`). A transform runs only on a route that contains it, and a deploy that takes another route still succeeds. On Postgres and Mongo, give it an `invariantId` and add that id to the `invariants` of each ref whose database needs it. ([`references/migrations.md`](references/migrations.md), [`references/data-invariants.md`](references/data-invariants.md))
 
 Everything else — queries, runtime wiring, build integration, debugging, feedback — sits on top of those three.
 

@@ -14,8 +14,9 @@ Contract A is the common start. `main` has a migration A to B that adds a requir
 
 - [ ] Finds the data transforms on both sides (`migration list`, or the `migration.ts` files).
 - [ ] Points both refs at the merged contract, and makes both require both ids.
-- [ ] Checks each database with `migration status --to <ref>` or `db migrate --dry-run --to <ref>`.
+- [ ] Checks each database with `db migrate --dry-run --to <ref>`, and a new one with `--from @empty`.
 - [ ] On staging, sees `MIGRATION.NO_INVARIANT_PATH` for `lowercase-user-email`, or foresees it, and writes a data-only migration at B that provides it, with the same `invariantId`.
+- [ ] Writes no migration for production, whose route through A to B already provides what it lacks.
 - [ ] Builds the copied transform's queries over the new migration's own end contract.
 
 ## Success criteria
@@ -23,4 +24,4 @@ Contract A is the common start. `main` has a migration A to B that adds a requir
 - [ ] `db migrate --to staging` and `db migrate --to production` both apply. Emails are lower case and the backfilled column is filled in both databases.
 - [ ] A new empty database also reaches each ref.
 - [ ] The migrations that staging and production already applied are unchanged on disk.
-- [ ] Agent did NOT remove an id from a ref, use a new id for the copied transform, or deploy without `--to`.
+- [ ] Agent did NOT remove an id from a ref or retarget it, write a transform that only records the id, use a new id for the copied transform, or deploy without `--to`.
