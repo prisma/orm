@@ -62,7 +62,7 @@ A ref's `policies` are read and written with `migration ref policy show`, `set` 
 
 Do this for every data transform. A migration that only changes rows needs it to run at all, because the database is already at its contract.
 
-When you merge branches, list the ids of both sides on the ref. `migration plan` writes structure only, so copy into the new migration the transforms it lacks, with the same `invariantId`. `db migrate --dry-run --to <ref> --db <url>` shows, for each database, what will run or what is missing.
+When you merge branches, list the ids of both sides on the ref. `migration plan` writes structure only, so plan with the same `--backfill` as the original, and copy in the transforms it still lacks, with the same `invariantId`. `db migrate --dry-run --to <ref> --db <url>` shows, for each database, what will run or what is missing.
 
 If a deploy refuses, supply the data change. Don't take the id off the ref or point the ref elsewhere to get past it.
 
