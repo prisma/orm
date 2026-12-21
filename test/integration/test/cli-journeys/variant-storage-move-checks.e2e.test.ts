@@ -1,0 +1,437 @@
+/**
+ * A variant that gains or loses a table of its own, and a variant's field that leaves a column another variant keeps (Postgres).
+ *
+ * `Task` is stored in table `task` and discriminated by `type`; `Bug` and `Chore` are its variants. Without `@@map` a variant shares `task`; with `@@map("bug")` it has its own table, joined to `task` by `id`.
+ *
+ * - V1: `Bug` gains `@@map("bug")` while bug rows exist. The plan does not move their values: it starts with a check that stops it before it changes anything, and `migration plan` prints a notice that says so. The hand-written migration the message describes copies each bug into `bug`, and keeps every value. Column `note`, which `Chore` still maps, stays.
+ * - V2: the same change with no bug rows applies with no question, keeps `note` for the chores, and drops the required check of `Bug.severity` before its column.
+ * - V3: `Bug` loses its own table while bug rows exist: the check stops the plan, and the hand-written migration copies each bug back into `task`; the required check of `Bug.severity` is added after the copy.
+ * - V4: with no bug rows, losing the table applies and adds the required check.
+ * - V5: `Bug`, with no fields, gains a table of its own while bug rows exist: the check stops the plan.
+ * - V6: `Bug.severity` and `Chore.severity` are both required in column `severity`; `Bug` gains a table of its own with no bug rows. The column stays, and its check is replaced by one that requires it in chore rows only.
+ * - R1: `Bug.note` becomes `Bug.remark` while `Chore.note` keeps column `note`. The plan asks before it clears the bugs' notes, with `--delete Bug.note` and the hand-written route; with `--delete Bug.note` the notes of bugs are cleared and the chores keep theirs.
+ *
+ * Every journey runs through `migration plan` and `db migrate`, and through `db update`.
+ */
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'pathe';
+import { describe, expect, it } from 'vitest';
+import { withTempDir } from '../utils/cli-test-helpers';
+import {
+  engineDiagnostics,
+  engineError,
+  latestMigrationDirName,
+  runMigrate,
+  runMigrationPlan,
+  selfEmitMigration,
+  timeouts,
+  useDevDatabase,
+} from '../utils/journey-test-helpers';
+import {
+  COMMANDS,
+  columnNames,
+  emit,
+  execute,
+  expectSettled,
+  planAndApply,
+  postgresJourney,
+  refusal,
+  rows,
+  run,
+  type StoredNameJourney,
+  start,
+  tableNames,
+} from '../utils/stored-name-journeys';
+
+function tasks(bug: { readonly fields: string; readonly table: boolean }, chore: string): string {
+  return `// use prisma-8
+
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("task")
+}
+
+model Bug {
+${bug.fields}  @@base(Task, "bug")
+${bug.table ? '  @@map("bug")\n' : ''}}
+
+model Chore {
+${chore}  @@base(Task, "chore")
+}
+`;
+}
+
+const BUG_FIELDS = '  severity String\n  note     String?\n';
+const CHORE_FIELDS = '  note String?\n';
+const SHARED = tasks({ fields: BUG_FIELDS, table: false }, CHORE_FIELDS);
+const OWN_TABLE = tasks({ fields: BUG_FIELDS, table: true }, CHORE_FIELDS);
+
+const CHECK = `Check that "task" holds no row whose "type" is 'bug'`;
+
+const TO_OWN_TABLE = `Variant "Bug" moves from table "task" to a table of its own, "bug", and the migration does not move the values of its rows. It starts with a check that stops it before it changes anything while "task" holds a row whose "type" is 'bug'.`;
+const TO_BASE_TABLE = `Variant "Bug" moves from its own table "bug" into table "task", and the migration does not move the values of its rows. It starts with a check that stops it before it changes anything while "task" holds a row whose "type" is 'bug'.`;
+
+/** The operations of a `migration.ts`, one block per operation, between `return [` and `];`. */
+function operationBlocks(source: string): {
+  readonly before: string;
+  readonly blocks: readonly string[];
+  readonly after: string;
+} {
+  const start = source.indexOf('return [\n') + 'return [\n'.length;
+  const end = source.indexOf('\n    ];', start);
+  const blocks = source
+    .slice(start, end)
+    .split(/\n(?= {6}(?:this\.|rawSql\())/)
+    .map((block) => block.replace(/\n$/, ''));
+  return { before: source.slice(0, start), blocks, after: source.slice(end) };
+}
+
+function copyStep(id: string, sql: string): string {
+  return `      rawSql({
+        id: 'data_migration.${id}',
+        label: 'Copy each bug',
+        operationClass: 'data',
+        target: { id: 'postgres' },
+        precheck: [],
+        execute: [{ description: 'copy each bug', sql: ${JSON.stringify(sql)} }],
+        postcheck: [],
+      }),`;
+}
+
+/**
+ * Follows the route the check's message gives, as a user does: plans the change with `migration plan` from the `db` ref when `db update` refused it, then in the planned `migration.ts` deletes the check, adds `copy` where `isCopiedFrom` says the old storage is still there and the new storage exists, moving the steps `removesOld` picks after it; runs `migration.ts`, and applies it with `db migrate`.
+ */
+async function moveByHand(
+  journey: StoredNameJourney,
+  edit: {
+    readonly copy: string;
+    readonly after: (block: string) => boolean;
+    readonly removesOld: (block: string) => boolean;
+  },
+  label: string,
+): Promise<void> {
+  if (journey.command === 'db update') {
+    const planned = await runMigrationPlan(journey, ['--name', 'move-bug']);
+    expect(planned.exitCode, `${label}: migration plan: ${planned.stderr}`).toBe(0);
+  }
+  const dir = join(journey.testDir, 'migrations', 'app', latestMigrationDirName(journey));
+  const file = join(dir, 'migration.ts');
+  const { before, blocks, after } = operationBlocks(readFileSync(file, 'utf-8'));
+  expect(blocks[0], `${label}: the plan starts with the check`).toContain(
+    "id: 'requireNoVariantRows.task.bug'",
+  );
+  const kept = blocks.slice(1).filter((block) => !edit.removesOld(block));
+  const removing = blocks.slice(1).filter(edit.removesOld);
+  const at = kept.findLastIndex(edit.after) + 1;
+  expect(at, `${label}: the step the copy follows`).toBeGreaterThan(0);
+  const written = [...kept.slice(0, at), edit.copy, ...removing, ...kept.slice(at)];
+  writeFileSync(file, `${before}${written.join('\n')}${after}`, 'utf-8');
+  const emitted = await selfEmitMigration(journey, ['--dir', dir]);
+  expect(emitted.exitCode, `${label}: run migration.ts: ${emitted.stderr}`).toBe(0);
+  const migrate = await runMigrate(journey);
+  expect(migrate.exitCode, `${label}: migrate: ${migrate.stderr}`).toBe(0);
+}
+
+/**
+ * Runs the journey's command for the emitted contract, which moves `Bug` while bug rows exist, and expects it to stop at the check before changing anything. `migration plan` writes the plan, with the notice, and `db migrate` stops; `db update` stops.
+ */
+async function stopsAtCheck(
+  journey: StoredNameJourney,
+  notice: string,
+  label: string,
+): Promise<string> {
+  const tables = await tableNames(journey);
+  const columns = await columnNames(journey, 'task');
+  let failed: Parameters<typeof engineError>[0];
+  if (journey.command === 'migration plan') {
+    const planned = await run(journey, []);
+    expect(planned.exitCode, `${label}: migration plan: ${planned.stderr}`).toBe(0);
+    expect(
+      engineDiagnostics(planned).map(({ code, summary }) => ({ code, summary })),
+      `${label}: migration plan prints the notice`,
+    ).toContainEqual({ code: 'MIGRATION.VARIANT_ROWS_NOT_MOVED', summary: notice });
+    const dir = join(journey.testDir, 'migrations', 'app', latestMigrationDirName(journey));
+    expect(readFileSync(join(dir, 'migration.ts'), 'utf-8'), `${label}: migration.ts`).toContain(
+      notice.replaceAll("'", "\\'"),
+    );
+    failed = await runMigrate(journey, ['--json']);
+  } else {
+    failed = await run(journey, []);
+  }
+  expect(failed.exitCode, `${label}: the apply stops`).not.toBe(0);
+  const error = engineError(failed);
+  expect(error?.code, `${label}: ${JSON.stringify(error)}`).toBe('MIGRATION.PRECHECK_FAILED');
+  expect(await tableNames(journey), `${label}: no table changed`).toEqual(tables);
+  expect(await columnNames(journey, 'task'), `${label}: no column changed`).toEqual(columns);
+  return error?.summary ?? '';
+}
+
+withTempDir(({ createTempDir }) => {
+  for (const command of COMMANDS) {
+    describe(`V1 (${command}): Bug gains a table of its own while bugs exist`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'stops at the check, and the hand-written move keeps every value',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            SHARED,
+            `INSERT INTO task (id, title, type, severity, note) VALUES (1, 'crash', 'bug', 'high', 'n1'), (2, 'sweep', 'chore', NULL, 'n2')`,
+            'V1.01',
+          );
+          await emit(journey, OWN_TABLE, 'V1.02');
+          const summary = await stopsAtCheck(journey, TO_OWN_TABLE, 'V1.03');
+          expect(summary).toBe(
+            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration: add a step that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. Then delete the check, and run node on migration.ts to write ops.json again. With \`prisma db update\`, write that migration with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, then apply it with \`prisma db migrate\`.`,
+          );
+
+          await moveByHand(
+            journey,
+            {
+              copy: copyStep(
+                'copy-bugs',
+                `INSERT INTO "public"."bug" (id, severity, note) SELECT id, severity, note FROM "public"."task" WHERE type = 'bug'`,
+              ),
+              after: (block) => block.includes('this.addForeignKey('),
+              removesOld: (block) =>
+                block.includes("table: 'task'") &&
+                (block.includes('this.dropColumn(') || block.includes('this.dropCheckConstraint(')),
+            },
+            'V1.04',
+          );
+          expect(await rows(journey, 'SELECT id, severity, note FROM bug ORDER BY id')).toEqual([
+            { id: 1, severity: 'high', note: 'n1' },
+          ]);
+          expect(await rows(journey, 'SELECT id, type, note FROM task ORDER BY id')).toEqual([
+            { id: 1, type: 'bug', note: 'n1' },
+            { id: 2, type: 'chore', note: 'n2' },
+          ]);
+          expect(await columnNames(journey, 'task')).toEqual(['id', 'note', 'title', 'type']);
+          await expectSettled(journey, 'V1.05');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`V2 (${command}): Bug gains a table of its own with no bugs`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'applies with no question, and keeps the column Chore maps',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            SHARED,
+            `INSERT INTO task (id, title, type, note) VALUES (2, 'sweep', 'chore', 'n2')`,
+            'V2.01',
+          );
+          await emit(journey, OWN_TABLE, 'V2.02');
+          const planned = await planAndApply(journey, [], 'V2.03');
+          expect(planned.map(({ label }) => label)).toEqual([
+            CHECK,
+            'Drop check constraint "task_severity_required_0acaa756" on "task"',
+            'Drop column "severity" from "task"',
+            'Create table "bug"',
+            'Add foreign key "bug_id_fkey" on "bug"',
+          ]);
+          expect(await columnNames(journey, 'task')).toEqual(['id', 'note', 'title', 'type']);
+          expect(await columnNames(journey, 'bug')).toEqual(['id', 'note', 'severity']);
+          expect(await rows(journey, 'SELECT id, note FROM task ORDER BY id')).toEqual([
+            { id: 2, note: 'n2' },
+          ]);
+          await expectSettled(journey, 'V2.04');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`V3 (${command}): Bug loses its own table while bugs exist`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'stops at the check, and the hand-written move keeps every value and then requires severity',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            OWN_TABLE,
+            `INSERT INTO task (id, title, type, note) VALUES (1, 'crash', 'bug', NULL), (2, 'sweep', 'chore', 'n2'); INSERT INTO bug (id, severity, note) VALUES (1, 'high', 'n1')`,
+            'V3.01',
+          );
+          await emit(journey, SHARED, 'V3.02');
+          const summary = await stopsAtCheck(journey, TO_BASE_TABLE, 'V3.03');
+          expect(summary).toContain(
+            `add a step that copies the values of each Bug row from table "bug" into "task" by "id". It must run after the steps that add the columns of Bug to "task" and before the step that drops "bug" and any check over those columns, so move those steps after it.`,
+          );
+
+          await moveByHand(
+            journey,
+            {
+              copy: copyStep(
+                'copy-bugs-back',
+                `UPDATE "public"."task" SET severity = bug.severity, note = bug.note FROM "public"."bug" WHERE bug.id = task.id`,
+              ),
+              after: (block) => block.includes('this.addColumn('),
+              removesOld: (block) =>
+                block.includes('this.dropTable(') || block.includes('this.addCheckConstraint('),
+            },
+            'V3.04',
+          );
+          expect(await tableNames(journey)).toEqual(['task']);
+          expect(
+            await rows(journey, 'SELECT id, type, severity, note FROM task ORDER BY id'),
+          ).toEqual([
+            { id: 1, type: 'bug', severity: 'high', note: 'n1' },
+            { id: 2, type: 'chore', severity: null, note: 'n2' },
+          ]);
+          await expect(
+            execute(journey, `INSERT INTO task (id, title, type) VALUES (3, 'flaky', 'bug')`),
+          ).rejects.toThrow(/task_severity_required_[0-9a-f]{8}/);
+          await expectSettled(journey, 'V3.05');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`V4 (${command}): Bug loses its own table with no bugs`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'applies with no question, and requires severity in bug rows',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            OWN_TABLE,
+            `INSERT INTO task (id, title, type, note) VALUES (2, 'sweep', 'chore', 'n2')`,
+            'V4.01',
+          );
+          await emit(journey, SHARED, 'V4.02');
+          const planned = await planAndApply(journey, [], 'V4.03');
+          expect(planned.map(({ label }) => label)).toEqual([
+            CHECK,
+            'Drop table "bug"',
+            'Add column "severity" to "task"',
+            'Add check constraint "task_severity_required_0acaa756" on "task"',
+          ]);
+          expect(await tableNames(journey)).toEqual(['task']);
+          await expect(
+            execute(journey, `INSERT INTO task (id, title, type) VALUES (3, 'flaky', 'bug')`),
+          ).rejects.toThrow(/task_severity_required_[0-9a-f]{8}/);
+          await expectSettled(journey, 'V4.04');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`V5 (${command}): Bug, with no fields, gains a table of its own while bugs exist`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'stops at the check',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            tasks({ fields: '', table: false }, CHORE_FIELDS),
+            `INSERT INTO task (id, title, type) VALUES (1, 'crash', 'bug')`,
+            'V5.01',
+          );
+          await emit(journey, tasks({ fields: '', table: true }, CHORE_FIELDS), 'V5.02');
+          expect(await stopsAtCheck(journey, TO_OWN_TABLE, 'V5.03')).toContain(
+            `"task" holds 1 row whose "type" is 'bug'.`,
+          );
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`V6 (${command}): Bug and Chore both require severity, and Bug gains a table of its own`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'keeps the column, and its check requires it in chore rows only',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          const chore = '  severity String\n';
+          await start(
+            journey,
+            tasks({ fields: '  severity String\n', table: false }, chore),
+            `INSERT INTO task (id, title, type, severity) VALUES (2, 'sweep', 'chore', 'low')`,
+            'V6.01',
+          );
+          await emit(
+            journey,
+            tasks({ fields: '  severity String\n', table: true }, chore),
+            'V6.02',
+          );
+          const planned = await planAndApply(journey, [], 'V6.03');
+          expect(planned.map(({ label }) => label)).toEqual([
+            CHECK,
+            'Drop check constraint "task_severity_required_9a0a71bb" on "task"',
+            'Create table "bug"',
+            'Add check constraint "task_severity_required_c0cb7d65" on "task"',
+            'Add foreign key "bug_id_fkey" on "bug"',
+          ]);
+          expect(await columnNames(journey, 'task')).toEqual(['id', 'severity', 'title', 'type']);
+          expect(
+            await rows(
+              journey,
+              `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname LIKE 'task_severity_required_%'`,
+            ),
+          ).toEqual([
+            { definition: `CHECK (((type <> 'chore'::text) OR (severity IS NOT NULL)))` },
+          ]);
+          await expectSettled(journey, 'V6.04');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+
+    describe(`R1 (${command}): Bug.note becomes Bug.remark while Chore.note keeps the column`, () => {
+      const db = useDevDatabase();
+
+      it(
+        'asks before clearing the notes of bugs, and --delete Bug.note clears only those',
+        async () => {
+          const journey = postgresJourney(db.connectionString, createTempDir, command);
+          await start(
+            journey,
+            tasks({ fields: '  note String?\n', table: false }, CHORE_FIELDS),
+            `INSERT INTO task (id, title, type, note) VALUES (1, 'crash', 'bug', 'n1'), (2, 'sweep', 'chore', 'n2')`,
+            'R1.01',
+          );
+          await emit(
+            journey,
+            tasks({ fields: '  remark String?\n', table: false }, CHORE_FIELDS),
+            'R1.02',
+          );
+          const asked = await refusal(journey, [], 'R1.03');
+          expect(asked.code).toBe('CLI.CONSENT_REQUIRED');
+          expect(asked.meta).toMatchObject({ subject: 'Bug.note', verbs: ['rename', 'delete'] });
+          expect(asked.why).toContain(`Clear "note" in the rows of "task" whose "type" is 'bug'`);
+          expect(JSON.stringify(asked)).toContain(
+            'Column \\"note\\" of \\"task\\" also stores field \\"Chore.note\\", so it stays, and a rename of \\"Bug.note\\" cannot move it either',
+          );
+
+          await planAndApply(journey, ['--delete', 'Bug.note'], 'R1.04');
+          expect(
+            await rows(journey, 'SELECT id, type, note, remark FROM task ORDER BY id'),
+          ).toEqual([
+            { id: 1, type: 'bug', note: null, remark: null },
+            { id: 2, type: 'chore', note: 'n2', remark: null },
+          ]);
+          await expectSettled(journey, 'R1.05');
+        },
+        timeouts.spinUpPpgDev * 2,
+      );
+    });
+  }
+});

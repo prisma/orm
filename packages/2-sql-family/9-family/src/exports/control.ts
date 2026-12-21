@@ -232,11 +232,25 @@ export type { DocumentPlace, UnknownKeyProbe } from '../core/migrations/unknown-
 export { probeUnknownKeys } from '../core/migrations/unknown-key-probe';
 export type { StoredKeyFill } from '../core/migrations/value-object-field-fills';
 export type { StoredKeyRewrite } from '../core/migrations/value-object-field-planning';
+export {
+  planVariantColumnClears,
+  type VariantColumnClear,
+} from '../core/migrations/variant-column-clears';
 export type { VariantRowRewrite } from '../core/migrations/variant-planning';
 export {
   type VariantRequiredColumn,
   variantRequiredColumn,
 } from '../core/migrations/variant-required-column';
+export {
+  planVariantStorageMoves,
+  type VariantRowsNotMoved,
+  type VariantStorageMove,
+  variantRowsNotMovedMeta,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
+  variantStorageMoveCheckText,
+  variantStorageMoveNotice,
+} from '../core/migrations/variant-storage-moves';
 export {
   contractTableNames,
   contractTableNamesByNamespace,

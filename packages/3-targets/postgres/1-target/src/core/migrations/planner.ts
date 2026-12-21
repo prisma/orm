@@ -18,6 +18,8 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantColumnClears,
+  planVariantStorageMoves,
   reservedNameConflicts,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -26,6 +28,7 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -122,6 +125,7 @@ import {
   postgresStoredValueCallClasses,
   postgresStoredValueCalls,
   postgresVariantRowCalls,
+  postgresVariantStartCalls,
   storedValueCallsStrategy,
 } from './stored-value-calls';
 import {
@@ -403,6 +407,15 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!storedRewrites.ok) {
       return plannerFailure([storedRewrites.failure]);
     }
+    const variantMoves = planVariantStorageMoves(options);
+    const variantStart =
+      options.fromContract === null
+        ? { calls: [], clearedFields: new Map() }
+        : postgresVariantStartCalls(
+            variantMoves,
+            planVariantColumnClears(options),
+            options.fromContract,
+          );
     // Strategies get two views of the start state. `schema` is one namespace node, for probes by bare table name in the planned namespace (shared-temp-default safety, FK/unique probes); a flat merge of every namespace would collide same-named tables. `startTree` and `endTree` are the whole trees, for decisions that cross tables and namespaces, such as the foreign keys that depend on a primary key.
     const relationalSchema = relationalNamespaceNode(schema, schemaName);
 
@@ -573,6 +586,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
+      ...variantStart.calls,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
@@ -607,7 +621,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         if (seenWarnings.has(key)) return false;
         seenWarnings.add(key);
         return true;
-      });
+      })
+      .concat(variantMoves.map(variantStorageMoveNotice));
 
     return Object.freeze({
       kind: 'success' as const,
@@ -633,6 +648,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           variantRows: storedRewrites.value.variantRows,
+          clearedFields: variantStart.clearedFields,
         }),
         {
           fromContract: options.fromContract,
@@ -641,6 +657,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storageRenames: statements.value.storageRenames,
           byHand: postgresTableRenameByHand(options.contract),
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
       namespaces: {

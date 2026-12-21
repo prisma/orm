@@ -1,4 +1,10 @@
-import { requiredColumnMeta, variantRowsText } from '@internal/family-sql/control';
+import {
+  requiredColumnMeta,
+  type VariantStorageMove,
+  variantRowsNotMovedMeta,
+  variantRowsText,
+  variantStorageMoveCheckText,
+} from '@internal/family-sql/control';
 import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import { quoteIdentifier } from '../../sql-utils';
 import { qualifyTableName, variantRowsCondition } from '../planner-sql-checks';
@@ -38,5 +44,55 @@ export function fillVariantColumn(
         meta: requiredColumnMeta(tableName, columnName, 'backfillMissedRows', variants),
       },
     ],
+  };
+}
+
+/**
+ * A check, and nothing else, that stops the migration while the base table holds rows of a variant that moves between that table and a table of its own. The planner writes it first in such a plan, since the plan does not move the variant's rows; its description says how to write the move by hand.
+ */
+export function requireNoVariantRows(schemaName: string, move: VariantStorageMove): Op {
+  const { table, rows } = move;
+  return {
+    id: `requireNoVariantRows.${table}.${rows.values.join('.')}`,
+    label: `Check that "${table}" holds no row ${variantRowsText(rows)}`,
+    operationClass: 'additive',
+    target: targetDetails('table', table, schemaName),
+    precheck: [
+      {
+        ...step(
+          variantStorageMoveCheckText(move),
+          `SELECT NOT EXISTS (SELECT 1 FROM ${qualifyTableName(schemaName, table)} WHERE ${variantRowsCondition(rows)}) AS result`,
+        ),
+        meta: variantRowsNotMovedMeta(move),
+      },
+    ],
+    execute: [],
+    postcheck: [],
+  };
+}
+
+/**
+ * Sets `column` to NULL in the rows of `variants`, which no longer store a field in it, and leaves the rows of the other variants that still do as they are.
+ */
+export function clearVariantColumn(
+  schemaName: string,
+  tableName: string,
+  columnName: string,
+  variants: RequiredInVariants,
+): Op {
+  const rows = `the rows of "${tableName}" ${variantRowsText(variants)}`;
+  return {
+    id: `clearVariantColumn.${tableName}.${columnName}.${variants.values.join('.')}`,
+    label: `Clear "${columnName}" in ${rows}`,
+    operationClass: 'destructive',
+    target: targetDetails('column', columnName, schemaName, tableName),
+    precheck: [],
+    execute: [
+      step(
+        `set "${columnName}" to NULL in ${rows}`,
+        `UPDATE ${qualifyTableName(schemaName, tableName)} SET ${quoteIdentifier(columnName)} = NULL WHERE ${variantRowsCondition(variants)}`,
+      ),
+    ],
+    postcheck: [],
   };
 }

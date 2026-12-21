@@ -17,9 +17,11 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantStorageMoves,
   reservedNameConflicts,
   sqlTypeLookupsOf,
   subjectsOfCalls,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -51,13 +53,15 @@ import {
   issueNode,
   planIssues,
 } from './issue-planner';
-import type {
-  RemoveStoredValueCall,
-  RenameColumnCall,
-  RenameTableCall,
-  SqliteOpFactoryCall,
+import {
+  RawSqlCall,
+  type RemoveStoredValueCall,
+  type RenameColumnCall,
+  type RenameTableCall,
+  type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
+import { requireNoVariantRows } from './operations/variant-rows';
 import {
   type SqliteMigrationDestinationInfo,
   TypeScriptRenderableSqliteMigration,
@@ -96,6 +100,7 @@ export type SqlitePlanResult =
       readonly dataLoss: readonly MigrationDataLoss[];
       readonly accessChanges: readonly MigrationAccessChange[];
       readonly temporaryValues: readonly MigrationTemporaryValue[];
+      readonly warnings?: readonly SqlPlannerConflict[];
     }
   | SqlPlannerFailureResult;
 
@@ -251,6 +256,7 @@ export class SqliteMigrationPlanner
       },
     });
     if (!storedRewrites.ok) return plannerFailure([storedRewrites.failure]);
+    const variantMoves = planVariantStorageMoves(options);
     const disallowedStoredValueCalls = storedRewrites.value.calls.filter(
       (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
     );
@@ -303,6 +309,7 @@ export class SqliteMigrationPlanner
     // toOp + importRequirements ride directly through the same emit path
     // as structural ops, no `RawSqlCall` wrap.
     const calls = [
+      ...variantMoves.map((move) => new RawSqlCall(requireNoVariantRows(move))),
       ...statements.value.calls,
       ...replacedIndexes.calls,
       ...result.value.calls,
@@ -351,8 +358,10 @@ export class SqliteMigrationPlanner
           storageRenames: statements.value.storageRenames,
           byHand: sqliteTableRenameByHand,
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
+      ...(variantMoves.length > 0 ? { warnings: variantMoves.map(variantStorageMoveNotice) } : {}),
     };
   }
 

@@ -6,20 +6,28 @@ import type {
   StoredValueCallClasses,
   StoredValueCodec,
   StoredValueRewrite,
+  VariantColumnClear,
   VariantRowRewrite,
+  VariantStorageMove,
 } from '@internal/family-sql/control';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import { enumValueCoordinateJson } from '@internal/framework-components/control';
+import {
+  enumValueCoordinateJson,
+  type OpFactoryCall,
+} from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
+  ClearVariantColumnCall,
   DeleteRowsCall,
   FillStoredKeyCall,
   type PostgresOpFactoryCall,
+  RawSqlCall,
   RemoveStoredKeyCall,
   RemoveStoredValueCall,
   RenameStoredKeyCall,
   ReplaceStoredValueCall,
 } from './op-factory-call';
+import { requireNoVariantRows } from './operations/variant-fills';
 import type { CallMigrationStrategy } from './planner-strategies';
 import { emissionSchemaForNamespace } from './resolve-ddl-schema';
 
@@ -179,4 +187,37 @@ export function postgresMarkedRemoval(
     mark.enumValue,
     mark.path,
   );
+}
+
+/**
+ * The calls a plan starts with for its variants that move between their base's table and a table of their own, each a check that the variant has no rows, and for the variant fields whose shared column the plan clears, each with the field and how to keep its values. Both name tables as the origin contract does, since they run before anything else.
+ */
+export function postgresVariantStartCalls(
+  moves: readonly VariantStorageMove[],
+  clears: readonly VariantColumnClear[],
+  fromContract: Contract<SqlStorage>,
+): {
+  readonly calls: readonly PostgresOpFactoryCall[];
+  readonly clearedFields: ReadonlyMap<OpFactoryCall, VariantColumnClear>;
+} {
+  const schemaOf = (namespaceId: string) => emissionSchemaForNamespace(fromContract, namespaceId);
+  const checks = moves.map(
+    (move) => new RawSqlCall(requireNoVariantRows(schemaOf(move.namespaceId), move)),
+  );
+  const cleared = clears.map(
+    (clear) =>
+      [
+        new ClearVariantColumnCall(
+          schemaOf(clear.namespaceId),
+          clear.table,
+          clear.column,
+          clear.rows,
+        ),
+        clear,
+      ] as const,
+  );
+  return {
+    calls: [...checks, ...cleared.map(([call]) => call)],
+    clearedFields: new Map(cleared),
+  };
 }

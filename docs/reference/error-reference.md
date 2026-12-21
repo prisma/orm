@@ -2883,6 +2883,10 @@ A ref name was used (read, resolved, or deleted via `migration ref` commands) bu
 
 ## PLAN
 
+### MIGRATION.VARIANT_ROWS_NOT_MOVED
+
+A `warn` diagnostic of `migration plan` and `db update` on SQL databases: the plan moves a variant between its base model's table and a table of its own (`@@map` added to or removed from the variant) and does not move the variant's rows. The plan starts with a check that stops the apply, before anything changes, while the base table holds a row of the variant; the same text is the check's description in `migration.ts`. When the check stops, the error is `MIGRATION.PRECHECK_FAILED`, counting the variant's rows, with `meta.variantRowsNotMoved` (`table`, `rows`). To keep the rows, write the move by hand: in the planned `migration.ts`, add a step that copies the variant's values into their new storage by the base table's key, order it after the steps that create that storage and before those that remove the old storage, delete the check, and run `migration.ts` again. With `db update`, write that migration with `migration plan` or `migration new` and apply it with `db migrate`. A database with no rows of the variant applies the plan unchanged, and no question is asked about the columns or table only the variant used, since the check guarantees they hold none of its values. Payload: none.
+
 ### PLAN.HASH_MISMATCH
 
 When a plan runs or is rendered with `toSql`, its `meta.storageHash` does not match the storage hash of the contract it runs against: the plan was built against another contract, or another version of it. Rebuild the plan against the current contract. Payload: `planStorageHash`, `contractStorageHash`.
