@@ -8,7 +8,7 @@ The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull req
 | --- | --- | --- | --- |
 | 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `where(all())` says every row | — | Merged (#31494) |
 | 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included, and `variant(...)` alone is no filter in the types either | 1 | Merged (#31517) |
-| 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
+| 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Merged (#31518) |
 | 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |
 | 5. SQL: `optionalFilters` | `.with(optionalFilters({ status, published }))` filters on each value that is set, and skips each that is `undefined` | 1 | Not started |
 
@@ -46,7 +46,7 @@ Slice 2 comes before slice 3 because it stops the writes that empty a table.
 
 **5.** Proposed by Serhii Tatarintsev after slice 1. A helper that returns a function for `with()`: `optionalFilters({ status, published })` adds `where({ status })` when `status` is set, and so on for each value, and skips each that is `undefined`; `null`, `0`, `false` and `''` are values to filter by. Equality only: ranges, text search and relation conditions stay `.with((q) => …)`. Required filters stay in `where`, so they are still refused when missing; the documentation warns against putting a required field inside it. It only adds an API, so it may ship in any 8.x release; we aim to have it before the optional-filters docs page, which then shows it first. Its types refuse a field the model does not have and a wrong value type. Export it next to `all`, `and`, `or` and `not`.
 
-**4.** Starts with a short type experiment, as slice 1 did: its `where` takes other types and has its own handling of placeholders. Its filters are not callbacks, so it needs its own side-by-side table.
+**4.** MongoDB's `RUNTIME.PREPARE_MISSING_PARAM` moves the parameter name from `details` to `meta`, as slice 3 did for SQL. Starts with a short type experiment, as slice 1 did: its `where` takes other types and has its own handling of placeholders. Its filters are not callbacks, so it needs its own side-by-side table.
 
 ## Work that overlaps
 

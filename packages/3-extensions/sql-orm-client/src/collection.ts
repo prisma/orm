@@ -18,6 +18,7 @@ import {
   lockOptionCapabilities,
   lockStrengthCapabilities,
   type OrderByItem,
+  type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodReceiver } from '@internal/sql-relational-core/collection-methods';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
@@ -206,7 +207,13 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
-import { assertFilter, describeGiven } from './undefined-values';
+import {
+  assertFilter,
+  assertReturnedCondition,
+  type CallPlace,
+  describeGiven,
+  isNestedWrite,
+} from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
@@ -268,6 +275,9 @@ export interface CreateConflictOptions<
   readonly onConflict: 'skip';
   readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
+
+/** The collection `first` or `firstOrThrow` is running `where` on, while it runs: `where` may be overridden by a custom collection class and given another filter object, so its errors name the call that was made. */
+const oneRowCalls = new WeakMap<object, 'first' | 'firstOrThrow'>();
 
 function splitCreateArguments<
   TContract extends Contract<SqlStorage>,
@@ -494,6 +504,10 @@ export class CollectionBase<
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
+    return this.#filteredBy(filter, oneRowCalls.get(this) ?? 'where');
+  }
+
+  #filteredBy(filter: unknown, method: 'where' | 'first' | 'firstOrThrow'): Filtered<this> {
     const input = blindCast<
       | WhereDirectInput
       | ((
@@ -511,18 +525,7 @@ export class CollectionBase<
     const tables = withScopeCopy(this.state.tables);
     const whereArg =
       typeof input === 'function'
-        ? whereArgOf(
-            input(
-              createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
-                this.ctx.context,
-                this.namespaceId,
-                this.modelName,
-                tables,
-                this.state.variantValue,
-              ),
-              this.#callbackTools(tables),
-            ),
-          )
+        ? this.#conditionOf(input, tables, method)
         : isWhereDirectInput(input)
           ? input
           : shorthandToWhereExpr(
@@ -531,7 +534,7 @@ export class CollectionBase<
               this.modelName,
               input,
               tables.root,
-              'where',
+              method,
             );
     if (isAll(whereArg)) {
       return this.#cloneSelf<HasWhere>({ whereAll: true, whereCalled: true });
@@ -552,6 +555,34 @@ export class CollectionBase<
     });
   }
 
+  #conditionOf(
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
+    tables: CollectionTables,
+    method: 'where' | 'first' | 'firstOrThrow',
+  ): WhereArg {
+    const place = {
+      method,
+      oneRow: method === 'where' ? undefined : method,
+      nestedWrite: isNestedWrite(this),
+    };
+    const condition = filter(
+      createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        tables,
+        this.state.variantValue,
+        place,
+      ),
+      this.#callbackTools(tables, place),
+    );
+    assertReturnedCondition(condition, { ...place, model: this.modelName });
+    return whereArgOf(condition);
+  }
+
   /**
    * The collection methods packages contribute for this model. Each contribution reads the model and names its methods. Each method returns this collection with the method's filter and order added.
    */
@@ -559,6 +590,7 @@ export class CollectionBase<
     this.#using ??= createCollectionMethods(
       blindCast<CollectionMethodReceiver, 'a collection has where and orderBy'>(this),
       collectionMethodTable(this.ctx.context, this.namespaceId, this.modelName),
+      this.modelName,
     );
     return blindCast<
       ContributedCollectionMethods<TContract, ModelName, State['nsId'], this>,
@@ -609,11 +641,13 @@ export class CollectionBase<
 
   #callbackTools(
     tables: CollectionTables,
+    place?: CallPlace,
   ): ModelCallbackTools<TContract, ModelName, State['nsId']> {
     return createModelCallbackTools<TContract, ModelName, State['nsId']>(
       this.ctx.context,
       this.modelName,
       tables,
+      place,
     );
   }
 
@@ -1755,7 +1789,12 @@ export class CollectionBase<
       WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
       'an argument that was passed is a function or a filter object'
     >(filter);
-    return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
+    oneRowCalls.set(this, method);
+    try {
+      return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
+    } finally {
+      oneRowCalls.delete(this);
+    }
   }
 
   #readCall<Result>(
