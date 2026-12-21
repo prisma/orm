@@ -9,7 +9,7 @@ import pgvectorPack from '../src/exports/pack';
 
 const int4Column = { codecId: 'pg/int4@1' } as const;
 
-test('an hnsw index takes m and ef_construction as numbers or digit strings, and nothing else', () => {
+test('an hnsw index takes m and ef_construction as numbers or numeric strings, and no other option', () => {
   defineContract(
     {
       requiredCapabilities: [...postgres18, ...postgresDriver],
@@ -43,6 +43,13 @@ test('an hnsw index takes m and ef_construction as numbers or digit strings, and
               type: 'hnsw',
               options: { lists: 100 },
               name: 'post_wrong_option',
+            }),
+            // @ts-expect-error m is a number or a numeric string
+            constraints.index({
+              expression: sql`"embedding" vector_cosine_ops`,
+              type: 'hnsw',
+              options: { m: 'sixteen' },
+              name: 'post_wrong_value',
             }),
           ],
         })),
