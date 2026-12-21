@@ -27,7 +27,7 @@ beforeEach(() => {
   path = join(directory, 'test.db');
   const database = new DatabaseSync(path);
   database.exec(
-    'create table tasks (id integer primary key, title text not null, kind text not null, severity text, effort integer)',
+    'create table tasks (id integer primary key, title text not null, kind text not null, code text unique, severity text, effort integer)',
   );
   database.exec("insert into tasks (id, title, kind, severity) values (1, 'Crash', 'bug', 'high')");
   database.close();
@@ -49,7 +49,7 @@ describe.each(Object.entries(contracts))('upsert() on a variant, %s', (_name, co
       }),
     ).rejects.toMatchObject({
       code: 'ORM.VARIANT_KEY_CONFLICT',
-      meta: { operation: 'upsert', model: 'Task', variant: 'Chore' },
+      meta: { method: 'upsert()', model: 'Task', variant: 'chore' },
     });
     expect(await db.orm.Task.select('id', 'title', 'kind').all()).toEqual([
       { id: 1, title: 'Crash', kind: 'bug' },
@@ -66,5 +66,27 @@ describe.each(Object.entries(contracts))('upsert() on a variant, %s', (_name, co
       created: { id: 2, title: 'Dishes', kind: 'chore' },
       updated: { id: 2, title: 'Laundry', kind: 'chore' },
     });
+  });
+});
+
+describe('upsert() on a variant without RETURNING', () => {
+  it('is refused when a conflict value is null, since its row cannot be read back to check it', async () => {
+    await using db = sqlite({
+      contract: contracts['without RETURNING'],
+      path,
+      verifyContractSignature: false,
+    });
+
+    await expect(
+      db.orm.Task.variant('chore').upsert({
+        create: { id: 2, title: 'Dishes', code: null, effort: 2 },
+        update: { title: 'Dishes' },
+        conflictOn: ['code'],
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.OPERATION_UNSUPPORTED',
+      meta: { method: 'upsert()', model: 'Task', variant: 'chore', reason: 'null-conflict-value' },
+    });
+    expect(await db.orm.Task.select('id', 'kind').all()).toEqual([{ id: 1, kind: 'bug' }]);
   });
 });

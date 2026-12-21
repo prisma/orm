@@ -18,11 +18,11 @@ import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
-import { FilterCheck } from './filter-check';
 import type { Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
 import { StatementNode } from './statement-node';
+import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
 type Collected = readonly (readonly StorageRow[] | SqlStatementStats)[];
@@ -83,8 +83,8 @@ async function runAllNodes<Row>(
 ): Promise<Outcome<Row>> {
   checkNodes(graph, ctx);
   const { runtime } = ctx;
-  const check = graph.nodes().find(([, node]) => node instanceof FilterCheck)?.[1];
-  if (check instanceof FilterCheck && runtime.transaction === undefined) {
+  const check = graph.nodes().find(([, node]) => node instanceof WrittenRowCheck)?.[1];
+  if (check instanceof WrittenRowCheck && runtime.transaction === undefined) {
     throw check.refusals.noTransaction();
   }
   if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {

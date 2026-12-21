@@ -68,6 +68,13 @@
               "field": "kind"
             },
             "fields": {
+              "code": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -93,6 +100,9 @@
             "relations": {},
             "storage": {
               "fields": {
+                "code": {
+                  "column": "code"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -128,6 +138,11 @@
           "table": {
             "tasks": {
               "columns": {
+                "code": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": true
+                },
                 "effort": {
                   "codecId": "sqlite/integer@1",
                   "dataType": "sqlite/integer",
@@ -167,7 +182,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ]
+                }
+              ]
             }
           },
           "valueSet": {
@@ -183,7 +204,7 @@
         "id": "unbound"
       }
     },
-    "storageHash": "5416380d4e42be032f2bbe5084c2073c236846f6e419a8d1daad4cd0ab70e809"
+    "storageHash": "857b847454bac4854f315de62b6f297aa39d7df60520622f820ea996bbf02962"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

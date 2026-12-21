@@ -11,7 +11,7 @@ function regularsOf(runtime: PgIntegrationRuntime) {
     namespaceId: 'public',
   })
     .variant('regular')
-    .select('id', 'name', 'kind', 'plan');
+    .select('id', 'name', 'kind');
 }
 
 async function withUsers(fn: (runtime: PgIntegrationRuntime) => Promise<void>): Promise<void> {
@@ -48,10 +48,34 @@ describe('integration/polymorphism-variant-upsert', () => {
           }),
         ).rejects.toMatchObject({
           code: 'ORM.VARIANT_KEY_CONFLICT',
-          meta: { operation: 'upsert', model: 'User', variant: 'Regular' },
+          meta: { method: 'upsert()', model: 'User', variant: 'regular' },
         });
         expect(await runtime.query('select id, name, kind, role, plan from users')).toEqual([
           { id: 1, name: 'Ada', kind: 'admin', role: 'owner', plan: null },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'upsert on a variant with where() is refused the same way when a row of another variant holds its key',
+    async () => {
+      await withUsers(async (runtime) => {
+        await expect(
+          regularsOf(runtime)
+            .where((user) => user.name.eq('Ada'))
+            .upsert({
+              create: { id: 1, name: 'Ada', email: 'ada@example.com', plan: 'free' },
+              update: { email: 'ada@example.org' },
+              conflictOn: ['id'],
+            }),
+        ).rejects.toMatchObject({
+          code: 'ORM.VARIANT_KEY_CONFLICT',
+          meta: { method: 'upsert()', model: 'User', variant: 'regular' },
+        });
+        expect(await runtime.query('select id, email, kind from users')).toEqual([
+          { id: 1, email: 'ada@example.com', kind: 'admin' },
         ]);
       });
     },
@@ -69,9 +93,14 @@ describe('integration/polymorphism-variant-upsert', () => {
             conflictOn: ['id'],
           });
 
-        expect({ created: await upsert('Bob'), updated: await upsert('Robert') }).toEqual({
-          created: { id: 2, name: 'Bob', kind: 'regular', plan: 'free' },
-          updated: { id: 2, name: 'Robert', kind: 'regular', plan: 'free' },
+        expect({
+          created: await upsert('Bob'),
+          updated: await upsert('Robert'),
+          stored: await runtime.query('select id, name, kind, plan from users where id = 2'),
+        }).toEqual({
+          created: { id: 2, name: 'Bob', kind: 'regular' },
+          updated: { id: 2, name: 'Robert', kind: 'regular' },
+          stored: [{ id: 2, name: 'Robert', kind: 'regular', plan: 'free' }],
         });
       });
     },

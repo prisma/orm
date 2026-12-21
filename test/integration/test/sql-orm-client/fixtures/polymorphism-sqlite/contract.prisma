@@ -7,6 +7,7 @@ model Task {
   id    Int    @id
   title String
   kind  String
+  code  String? @unique
 
   @@discriminator(kind)
   @@map("tasks")

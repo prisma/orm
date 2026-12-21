@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5416380d4e42be032f2bbe5084c2073c236846f6e419a8d1daad4cd0ab70e809'>;
+  StorageHashBase<'857b847454bac4854f315de62b6f297aa39d7df60520622f820ea996bbf02962'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -228,6 +228,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Bug = {
+    code: FieldOutputTypes['unbound']['Task']['code'];
     id: FieldOutputTypes['unbound']['Task']['id'];
     kind: 'bug';
     title: FieldOutputTypes['unbound']['Task']['title'];
@@ -235,6 +236,7 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type Chore = {
+    code: FieldOutputTypes['unbound']['Task']['code'];
     id: FieldOutputTypes['unbound']['Task']['id'];
     kind: 'chore';
     title: FieldOutputTypes['unbound']['Task']['title'];
@@ -242,6 +244,7 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type Task = {
+    code: FieldOutputTypes['unbound']['Task']['code'];
     id: FieldOutputTypes['unbound']['Task']['id'];
     kind: 'bug' | 'chore';
     title: FieldOutputTypes['unbound']['Task']['title'];
@@ -277,6 +280,12 @@ type ContractBase = Omit<
           readonly table: {
             readonly tasks: {
               columns: {
+                readonly code: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly effort: {
                   readonly dataType: 'sqlite/integer';
                   readonly codecId: 'sqlite/integer@1';
@@ -309,7 +318,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['code'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -368,6 +377,10 @@ type ContractBase = Omit<
           };
           readonly Task: {
             readonly fields: {
+              readonly code: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
@@ -386,6 +399,7 @@ type ContractBase = Omit<
               readonly table: 'tasks';
               readonly namespaceId: 'unbound';
               readonly fields: {
+                readonly code: { readonly column: 'code' };
                 readonly id: { readonly column: 'id' };
                 readonly kind: { readonly column: 'kind' };
                 readonly title: { readonly column: 'title' };

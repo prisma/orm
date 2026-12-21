@@ -716,8 +716,11 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  function createTransactionalMixedPolyCollection() {
-    const contract = withReturningCapability(buildMixedPolyContract());
+  function createTransactionalMixedPolyCollection(withoutKeys: readonly string[] = []) {
+    const contract = withoutCapabilityKeys(
+      withReturningCapability(buildMixedPolyContract()),
+      withoutKeys,
+    );
     const context = { ...getTestContext(), contract };
     const runtime = createMockRuntime();
     const settled: string[] = [];
@@ -755,7 +758,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
           'upsert() on variant "Bug" of model "Task" needs a transaction, to roll the upsert back when its conflict values are on a row of another variant, and the queryable it runs on cannot open one',
-        meta: { method: 'upsert()', model: 'Task', variant: 'Bug', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -824,9 +827,67 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
       code: 'ORM.VARIANT_KEY_CONFLICT',
       message:
         'upsert() on variant "Bug" of model "Task" found its conflict values (id) on a row of another variant, so it wrote nothing',
-      meta: { operation: 'upsert', model: 'Task', variant: 'Bug' },
+      meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
     });
     expect(settled).toEqual(['rolled back']);
+  });
+
+  it('is refused on a contract that does not require conn.interactiveTransactions, before any statement', async () => {
+    const { bugs, runtime } = createTransactionalMixedPolyCollection(['interactiveTransactions']);
+
+    await expect(
+      bugs.upsert({
+        create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+        update: { title: 'Updated' } as never,
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        '`upsert()` on variant "Bug" of model "Task" is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. It upserts the row, then reads it back as a row of the variant in the same transaction, and rolls the upsert back when a row of another variant holds its conflict values. To enable it, add `conn.interactiveTransactions` to your contract\'s required capabilities.',
+      meta: {
+        method: 'upsert()',
+        model: 'Task',
+        variant: 'bug',
+        capability: 'conn.interactiveTransactions',
+      },
+    });
+    expect(runtime.executions).toEqual([]);
+  });
+
+  describe('with where()', () => {
+    it('rejects with the variant conflict when the row that holds the conflict values is of another variant', async () => {
+      const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[{ id: 1 }], [], []]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.VARIANT_KEY_CONFLICT',
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+      });
+      expect({
+        statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+        settled,
+      }).toEqual({ statements: ['select', 'select', 'select'], settled: ['rolled back'] });
+    });
+
+    it('rejects as outside the filter when the row is of the variant and outside the filter', async () => {
+      const { bugs, runtime } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[{ id: 1 }], [], [{ id: 1 }]]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'upsert()', model: 'Task', problem: 'existing-row-outside-filter' },
+      });
+    });
   });
 });
 
