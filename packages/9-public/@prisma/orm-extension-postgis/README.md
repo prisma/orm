@@ -18,11 +18,11 @@ Model points, lines, and polygons as first-class columns, query them with a type
 | `/column-types` | the `Geometry(srid?)` column author |
 | `/codec-types`, `/operation-types` | types emitted contracts reference |
 | `/geojson` | GeoJSON value shapes for runtime reads and writes |
-| `/runtime` | the runtime extension that registers codecs and operations |
+| `/runtime` | the runtime extension that registers codecs, operations, aggregates and `<field>_nearest` |
 | `/control` | the control descriptor that installs the PostGIS server extension |
 
 ## Responsibilities
 
-Geometry storage and query semantics: the `geometry` column type and its SRID parameter, GeoJSON-shaped runtime values, seven query operations (`distance`, `distanceSphere`, `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`), and the database-dependency declaration that makes `prisma db init` enable PostGIS before the first migration runs. Works with both PSL and TypeScript contract authoring.
+Geometry storage and query semantics: the `geometry` column type and its SRID parameter, GeoJSON-shaped runtime values, query operations (constructors and conversions, measures, distances in the SRID's units and in metres, spatial predicates, `buffer` and `centroid`), the aggregates `extent`, `union` and `collect`, nearest-first ordering with `<field>_nearest`, and the database-dependency declaration that makes `prisma db init` enable PostGIS before the first migration runs. Works with both PSL and TypeScript contract authoring.
 
 The PostGIS server extension must be installable on your PostgreSQL server. Most managed providers include it; locally, the `postgis/postgis` Docker image is the shortest route.
