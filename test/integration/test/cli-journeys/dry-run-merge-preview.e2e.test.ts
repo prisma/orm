@@ -13,7 +13,9 @@ import { withTempDir } from '../utils/cli-test-helpers';
 import {
   engineError,
   type JourneyContext,
+  migrationStatusAppSpace,
   parseJsonOutput,
+  parseMigrationStatusJson,
   planMigrationAndSelfEmit,
   runContractEmit,
   runMigrate,
@@ -135,6 +137,19 @@ withTempDir(({ createTempDir }) => {
             dirName.replace(/^\d+T\d+_/, ''),
           ),
         ).toEqual(['add_phone', 'branch_x']);
+
+        const statusBefore = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
+        const appSpace = migrationStatusAppSpace(parseMigrationStatusJson(statusBefore));
+        expect(
+          {
+            state: appSpace.state,
+            pending: appSpace.migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.dirName.replace(/^\d+T\d+_/, ''))
+              .sort(),
+          },
+          'migration status marks pending the migrations the dry run lists, the data-only one included',
+        ).toEqual({ state: 'pending', pending: ['add_phone', 'branch_x'] });
 
         const sibling = await planned(ctx, 'contract-additive', main, 'side');
         await dataChange(ctx, sibling, 'side-y');

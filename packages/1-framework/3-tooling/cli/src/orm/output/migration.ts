@@ -75,7 +75,7 @@ const MIGRATION_STATUSES = everyValueOf<NonNullable<ReturnType<typeof statusForM
   'pending',
 ]);
 
-export const SPACE_STATES = ['up-to-date', 'pending', 'data-changes-pending', 'no-path'] as const;
+export const SPACE_STATES = ['up-to-date', 'pending', 'no-path'] as const;
 export type SpaceState = (typeof SPACE_STATES)[number];
 
 export const STATUS_ORIGINS = ['signed', 'unsigned', 'signature-not-in-graph'] as const;
@@ -98,7 +98,7 @@ export const migrationStatusOutput = type({
     state: type
       .enumerated(...SPACE_STATES)
       .describe(
-        'Where the space stands against `targetContract`. `data-changes-pending`: the database is at `targetContract`, but has not had data changes (invariants) the target ref requires, which `db migrate --to <ref>` runs. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`',
+        'Where the space stands against `targetContract`. `pending`: `db migrate` has migrations to run, which `migrations[].status` marks, among them the data-only migrations that provide data changes (invariants) the target ref requires and the database has not had. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`',
       ),
     'currentContract?': 'string',
     targetContract: 'string',

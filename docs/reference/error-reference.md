@@ -2309,7 +2309,7 @@ A contract-space id (e.g. via `--space` or in planner input) does not match the 
 
 ### MIGRATION.MISSING_INVARIANTS
 
-A `warn` diagnostic in `migration status`: the active ref requires data invariants that the database's contract signature does not record as provided. Its next action is `db migrate --to <ref>`, which runs the migrations that provide them. When the database is already at the ref's contract, the headline says `Data changes pending: <ids>` and gives the same command, never `Up to date`, and in `--json` the application space's `state` is `data-changes-pending`. If no route through the graph can supply them, status refuses with `MIGRATION.NO_INVARIANT_PATH` instead. Payload: `ref` (`{ name }`, when a ref is active), `invariants` (the missing ids).
+A `warn` diagnostic in `migration status`: the active ref requires data invariants that the database's contract signature does not record as provided. Its next action is `db migrate --to <ref>`, which runs the migrations that provide them. The migrations it lists as pending, in the tree and in `--json` (`migrations[].status`), are the route that command takes, so they include the data-only migrations that provide the missing ids, even one the ledger records, and the headline says `N pending, with data changes <ids>` and gives the same command, never `Up to date`, even when the database is already at the ref's contract; the application space's `state` is then `pending`. If no route through the graph can supply them, status refuses with `MIGRATION.NO_INVARIANT_PATH` instead. Payload: `ref` (`{ name }`, when a ref is active), `invariants` (the missing ids).
 
 ### MIGRATION.MYSQL_CONTROL_STACK_MISSING
 

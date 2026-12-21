@@ -502,7 +502,7 @@ describe('migration status', () => {
     });
   });
 
-  it('warns that data changes are pending, not up to date, when the database is at the ref but lacks one it requires', async () => {
+  it('marks the data-only migration that provides a missing data change pending, not up to date, when the database is at the ref', async () => {
     const project = await projectWithOneMigration();
     await seedMigrationPackage({
       appMigrationsDir: project.appMigrationsDir,
@@ -531,13 +531,13 @@ describe('migration status', () => {
       headline: {
         kind: 'summary',
         status: 'warn',
-        text: 'Data changes pending: "backfill" — run `prisma-test db migrate --to prod`',
+        text: '1 pending, with data changes "backfill" — run `prisma-test db migrate --to prod`',
       },
       codes: [{ code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' }],
     });
   });
 
-  it('reports the space as data-changes-pending in --json when the database is at the ref but lacks a data change it requires', async () => {
+  it('reports the space as pending in --json, with the data-only migration marked pending, when the database is at the ref but lacks a data change it requires', async () => {
     const project = await projectWithOneMigration();
     await seedMigrationPackage({
       appMigrationsDir: project.appMigrationsDir,
@@ -550,16 +550,39 @@ describe('migration status', () => {
       hash: HASH_HEAD,
       invariants: ['backfill'],
     });
-    const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [{ migrationHash: project.migrationHash }],
+    });
 
     const run = await harness(driverConfig(project, db)).run(
       ['migration', 'status', '--to', 'prod', '--json'],
       { cwd: project.dir },
     );
 
-    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
-      spaces: [{ spaceId: 'app', state: 'data-changes-pending' }],
-    });
+    const result = resultMatchingOutputSchema('migration status', run.envelope) as {
+      spaces: readonly {
+        spaceId: string;
+        state: string;
+        migrations: readonly { dirName: string; status?: string }[];
+      }[];
+    };
+    expect(
+      result.spaces.map(({ spaceId, state, migrations }) => ({
+        spaceId,
+        state,
+        migrations: migrations.map(({ dirName, status }) => ({ dirName, status })),
+      })),
+    ).toEqual([
+      {
+        spaceId: 'app',
+        state: 'pending',
+        migrations: [
+          { dirName: '20260102T0000_backfill', status: 'pending' },
+          { dirName: '20260101T0000_initial', status: 'applied' },
+        ],
+      },
+    ]);
   });
 
   it('repeats a given --db in the db migrate the run summary line names', async () => {

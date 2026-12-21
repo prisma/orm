@@ -192,10 +192,10 @@ describe('buildStatusHeadline', () => {
     );
   });
 
-  it('reports pending data changes, not up to date, when the database is at the ref but lacks invariants it requires', () => {
+  it('names the data changes the pending migrations provide', () => {
     expect(
       buildStatusHeadline({
-        pendingCount: 0,
+        pendingCount: 2,
         requiredInvariants: ['backfill-phone', 'normalize-email'],
         targetHash: 'deadbeef',
         refName: 'production',
@@ -205,7 +205,7 @@ describe('buildStatusHeadline', () => {
         invocation: undefined,
       }),
     ).toBe(
-      'Data changes pending: "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
+      '2 pending, with data changes "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
     );
   });
 

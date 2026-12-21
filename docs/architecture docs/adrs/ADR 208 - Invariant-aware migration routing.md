@@ -122,7 +122,7 @@ The pathfinder receives `effectiveRequired`, not `ref.invariants`. When all of a
 
 ### `MIGRATION.MISSING_INVARIANTS` covers the in-between
 
-A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to <ref>` surfaces this as a `warn` diagnostic with code `MIGRATION.MISSING_INVARIANTS`, whose next action is `db migrate --to <ref>`, and its headline says the data changes are pending and gives the same command rather than reporting "up to date" — the user is not at the desired state. (An earlier version of this record called it an info diagnostic named `MIGRATION.INVARIANTS_PENDING`; the code is `MIGRATION.MISSING_INVARIANTS`, and until December 2026 the headline still said "Up to date".)
+A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to <ref>` surfaces this as a `warn` diagnostic with code `MIGRATION.MISSING_INVARIANTS`, whose next action is `db migrate --to <ref>`, and it marks pending the migrations of the route that command takes, the data-only migrations that provide the missing ids included, so its headline counts them, names the data changes and gives the same command rather than reporting "up to date" — the user is not at the desired state. (An earlier version of this record called it an info diagnostic named `MIGRATION.INVARIANTS_PENDING`; the code is `MIGRATION.MISSING_INVARIANTS`, and until December 2026 the headline still said "Up to date".)
 
 ### `providedInvariants` flows through the plan envelope
 

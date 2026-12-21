@@ -840,10 +840,16 @@ MigrationCLI.run(import.meta.url, M);
           (d) => d.code === 'MIGRATION.MISSING_INVARIANTS',
         );
         expect(missingDiagnostic, 'T.05: MISSING_INVARIANTS diagnostic present').toBeDefined();
+        const appSpace = migrationStatusAppSpace(parseMigrationStatusJson(statusResult));
         expect(
-          migrationStatusAppSpace(parseMigrationStatusJson(statusResult)).state,
-          'T.05: the space says data changes are pending',
-        ).toBe('data-changes-pending');
+          {
+            state: appSpace.state,
+            pending: appSpace.migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.dirName.replace(/^\d+T\d+_/, '')),
+          },
+          'T.05: the data-only migration the route runs again is pending',
+        ).toEqual({ state: 'pending', pending: ['lowercase_emails'] });
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
         );
@@ -858,7 +864,7 @@ MigrationCLI.run(import.meta.url, M);
         const statusText = await runMigrationStatus(ctx, ['--to', 'prod']);
         const out = stripAnsi(statusText.stderr + statusText.stdout);
         expect(out, 'T.06: status says data changes are pending').toContain(
-          'Data changes pending: "normalize-user-email"',
+          '1 pending, with data changes "normalize-user-email"',
         );
         expect(out, 'T.06: status gives the run that provides them').toMatch(
           / db migrate --to prod\b/,

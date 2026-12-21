@@ -105,7 +105,7 @@ describe('migration status origin and state', () => {
     });
   });
 
-  it('is pending, not data-changes-pending, when the database is behind the ref and also lacks a data change it requires', async () => {
+  it('is pending when the database is behind the ref and also lacks a data change it requires', async () => {
     const project = await projectWithTwoMigrations();
     await requireBackfillAtHead(project);
     const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
@@ -117,7 +117,7 @@ describe('migration status origin and state', () => {
     });
   });
 
-  it('keeps an extension space at its head up to date while the application space has data changes pending', async () => {
+  it('keeps an extension space at its head up to date while the application space has a data change pending', async () => {
     const project = await projectWithOneMigration();
     await requireBackfillAtHead(project);
     await addAllExternalSpace(project);
@@ -128,6 +128,6 @@ describe('migration status origin and state', () => {
     expect({
       app: (await spaceOf('app', config, ['--to', 'prod'], project.dir)).state,
       extension: (await spaceOf(EXTERNAL_SPACE, config, ['--to', 'prod'], project.dir)).state,
-    }).toEqual({ app: 'data-changes-pending', extension: 'up-to-date' });
+    }).toEqual({ app: 'pending', extension: 'up-to-date' });
   });
 });

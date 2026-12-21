@@ -23,6 +23,49 @@ describe('deriveStatusEdgeAnnotations', () => {
     expect(statusForMigrationHash('mid_m2', annotations)).toBe('pending');
   });
 
+  it('marks pending the route db migrate --to takes for missing data changes, data-only migrations included', () => {
+    // The merge QA: the database is at main's contract; the branch's data change is off the route
+    // and a data-only migration at the merged contract provides it.
+    const graph = buildGraph([
+      entry(ROOT, 'C6', 'init'),
+      entry('C6', 'MAIN', 'add_tag_description'),
+      { ...entry('C6', 'BRANCH', 'add_nickname'), invariants: ['branch-x'] },
+      entry('MAIN', 'MERGED', 'merge_feature'),
+      { ...entry('MERGED', 'MERGED', 'branch_x'), invariants: ['branch-x'] },
+    ]);
+    const annotations = deriveStatusEdgeAnnotations({
+      graph,
+      targetHash: 'MERGED',
+      originHash: 'MAIN',
+      appliedMigrationHashes: new Set(['mid_init', 'mid_add_tag_description']),
+      requiredInvariants: new Set(['branch-x']),
+    });
+
+    expect(
+      ['merge_feature', 'branch_x', 'add_nickname'].map((dir) =>
+        statusForMigrationHash(`mid_${dir}`, annotations),
+      ),
+    ).toEqual(['pending', 'pending', null]);
+  });
+
+  it('marks pending a data-only migration on the route that the ledger records, since db migrate runs it again', () => {
+    const graph = buildGraph([
+      entry(ROOT, 'A', 'init'),
+      { ...entry('A', 'A', 'backfill'), invariants: ['backfill'] },
+    ]);
+    const annotations = deriveStatusEdgeAnnotations({
+      graph,
+      targetHash: 'A',
+      originHash: 'A',
+      appliedMigrationHashes: new Set(['mid_init', 'mid_backfill']),
+      requiredInvariants: new Set(['backfill']),
+    });
+
+    expect(
+      ['init', 'backfill'].map((dir) => statusForMigrationHash(`mid_${dir}`, annotations)),
+    ).toEqual(['applied', 'pending']);
+  });
+
   it('skips pending when the origin is not in the graph', () => {
     const graph = buildGraph([entry(ROOT, 'A', 'm1')]);
     const annotations = deriveStatusEdgeAnnotations({

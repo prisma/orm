@@ -237,12 +237,10 @@ function spaceStateOf(inputs: {
   readonly signatureDiverged: boolean;
   readonly hasNoPath: boolean;
   readonly atTarget: boolean;
-  /** The target requires data changes the space's signature does not record. */
-  readonly lacksDataChanges: boolean;
+  readonly pendingCount: number;
 }): SpaceState {
   if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
-  if (!inputs.atTarget) return 'pending';
-  return inputs.lacksDataChanges ? 'data-changes-pending' : 'up-to-date';
+  return inputs.atTarget && inputs.pendingCount === 0 ? 'up-to-date' : 'pending';
 }
 
 function describeDatabaseState(signature: ContractSignatureRecordLike | undefined): string {
@@ -327,7 +325,7 @@ export function buildNoPathSummary(args: {
 
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
-  /** The invariants the ref requires that the database does not record. */
+  /** The invariants the ref requires that the database does not record, which the pending migrations provide. */
   readonly requiredInvariants?: readonly string[];
   readonly targetHash: string;
   /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
@@ -347,16 +345,17 @@ export function buildStatusHeadline(args: {
       ? cliCommand(args.invocation, 'db migrate', ['--to', shortDisplayHash(args.targetHash)])
       : dbMigrateTo(args.invocation, args.refName);
   const migrate = `run \`${command}\``;
-  const required = args.requiredInvariants ?? [];
-  if (args.pendingCount === 0 && required.length > 0) {
-    return `Data changes pending: ${quotedInvariants(required)} — ${migrate}`;
-  }
   if (args.pendingCount === 0) {
     return 'Up to date';
   }
+  const required = args.requiredInvariants ?? [];
+  const pending =
+    required.length > 0
+      ? `${args.pendingCount} pending, with data changes ${quotedInvariants(required)}`
+      : `${args.pendingCount} pending`;
   return args.unsigned
-    ? `${args.pendingCount} pending — the database has no contract signature; if it is empty, ${migrate}`
-    : `${args.pendingCount} pending — ${migrate}`;
+    ? `${pending} — the database has no contract signature; if it is empty, ${migrate}`
+    : `${pending} — ${migrate}`;
 }
 
 interface SpaceSection {
@@ -766,6 +765,10 @@ export const migrationStatusCommand = defineOrmCommand({
           targetHash,
           originHash,
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
+          ...ifDefined(
+            'requiredInvariants',
+            isAppSpace && requiredInvariants.length > 0 ? new Set(requiredInvariants) : undefined,
+          ),
         });
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
@@ -785,7 +788,7 @@ export const migrationStatusCommand = defineOrmCommand({
             signatureDiverged,
             hasNoPath,
             atTarget: originHash === targetHash,
-            lacksDataChanges: isAppSpace && requiredInvariants.length > 0,
+            pendingCount: pending,
           }),
           ...ifDefined('currentContract', signature?.storageHash),
           targetContract: targetHash,
@@ -915,7 +918,6 @@ export const migrationStatusCommand = defineOrmCommand({
       const alarming =
         divergedSignature !== undefined ||
         totalPending > 0 ||
-        requiredInvariants.length > 0 ||
         noPath !== undefined ||
         (differences !== undefined && differences.length > 0);
 

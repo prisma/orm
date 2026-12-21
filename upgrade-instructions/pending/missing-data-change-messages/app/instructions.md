@@ -8,7 +8,7 @@ changes:
       matches: "NO_INVARIANT_PATH"
   - id: status-data-changes-pending
     summary: |
-      `prisma migration status --to <ref>`, on a database at the ref's contract that has not had a data change the ref requires, prints `Data changes pending: <ids>` and `db migrate --to <ref>` instead of `Up to date`, and its `--json` gives that space the new `state` `data-changes-pending` instead of `up-to-date`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
+      `prisma migration status --to <ref>` marks pending the migrations `db migrate --to <ref>` runs, including the data-only migrations that provide data changes the ref requires and the database has not had, even one the ledger records as applied. A database at the ref's contract that lacks such a data change is now `pending` with those migrations counted (`N pending, with data changes <ids>`), not `Up to date` and `state: "up-to-date"`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
       matches: "MISSING_INVARIANTS|[\"']up-to-date[\"']|migration status[^\\n;&|`]*--to\\b"
@@ -30,6 +30,6 @@ For code that reads the error's `meta`:
 
 ## `status-data-changes-pending`
 
-Scripts that read `migration status` output and treat `Up to date` as "nothing to deploy" keep working: a database that still needs a data change no longer prints it. To act on it, run the command the status prints, `prisma db migrate --to <ref>`.
+Scripts that read `migration status` output and treat `Up to date` as "nothing to deploy" keep working: a database that still needs a data change no longer prints it, and its pending count now matches what `db migrate --to <ref>` and its dry run run. To act on it, run the command the status prints, `prisma db migrate --to <ref>`.
 
-Code that reads `migration status --json` and switches on `spaces[].state` must handle the new value `data-changes-pending`: the database is at the target ref's contract but has not had a data change the ref requires. Treat it as work to deploy, like `pending`; the `MIGRATION.MISSING_INVARIANTS` diagnostic names the data changes and gives `db migrate --to <ref>`. A schema that rejects unknown `state` values must accept it.
+Code that reads `migration status --json` and treats `spaces[].state: "up-to-date"` or an empty set of `pending` migrations as nothing to deploy now sees `state: "pending"` and the data-only migrations marked `status: "pending"` in that case. A data-only migration the ledger records as applied can be `pending` again when the ref requires a data change it provides and the database's signature does not record it, because `db migrate` runs it again. The `MIGRATION.MISSING_INVARIANTS` diagnostic names the data changes.
