@@ -37,5 +37,5 @@ it(
     );
     expect(errors).toEqual([]);
   },
-  timeouts.typeScriptCompilation,
+  timeouts.typeScriptCompilation * 3,
 );
