@@ -889,6 +889,16 @@ describe('INSERT from a select', () => {
     return Reflect.apply(users.insert, users, [source, values]);
   }
 
+  it('omits undefined constants but binds explicit null in an insert from a select', () => {
+    const source = db().public.users.select('id', 'name', 'email');
+    const omitted = insertDynamically(source, { invited_by_id: undefined }).buildAst();
+    expect(omitted.select).toEqual(source.buildAst());
+    expect(omitted.collectParamRefs()).toEqual([]);
+
+    const explicit = insertDynamically(source, { invited_by_id: null }).buildAst();
+    expect(explicit.collectParamRefs()).toMatchObject([{ value: null }]);
+  });
+
   it('checks dynamic inputs before sending a statement to the database', () => {
     const users = db().public.users;
     const wrongType = users.select((f) => ({ id: f.name, name: f.name, email: f.email }));
@@ -898,6 +908,9 @@ describe('INSERT from a select', () => {
     expect(() => insertDynamically(wrongType)).toThrow(/incompatible/);
     expect(() => insertDynamically(nullable)).toThrow(/incompatible/);
     expect(() => insertDynamically(partial, { email: null })).toThrow(/email/);
+    expect(() => insertDynamically(partial, { email: undefined })).toThrow(
+      /Missing required insert column "email"/,
+    );
     expect(() => insertDynamically(partial)).toThrow(/email/);
   });
 
@@ -906,6 +919,7 @@ describe('INSERT from a select', () => {
     const source = d.public.users.select('id', 'email', 'name');
     expect(() => insertDynamically(source, { id: 42 })).toThrow(/id/);
     expect(() => insertDynamically(source, { typo: 'oops' })).toThrow(/typo/);
+    expect(() => insertDynamically(source, { typo: undefined })).toThrow(/typo/);
     expect(() => d.public.users.insert(source.select('name')).build()).toThrow(/name/);
   });
 });

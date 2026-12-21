@@ -166,8 +166,13 @@ export function buildInsertSelect(
   }
 
   for (const [name, value] of Object.entries(values)) {
+    // Optional inputs can be undefined without exactOptionalPropertyTypes.
+    // Leave them out of the projection, but still reject unknown column names.
+    if (value === undefined && Object.hasOwn(table.columns, name)) {
+      continue;
+    }
     const column = addColumn(name);
-    if (value === undefined || (value === null && !column.nullable)) {
+    if (value === null && !column.nullable) {
       throw structuredError('ORM.ARGUMENT_INVALID', `Missing value for insert column "${name}"`, {
         meta: { column: name },
       });
