@@ -213,6 +213,8 @@ The cost, in type instantiations with TypeScript 5.9.3:
 | First `where({ … })` on a model | 1,330 | 1,687 |
 | Each further `where({ … })` | 0 | 69 |
 
+In the MongoDB client (slice 4), the first `where({ … })` on a model costs 343 more instantiations than before and each further one 62, and type-checking the `retail-store` example costs 1.7% more (111,296 to 113,233).
+
 Every case of `test/type-perf` stays within its budget on TypeScript 5.9 and 7.0, with no anchor raised, and the cost does not grow with the schema. The demo is cheaper than before because the two relation mutator interfaces now declare their variance; without that it would cost 4.8% more. The type parameter that holds the given object is constrained to `object` and not to the filter type, because TypeScript evaluates the constraint as well, which cost about 4,000 instantiations for each model.
 
 What stops compiling besides a possibly-`undefined` value is listed in the upgrade instruction, for example a generic wrapper around `with` whose result has no constraint, and `prepared[method]()` with a computed method name.
