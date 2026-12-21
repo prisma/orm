@@ -1,3 +1,8 @@
+import {
+  describeSqlFieldType,
+  type SqlFieldType,
+  sameSqlFieldType,
+} from '@internal/sql-contract/validators';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import type { ContractDefinition, ModelNode } from './contract-definition';
@@ -7,20 +12,21 @@ import type { ColumnDescription, ModelStorage, TableDescription } from './storag
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
 
-function columnType(column: ColumnDescription): string {
-  const { codecId, typeParams } = column.descriptor;
-  return typeParams === undefined || Object.keys(typeParams).length === 0
-    ? `"${codecId}"`
-    : `"${codecId}" ${canonicalStringify(typeParams)}`;
-}
-
-function columnTypeKey(column: ColumnDescription): string {
-  return canonicalStringify({
-    type: columnType(column),
+function columnType(column: ColumnDescription): SqlFieldType {
+  if (column.valueObject !== undefined) {
+    return {
+      kind: 'valueObject',
+      valueObjectName: column.valueObject.reference.entityName,
+      many: column.valueObject.many !== false,
+    };
+  }
+  return {
+    kind: 'scalar',
+    codecId: column.descriptor.codecId,
+    typeParams: column.descriptor.typeParams,
     many: column.many !== false,
-    valueObject: column.valueObject?.reference.entityName,
-    enum: column.enumTypeHandle?.enumName,
-  });
+    enumName: column.enumTypeHandle?.enumName,
+  };
 }
 
 function isAutoincrement(column: ColumnDescription): boolean {
@@ -63,10 +69,10 @@ export function assertVariantColumnsFitBaseTable(
       )
       .at(0);
     if (earlier !== undefined) {
-      if (columnTypeKey(earlier.column) === columnTypeKey(column)) continue;
+      if (sameSqlFieldType(columnType(earlier.column), columnType(column))) continue;
       throw contractError(
         'CONTRACT.VARIANT_COLUMN_TYPE_CONFLICT',
-        `Models "${earlier.model}" and "${variant.modelName}" share table "${tableName}" (single-table inheritance) and give its column "${column.columnName}" different types: ${columnType(earlier.column)} and ${columnType(column)}. A column has one type; give one of the fields a column of its own.`,
+        `Models "${earlier.model}" and "${variant.modelName}" share table "${tableName}" (single-table inheritance) and give its column "${column.columnName}" different types: ${describeSqlFieldType(columnType(earlier.column))} and ${describeSqlFieldType(columnType(column))}. A column has one type; give one of the fields a column of its own.`,
         {
           meta: {
             modelName: variant.modelName,
@@ -79,10 +85,11 @@ export function assertVariantColumnsFitBaseTable(
       );
     }
     const declared = table.columns.find((candidate) => candidate.columnName === column.columnName);
-    if (declared === undefined || columnTypeKey(declared) === columnTypeKey(column)) continue;
+    if (declared === undefined || sameSqlFieldType(columnType(declared), columnType(column)))
+      continue;
     throw contractError(
       'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
-      `Model "${variant.modelName}" ${shared}, and its field "${fieldName}" gives column "${column.columnName}" type ${columnType(column)}, where the table declares ${columnType(declared)}. Give the field a column of its own.`,
+      `Model "${variant.modelName}" ${shared}, and its field "${fieldName}" gives column "${column.columnName}" type ${describeSqlFieldType(columnType(column))}, where the table declares ${describeSqlFieldType(columnType(declared))}. Give the field a column of its own.`,
       {
         meta: {
           modelName: variant.modelName,
@@ -98,43 +105,63 @@ export function assertVariantColumnsFitBaseTable(
 
 type ModelField = ModelNode['fields'][number];
 
+/** The type a model field gives its column, as {@link sameSqlFieldType} compares it. */
+export function modelFieldType(field: ModelField): SqlFieldType {
+  if ('valueObjectName' in field) {
+    return {
+      kind: 'valueObject',
+      valueObjectName: field.valueObjectName,
+      many: field.many === true,
+    };
+  }
+  return {
+    kind: 'scalar',
+    codecId: field.descriptor.codecId,
+    typeParams: field.descriptor.typeParams,
+    many: field.many === true,
+    enumName: field.enumTypeHandle?.enumName,
+  };
+}
+
 function restatementDiffers(own: ModelField, inherited: ModelField): boolean {
-  const shape = (field: ModelField) =>
+  const rest = (field: ModelField) =>
     canonicalStringify({
       columnName: field.columnName,
-      codecId: field.descriptor.codecId,
-      typeParams:
-        field.descriptor.typeParams !== undefined &&
-        Object.keys(field.descriptor.typeParams).length > 0
-          ? field.descriptor.typeParams
-          : undefined,
       nullable: field.nullable,
-      many: field.many === true,
       elementNullable: field.elementNullable === true,
-      default: field.default,
-      executionDefaults: field.executionDefaults,
-      valueObject: 'valueObjectName' in field ? field.valueObjectName : undefined,
-      enum: 'enumTypeHandle' in field ? field.enumTypeHandle?.enumName : undefined,
+      default: field.default ?? null,
+      executionDefaults: field.executionDefaults ?? null,
     });
-  return shape(own) !== shape(inherited);
+  return (
+    !sameSqlFieldType(modelFieldType(own), modelFieldType(inherited)) ||
+    rest(own) !== rest(inherited)
+  );
+}
+
+/** A model of a definition as the build describes it, with the fields of a variant's table that hold the base's key to join on, which the variant's domain leaves out: its domain lists only its own fields. */
+export interface ModelToDescribe {
+  readonly model: ModelNode;
+  readonly joinKeyFields: readonly string[];
 }
 
 /**
- * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits. As in the table merge, a base column a single-table variant maps is that variant's, not a base field. Refuses such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, and a field that restates a base field differently. The base's key fields the variant's table carries to join on stay.
+ * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. As in the table merge, a base column a single-table variant maps is that variant's, not a base field. Refuses such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, and a field that restates a base field differently. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
  */
 export function modelsWithoutRestatedBaseFields(
   definition: ContractDefinition,
-): readonly ModelNode[] {
+): readonly ModelToDescribe[] {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
-  return definition.models.map((model) => {
-    if (model.base === undefined || model.sharesBaseTable === true) return model;
+  return definition.models.map((model): ModelToDescribe => {
+    if (model.base === undefined || model.sharesBaseTable === true) {
+      return { model, joinKeyFields: [] };
+    }
     const { base: baseRef } = model;
     const base = definition.models.find(
       (candidate) =>
         candidate.modelName === baseRef.model &&
         modelNamespaceId(candidate, defaultNamespaceId) === baseRef.namespace,
     );
-    if (base === undefined) return model;
+    if (base === undefined) return { model, joinKeyFields: [] };
     const namespaceId = modelNamespaceId(model, defaultNamespaceId);
     const baseKey = base.id?.columns ?? [];
     if (baseKey.length === 0) {
@@ -158,6 +185,7 @@ export function modelsWithoutRestatedBaseFields(
         .flatMap((candidate) => candidate.fields.map((field) => field.columnName)),
     );
     const baseFields = base.fields.filter((field) => !variantColumns.has(field.columnName));
+    const joinKeyFields: string[] = [];
     const fields = model.fields.filter((field) => {
       const inherited = baseFields.find((candidate) => candidate.fieldName === field.fieldName);
       if (inherited === undefined) return true;
@@ -165,7 +193,10 @@ export function modelsWithoutRestatedBaseFields(
         field.columnName === inherited.columnName &&
         baseKey.includes(field.columnName) &&
         linkColumns.includes(field.columnName);
-      if (joinsOnBaseKey) return true;
+      if (joinsOnBaseKey) {
+        joinKeyFields.push(field.fieldName);
+        return true;
+      }
       if (restatementDiffers(field, inherited)) {
         throw contractError(
           'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
@@ -183,7 +214,7 @@ export function modelsWithoutRestatedBaseFields(
       }
       return false;
     });
-    if (fields.length === model.fields.length) return model;
+    if (fields.length === model.fields.length) return { model, joinKeyFields };
     const kept = new Set(fields.map((field) => field.columnName));
     const dropped = model.fields.filter((field) => !kept.has(field.columnName));
     const uses: readonly (readonly [string, readonly string[]])[] = [
@@ -200,7 +231,7 @@ export function modelsWithoutRestatedBaseFields(
       const used = dropped.find((field) => columns.includes(field.columnName));
       if (used === undefined) continue;
       throw contractError(
-        'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
         `Model "${model.modelName}" restates field "${used.fieldName}" of its base model "${base.modelName}", so it inherits the field, but its ${what} uses it, and its table "${model.tableName}" has no column for an inherited field. Declare the ${what} on the base model, or use a field of the variant's own.`,
         {
           meta: {
@@ -213,6 +244,6 @@ export function modelsWithoutRestatedBaseFields(
         },
       );
     }
-    return { ...model, fields };
+    return { model: { ...model, fields }, joinKeyFields };
   });
 }

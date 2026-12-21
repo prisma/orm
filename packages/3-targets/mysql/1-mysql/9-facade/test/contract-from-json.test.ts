@@ -7,7 +7,7 @@ import type { Contract } from './fixtures/generated/contract.d';
 import fixtureContractJson from './fixtures/generated/contract.json' with { type: 'json' };
 
 describe('a MySQL contract.json the application loads', () => {
-  it('refuses a field whose codec is not its column codec, which a migration snapshot may have', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have, through contractFromJson and a client', () => {
     const json = structuredClone(fixtureContractJson);
     json.domain.namespaces.unbound.models.Post.fields.authorId.type.codecId = 'mysql/datetime@1';
 
@@ -16,7 +16,15 @@ describe('a MySQL contract.json the application loads', () => {
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message: expect.stringContaining(
-          'Model "unbound:Post" field "authorId" has codec "mysql/datetime@1"',
+          'Model "unbound:Post" field "authorId" has type "mysql/datetime@1"',
+        ),
+      }),
+    );
+    expect(() => mysqlStatic({ contract: json as unknown as Contract })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "authorId" has type "mysql/datetime@1"',
         ),
       }),
     );

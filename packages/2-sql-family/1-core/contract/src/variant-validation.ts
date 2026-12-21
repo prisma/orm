@@ -1,7 +1,7 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import type { Contract, ContractModel, ScalarFieldType } from '@internal/contract/types';
-import { canonicalizeJson } from '@internal/framework-components/utils';
+import type { Contract, ContractModel } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
+import { describeSqlFieldType, type SqlFieldType, sameSqlFieldType } from './field-type';
 import { nonEmptyTypeParams } from './ir/storage-type-instance';
 import type { SqlModelStorage, SqlStorage, StorageColumn, StorageTable } from './types';
 
@@ -60,34 +60,51 @@ const label = (entry: Pick<ModelEntry, 'namespaceId' | 'modelName'>) =>
   `"${entry.namespaceId}:${entry.modelName}"`;
 const tableLabel = (storage: SqlModelStorage) => `"${storage.namespaceId}.${storage.table}"`;
 
-function describeType(codecId: string, typeParams: Record<string, unknown> | undefined): string {
-  const params = nonEmptyTypeParams(typeParams);
-  return params === undefined ? `"${codecId}"` : `"${codecId}" ${canonicalizeJson(params)}`;
+/** A domain field's type, or `undefined` for a union field, which no column type describes. */
+function fieldTypeOf(model: ContractModel, fieldName: string): SqlFieldType | undefined {
+  const field = ownEntry(model.fields, fieldName);
+  if (field === undefined) return undefined;
+  const many = field.many !== undefined && field.many !== false;
+  if (field.type.kind === 'valueObject') {
+    return { kind: 'valueObject', valueObjectName: field.type.entityName, many };
+  }
+  if (field.type.kind !== 'scalar') return undefined;
+  return {
+    kind: 'scalar',
+    codecId: field.type.codecId,
+    typeParams: field.type.typeParams,
+    many,
+    enumName: field.valueSet?.entityName,
+  };
 }
 
-function scalarTypeOf(model: ContractModel, fieldName: string): ScalarFieldType | undefined {
-  const type = ownEntry(model.fields, fieldName)?.type;
-  return type?.kind === 'scalar' ? type : undefined;
+/** The type a column gives a scalar field, as the field states it: type parameters and an enum only when the field states them, since a field that states none takes its column's. */
+function columnTypeFor(
+  field: Extract<SqlFieldType, { kind: 'scalar' }>,
+  column: StorageColumn,
+): SqlFieldType {
+  return {
+    kind: 'scalar',
+    codecId: column.codecId,
+    typeParams: nonEmptyTypeParams(field.typeParams) === undefined ? undefined : column.typeParams,
+    many: column.many !== undefined && column.many !== false,
+    enumName: field.enumName === undefined ? undefined : column.valueSet?.entityName,
+  };
 }
 
 /**
- * Every scalar field has the codec of the column it maps, and the column's type parameters when it states any, so what the client decodes is what the column stores. A field that states none, such as an enum field whose values its value set holds, takes the column's. Throws `ContractValidationError` on the first field that differs.
+ * Every scalar field has the type of the column it maps: its codec, whether it is a list, and the column's type parameters and enum when the field states them. So what the client decodes is what the column stores. A value object field is not compared: its column holds the target's storage type for value objects. Throws `ContractValidationError` on the first field that differs.
  */
-function validateFieldCodecsMatchColumns(contract: Contract<SqlStorage>): void {
+function validateFieldTypesMatchColumns(contract: Contract<SqlStorage>): void {
   for (const entry of modelEntries(contract)) {
     for (const fieldName of Object.keys(entry.model.fields)) {
-      const type = scalarTypeOf(entry.model, fieldName);
+      const type = fieldTypeOf(entry.model, fieldName);
       const mapped = columnOf(contract, entry, fieldName);
-      if (type === undefined || mapped === undefined) continue;
-      const statesParams = nonEmptyTypeParams(type.typeParams) !== undefined;
-      const fieldType = describeType(type.codecId, type.typeParams);
-      const columnType = describeType(mapped.column.codecId, mapped.column.typeParams);
-      const columnTypeAsStated = statesParams
-        ? columnType
-        : describeType(mapped.column.codecId, undefined);
-      if (fieldType === columnTypeAsStated) continue;
+      if (type?.kind !== 'scalar' || mapped === undefined) continue;
+      const columnType = columnTypeFor(type, mapped.column);
+      if (sameSqlFieldType(type, columnType)) continue;
       throw new ContractValidationError(
-        `Model ${label(entry)} field "${fieldName}" has codec ${fieldType}, but its column "${mapped.name}" of table ${tableLabel(entry.storage)} has codec ${columnType}. A field has the codec of its column.`,
+        `Model ${label(entry)} field "${fieldName}" has type ${describeSqlFieldType(type)}, but its column "${mapped.name}" of table ${tableLabel(entry.storage)} has type ${describeSqlFieldType(columnType)}. A field has the type of its column.`,
         'storage',
         { modelName: entry.modelName, fieldName, columnName: mapped.name },
       );
@@ -115,10 +132,17 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
       entry.storage.namespaceId === base.storage.namespaceId &&
       entry.storage.table === base.storage.table;
 
-    for (const fieldName of Object.keys(entry.model.fields)) {
-      if (Object.hasOwn(base.model.fields, fieldName)) {
+    const baseNames = new Set([
+      ...Object.keys(base.model.fields),
+      ...Object.keys(base.model.relations),
+    ]);
+    for (const fieldName of [
+      ...Object.keys(entry.model.fields),
+      ...Object.keys(entry.model.relations),
+    ]) {
+      if (baseNames.has(fieldName)) {
         throw new ContractValidationError(
-          `Variant model ${label(entry)} field "${fieldName}" has the name of a field of its base model ${label(base)}. A variant inherits every field of its base; remove the field from the variant.`,
+          `Variant model ${label(entry)} field "${fieldName}" has the name of a field or relation of its base model ${label(base)}. A variant inherits every field and relation of its base; remove it from the variant, or give it another name.`,
           'domain',
           { modelName: entry.modelName, baseModelName: base.modelName, fieldName },
         );
@@ -159,7 +183,7 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
           { modelName: entry.modelName, baseModelName: base.modelName, fieldName },
         );
       }
-      const type = scalarTypeOf(entry.model, fieldName);
+      const type = fieldTypeOf(entry.model, fieldName);
       if (type === undefined) continue;
       const key = JSON.stringify([entry.storage.namespaceId, entry.storage.table, mapped.name]);
       const earlier = sharedColumnOwners.get(key);
@@ -167,13 +191,10 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
         sharedColumnOwners.set(key, { entry, field: fieldName });
         continue;
       }
-      const earlierType = scalarTypeOf(earlier.entry.model, earlier.field);
-      if (earlierType === undefined) continue;
-      const thisType = describeType(type.codecId, type.typeParams);
-      const otherType = describeType(earlierType.codecId, earlierType.typeParams);
-      if (thisType === otherType) continue;
+      const earlierType = fieldTypeOf(earlier.entry.model, earlier.field);
+      if (earlierType === undefined || sameSqlFieldType(type, earlierType)) continue;
       throw new ContractValidationError(
-        `Variant models ${label(earlier.entry)} and ${label(entry)} share table ${tableLabel(entry.storage)} and give its column "${mapped.name}" different types: field "${earlier.field}" has codec ${otherType}, and field "${fieldName}" has codec ${thisType}. A column has one type.`,
+        `Variant models ${label(earlier.entry)} and ${label(entry)} share table ${tableLabel(entry.storage)} and give its column "${mapped.name}" different types: field "${earlier.field}" has type ${describeSqlFieldType(earlierType)}, and field "${fieldName}" has type ${describeSqlFieldType(type)}. A column has one type.`,
         'storage',
         {
           modelName: entry.modelName,
@@ -186,9 +207,9 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
 }
 
 /**
- * What an application's own contract must hold beyond its structure: the polymorphic storage it can honour, and each field with its column's codec. A contract source refuses these as it builds the contract, and the runtime checks a `contract.json` it loads. A migration snapshot is not checked: it records a contract that was valid when it was written, and the migration tools read it to plan the change that fixes it. Throws `ContractValidationError` on the first.
+ * What a contract the runtime runs must hold beyond its structure, which {@link validateSqlContractFully} checks: each field with its column's type, and only the polymorphic storage the runtime can honour. A contract source refuses these as it builds the contract, and the runtime checks a `contract.json` it loads. A migration snapshot is not checked: it records a contract that was valid when it was written, and the migration tools read it to plan the change that fixes it. Throws `ContractValidationError` on the first.
  */
-export function validateSqlContractShapes(contract: Contract<SqlStorage>): void {
+export function validateSqlFieldsAndVariantStorage(contract: Contract<SqlStorage>): void {
   validateVariantStorage(contract);
-  validateFieldCodecsMatchColumns(contract);
+  validateFieldTypesMatchColumns(contract);
 }

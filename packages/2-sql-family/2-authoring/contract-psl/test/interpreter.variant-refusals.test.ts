@@ -173,7 +173,7 @@ model Bug {
       const schema = `${task()}\n\n${feature(' @unique')}`;
       expect(diagnosticsOf(schema)).toEqual([
         expect.objectContaining({
-          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
           message: usesMessage('@unique', 'unique constraint'),
           span: at(schema, '@unique'),
         }),
@@ -184,7 +184,7 @@ model Bug {
       const schema = `${task()}\n\n${feature('\n  @@index([title])')}`;
       expect(diagnosticsOf(schema)).toEqual([
         expect.objectContaining({
-          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
           message: usesMessage('@@index', 'index'),
           span: at(schema, '@@index([title])'),
         }),
@@ -208,7 +208,7 @@ model Feature {
 }`;
       expect(diagnosticsOf(schema)).toEqual([
         expect.objectContaining({
-          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
           message: expect.stringContaining(
             'Field "Feature.ownerId" restates field "ownerId" of base model "Task", so "Feature" inherits it, but its',
           ),

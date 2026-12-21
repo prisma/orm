@@ -1,3 +1,5 @@
+import { contractFromJson } from '@internal/postgres/static';
+import postgres from '@internal/target-postgres/control';
 import { describe, expect, it } from 'vitest';
 import { authorSqlContractFromPsl } from '../scalar-lists/psl-list-authoring';
 
@@ -67,5 +69,36 @@ describe('contract emit of polymorphic shapes the contract cannot honour', () =>
     const models = result.contract?.domain.namespaces['public']?.models;
     expect(Object.keys(models?.['Bug']?.fields ?? {})).toEqual(['severity']);
     expect(Object.keys(models?.['Task']?.fields ?? {})).toContain('title');
+  });
+
+  it.each([
+    [
+      'an exact restatement on a shared-table variant',
+      `${task()}\n\n${variant('Bug', 'bug', '  title    String\n  severity String')}`,
+    ],
+    [
+      'an exact restatement on an own-table variant',
+      `${task()}\n\n${variant('Feature', 'feature', '  id       Int    @id\n  title    String\n  priority Int\n  @@map("features")')}`,
+    ],
+    [
+      'two variants giving one column one type',
+      `${task()}\n\n${variant('Bug', 'bug', '  note String')}\n\n${variant('Chore', 'chore', '  note String?')}`,
+    ],
+    [
+      'an own-table variant field on a column named like a base column',
+      `${task()}\n\n${variant('Feature', 'feature', '  heading Int @map("title")\n  @@map("features")')}`,
+    ],
+    [
+      'autoincrement() on an own-table variant',
+      `${task()}\n\n${variant('Feature', 'feature', '  seq Int @default(autoincrement())\n  @@map("features")')}`,
+    ],
+  ])('emits %s as a contract.json the runtime loads', async (_, schema) => {
+    const result = await authorSqlContractFromPsl(schema);
+    expect(result.diagnostics).toEqual([]);
+    if (result.contract === undefined) throw new Error('no contract');
+    const json = JSON.parse(
+      JSON.stringify(postgres.contractSerializer.serializeContract(result.contract)),
+    );
+    expect(() => contractFromJson(json)).not.toThrow();
   });
 });

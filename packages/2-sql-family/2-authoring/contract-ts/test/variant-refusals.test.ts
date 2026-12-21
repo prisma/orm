@@ -1,7 +1,15 @@
 import { crossRef } from '@internal/contract/types';
+import { validateSqlFieldsAndVariantStorage } from '@internal/sql-contract/validators';
 import { describe, expect, it } from 'vitest';
-import type { ModelNode } from '../src/contract-definition';
+import type { ContractDefinition, ModelNode } from '../src/contract-definition';
 import { build, definitionOf, field } from './table-node-helpers';
+
+/** Builds a definition the builder accepts, and checks that the runtime would load the contract. */
+function accepted(definition: ContractDefinition) {
+  const contract = build(definition);
+  validateSqlFieldsAndVariantStorage(contract);
+  return contract;
+}
 
 const task = (extraFields: ModelNode['fields'] = [], withKey = true): ModelNode => ({
   modelName: 'Task',
@@ -14,6 +22,7 @@ const sharing = (modelName: string, fields: ModelNode['fields']): ModelNode => (
   modelName,
   tableName: 'tasks',
   sharesBaseTable: true,
+  base: crossRef('Task', 'public'),
   fields,
 });
 
@@ -53,6 +62,25 @@ describe('a column that single-table variants share', () => {
     );
   });
 
+  it('is refused when one variant maps it as a list and another as one value', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task([field('tags', 'pg/text@1', { nullable: true, many: true })]),
+          sharing('Bug', [field('tags', 'pg/text@1', { many: true })]),
+          sharing('Chore', [nullableText('tags')]),
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_COLUMN_TYPE_CONFLICT',
+        message: expect.stringContaining(
+          'give its column "tags" different types: a list of "pg/text@1" and "pg/text@1".',
+        ),
+      }),
+    );
+  });
+
   it('is refused when a variant gives a base column another type', () => {
     expect(() =>
       build(definitionOf([task(), sharing('Bug', [field('title', 'pg/int4@1')])])),
@@ -74,7 +102,7 @@ describe('a column that single-table variants share', () => {
 
   it('accepts one type', () => {
     expect(() =>
-      build(
+      accepted(
         definitionOf([
           task([nullableText('note')]),
           sharing('Bug', [field('note', 'pg/text@1')]),
@@ -121,7 +149,7 @@ describe('a variant with a table of its own', () => {
     });
 
   it('accepts the base key it is joined on', () => {
-    expect(() => build(definitionOf([task(), linked([field('priority')])]))).not.toThrow();
+    expect(() => accepted(definitionOf([task(), linked([field('priority')])]))).not.toThrow();
   });
 
   it('is refused when its base has no primary key', () => {
@@ -135,12 +163,12 @@ describe('a variant with a table of its own', () => {
     );
   });
 
-  it('inherits a field it restates exactly, keeping the base key it joins on', () => {
-    const contract = build(
+  it('inherits a field it restates exactly, and keeps the base key in its table only', () => {
+    const contract = accepted(
       definitionOf([task(), linked([field('title', 'pg/text@1'), field('priority')])]),
     );
     const feature = contract.domain.namespaces['public']?.models['Feature'];
-    expect(Object.keys(feature?.fields ?? {})).toEqual(['id', 'priority']);
+    expect(Object.keys(feature?.fields ?? {})).toEqual(['priority']);
     expect(
       Object.keys(
         contract.storage.namespaces['public']?.entries.table?.['features']?.columns ?? {},
@@ -154,7 +182,7 @@ describe('a variant with a table of its own', () => {
       nullable: true,
     });
     expect(() =>
-      build(
+      accepted(
         definitionOf([
           task([bugAssignee]),
           sharing('Bug', [bugAssignee]),
@@ -183,7 +211,7 @@ describe('a variant with a table of its own', () => {
     const definition = definitionOf([task(), using(linked([field('title', 'pg/text@1')]))]);
     expect(() => build(definition)).toThrow(
       expect.objectContaining({
-        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
         message: `Model "Feature" restates field "title" of its base model "Task", so it inherits the field, but its ${what} uses it, and its table "features" has no column for an inherited field. Declare the ${what} on the base model, or use a field of the variant's own.`,
       }),
     );

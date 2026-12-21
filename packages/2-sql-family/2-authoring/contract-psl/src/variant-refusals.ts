@@ -8,7 +8,9 @@ import {
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { indexColumnName } from '@internal/sql-contract/index-naming';
+import { sameSqlFieldElementType, sameSqlFieldType } from '@internal/sql-contract/validators';
 import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
+import { modelFieldType } from '@internal/sql-contract-ts/family-wiring';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { getAttribute } from './psl-attribute-parsing';
 
@@ -37,10 +39,6 @@ export interface VariantRefusals {
 }
 
 type ModelField = ModelNode['fields'][number];
-
-function valueObjectOf(field: ModelField): string | undefined {
-  return 'valueObjectName' in field ? field.valueObjectName : undefined;
-}
 
 /**
  * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, and `autoincrement()`; and a table of its own when the base has no primary key to join it on. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
@@ -104,7 +102,7 @@ export function variantRefusals(
         const site = siteOf(refusal.node);
         const listedBy = site === undefined ? `its ${refusal.what}` : `its ${site.label}`;
         refuse(variant, {
-          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
           message: `Field "${variant.name}.${refusal.fieldName}" restates field "${refusal.fieldName}" of base model "${base.name}", so "${variant.name}" inherits it, but ${listedBy} uses it, and the table of "${variant.name}" has no column for an inherited field. Declare the ${refusal.what} on "${base.name}", or use a field of "${variant.name}" of its own.`,
           ...(site?.location ?? at(symbol)),
         });
@@ -152,7 +150,7 @@ export function variantRefusals(
         claimed.set(field.columnName, { variant, field });
         continue;
       }
-      if (columnTypeKey(earlier.field) === columnTypeKey(field)) continue;
+      if (sameSqlFieldType(modelFieldType(earlier.field), modelFieldType(field))) continue;
       refuse(variant, {
         code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
         message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}" as ${writtenType(symbol, sources)}, but field "${earlier.variant.name}.${earlier.field.fieldName}" maps it as ${writtenTypeOf(earlier.variant, earlier.field.fieldName, sources)}. "${earlier.variant.name}" and "${variant.name}" share the table of "${base.name}" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.`,
@@ -162,23 +160,6 @@ export function variantRefusals(
   }
 
   return { diagnostics, refusedVariants, restatedFields };
-}
-
-function typeKey(field: ModelField): string {
-  return canonicalStringify({
-    codecId: field.descriptor.codecId,
-    typeParams: nonEmpty(field.descriptor.typeParams),
-    valueObject: valueObjectOf(field),
-    enum: 'enumTypeHandle' in field ? field.enumTypeHandle?.enumName : undefined,
-  });
-}
-
-function columnTypeKey(field: ModelField): string {
-  return canonicalStringify([typeKey(field), field.many === true]);
-}
-
-function nonEmpty(params: Record<string, unknown> | undefined) {
-  return params !== undefined && Object.keys(params).length > 0 ? params : undefined;
 }
 
 /** A field's type as the schema writes it, without the `?` of an optional field, which does not change the column's type. */
@@ -249,7 +230,9 @@ export function withoutRestatedFields(
 function restatementDifferences(own: ModelField, inherited: ModelField): readonly string[] {
   const differences: string[] = [];
   if (own.columnName !== inherited.columnName) differences.push('@map');
-  if (typeKey(own) !== typeKey(inherited)) differences.push('type');
+  if (!sameSqlFieldElementType(modelFieldType(own), modelFieldType(inherited))) {
+    differences.push('type');
+  }
   if (own.nullable !== inherited.nullable) differences.push('optionality');
   if (
     canonicalStringify([own.many === true, own.elementNullable === true]) !==

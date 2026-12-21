@@ -27,7 +27,7 @@ describe('contractFromJson', () => {
     );
   });
 
-  it('refuses a field whose codec is not its column codec, which a migration snapshot may have', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have, through contractFromJson and a client', () => {
     const json = structuredClone(fixtureContractJson);
     json.domain.namespaces.public.models.Post.fields.views.type.codecId = 'pg/text@1';
 
@@ -35,7 +35,13 @@ describe('contractFromJson', () => {
     expect(() => contractFromJson(json)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
-        message: expect.stringContaining('Model "public:Post" field "views" has codec "pg/text@1"'),
+        message: expect.stringContaining('Model "public:Post" field "views" has type "pg/text@1"'),
+      }),
+    );
+    expect(() => postgresStatic({ contract: json as unknown as Contract })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining('Model "public:Post" field "views" has type "pg/text@1"'),
       }),
     );
   });

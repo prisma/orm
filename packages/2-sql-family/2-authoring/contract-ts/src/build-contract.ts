@@ -105,6 +105,50 @@ function assertStorageSemantics(
   );
 }
 
+function columnKey(namespaceId: string, tableName: string, columnName: string): string {
+  return JSON.stringify([namespaceId, tableName, columnName]);
+}
+
+/** The columns single-table variants map, by namespace, table and column: on the base's table they are the variants' fields, not the base's. */
+function columnsSingleTableVariantsMap(definition: ContractDefinition): ReadonlySet<string> {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  return new Set(
+    definition.models
+      .filter((model) => model.sharesBaseTable === true)
+      .flatMap((model) =>
+        model.fields.map((field) =>
+          columnKey(modelNamespaceId(model, defaultNamespaceId), model.tableName, field.columnName),
+        ),
+      ),
+  );
+}
+
+/** A model's description with the named fields left out of its domain; its table keeps their columns. */
+function withoutDomainFields(
+  description: ModelDescription,
+  fieldNames: readonly string[],
+): ModelDescription {
+  if (fieldNames.length === 0) return description;
+  const { model } = description.domain;
+  const storage = blindCast<
+    { readonly fields: Readonly<Record<string, unknown>> },
+    'describeModel writes SQL model storage, which maps each field to its column'
+  >(model.storage);
+  const without = <Entry>(entries: Readonly<Record<string, Entry>>) =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => !fieldNames.includes(name)));
+  return {
+    ...description,
+    domain: {
+      ...description.domain,
+      model: {
+        ...model,
+        fields: without(model.fields),
+        storage: { ...model.storage, fields: without(storage.fields) },
+      },
+    },
+  };
+}
+
 function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): Set<string> {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   const declared = [
@@ -373,7 +417,20 @@ export function buildSqlContractFromDefinition(
     foreignKeyDefaults: definition.foreignKeyDefaults,
     qualifyColumnType,
   };
-  const components = models.map((model) => describeModel(model, modelDescriptionContext));
+  const sharedColumns = columnsSingleTableVariantsMap(definition);
+  const components = models.map(({ model, joinKeyFields }) => {
+    const variantFields = model.fields
+      .filter((field) =>
+        sharedColumns.has(
+          columnKey(modelNamespaceId(model, defaultNamespaceId), model.tableName, field.columnName),
+        ),
+      )
+      .map((field) => field.fieldName);
+    return withoutDomainFields(describeModel(model, modelDescriptionContext), [
+      ...joinKeyFields,
+      ...(model.sharesBaseTable === true ? [] : variantFields),
+    ]);
+  });
   const tableNodes = (definition.tables ?? []).map((table) =>
     describeTableNode(table, modelDescriptionContext),
   );

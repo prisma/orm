@@ -29,7 +29,7 @@ import {
   createSqlContractSchema,
   resolveSqlToOneRelationStorage,
   validateSqlContractFully,
-  validateSqlContractShapes,
+  validateSqlFieldsAndVariantStorage,
 } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -144,10 +144,10 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
     >(this.contractFormats[formatVersion].parse(document));
   }
 
-  /** Reads an application's own `contract.json`, as the runtime does: {@link deserializeContract}, and then the checks a contract source makes as it builds a contract, which a stored migration snapshot does not have to pass. */
-  deserializeApplicationContract<T extends TContract = TContract>(json: unknown): T {
+  /** Reads a contract to run, as a target's `contractFromJson` and client validation do: {@link deserializeContract}, then the field types and polymorphic storage the runtime can honour, which a contract source also refuses as it builds a contract. A stored migration snapshot is read with {@link deserializeContract} alone: it records a contract that was valid when it was written. */
+  deserializeContractAndCheckStorage<T extends TContract = TContract>(json: unknown): T {
     const contract = this.deserializeContract<T>(json);
-    validateSqlContractShapes(contract);
+    validateSqlFieldsAndVariantStorage(contract);
     return contract;
   }
 
