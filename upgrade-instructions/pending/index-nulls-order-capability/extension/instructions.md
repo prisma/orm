@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/contract.json"
       matches:
-        - '"db\.distinctOn"'
+        - '"target":\s*"postgres"'
   - id: index-nulls-needs-capability
     summary: |
       A nulls placement on an index column, `nulls: First` or `nulls: Last` in `sort(...)` in `@@index`, now requires the contract to require `db.indexNullsOrder`, and `prisma contract emit` refuses a schema that places nulls without it. Only the PostgreSQL lists have the key: MySQL, MariaDB and SQLite keep no nulls placement in an index.
@@ -18,14 +18,22 @@ changes:
 
 ## `postgres-lists-gain-index-nulls-order`
 
-`detection` finds each `contract.json` built from a PostgreSQL version list: every one of them includes `db.distinctOn`, and no MySQL, MariaDB or SQLite list does. A contract whose keys are written out one by one, without that key, is not found, and it does not change either. Detection also matches the snapshots under `migrations/snapshots/`. Those snapshots are the history of past migrations: leave them as they are, apart from the ones `prisma contract emit` rewrites itself.
+`detection` finds each PostgreSQL `contract.json`, whichever capabilities it lists. It also finds the ones that do not change: a contract whose keys are written out one by one. Detection also matches the snapshots under `migrations/snapshots/`. Those snapshots are the history of past migrations: leave them as they are, apart from the ones `prisma contract emit` rewrites itself.
 
 For each contract an extension emits, including the contract space it ships, and each contract of its example projects and test projects:
 
-1. Run `prisma contract emit`. A contract built from `postgres15` to `postgres18`, or from the matching mixins in a `capabilities` block, or a PostgreSQL contract that lists no capabilities and so gets the default list, now lists `db.indexNullsOrder` and has a new profile hash. A contract whose keys are written out one by one does not change; add `db.indexNullsOrder` to it only when one of its indexes places nulls.
+1. Run `prisma contract emit`. These contracts now list `db.indexNullsOrder` and have a new profile hash:
+   - a contract built from `postgres15` to `postgres18`, or from the matching mixins in a `capabilities` block;
+   - a contract built from one of those lists with keys filtered out, such as `postgres18.filter((key) => key !== 'db.distinctOn')`;
+   - a PostgreSQL contract that lists no capabilities and so gets the default list.
+
+   A contract whose keys are written out one by one does not change. Add `db.indexNullsOrder` to it only when one of its indexes places nulls, then run `prisma contract emit` again and follow steps 2 to 4. If the project installs another extension with its own contract, such as Supabase, steps 2 to 4 still apply, because that extension's contract changes.
 2. Commit what `prisma contract emit` writes. That is the contract, the migration snapshot of the current contract if it rewrote one, and, in a project that installs another extension with its own contract (such as Supabase), that extension's current contract in the project's snapshot store, which `prisma contract emit` replaces because the installed extension's contract changed in the same way.
 3. Deploy the new code to each environment.
-4. Sign each database that existed before the deploy once, after the new code is live against it, with `prisma db sign --no-advance-ref`, because its signature records the old profile hash. This signs the extensions' contract spaces for their new lists too. If the database's change policy refuses it, run the same command with `--force`; ask the user before running `--force` against production. `db migrate` signs for the new list only when it applies a migration, so a deploy that runs `db migrate` still needs this one `db sign`.
+4. Sign each database that existed before the deploy, because its signature records the old profile hash:
+   - Run `prisma db sign --no-advance-ref` against the database once, after the new code is live against it. This signs the extensions' contract spaces for their new lists too.
+   - If the database's change policy refuses it, run the same command with `--force`. Ask the user before running `--force` against production.
+   - A deploy that runs `db migrate` still needs this `db sign`: `db migrate` signs for the new list only when it applies a migration.
 
 If the release you upgrade across also adds `db.fullJoin` and `db.rightJoin` to the PostgreSQL lists, one emit, one deploy and one `db sign` cover both.
 

@@ -168,7 +168,11 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active")
 ```
 
-`name:` declares a wire-named index: its physical name is `<name>_<8-hex hash>`, a hash of the index's definition, and on PostgreSQL a rename is planned as `ALTER INDEX … RENAME`. An index with neither `name:` nor `map:` is wire-named too, under the prefix `<table>_<columns>_idx`; `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
+- **`name:`** declares a wire-named index: its physical name is `<name>_<8-hex hash>`, a hash of the index's definition, and on PostgreSQL a rename is planned as `ALTER INDEX … RENAME`.
+- **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
+- **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint.
+- **`expression:`** requires `name:` or `map:`.
+- **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
 **Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
 

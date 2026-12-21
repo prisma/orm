@@ -93,7 +93,13 @@ type IndexTypeEntry<TOptions> = {
 
 The contract build checks `columnTraits` through the contract's codec lookup, beside the options, and refuses an index over a column whose codec lacks one with `CONTRACT.INDEX_INVALID`. A column whose codec the contract's codec lookup does not know never reaches this check: the build refuses it earlier, with `CONTRACT.CODEC_DESCRIPTOR_MISSING`. Postgres's `fullText` type requires `textual`, so a full-text index written through the general index API cannot cover a number column.
 
-`ordered: true` says the type's access method keeps the index's columns in an order, so a column of an index of the type may carry a `direction` or a `nulls` placement. Without it the type is unordered, and the contract build refuses an index of the type that has such a column with `CONTRACT.INDEX_INVALID`, naming the index, the type and the column, because the database would refuse the index. An index without `type` is not checked by this rule. Of Postgres's types only `btree` sets `ordered`; `hash`, `gin`, `gist`, `spgist`, `brin` and `fullText` do not. A `fullText` index with an ordered column is refused earlier, by the target's own full-text check, because the index is built over a search document rendered from its weight groups, so a direction or a `nulls` placement on a column would be dropped. The Postgres Prisma 7 binding reads the same flag: `sort` in a Prisma 7 schema is refused on an index type that does not set it.
+`ordered: true` says the type's access method keeps the index's columns in an order, so a column of an index of the type may carry a `direction` or a `nulls` placement. A type without it is unordered.
+
+- The contract build refuses, with `CONTRACT.INDEX_INVALID`, an index of an unordered type that has a column with a `direction` or a `nulls` placement, naming the index, the type and the column, because the database would refuse the index.
+- An index without `type` is not checked by this rule.
+- Of Postgres's types only `btree` sets `ordered`; `hash`, `gin`, `gist`, `spgist`, `brin` and `fullText` do not.
+- A `fullText` index with an ordered column is refused earlier, by the target's own full-text check. The index is built over a search document rendered from its weight groups, so a direction or a `nulls` placement on a column would be dropped.
+- The Postgres Prisma 7 binding reads the same flag: `sort` in a Prisma 7 schema is refused on an index type that does not set it.
 
 ### Access methods and the types a target converts
 
