@@ -18,6 +18,11 @@ declare const userId: number | null | undefined;
 declare const message: string | undefined;
 declare const anything: ReturnType<typeof JSON.parse>;
 declare const query: Record<string, string | undefined>;
+declare const titleOrViews: { title: string } | { views: number | undefined };
+declare const titleOrBogus: { title: string } | { bogus: number };
+declare const swappedTypes: { title: number } | { views: string };
+declare const queryOrTitle: Record<string, string | undefined> | { title: string };
+declare const nullOrUndefined: null | undefined;
 declare const byNumber: Record<number, string | undefined>;
 type JsonbWithoutEquality = ContractWithTypeMaps<
   Contract,
@@ -42,6 +47,16 @@ test('refuses a field the model does not have', () => {
   Post.with(optionalFilters({ 1: title }));
 });
 
+test('checks each member of a union of objects', () => {
+  expectTypeOf(Post.with(optionalFilters(titleOrViews))).toEqualTypeOf<typeof Post>();
+  // @ts-expect-error bogus is not a field of Post
+  Post.with(optionalFilters(titleOrBogus));
+  // @ts-expect-error title is a string and views a number
+  Post.with(optionalFilters(swappedTypes));
+  // @ts-expect-error one member has an index signature
+  Post.with(optionalFilters(queryOrTitle));
+});
+
 test('refuses a value of the wrong type', () => {
   // @ts-expect-error views is a number
   Post.with(optionalFilters({ views: title }));
@@ -64,6 +79,9 @@ test('refuses an object whose keys are not named, which would let the caller pic
 
 test('refuses a field that cannot be compared for equality', () => {
   usersWithoutJsonbEquality.with(optionalFilters({ name: title }));
+  usersWithoutJsonbEquality.with(optionalFilters({ address: null }));
+  usersWithoutJsonbEquality.with(optionalFilters({ address: undefined }));
+  usersWithoutJsonbEquality.with(optionalFilters({ address: nullOrUndefined }));
   // @ts-expect-error the codec of address has no equality
   usersWithoutJsonbEquality.with(optionalFilters({ address: { city: title } }));
 });

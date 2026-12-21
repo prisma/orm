@@ -1623,15 +1623,28 @@ export type CheckedFilter<
       : Filter
   : Given;
 
-type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = {
-  [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter
-    ? [Exclude<Filter[`${K}`], null | undefined>] extends [never]
-      ? `optionalFilters: ${ModelName}.${K} cannot be compared for equality; write the test inside with((q) => …)`
-      : [Exclude<Given[K], undefined>] extends [Filter[`${K}`]]
-        ? never
-        : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}`
-    : `optionalFilters: ${K} is not a field of ${ModelName}`;
-}[Exclude<keyof Given, symbol>];
+// Distributes over a union `Given`, so each member's fields are checked and the first failure is reported.
+type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = Given extends unknown
+  ? {
+      [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter
+        ? [Exclude<Filter[`${K}`], null | undefined>] extends [never]
+          ? [Exclude<Given[K], null | undefined>] extends [never]
+            ? never
+            : `optionalFilters: ${ModelName}.${K} cannot be compared for equality; write the test inside with((q) => …)`
+          : [Exclude<Given[K], undefined>] extends [Filter[`${K}`]]
+            ? never
+            : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}`
+        : `optionalFilters: ${K} is not a field of ${ModelName}`;
+    }[Exclude<keyof Given, symbol>]
+  : never;
+
+type OptionalFiltersHasUnnamedKeys<Given> = Given extends unknown
+  ? string extends keyof Given
+    ? true
+    : number extends keyof Given
+      ? true
+      : never
+  : never;
 
 type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misfit;
 
@@ -1641,24 +1654,22 @@ type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misf
 // The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 67,000 instantiations on 10 models and 74,000 on 500.
 export type OptionalFiltersResult<C, Given> = 0 extends 1 & Given
   ? OptionalFiltersUnnamed
-  : string extends keyof Given
-    ? OptionalFiltersUnnamed
-    : number extends keyof Given
-      ? OptionalFiltersUnnamed
-      : C extends {
-            readonly ctx: CollectionContext<infer TContract>;
-            readonly modelName: infer ModelName extends string;
-            readonly [TypeState]: { readonly nsId: infer NsId };
-          }
-        ? ResultOrMisfit<
-            C,
-            OptionalFiltersMisfit<
-              Given,
-              ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
-              ModelName
-            >
+  : [OptionalFiltersHasUnnamedKeys<Given>] extends [never]
+    ? C extends {
+        readonly ctx: CollectionContext<infer TContract>;
+        readonly modelName: infer ModelName extends string;
+        readonly [TypeState]: { readonly nsId: infer NsId };
+      }
+      ? ResultOrMisfit<
+          C,
+          OptionalFiltersMisfit<
+            Given,
+            ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+            ModelName
           >
-        : C | undefined;
+        >
+      : C | undefined
+    : OptionalFiltersUnnamed;
 
 type OptionalFiltersUnnamed =
   'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model';
