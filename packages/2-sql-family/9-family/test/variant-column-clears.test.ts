@@ -21,7 +21,11 @@ interface VariantSpec {
 }
 
 /** `Task` in table `tasks`, discriminated by `type`, with `Bug` and `Chore`. */
-function tasks(bug: VariantSpec | undefined, chore: VariantSpec): Contract<SqlStorage> {
+function tasks(
+  bug: VariantSpec | undefined,
+  chore: VariantSpec,
+  base: Readonly<Record<string, string>> = {},
+): Contract<SqlStorage> {
   const variant = (spec: VariantSpec): ContractModelBase => ({
     fields: Object.fromEntries(
       Object.keys(spec.fields).map((field) => [field, { nullable: true, type: text }]),
@@ -74,6 +78,9 @@ function tasks(bug: VariantSpec | undefined, chore: VariantSpec): Contract<SqlSt
               fields: {
                 id: { nullable: false, type: text },
                 type: { nullable: false, type: text },
+                ...Object.fromEntries(
+                  Object.keys(base).map((field) => [field, { nullable: true, type: text }]),
+                ),
               },
               relations: {},
               discriminator: { field: 'type' },
@@ -84,7 +91,13 @@ function tasks(bug: VariantSpec | undefined, chore: VariantSpec): Contract<SqlSt
               storage: {
                 table: 'tasks',
                 namespaceId: 'app',
-                fields: { id: { column: 'id' }, type: { column: 'type' } },
+                fields: {
+                  id: { column: 'id' },
+                  type: { column: 'type' },
+                  ...Object.fromEntries(
+                    Object.entries(base).map(([field, column]) => [field, { column }]),
+                  ),
+                },
               },
             },
             ...(bug === undefined ? {} : { Bug: variant(bug) }),
@@ -133,34 +146,11 @@ describe('planVariantColumnClears', () => {
   });
 
   it('clears nothing from a column the base stores a field in, since the variant rows still hold that field', () => {
-    const withTitle = (contract: Contract<SqlStorage>): Contract<SqlStorage> => {
-      const task = contract.domain.namespaces[app]?.models['Task'];
-      if (task === undefined || !('fields' in task.storage)) throw new Error('no Task');
-      return {
-        ...contract,
-        domain: {
-          namespaces: {
-            [app]: {
-              models: {
-                ...contract.domain.namespaces[app]?.models,
-                Task: {
-                  ...task,
-                  storage: {
-                    ...task.storage,
-                    fields: { ...task.storage.fields, title: { column: 'note' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      };
-    };
     expect(
       planVariantColumnClears({
         statements: [],
-        fromContract: withTitle(origin),
-        contract: withTitle(tasks({ fields: { remark: 'remark' } }, chore)),
+        fromContract: tasks({ fields: { note: 'note' } }, chore, { title: 'note' }),
+        contract: tasks({ fields: { remark: 'remark' } }, chore, { title: 'note' }),
       }),
     ).toEqual([]);
   });
