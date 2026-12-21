@@ -110,6 +110,19 @@ Comparisons in a MongoDB ORM filter are query-AST field filters (`MongoFieldFilt
 
 Prisma 7 treated `undefined` in a query as "leave this out", with the same consequences: `findFirst({ where: { email: undefined } })` returned the first user and `deleteMany({ where: { id: undefined } })` emptied the table. Its preview option `strictUndefinedChecks` made an explicit `undefined` an error, and `Prisma.skip` said "leave this out" on purpose. Prisma 8 has no `Prisma.skip` (ADR 299).
 
+### A shorter form for optional equality filters
+
+For a list endpoint with several optional equality filters, `optionalFilters` (plan, slice 5) shortens the `with` lines to one:
+
+```ts
+db.orm.public.Article
+  .where({ tenantId })
+  .with(optionalFilters({ status, published }))
+  .all();
+```
+
+It adds each value that is set and skips each that is `undefined`. It is built on `with` and changes nothing in this design; it only adds an API, so it is not tied to 8.0.
+
 ## Non-goals
 
 - Proving that a filter limits any rows. `notIn([])` is true for every row, as it was in Prisma 7, so `where((m) => m.id.notIn([])).deleteAll()` still changes every row. `or(all())`, `not(or())` and a raw `TRUE` fragment are not recognised as always true either.
