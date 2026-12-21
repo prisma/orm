@@ -75,7 +75,7 @@ Three limits of the extension interface shape the design. Each is recorded as fo
 - An operation on the package's own type takes a plain name: `ltree`'s `isAncestorOf`, `hstore`'s `hasKey`, `cube`'s `distance`.
 - An operation attached to a trait (every text field), to list fields, or to no type takes the module's name as a prefix: `trgmSimilarity`, `unaccent`, `fuzzyLevenshtein`, `pgcryptoDigest`, `intarraySort`. Without the prefix, a package would claim a plain name on every text field and keep the Postgres target from ever adding that name for text, and two such packages composed together would make `fns.<name>` ambiguous ([ADR 342](../../docs/architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md), [ADR 214](../../docs/architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). The template tells third-party authors the same.
 - Identifiers that are public or are written into contracts follow citext: pack id and directory are the Postgres extension's name (`pg_trgm`, `ltree`), the entrypoint group is `/<name>/*` of `@prisma/orm-postgres-contrib`, codec ids are `pg/<type>@1` and data type ids `<extension>/<type>`.
-- The names in this spec are proposals. The implementer settles each against the registry's clash rules and records any change in the pull request.
+- The names in this spec are proposals. They are settled once, as one table for all packages, checked against the registry's clash rules before the second contrib slice starts, and kept in the plan; a slice that needs to change one says so in its pull request. Prefixes follow the module's name in camel case, shortened only where the plan's table says so (`trgm`, `fuzzy`).
 
 ### Before or after 8.0
 
@@ -131,7 +131,7 @@ Two related gaps are follow-up work in the Postgres target, reported to the GA c
 
 ### PostGIS
 
-- **Types:** a subtype on `geometry`, `postgis.Geometry(Point, 4326)`, with the existing forms unchanged.
+- **Subtypes such as `geometry(Point, 4326)` are follow-up work.** A data type's column text can hold only integer placeholders (`packages/2-sql-family/1-core/contract/src/sql-data-type.ts`), so a subtype name cannot reach the DDL without a SQL-family change: a placeholder that takes one of a fixed set of names. Found by S3's implementer on 2026-12-21.
 - **Functions on `geometry`:** constructors and conversions (`makePoint`, `setSrid`, `transform`), measures (`area`, `length`, `perimeter`), distance in metres on `geometry` (`distanceMeters`, `dwithinMeters`, which cast both sides to `geography` inside the SQL, with the README showing the matching index on `("location"::geography)`), predicates (`covers`, `coveredBy`, `touches`, `crosses`, `overlaps`, `disjoint`, `equals`), processing (`buffer`, `centroid`), and aggregates (`extent`, lowered as `ST_Extent(...)::geometry` because no codec reads `box2d`, `union`, `collect`). The plan lists the final set, favouring what application queries use.
 - **Nearest:** `<field>_nearest(point, { maxDistance })`, ordered by the KNN operator `<->`, as pgvector's is.
 - **Indexes:** GiST, SP-GiST and BRIN with their default operator classes already work through the Postgres target's index types; the README shows them.
@@ -158,7 +158,7 @@ In delivery order, highest demand first. The last three are the first to cut if 
 
 ### Prisma 7 projects
 
-Prisma 7 had no native type for ltree, hstore or cube: those columns are `Unsupported("ltree")` in a Prisma 7 schema. Reading them as the new types would change the SQL family's Prisma 7 source, which the Boundary rules out. So the Prisma 7 extension map gains only the entries that compose each new package when a Prisma 7 schema lists its extension (`extensions = [ltree]`), with a test like citext's `prisma7-binding.test.ts`, and each README says how to replace the `Unsupported(...)` field with the package's type when the project moves its contract to Prisma 8's own schema. The Prisma 7 source refuses `ops:` on an index (`packages/2-sql-family/2-authoring/contract-prisma7/src/indexes.ts:186`); each README says how to rewrite such an index as an expression index, and lifting the refusal joins the per-column operator class follow-up.
+Prisma 7 had no native type for ltree, hstore or cube: those columns are `Unsupported("ltree")` in a Prisma 7 schema. Reading them as the new types would change the SQL family's Prisma 7 source, which the Boundary rules out. The Prisma 7 extension map is read only to map a Prisma 7 native type to a package, so it gains no entries for these packages; a Prisma 7 schema that lists one of these extensions already declares it in the contract. Each README says how to replace the `Unsupported(...)` field with the package's type when the project moves its contract to Prisma 8's own schema. The Prisma 7 source refuses `ops:` on an index (`packages/2-sql-family/2-authoring/contract-prisma7/src/indexes.ts:186`); each README says how to rewrite such an index as an expression index, and lifting the refusal joins the per-column operator class follow-up.
 
 ### A starter template for third-party extension authors
 
@@ -184,16 +184,27 @@ The packages in this repository import `@internal/*` packages; a third-party ext
    - the README's required sections;
    - versioning and peer ranges (ADR 330), and keeping the extension working across Prisma releases with the published upgrade skills when the `next` CI job fails;
    - publishing to npm with provenance, and listing at prisma.io/extensions with the submit page's agent prompt and its requirements (keyword, `tldr` and `description` lengths, a setup example).
-4. **CI** in the template: lint, typecheck, unit tests, database tests, and a job against the `next` release of Prisma 8.
+4. **CI** in the template: lint, typecheck, unit tests, database tests, and a job against the newest development build of Prisma 8 (the dist-tag the repository publishes on every merge to `main`, not `next`, which moves only at a release), so an author learns of a breaking change before it is released.
 5. **Docs**: "Publish your own" in `prisma/web` points at the template.
+6. **A licence** that lets authors license their extension as they choose, such as MIT-0, chosen at extraction.
 
-**How it is checked.** The template is agent guidance, so it is checked as such: a fresh agent with only the template builds an extension for a contrib module this project did not build, such as `isn` or `seg`, and reports where it got stuck, guessed or was told something impossible. Each of those is fixed before the template is announced. Then ParadeDB's repository is moved onto the template, which shows it fits a real extension, and the community authors already listed at prisma.io/extensions are invited to try it before it is announced. Inviting them is outward-facing, so it waits for Will.
+The template is for extensions that live outside this repository: third-party Postgres extensions, other databases, middleware. A trusted contrib module belongs in `@prisma/orm-postgres-contrib` (ADR 313), so an outside contributor adds one through a pull request to this repository, with the `contrib-pr` skill and the existing packages as the pattern; the template's `AGENTS.md` says so.
+
+**How it is checked.** The template is agent guidance, so it is checked as such: a fresh agent with only the template builds an extension for a third-party Postgres extension we have not built, such as `pg_hashids` or `pg_uuidv7` (both load in PGlite), and reports where it got stuck, guessed or was told something impossible. Each of those is fixed before the template is announced. Then ParadeDB's repository is moved onto the template, which shows it fits a real extension, and the community authors already listed at prisma.io/extensions are invited to try it before it is announced. Inviting them is outward-facing, so it waits for Will.
 
 ### Documentation
 
 - Each package's README: the extension to declare (with the Azure and search-path notes), the types, every operation with an example in the ORM client, the indexes with their exact syntax and the notes above, how to move from a Prisma 7 schema, and what the package does not cover.
+- Where an index needs an operator class, the README also says:
+  - the operator class must match the distance or operator the query uses, or Postgres does not use the index;
+  - in the expression, the column is the database column name, quoted;
+  - PSL options are written as strings;
+  - the index's name gains a hash suffix;
+  - how to adopt an existing index, which `contract infer` writes without its operator class, and that moving it to the expression form rebuilds it once.
+- `@prisma/orm-postgres-contrib` publishes only its build, so npm shows only its own README. That README carries a section for each module, with the same content as the module's internal README, so a user on npm sees every module.
+- The pgcrypto README warns that keys and passwords passed as query parameters can appear in query logs and middleware.
 - The `prisma-8` skill's extension section and the `@prisma/orm-postgres-contrib` README list the new packages.
-- In `prisma/web`: an `official.json` entry and docs catalog row for each new contrib module and for citext; `using-extensions.mdx` (new distances, `_nearest`'s options, the HNSW index) and `postgis.mdx` (subtypes, metres, `_nearest`) updated; ParadeDB's stale `official.json` entry fixed or removed in the same change.
+- In `prisma/web`: an `official.json` entry and docs catalog row for each new contrib module and for citext; `using-extensions.mdx` (new distances, `_nearest`'s options, the HNSW index) and `postgis.mdx` (subtypes, metres, `_nearest`) updated; ParadeDB's stale `official.json` entry fixed or removed in the same change. Pages that contradict the new behaviour are corrected in the same change: `advanced-postgresql.mdx` (says a pack declares its extension, and uses hstore as an extension no pack covers), `using-extensions.mdx` and `postgis.mdx` (say not to declare `extension vector {}`, which changed in #31495), `coming-from-prisma-orm-7.mdx` (maps `extensions = [pg_trgm]` to an extension block only) and `psl-syntax.mdx` (does not document index `options:`). Listing details: the directory's slug `citext` is taken by a community package and the registry refuses a slug in both lists, so Prisma's citext needs another slug and the community author is contacted first (outward-facing, so Will decides); slugs have no underscores (`pg-trgm`). All of this waits for the release, as the Outcome says.
 - ADR 313's last consequence, which says a contrib package declares its own extension, is corrected to say the application declares it, as ADR 312 decided. ADR 105 and ADR 116, which describe a `createVectorIndex` migration operation that does not exist, get a note pointing at the expression-index form.
 
 ## Non-goals
@@ -201,6 +212,8 @@ The packages in this repository import `@internal/*` packages; a third-party ext
 - **Any change in behaviour of the framework, the SQL family or the Postgres target.** That includes per-column operator classes, one operation name on several codecs, checking list element traits, and keeping operator classes in introspection: each is follow-up work.
 - **PostGIS `geography` columns, and pgvector `halfvec`, `sparsevec` and `bit` columns**, which need one name on several codecs.
 - **PostGIS 3D coordinates and GeometryCollection**, which widen published value types.
+- **PostGIS geometry subtypes**, which need a SQL-family change to data type texts.
+- **PostGIS `geometry[]` list columns**, which fail today because PostGIS separates array elements with a colon and the Postgres target writes commas: a Postgres target fix, found by S3.
 - **earthdistance**, deferred as above.
 - **Exclusion constraints and range types**, btree_gist's main use; they need SQL-family work.
 - **Partitioning (pg_partman) and TimescaleDB.** Both need the contract to model partitioned tables, and Prisma Postgres offers neither.
@@ -222,7 +235,7 @@ The packages in this repository import `@internal/*` packages; a third-party ext
 6. `contract infer` on a database that uses each new type writes the type constructor, and the result emits, as citext's `contract-infer.test.ts` does.
 7. pgvector's `_nearest` accepts each distance and uses an HNSW index of the matching operator class, shown with `EXPLAIN` in an integration test; its existing calls compile and behave as before.
 8. PostGIS integration tests run in CI against a `postgis/postgis` container and fail, not skip, when the database is missing in CI.
-9. Each new package has a Prisma 7 extension map entry, with a test that a Prisma 7 schema listing the extension composes the package.
+9. A test per package pins what a Prisma 7 schema that lists the extension produces: the extension declared in the contract.
 10. Every package's README has the sections listed under Documentation, and each code example in it is copied from a test that runs.
 11. After the npm release, and when Will decides: each package is listed at prisma.io/extensions and in the docs catalog, and the pgvector and PostGIS docs pages show the new surface.
 12. The starter template's CI passes on its example extension using published Prisma packages only, and a fresh agent given only the template builds, tests and prepares for publishing an extension for a contrib module this project did not build; every place it got stuck is fixed.

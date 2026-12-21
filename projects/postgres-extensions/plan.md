@@ -20,7 +20,15 @@ S5 ──► S7 ltree ──► S8 pgcrypto ──► S9 hstore, btree_gin, btre
 S1 + S5 + S7 ──► T1 template ──► T2 template trial and ParadeDB
 ```
 
-S1, S3 and S5 have no dependencies on each other and start together, two at a time. Contrib slices after S5 run one after another, because each adds an entrypoint group to `@prisma/orm-postgres-contrib` and an entry to the same shared lists, so parallel branches would conflict on every merge.
+S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib slices after S5 run one after another, because each adds an entrypoint group to `@prisma/orm-postgres-contrib` and an entry to the same shared lists, so parallel branches would conflict on every merge.
+
+## Rules for every slice
+
+- **Validation:** the test files the slice adds or touches, typecheck and lint for the packages it touches, `pnpm lint:deps`. One `pnpm build` through the heavy-command lock when exports are final, to regenerate the committed `api.txt`; CI's `api-lists` artifact covers the case where that is not enough. No whole suites, no builds in a loop. Database proof lives in the package's own tests, because tests under `test/integration/` run only in the merge queue.
+- **`EXPLAIN` tests** turn sequential scans off in the test's transaction, so a small table still shows the index.
+- **Each contrib slice** (S5 to S10) meets the same checklist as S5: an entrypoint group of `@prisma/orm-postgres-contrib` with `shells.ts`, the facade's `package.json`, `publish-surface/test/shells.test.ts`, `architecture.config.json`, `ourExtensionOperationNames` and `api.txt`; the names from `wip/drive/postgres-extensions/names.md`; spec criteria 1 to 6, 9 and 10 as they apply; a README, plus its section in the `@prisma/orm-postgres-contrib` README and its line in the `prisma-8` skill.
+- **Local PostGIS** runs with `docker run` (podman); `docker compose` does not work on this machine.
+- **PGlite** in `@prisma/dev@0.27.0` bundles every contrib module the slices need, and `isn` and `seg`; only PostGIS needs a container.
 
 ## Slices
 
@@ -46,7 +54,7 @@ S1, S3 and S5 have no dependencies on each other and start together, two at a ti
 
 ### S3. PostGIS against a real database, and subtypes
 
-- **Outcome:** PostGIS tests run in CI against a real PostGIS database, and a column can declare a subtype.
+- **Outcome:** PostGIS tests run in CI against a real PostGIS database. (Subtypes moved to follow-up; see Revisions.)
 - **Depends on:** nothing.
 - **Acceptance criteria:** one CI job with a `postgis/postgis` Postgres 15 service runs the package's integration tests, which fail rather than skip when the database is missing in CI (spec criterion 8); the existing seven operations and the codec are tested against it; `postgis.Geometry(Point, 4326)` and the TypeScript equivalent, with the existing forms unchanged, introspected by `contract infer`.
 - **Validation:** the package's touched tests locally against `docker compose` PostGIS, typecheck, lint; CI for the job itself.
@@ -114,7 +122,8 @@ Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test 
 
 - **Outcome:** a template repository with a working example extension built on published packages only, its test harness, agent instructions and CI.
 - **Depends on:** S1, S5 and S7 merged; Will's decision on the repository's name and home (spec open question), asked when S7 merges.
-- **Acceptance criteria:** first step, the `api.txt` check of every `@internal/*` name pgvector, pg_trgm and ltree import; anything missing comes back to Will before building. Then the template contents in the spec; spec criterion 12's first half; "Publish your own" in `prisma/web` points at it.
+- **Checked early (2026-12-21, `wip/drive/postgres-extensions/published-surface.md`):** every name the pgvector, citext and PostGIS sources import is published. Only test support is not: the codec conformance testkit and the data-type checks are internal. So the template's codec tests fall back to round-trips against a real database unless we publish a conformance check, which is the test-kit decision T1 makes. ParadeDB's `DEVELOPING.md` records three more gaps for outside authors (the CLI's own toolchain copy needs `overrides`; a declared extension cannot install the extensions it requires; codec and data type checks are internal), which T1's agent instructions address.
+- **Acceptance criteria:** first step, repeat the published-surface check for pg_trgm and ltree; anything missing comes back to Will before building. Then the template contents in the spec; spec criterion 12's first half; "Publish your own" in `prisma/web` points at it.
 
 ### T2. Template trial and ParadeDB
 
@@ -124,9 +133,12 @@ Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test 
 
 ## Close-out
 
-Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, earthdistance) moved to Linear or the GA plan; this folder deleted.
+Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, geometry subtypes, `geometry[]` lists, earthdistance) moved to Linear or the GA plan; this folder deleted.
 
 ## Revisions
 
 - 2026-12-21: first version.
+- 2026-12-21: the Prisma 7 map gets no entries for the new packages: it only maps Prisma 7 native types to packages (S5's implementer). `geometry[]` columns added to follow-up (S3). S2 and S4 started, stacked on S1 and S3.
+- 2026-12-21: principal engineer review. PostGIS tests run in the shared `test-packages` CI job with its image switched to `postgis/postgis:15-3.5`, so no pull request fails for lack of PostGIS. Added the rules for every slice. S4 starts by listing its final function set, and splits into two pull requests if the list is long. T1's check that the published packages are enough runs early, beside S1.
+- 2026-12-21: PostGIS subtypes moved to follow-up: data type texts take integer placeholders only (S3's implementer). S3 is now the CI job and real-database tests. The devrel and open-source review added README notes, a single name table settled in S5 (`wip/drive/postgres-extensions/names.md`), and the template's contribution path, licence and development-build CI job.
 - 2026-12-21: W1, W2 and the issue replies held until the packages are released, at Will's request. Slices may run in parallel without the two-at-a-time limit.
