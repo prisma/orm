@@ -17,13 +17,13 @@ import {
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
-import { indexNullsOrderUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   ResolvedEntityHandleRef,
   ResolvedPackEntityHandle,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
 import {
+  indexNullsOrderUnavailableMessage,
   isSqlExpression,
   providesEntityHandleLowering,
   readSqlExpression,

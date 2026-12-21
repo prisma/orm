@@ -1,4 +1,1 @@
-export {
-  capabilityUnavailableMessage,
-  indexNullsOrderUnavailableMessage,
-} from '../capability-messages';
+export { capabilityUnavailableMessage } from '../capability-messages';

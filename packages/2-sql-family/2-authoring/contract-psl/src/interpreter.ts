@@ -84,10 +84,7 @@ import type {
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
-import {
-  capabilityUnavailableMessage,
-  indexNullsOrderUnavailableMessage,
-} from '@internal/sql-contract/capability-messages';
+import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   LoweredPackEntity,
@@ -96,6 +93,7 @@ import type {
 import {
   deriveValueSetFromEntity,
   FOREIGN_KEY_INDEX_UNRESOLVED,
+  indexNullsOrderUnavailableMessage,
   isAuthoredIndexInput,
   providesPslEntityPlacement,
   requiresNameUniqueAcrossNamespaces,
