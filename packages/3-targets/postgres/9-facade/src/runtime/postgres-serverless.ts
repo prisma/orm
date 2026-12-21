@@ -39,7 +39,7 @@ import type { PostgresStackProvides } from './stack-capabilities';
 
 export interface PostgresServerlessConnection<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresQueryMembers<TContract, TCollections>,
     PostgresStaticMembers<TContract>,
     PostgresRuntimeBoundMembers<TContract, TCollections>,
@@ -47,7 +47,7 @@ export interface PostgresServerlessConnection<
 
 export interface PostgresServerlessClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresStaticMembers<TContract> {
   connect(binding: {
     readonly url: string;
@@ -59,7 +59,7 @@ export interface PostgresServerlessOptionsBase extends PostgresExecutionOptions 
 
 export type PostgresServerlessOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = PostgresServerlessOptionsBase & {
   readonly contract: TContract;
   readonly collections?: TCollections;
@@ -113,7 +113,7 @@ function connectionFailedError(url: string, cause: unknown) {
  */
 export default function postgresServerless<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: PostgresServerlessOptions<TContract, TCollections> & PostgresStackProvides<TContract>,
 ): PostgresServerlessClient<TContract, TCollections> {

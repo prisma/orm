@@ -154,6 +154,20 @@ describe('advanceRef', () => {
     });
   });
 
+  it('returns the invariants as it writes them, sorted and each once', async () => {
+    await writeFile(
+      join(refsDir, 'production.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        hash: HASH_A,
+        invariants: ['split-user-name', 'backfill-user-phone', 'split-user-name'],
+      }),
+    );
+    const written = await advanceRef(refsDir, 'production', HASH_B);
+    expect(written.invariants).toEqual(['backfill-user-phone', 'split-user-name']);
+    expect(await fileContent('production')).toMatchObject({ invariants: written.invariants });
+  });
+
   it('moves a nested ref', async () => {
     await writeRef(refsDir, 'envs/production', PRODUCTION);
     expect(await advanceRef(refsDir, 'envs/production', HASH_B)).toEqual({

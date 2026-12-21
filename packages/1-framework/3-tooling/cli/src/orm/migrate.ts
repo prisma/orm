@@ -553,12 +553,16 @@ export function createMigrateCommand(
         if (!planned.ok) {
           return notOk(run.failure(normalizeError(planned.failure)));
         }
-        if (refEntry !== undefined && refEntry.invariants.length > 0) {
+        if (
+          refEntry !== undefined &&
+          target.refName !== undefined &&
+          refEntry.invariants.length > 0
+        ) {
           const invariantRefusal = refuseUnknownInvariants({
             graph: appGraph,
             signatureInvariants: appSignature?.invariants ?? [],
             refInvariants: refEntry.invariants,
-            ...ifDefined('refName', target.refName),
+            refName: target.refName,
           });
           if (invariantRefusal) {
             return notOk(run.failure(normalizeError(invariantRefusal)));
