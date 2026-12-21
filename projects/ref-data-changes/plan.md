@@ -13,7 +13,7 @@ Three pull requests. Slices 1 and 3 touch different code and run in parallel. Sl
 | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- |
 | 1. Previews read the real database | `db migrate --dry-run` and `migration status` lose `--from` | — | Merged (#31522) |
-| 2. Messages about missing data changes are true | `NO_INVARIANT_PATH`, `migration status` and `PLAN_ORIGIN_FORKS` say true things | 1 | Not started |
+| 2. Messages about missing data changes are true | `NO_INVARIANT_PATH`, `migration status` and `PLAN_ORIGIN_FORKS` say true things | 1 | Built, in review |
 | 3. Commands for a ref's ids, and promotion | `ref invariant add/delete`, union on `ref set`, sorted ids | — | Merged (#31519) |
 
 The spec and this plan go into the first of slices 1 and 3 to open a pull request, under `projects/ref-data-changes/`. Each later pull request carries its own plan update.
@@ -57,6 +57,8 @@ Work:
 - Docs: error reference for `NO_INVARIANT_PATH`, `MISSING_INVARIANTS`, `PLAN_ORIGIN_FORKS`; ADR 208 "Invariant-aware migration routing" (two ADRs share the number): `INVARIANTS_PENDING` corrected to `MIGRATION.MISSING_INVARIANTS`; the subsystem doc's recovery table; the shipped skill where it quotes these messages.
 
 Validation: touched test files, typecheck, lint, `pnpm check:upgrade-coverage`; upgrade instructions for the dry run's payload change.
+
+Decided while building: when every required id is on some route but no one route provides them all, `meta.missing` is empty and the `why` names each id with its migrations. `db migrate` was given the emitted contract's hash (`emittedContractHash`), since with `--to <ref>` it runs against the ref's contract and its advice must say whether to emit first. The deploy's extension spaces now get the extension advice, as `db init` and `db update` do. The fix's migration on every route is one from the target's contract to itself.
 
 ### Slice 3: commands for a ref's ids, and promotion
 
