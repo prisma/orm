@@ -30,7 +30,14 @@ export type {
   SqlExpression,
   UniqueConstraintNode,
 } from '@internal/sql-contract-ts/contract-builder';
-export { autoincrement, model, now, rel, sql } from '@internal/sql-contract-ts/contract-builder';
+export {
+  autoincrement,
+  model,
+  now,
+  rel,
+  sort,
+  sql,
+} from '@internal/sql-contract-ts/contract-builder';
 export type {
   NumericOperationEntry,
   SameCodecIds,

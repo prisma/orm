@@ -39,6 +39,17 @@ describe('defineIndexTypes builder', () => {
     ]);
   });
 
+  it('keeps whether a type is ordered, leaving the flag out when not declared', () => {
+    const { entries } = defineIndexTypes()
+      .add('btree', { options: type('object'), ordered: true })
+      .add('gin', { options: type('object') });
+    expect(entries.map((entry) => ({ type: entry.type, ordered: entry.ordered }))).toEqual([
+      { type: 'btree', ordered: true },
+      { type: 'gin', ordered: undefined },
+    ]);
+    expect(Object.hasOwn(entries[1] ?? {}, 'ordered')).toBe(false);
+  });
+
   it('add() does not mutate the prior builder', () => {
     const opts = type({ x: 'string' });
     const a = defineIndexTypes();

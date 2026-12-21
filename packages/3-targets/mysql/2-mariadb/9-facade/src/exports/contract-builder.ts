@@ -41,6 +41,7 @@ export {
   model,
   now,
   rel,
+  sort,
   sql,
 } from '@internal/mysql/contract-builder';
 export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
