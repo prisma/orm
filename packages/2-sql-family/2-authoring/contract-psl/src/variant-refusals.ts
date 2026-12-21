@@ -185,6 +185,7 @@ export function variantRefusals(
       for (const foreignKey of model.foreignKeys ?? []) {
         const { references } = foreignKey;
         if (
+          references.spaceId !== undefined ||
           references.model !== variantNode.modelName ||
           (references.namespaceId ?? variantNode.namespaceId) !== variantNode.namespaceId
         ) {
