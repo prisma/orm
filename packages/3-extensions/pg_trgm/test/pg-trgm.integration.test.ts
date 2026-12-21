@@ -1,0 +1,179 @@
+/**
+ * pg_trgm against a real database: `db init` creates the extension and both trigram indexes from the contract, a second plan is empty, each operation returns what PostgreSQL computes, and the GIN and GiST indexes serve the queries the ORM sends.
+ */
+
+import postgres from '@internal/postgres/runtime';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pgTrgm from '../src/exports/runtime';
+import { contract } from './fixtures/contract';
+import { controlClient } from './helpers/control';
+
+type Database = Awaited<ReturnType<typeof createDevDatabase>>;
+
+const posts = [
+  { id: 1, title: 'PostgreSQL full text search', body: 'trigram indexes speed up fuzzy search' },
+  { id: 2, title: 'Prisma release notes', body: null },
+  { id: 3, title: 'A guide to Postgres extensions', body: 'word similarity in postgres' },
+  { id: 4, title: 'Tomato soup recipe', body: 'tomatoes, onions and basil' },
+];
+
+/** Every `Index Name` anywhere in an EXPLAIN plan tree. */
+function indexNames(node: unknown): readonly string[] {
+  if (Array.isArray(node)) return node.flatMap(indexNames);
+  if (node === null || typeof node !== 'object') return [];
+  const record: Record<string, unknown> = { ...node };
+  const own = typeof record['Index Name'] === 'string' ? [record['Index Name']] : [];
+  return [...own, ...Object.values(record).flatMap(indexNames)];
+}
+
+const titleIndex = expect.stringMatching(/^post_title_trgm_[0-9a-f]{8}$/);
+const bodyIndex = expect.stringMatching(/^post_body_trgm_[0-9a-f]{8}$/);
+
+describe('pg_trgm against a database', { concurrent: false }, () => {
+  let database: Database;
+  let db: ReturnType<typeof postgres<typeof contract>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+  let init: Awaited<ReturnType<typeof control.dbInit>>;
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+    init = await control.dbInit(contract);
+    db = postgres({ contract, url: database.connectionString, extensions: [pgTrgm] });
+    await db.orm.public.Post.createAndCount(posts);
+  }, timeouts.spinUpPpgDev);
+
+  afterAll(async () => {
+    await db?.close();
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  it('creates the extension and both trigram indexes, verifies clean, and plans nothing more', async () => {
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    const indexes = await withClient(database.connectionString, (client) =>
+      client.query<{ indexname: string; indexdef: string }>(
+        "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'post' AND indexname LIKE 'post_%_trgm%' ORDER BY indexname",
+      ),
+    );
+    const update = await control.planUpdate(contract);
+    const verified = await control.verify(contract);
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+    if (!verified.ok) expect.unreachable(JSON.stringify(verified.failure, null, 2));
+
+    expect({
+      indexes: indexes.rows.map((row) => row.indexdef),
+      secondPlan: update.value.plan.operations,
+      issues: [...verified.value.schemaResults.values()].flatMap((result) => result.schema.issues),
+    }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX post_body_trgm_[0-9a-f]{8} ON public\.post USING gist \(body gist_trgm_ops\)$/,
+        ),
+        expect.stringMatching(
+          /^CREATE INDEX post_title_trgm_[0-9a-f]{8} ON public\.post USING gin \(title gin_trgm_ops\)$/,
+        ),
+      ],
+      secondPlan: [],
+      issues: [],
+    });
+  });
+
+  it('computes each measure as PostgreSQL does', async () => {
+    const plan = db.sql.public.post
+      .select('id')
+      .select((f, fns) => ({
+        similarity: fns.trgmSimilarity(f.title, 'postgres'),
+        wordSimilarity: fns.trgmWordSimilarity(f.title, 'postgres'),
+        strictWordSimilarity: fns.trgmStrictWordSimilarity(f.title, 'postgres'),
+        distance: fns.trgmDistance(f.title, 'postgres'),
+        wordDistance: fns.trgmWordDistance(f.title, 'postgres'),
+        strictWordDistance: fns.trgmStrictWordDistance(f.title, 'postgres'),
+      }))
+      .orderBy('id')
+      .build();
+    const rows = await db.runtime().query(plan).toArray();
+    const expected = await withClient(database.connectionString, (client) =>
+      client.query(
+        `SELECT id,
+           similarity(title, 'postgres') AS similarity,
+           word_similarity('postgres', title) AS "wordSimilarity",
+           strict_word_similarity('postgres', title) AS "strictWordSimilarity",
+           title <-> 'postgres' AS distance,
+           'postgres' <<-> title AS "wordDistance",
+           'postgres' <<<-> title AS "strictWordDistance"
+         FROM post ORDER BY id`,
+      ),
+    );
+
+    expect(rows).toEqual(expected.rows);
+    expect(rows.map((row) => typeof row.similarity)).toEqual([
+      'number',
+      'number',
+      'number',
+      'number',
+    ]);
+  });
+
+  it('filters with each predicate in the ORM', async () => {
+    const titles = (query: ReturnType<typeof db.orm.public.Post.where>) =>
+      query
+        .select('id')
+        .orderBy((p) => p.id.asc())
+        .all();
+
+    expect({
+      similar: await titles(db.orm.public.Post.where((p) => p.title.trgmSimilar('Tomato soup'))),
+      wordSimilar: await titles(
+        db.orm.public.Post.where((p) => p.title.trgmWordSimilar('postgress')),
+      ),
+      strictWordSimilar: await titles(
+        db.orm.public.Post.where((p) => p.title.trgmStrictWordSimilar('postgress')),
+      ),
+    }).toEqual({
+      similar: [{ id: 4 }],
+      wordSimilar: [{ id: 1 }, { id: 3 }],
+      strictWordSimilar: [{ id: 1 }, { id: 3 }],
+    });
+  });
+
+  it('orders by distance in the ORM, nearest first, through fns', async () => {
+    const nearest = await db.orm.public.Post.select('id')
+      .orderBy((p, { fns }) => fns.trgmDistance(p.title, 'Postgres extension guide').asc())
+      .limit(2)
+      .all();
+
+    expect(nearest).toEqual([{ id: 3 }, { id: 1 }]);
+  });
+
+  describe('with sequential scans disabled', () => {
+    async function explainedIndexes(rendered: { sql: string; params: readonly unknown[] }) {
+      return withClient(database.connectionString, async (client) => {
+        await client.query('SET enable_seqscan = off');
+        const result = await client.query(`EXPLAIN (FORMAT JSON) ${rendered.sql}`, [
+          ...rendered.params,
+        ]);
+        return indexNames(result.rows[0]['QUERY PLAN']);
+      });
+    }
+
+    it('uses the GIN index for ilike and for trgmSimilar', async () => {
+      const ilike = db.orm.public.Post.select('id').where((p) => p.title.ilike('%gres%'));
+      const similar = db.orm.public.Post.select('id').where((p) => p.title.trgmSimilar('postgres'));
+
+      expect({
+        ilike: await explainedIndexes(db.toSql(ilike.prepared.all().plan)),
+        similar: await explainedIndexes(db.toSql(similar.prepared.all().plan)),
+      }).toEqual({ ilike: [titleIndex], similar: [titleIndex] });
+    });
+
+    it('uses the GiST index to order by trgmDistance', async () => {
+      const nearest = db.orm.public.Post.select('id')
+        .orderBy((p) => p.body.trgmDistance('fuzzy search').asc())
+        .limit(1);
+
+      expect(await explainedIndexes(db.toSql(nearest.prepared.all().plan))).toEqual([bodyIndex]);
+    });
+  });
+});

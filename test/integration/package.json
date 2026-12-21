@@ -36,6 +36,7 @@
     "@internal/emitter": "workspace:8.0.0-rc.29",
     "@internal/extension-arktype-json": "workspace:8.0.0-rc.29",
     "@internal/extension-citext": "workspace:8.0.0-rc.29",
+    "@internal/extension-pg_trgm": "workspace:8.0.0-rc.29",
     "@internal/extension-pgvector": "workspace:8.0.0-rc.29",
     "@internal/extension-postgis": "workspace:8.0.0-rc.29",
     "@internal/extension-supabase": "workspace:8.0.0-rc.29",
