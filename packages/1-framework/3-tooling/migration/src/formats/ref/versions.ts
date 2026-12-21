@@ -35,7 +35,12 @@ export function parseRefDocument(
   return PARSERS[newest.formatVersion](newest.document);
 }
 
+/** A ref's invariants as every ref writer writes them: sorted and each listed once, so the order of the list depends only on its ids. */
+export function canonicalInvariants(invariants: Iterable<string>): readonly string[] {
+  return [...new Set(invariants)].sort();
+}
+
 /** The ref file this release writes for `content`. */
 export function printRefDocument(content: RefFileContent): RefDocument {
-  return printRefV1(content);
+  return printRefV1({ ...content, invariants: canonicalInvariants(content.invariants) });
 }
