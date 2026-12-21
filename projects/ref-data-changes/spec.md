@@ -96,7 +96,7 @@ To preview a deploy before merging, CI runs `db migrate --dry-run --to productio
 - **Promotion copying only the other ref's ids.** It silently drops ids only production had, such as a hotfix's data change.
 - **`--from <ref>` assuming the ref's ids were applied.** Offline, nothing can know which data changes a real database has had.
 - **An offline check for pull requests,** from main's production ref to the branch's. It was asked for so that CI without access to production could catch a failing deploy before the merge. But main's ref says where production should be, not where it is or which data changes it has had, so the check can't say whether the deploy will succeed.
-- **A check of which route a new database takes** (the skill's `migration status --from @empty` step). A new database takes the route `db migrate` runs; knowing it in advance changes nothing. The skill step is removed.
+- **A check of which route a new database takes** (the skill's `migration status --from @empty` step). A new database takes the route `db migrate` runs; knowing it in advance changes nothing. The skill step is removed. (Revised while building: the skill keeps, in words, its warning that after a merge a new database can take a shorter route than an existing one, pointing at `migration graph` and a person, because nothing else warns about it.)
 
 ## Not in this project
 
