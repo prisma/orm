@@ -1,4 +1,5 @@
 import { all, Collection } from '@internal/sql-orm-client';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { getPolyTestContext, type IncludeStrategy, includeStrategies } from './helpers';
 import {
@@ -153,7 +154,11 @@ describe('integration/polymorphism-variant-delete-all-include: a variant is not 
         const bugs = tasksOf(runtime, 'join').variant('bug');
 
         runtime.resetExecutions();
-        expect(() => Reflect.apply(bugs.deleteAll, bugs, [])).toThrow(
+        const unfiltered = blindCast<
+          { deleteAll(): unknown },
+          'variant() is not a filter, so the types are to refuse deleteAll() on it; the cast stands for a JavaScript caller, whom the run-time check stops'
+        >(bugs);
+        expect(() => unfiltered.deleteAll()).toThrow(
           expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
         );
         expect(runtime.executions).toHaveLength(0);

@@ -355,13 +355,34 @@ describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
     ).toBe(without);
   });
 
-  it('accepts updateFirst() after where(all()) on a to-many relation, choosing from every related row', () => {
-    expect(
-      printUpdate({
-        posts: (posts: SingleRowMutator) => posts.where(all()).updateFirst({ views: 1 }),
-      }),
-    ).toContain('Find posts limit 1 <- FilterData n1 (id->user_id)');
-  });
+  it.each([
+    [
+      'posts',
+      'Post',
+      'updateFirst',
+      (posts: SingleRowMutator) => posts.where(all()).updateFirst({ views: 1 }),
+    ],
+    ['posts', 'Post', 'deleteFirst', (posts: SingleRowMutator) => posts.where(all()).deleteFirst()],
+    [
+      'tags',
+      'Tag',
+      'updateFirst',
+      (tags: SingleRowMutator) => tags.where(all()).updateFirst({ name: 'x' }),
+    ],
+    ['tags', 'Tag', 'deleteFirst', (tags: SingleRowMutator) => tags.where(all()).deleteFirst()],
+  ] as const)(
+    'refuses %s %s %s after where(all()), which names no related row',
+    (relation, model, method, write) => {
+      expect(() => printUpdate({ [relation]: write })).toThrow(
+        expect.objectContaining({
+          code: 'ORM.WHERE_MISSING',
+          message: `Cannot ${method} ${model} through the relation ${relation}: it has no filter`,
+          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${method}. where(all()) names no row.`,
+          meta: { model, method, relation },
+        }),
+      );
+    },
+  );
 
   it.each([
     ['create', (inviter: LinkMutator) => inviter.create({ id: 9, name: 'Nia', email: 'nia@x.io' })],

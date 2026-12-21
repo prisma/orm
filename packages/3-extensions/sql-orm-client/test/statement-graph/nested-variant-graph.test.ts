@@ -772,7 +772,7 @@ describe('updateFirst and deleteFirst on a variant', () => {
     ).toMatchObject({
       code: 'ORM.WHERE_MISSING',
       message: 'Cannot updateFirst Task through the relation tasks: it has no filter',
-      why: 'tasks holds many rows, and updateFirst changes one of them, which a filter must choose. A variant names a kind of row, and does not count as a filter.',
+      why: 'tasks holds many rows, and updateFirst changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row. A variant names a kind of row, and does not count as a condition.',
       meta: { model: 'Task', method: 'updateFirst', relation: 'tasks' },
     });
   });

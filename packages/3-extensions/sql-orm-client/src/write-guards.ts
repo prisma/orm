@@ -41,14 +41,16 @@ function isTriviallyTrue(condition: AnyExpression): boolean {
   return condition.kind === 'and' && condition.exprs.every(isTriviallyTrue);
 }
 
-/** Whether the collection holds a condition the caller wrote that is not trivially true, or was marked with `where(all())`. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
-export function hasWriteCondition(state: CollectionState): boolean {
-  return (
-    state.whereAll ||
-    state.filters.some(
-      (condition) => condition !== state.variantFilter && !isTriviallyTrue(condition),
-    )
+/** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
+export function hasCallerCondition(state: CollectionState): boolean {
+  return state.filters.some(
+    (condition) => condition !== state.variantFilter && !isTriviallyTrue(condition),
   );
+}
+
+/** Whether a write may run on the collection: it holds a condition the caller wrote, or `where(all())` said that every row is meant. */
+export function hasWriteCondition(state: CollectionState): boolean {
+  return state.whereAll || hasCallerCondition(state);
 }
 
 const FIRST_ROW_WRITES: ReadonlySet<string> = new Set(['updateFirst', 'deleteFirst']);

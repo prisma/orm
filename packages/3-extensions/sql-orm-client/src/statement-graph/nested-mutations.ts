@@ -54,7 +54,7 @@ import { storageTableForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
 import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from '../types';
 import { type CollectionState, emptyState } from '../types';
-import { hasWriteCondition } from '../write-guards';
+import { hasCallerCondition, hasWriteCondition } from '../write-guards';
 import { Assert } from './assert';
 import {
   addDeleteAll,
@@ -535,21 +535,23 @@ function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelati
   }
   for (const mutation of mutations.filter(isFilteredWrite)) {
     const { kind, state } = mutation;
-    const needsCondition = isSingleRowWrite(mutation) || mutation.whereCalled;
-    if (!needsCondition || hasWriteCondition(state)) {
-      continue;
-    }
     const meta = { model: relation.to, method: kind, relation: name };
     if (isSingleRowWrite(mutation)) {
+      if (hasCallerCondition(state)) {
+        continue;
+      }
       throw ormError(
         'ORM.WHERE_MISSING',
         `Cannot ${kind} ${relation.to} through the relation ${name}: it has no filter`,
         {
-          why: `${name} holds many rows, and ${kind} changes one of them, which a filter must choose.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a filter.'}`,
-          fix: `Call where with at least one condition before ${kind}, such as where({ id }).`,
+          why: `${name} holds many rows, and ${kind} changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a condition.'}`,
+          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
           meta,
         },
       );
+    }
+    if (!mutation.whereCalled || hasWriteCondition(state)) {
+      continue;
     }
     throw ormError(
       'ORM.WHERE_MISSING',
