@@ -35,6 +35,7 @@ import {
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  lackedInvariants,
   signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
@@ -882,15 +883,6 @@ export function planSpacePath({
     targetSpace,
     refName,
   });
-}
-
-/** The invariants of `required` the database's signature does not record, sorted. */
-function lackedInvariants(
-  required: readonly string[],
-  signature: ContractSignatureRecordLike | null,
-): readonly string[] {
-  const recorded = new Set(signature?.invariants ?? []);
-  return required.filter((id) => !recorded.has(id)).sort();
 }
 
 /**

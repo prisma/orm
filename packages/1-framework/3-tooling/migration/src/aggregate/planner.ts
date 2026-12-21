@@ -5,6 +5,7 @@ import { requireHeadRef, spacesInApplyOrder } from './aggregate';
 import { allStorageElementsExternal } from './all-external';
 import { buildFabricatedMigrationEdge } from './fabricated-migration-edge';
 import type { PerSpacePlan, PlannerError, PlannerInput, PlannerOutput } from './planner-types';
+import { lackedInvariants } from './signature-types';
 import { planFromDiff } from './strategies/plan-from-diff';
 import { resolveRecordedPath } from './strategies/resolve-recorded-path';
 
@@ -210,13 +211,4 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
     perSpace,
     applyOrder: spacesInApplyOrder(aggregate).map((space) => space.spaceId),
   });
-}
-
-/** The invariants of `required` the signature does not record, sorted. */
-function lackedInvariants(
-  required: readonly string[],
-  signature: { readonly invariants: readonly string[] } | null,
-): readonly string[] {
-  const recorded = new Set(signature?.invariants ?? []);
-  return required.filter((id) => !recorded.has(id)).sort();
 }
