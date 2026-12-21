@@ -601,7 +601,9 @@ export class CollectionBase<
     );
 
     return this.#cloneSelf<HasWhere & HasUniqueFilter>(
-      filter ? { tables, filters: [...this.state.filters, filter] } : {},
+      filter
+        ? { tables, filters: [...this.state.filters, filter], whereCalled: true }
+        : { whereCalled: true },
     );
   }
 
