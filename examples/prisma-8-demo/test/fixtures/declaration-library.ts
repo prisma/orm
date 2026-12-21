@@ -1,6 +1,7 @@
 import { field, type } from '@prisma/orm-postgres/contract-builder';
 import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
 import {
+  all,
   type CodecField,
   type CodecListField,
   Collection,
@@ -97,6 +98,14 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
 
   filtered() {
     return this.where({ title: 'x' });
+  }
+
+  maybeTitled(title?: string) {
+    return this.with((posts) => title && posts.where({ title }));
+  }
+
+  everyPost() {
+    return this.where(all());
   }
 
   ordered() {
@@ -297,6 +306,8 @@ export class SubLibrary extends PostLibrary {
 }
 
 export const posts = orm({ runtime, context, collections: { Post: PostLibrary } }).public.Post;
+export const optionalChain = (title?: string) =>
+  posts.with((rows) => title && rows.where({ title }));
 export const filteredChain = posts.filtered().ordered().withUser();
 export const plainChain = orm({ runtime, context }).public.Post.where({ title: 'x' });
 export const uniqueChain = posts.byId('p1').filtered();

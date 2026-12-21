@@ -1,15 +1,16 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -88,6 +89,53 @@ function scaffoldArgv(...extra: string[]): string[] {
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
+
+describe('a refusal while init reads the project', () => {
+  it(
+    'carries the warnings init reported before it',
+    async () => {
+      const prisma6Commands: MountedTree = {
+        ...BIN_COMMANDS,
+        'orm init': createInitCommand({
+          emitScaffoldedContract: emit,
+          importFromProject,
+          lookUpRegistryKeywords: noRegistryLookup,
+          lookUpRegistryPeers: async () => undefined,
+          releaseVersions: RELEASE_VERSIONS,
+        }),
+      };
+      // Outside the CLI's fixture app, whose own installed facades would be read first.
+      const project = mkdtempSync(join(tmpdir(), 'orm-init-prisma6-warnings-'));
+      onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+      writeFileSync(
+        join(project, 'package.json'),
+        `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
+        'utf-8',
+      );
+      mkdirSync(join(project, 'prisma'), { recursive: true });
+      writeFileSync(
+        join(project, 'prisma/schema.prisma'),
+        'datasource db {\n  provider = "mongodb"\n  url      = env("MONGO_URL")\n}\n',
+        'utf-8',
+      );
+
+      const run = await createTestCli({
+        commands: prisma6Commands,
+        groups,
+        packageManagerRunner: runner,
+      }).run(['orm', 'init', '--json'], { cwd: project });
+
+      expect({
+        code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
+        warnings: initWarningDiagnostics(run).map(({ code }) => code),
+      }).toEqual({
+        code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
+        warnings: ['CLI.INIT_REQUIRED_PEERS_UNREAD'],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+});
 
 describe('init installs', () => {
   function installedAt(name: string, version: string, extra: Record<string, unknown> = {}): void {
@@ -185,9 +233,9 @@ describe('init installs', () => {
   const cliLine = () => listed('devDependencies', 'prisma');
 
   const cliWarnings = (run: Parameters<typeof initWarnings>[0]) =>
-    initWarnings(run).filter(
-      (warning) => warning.includes('prisma line') || warning.includes('lists prisma'),
-    );
+    initWarningDiagnostics(run)
+      .filter(({ code }) => code === 'CLI.INIT_PRISMA_LINE_KEPT')
+      .map(({ summary }) => summary);
 
   it.each([
     ['at GA, under pnpm', pnpmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 1],
@@ -539,7 +587,7 @@ describe('init installs', () => {
 
   describe('in an application that uses Prisma Composer', () => {
     const composerWarnings = (run: Parameters<typeof initWarnings>[0]) =>
-      initWarnings(run).filter((warning) => warning.includes('Composer'));
+      initWarningDiagnostics(run).filter(({ code }) => code.startsWith('CLI.INIT_COMPOSER_'));
 
     function composerProject(): void {
       listsBefore({
@@ -744,7 +792,11 @@ describe('init installs', () => {
         }).toEqual({
           line: '^8.1.0',
           warnings: [
-            'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+            {
+              code: 'CLI.INIT_COMPOSER_LINE_UNREAD',
+              summary:
+                'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+            },
           ],
         });
       },
@@ -766,9 +818,12 @@ describe('init installs', () => {
         const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
-          expect.stringContaining(
-            'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
-          ),
+          {
+            code: 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+            summary: expect.stringContaining(
+              'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
+            ),
+          },
         ]);
       },
       timeouts.coldTransformImport,
@@ -789,7 +844,11 @@ describe('init installs', () => {
         const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
-          'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+          {
+            code: 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+            summary:
+              'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+          },
         ]);
       },
       timeouts.coldTransformImport,

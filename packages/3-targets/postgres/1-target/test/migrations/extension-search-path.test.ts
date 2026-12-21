@@ -318,7 +318,7 @@ describe('planning an unbound extension', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). The contract declares it in the unbound namespace, so the planner does not move it.',
           why: 'Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
@@ -336,7 +336,7 @@ describe('planning an unbound extension', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Extension "vector" is installed in schema "prisma", which is reserved for Prisma\'s own tables. PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection\'s search path, which is "prisma" when the connecting role is named "prisma". The contract declares it in the unbound namespace, so the planner does not move it.',
           why: `Declare it in a named schema instead, for example \`extension vector {}\` for schema public. If it was already in "prisma" before this command, also move it. \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: 'vector', schema: 'public' })\` to the migration \`prisma migration plan\` writes. An extension PostgreSQL cannot move, such as PostGIS, has to be dropped and created again in the new schema, with its data saved first.`,

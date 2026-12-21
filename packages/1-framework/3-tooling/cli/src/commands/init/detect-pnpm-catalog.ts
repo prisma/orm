@@ -22,6 +22,8 @@ export interface PnpmCatalogOverride {
 export interface PnpmCatalogScanResult {
   /** Absolute path of the `pnpm-workspace.yaml` that was consulted. */
   readonly workspaceFile: string;
+  /** The workspace's top-level `catalogMode`; `manual`, pnpm's default, when it sets none. */
+  readonly catalogMode: string;
   readonly entries: readonly PnpmCatalogOverride[];
 }
 
@@ -29,12 +31,9 @@ export interface PnpmCatalogScanResult {
  * Walks up from `baseDir` looking for `pnpm-workspace.yaml`, then scans
  * its top-level `catalog:` block for entries that match any of `packages`.
  *
- * Implements FR7.3 / Spec Decision 8 (honour-and-warn): when `init` runs
- * inside a pnpm workspace whose catalog overrides one of the packages it
- * installs, surface a structured warning so the user knows the catalog
- * version (not the published `latest`) is what ended up in their
- * `node_modules`. pnpm itself does this silently; the warning closes the
- * "looks fine, must be wrong version six months later" gap.
+ * Implements FR7.3 / Spec Decision 8 (honour-and-warn): the caller decides
+ * from `catalogMode` and the entries whether pnpm will install a catalog
+ * version in place of the one init asked for.
  *
  * Notes / scope:
  *
@@ -45,9 +44,8 @@ export interface PnpmCatalogScanResult {
  * - We don't validate YAML syntax exhaustively. The file format pnpm
  *   ships is line-oriented and well-known; a minimal regex is more
  *   robust than depending on a YAML parser for one warning.
- * - We don't compare against the registry's `latest` — pnpm uses the
- *   catalog version regardless, so the warning fires whenever a match
- *   exists. The user-facing copy explains how to opt out.
+ * - We read only the top-level `catalogMode` setting, not `.npmrc` or a
+ *   `catalog.mode` key.
  */
 export function detectPnpmCatalogOverrides(
   baseDir: string,
@@ -59,9 +57,11 @@ export function detectPnpmCatalogOverrides(
   }
 
   const contents = readFileSync(workspaceFile, 'utf-8');
+  const setting = /^(['"]?)catalogMode\1\s*:\s*([^#\s]+)/m.exec(contents)?.[2];
+  const catalogMode = setting === undefined ? 'manual' : stripQuotes(setting);
   const catalog = extractCatalogBlock(contents);
   if (catalog === null) {
-    return { workspaceFile, entries: [] };
+    return { workspaceFile, catalogMode, entries: [] };
   }
 
   const wanted = new Set(packages);
@@ -71,7 +71,7 @@ export function detectPnpmCatalogOverrides(
       entries.push({ name, version });
     }
   }
-  return { workspaceFile, entries };
+  return { workspaceFile, catalogMode, entries };
 }
 
 function findNearestPnpmWorkspaceFile(baseDir: string): string | null {

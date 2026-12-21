@@ -3,7 +3,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
@@ -24,6 +23,7 @@ import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { thenEmit } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   destinationFieldOf,
   destinationModelOf,
@@ -262,13 +262,13 @@ function fieldText(change: TypeChange, contract: ContractWithDomain): string {
 export function unrewritableTypeChangeRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes.flatMap((change) => {
     const reason = unrewritableFieldNameReason(change.field);
     if (reason === undefined) return [];
     return [
       {
-        kind: 'typeChangeRefused',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${fieldText(change, contract)}" in collection "${change.collection}": its stored name ${JSON.stringify(change.field)} cannot be rewritten: ${reason}`,
         why: `A cast or a conversion would have to rewrite the field. ${thenEmit('Put back the field\'s old type in the contract source, or give the field, with @map, a stored name without "." that does not start with "$"')}; then run the command again.`,
       },
@@ -280,13 +280,13 @@ export function unrewritableTypeChangeRefusals(
 export function noCastRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes
     .filter((change) => change.cast === undefined)
     .map((change) => {
       const field = fieldText(change, contract);
       return {
-        kind: 'typeChangeRefused',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change the type of field "${field}" in collection "${change.collection}" from ${shapeText(change.from)} to ${shapeText(change.to)}: MongoDB has no cast from ${shapeText(change.from)} to ${shapeText(change.to)} that keeps what the values mean`,
         why:
           change.destination === undefined

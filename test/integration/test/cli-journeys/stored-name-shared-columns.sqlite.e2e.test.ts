@@ -60,7 +60,7 @@ const SPLIT_REFUSAL = {
   meta: {
     conflicts: [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename column "task"."title" to "heading": column "title" also stores field "Task.title"',
         why: 'A column rename moves the values of every row, and the values of field "Task.title" do not move to column "heading". Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.label" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.label" into column "heading" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
@@ -84,7 +84,7 @@ const SPLIT_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 const MERGE_REFUSAL = {
@@ -102,7 +102,7 @@ const MERGE_REFUSAL = {
   meta: {
     conflicts: [
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename column "task"."y" to "z": column "z" also stores field "Task.a", whose values are not in column "y"',
         why: 'A column rename moves the values of one column, and column "z" would also store the values of field "Task.a". Moving the values of two columns into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about field "Bug.b" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.b", and those of field "Task.a" that column "z" does not already hold, into column "z" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
@@ -126,7 +126,7 @@ const MERGE_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 withTempDir(({ createTempDir }) => {

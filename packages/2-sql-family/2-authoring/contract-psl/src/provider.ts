@@ -113,6 +113,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
     format: 'psl',
     inputs: [schemaPath],
     capabilityMixins,
+    requiredCapabilitiesInConfig: options.requiredCapabilities !== undefined,
     interpret(input, context) {
       assertBinderSuppliesCapabilityMixins(input.binder, capabilityMixins);
       const { requiredCapabilities, diagnostics: capabilityDiagnostics } =

@@ -3,7 +3,6 @@ import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
 } from '@internal/family-mongo/control';
-import type { MigrationPlannerConflict } from '@internal/framework-components/control';
 import {
   canonicalize,
   indexLookupKey,
@@ -19,6 +18,7 @@ import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo
 import { ifDefined } from '@internal/utils/defined';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
 import { type CollectionControl, collectionControlOf } from './mongo-control-policy';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { OpFactoryCall } from './op-factory-call';
 import {
   CollModCall,
@@ -195,7 +195,7 @@ export interface CollectionDiff {
   readonly validatorOps: readonly OpFactoryCall[];
   readonly mutableOptionOps: readonly OpFactoryCall[];
   readonly collDrops: readonly OpFactoryCall[];
-  readonly conflicts: readonly MigrationPlannerConflict[];
+  readonly conflicts: readonly MongoPlannerConflict[];
 }
 
 export function callsOf(diff: CollectionDiff): readonly OpFactoryCall[] {
@@ -224,7 +224,7 @@ function planCollectionDiff(
   const validatorOps: OpFactoryCall[] = [];
   const mutableOptionOps: OpFactoryCall[] = [];
   const collDrops: OpFactoryCall[] = [];
-  const conflicts: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
 
   if (!originColl) {
     // Provision contract-declared collections that are absent from
@@ -252,7 +252,7 @@ function planCollectionDiff(
     const immutableChange = hasImmutableOptionChange(originColl.options, destColl.options);
     if (immutableChange) {
       conflicts.push({
-        kind: 'policy-violation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
         why: `MongoDB does not support modifying the '${immutableChange}' option after collection creation`,
       });

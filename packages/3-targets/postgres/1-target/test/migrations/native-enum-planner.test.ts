@@ -406,7 +406,7 @@ describe('member-value mismatch is a named unsupported diagnostic', () => {
     if (result.ok) return;
     expect(result.failure).toEqual([
       expect.objectContaining({
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: expect.stringMatching(/changed beyond appending new values/),
       }),
     ]);

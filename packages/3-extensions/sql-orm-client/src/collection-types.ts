@@ -16,7 +16,11 @@ export interface HasTypeState<State = CollectionTypeState> {
   readonly [TypeState]: State;
 }
 
-/** The fact that a filter has been applied: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection; error messages print `HasWhere`. */
+/** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter: filter it, or write `where(all())` to write every row. */
+export interface CallWhereFirstOrPassAllToWhereForEveryRow
+  extends HasTypeState<{ readonly hasWhere: true }> {}
+
+/** The fact that a filter has been applied, which may be `where(all())`: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection. */
 export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {}
 
 /** The fact that an order has been applied: the type-state flag `hasOrderBy` is `true`. Write `Ordered<C>` for an ordered collection; error messages print `HasOrderBy`. */

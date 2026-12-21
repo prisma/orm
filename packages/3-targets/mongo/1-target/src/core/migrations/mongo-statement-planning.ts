@@ -9,7 +9,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ModelCoordinate,
   modelDisplayName,
@@ -72,6 +71,7 @@ import {
   timeSeriesCopyLimits,
   timeSeriesRenameCopyText,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   type FieldChange,
   fieldChangeText,
@@ -248,7 +248,7 @@ interface PlanningInput {
 /** The whole plan of the same contracts without `statements`: its renames when it is made, its refusals when it is refused. */
 export type PlanWithout = (
   statements: readonly ResolvedRenameStatement[],
-) => Result<StatementPlan, readonly MigrationPlannerConflict[]>;
+) => Result<StatementPlan, readonly MongoPlannerConflict[]>;
 
 /**
  * Plans the renames of a plan against the schema it starts from: those its statements ask for,
@@ -265,7 +265,7 @@ export function planStatements(input: {
   readonly contract: MongoContract;
   readonly schema: MongoSchemaIR;
   readonly planWithout: PlanWithout;
-}): Result<StatementPlan, readonly MigrationPlannerConflict[]> {
+}): Result<StatementPlan, readonly MongoPlannerConflict[]> {
   const fromContract = input.fromContract ?? input.contract;
   const models = modelRenamesOf(input.statements, input.fromContract, input.contract);
   const collections = new CollectionRenames(models, fromContract, input.contract);
@@ -313,7 +313,7 @@ export function planStatements(input: {
   );
   const callOfStatement: (OpFactoryCall | undefined)[] = [];
   const fieldChanges: FieldChange[] = [];
-  const conflicts: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
   const renamedCollections = new Map<string, string>();
   const renameCollection = (call: RenameCollectionCall) => {
     schema = renameInSchema(schema, call.from, call.to);
@@ -519,7 +519,7 @@ function fieldChangeOf(rename: FieldRename, { call }: FieldRenameCall): FieldCha
  * stay, in a collection managed in both contracts that the destination model still reads: renaming
  * an embedded relation is not planned, as a statement on one is refused.
  */
-function embedRelationRefusals(match: ModelMatchInput): readonly MigrationPlannerConflict[] {
+function embedRelationRefusals(match: ModelMatchInput): readonly MongoPlannerConflict[] {
   return modelCoordinates(match.fromContract).flatMap((origin) => {
     const destination = destinationModelOf(origin, match);
     const originModel = modelAt(match.fromContract, origin);
@@ -612,7 +612,7 @@ type StatementOutcome =
   | { readonly kind: 'unchanged' }
   | { readonly kind: 'renameCollection'; readonly call: RenameCollectionCall }
   | { readonly kind: 'renameField'; readonly rename: FieldRenameCall }
-  | { readonly kind: 'refused'; readonly conflict: MigrationPlannerConflict };
+  | { readonly kind: 'refused'; readonly conflict: MongoPlannerConflict };
 
 const UNCHANGED: StatementOutcome = { kind: 'unchanged' };
 
@@ -705,7 +705,7 @@ interface SharedRoute {
   readonly statementsText: string;
   readonly text: () => string;
   /** The refusals of the plan without the statements, when it is refused. */
-  readonly leftOutRefusals: () => readonly MigrationPlannerConflict[];
+  readonly leftOutRefusals: () => readonly MongoPlannerConflict[];
 }
 
 function renameFlag(
@@ -834,7 +834,7 @@ function askedText(moving: readonly ModelCoordinate[], kept: boolean): string {
 }
 
 /** What the route says when the plan without the statements is refused as well, so its own refusals say what to change first. */
-function leftOutPlanRefused(count: number, refusals: readonly MigrationPlannerConflict[]): string {
+function leftOutPlanRefused(count: number, refusals: readonly MongoPlannerConflict[]): string {
   const planned = `Planned without ${count === 1 ? 'it' : 'them'}, the change is refused for another reason as well`;
   if (refusals.length === 0) return `${planned}.`;
   const one = refusals.length === 1;

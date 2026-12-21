@@ -412,7 +412,10 @@ describe('a package installed at a version other than the one asked for', () => 
       packages: ['@prisma/orm-family-mongo', '@prisma/orm-framework', 'mongodb'],
       unread: [],
       warnings: [
-        `@prisma/orm-framework is installed at 8.0.0, but @prisma/orm-mongo needs ${VERSION}, so init could not work out the packages @prisma/orm-framework needs as required peers. Once @prisma/orm-framework@${VERSION} is installed, add each package its package.json lists under peerDependencies, at the range listed there.`,
+        {
+          code: 'CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION',
+          summary: `@prisma/orm-framework is installed at 8.0.0, but @prisma/orm-mongo needs ${VERSION}, so init could not work out the packages @prisma/orm-framework needs as required peers. Once @prisma/orm-framework@${VERSION} is installed, add each package its package.json lists under peerDependencies, at the range listed there.`,
+        },
       ],
       askedFramework: [],
     });
@@ -753,7 +756,11 @@ describe('a required peer that is not a Prisma ORM package, listed at another ex
         },
       ]),
       warnings: [
-        'package.json lists left-pad at 1.2.0, installed at 1.2.0, but @prisma/orm-postgres needs 1.3.0; init left it as it is. Change the line to 1.3.0 and install.',
+        {
+          code: 'CLI.INIT_REQUIRED_PEER_LEFT_AT_ANOTHER_VERSION',
+          summary:
+            'package.json lists left-pad at 1.2.0, installed at 1.2.0, but @prisma/orm-postgres needs 1.3.0; init left it as it is. Change the line to 1.3.0 and install.',
+        },
       ],
     });
   });

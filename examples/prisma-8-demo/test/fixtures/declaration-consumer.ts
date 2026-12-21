@@ -23,6 +23,7 @@ import {
   labelledAs,
   matchesSearch,
   notExpired,
+  optionalChain,
   type PostLibrary,
   type PrivateLibrary,
   plainChain,
@@ -203,6 +204,11 @@ export function queryFragments(now: Temporal.Instant) {
   // @ts-expect-error User has no expiresAt field
   users.with(unexpired(now));
   expectTypeOf(posts.with(firstPage)).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.maybeTitled('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(optionalChain('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.everyPost()).toEqualTypeOf<Filtered<PostLibrary>>();
+  // @ts-expect-error the title may be undefined
+  posts.where({ title: undefined as string | undefined });
   // @ts-expect-error firstPage applied no filter, so delete is refused
   posts.with(firstPage).deleteAll();
   expectTypeOf(unexpiredPosts(now)).not.toBeAny();

@@ -106,7 +106,7 @@ describe('Postgres planner, a namespace statement', () => {
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename namespace "public" to "finance": "public" is the default schema of every Postgres database',
         why: 'Prisma owns schema "public", and Postgres puts it on every search path, so a migration does not rename it. Move each model to the new namespace with --rename <Model>:finance.<Model> instead.',
@@ -125,7 +125,7 @@ describe('Postgres planner, a namespace statement', () => {
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename namespace "billing" to "finance": contract space "ledger" also declares it',
         why: 'Renaming the namespace would rename it under contract space "ledger" too, whose contract still names it "billing". Leave out this statement, or move each model with --rename billing.<Model>:finance.<Model> instead.',
@@ -140,7 +140,7 @@ describe('Postgres planner, a namespace statement', () => {
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename namespace "billing" to "public": "public" is the default schema of every Postgres database',
         why: 'Every Postgres database already has schema "public", so no schema can be renamed to it. Move each model with --rename billing.<Model>:<Model> instead.',

@@ -1320,7 +1320,7 @@ function requiredCriterion(
   { kind, state: variant }: Extract<Mutation, { kind: 'connect' | 'disconnect' }>,
   criterion: Readonly<Record<string, unknown>>,
 ): AnyExpression {
-  const where = criterionWhere(context, model, criterion);
+  const where = criterionWhere(context, model, criterion, kind);
   if (where === undefined) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
@@ -1360,6 +1360,7 @@ function criterionWhere(
   context: ExecutionContext,
   model: Model,
   criterion: Readonly<Record<string, unknown>>,
+  method: 'connect' | 'disconnect',
 ) {
   return shorthandToWhereExpr(
     context,
@@ -1367,6 +1368,7 @@ function criterionWhere(
     model.modelName,
     castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
     model.tables.root,
+    method,
   );
 }
 

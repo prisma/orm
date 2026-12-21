@@ -12,6 +12,7 @@ import {
   errorMigrationPlanningFailed,
 } from './cli-errors';
 import { chooseAction } from './next-actions';
+import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
 
 /**
@@ -29,8 +30,11 @@ export function planningRefusedError(
     readonly statements: readonly StatementText[];
     /** The rename, convert and backfill statements of `statements`, resolved, in the same order. */
     readonly resolved: readonly ResolvedMigrationStatement[];
+    /** The target whose planner refused, as the config names it. */
+    readonly targetId: string;
   },
 ): CliStructuredError {
+  for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const refused = errorMigrationPlanningFailed({ conflicts });
   const leaveOut = new Set(
     conflicts.flatMap(({ leaveOut: statements }) =>

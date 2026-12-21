@@ -34,9 +34,9 @@ import {
   SqlSchemaIR,
   type SqlSchemaIRNode,
   type SqlTableIR,
-  sqlColumnTypesEqual,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
 import { RESERVED_TABLE_NAMES } from '../prisma-tables';
@@ -157,12 +157,11 @@ export function tableSpecFromNode(table: SqlTableIR): SqliteTableSpec {
 // ============================================================================
 
 function issueConflict(
-  kind: SqlPlannerConflict['kind'],
   summary: string,
   location?: SqlPlannerConflict['location'],
 ): SqlPlannerConflict {
   return {
-    kind,
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary,
     why: 'Use `migration new` to author a custom migration for this change.',
     ...(location ? { location } : {}),
@@ -173,24 +172,6 @@ function issueLocation(tableName: string, columnName?: string): SqlPlannerConfli
   return columnName !== undefined
     ? { entityKind: 'table', entityName: tableName, column: columnName }
     : { entityKind: 'table', entityName: tableName };
-}
-
-/**
- * Conflict kind for a node kind that `recreateTableStrategy` absorbs for
- * every reachable production issue. Reaching `mapNodeIssueToCall` for one of
- * these means the recreate strategy didn't run — mirrors the legacy
- * `conflictKindForIssue` per-kind categorization.
- */
-function absorbedConflictKind(nodeKind: string): SqlPlannerConflict['kind'] {
-  switch (nodeKind) {
-    case RelationalSchemaNodeKind.primaryKey:
-    case RelationalSchemaNodeKind.unique:
-      return 'indexIncompatible';
-    case RelationalSchemaNodeKind.foreignKey:
-      return 'foreignKeyConflict';
-    default:
-      return 'missingButNonAdditive';
-  }
 }
 
 // ============================================================================
@@ -249,9 +230,7 @@ function mapTableIssue(
   }
   // Unreachable: SqlTableIR.isEqualTo is identity, so a paired table can
   // never mismatch — kept for exhaustiveness against a future node change.
-  return notOk(
-    issueConflict('unsupportedOperation', `Unexpected table drift: ${issue.path.join('/')}`),
-  );
+  throw new InvariantError(`Unexpected table drift: ${issue.path.join('/')}`);
 }
 
 function mapColumnIssue(
@@ -260,12 +239,7 @@ function mapColumnIssue(
 ): Result<readonly SqliteOpFactoryCall[], SqlPlannerConflict> {
   const tableName = issue.path[1];
   if (tableName === undefined) {
-    return notOk(
-      issueConflict(
-        'unsupportedOperation',
-        `Column issue has no table in its path: ${issue.path.join('/')}`,
-      ),
-    );
+    throw new InvariantError(`Column issue has no table in its path: ${issue.path.join('/')}`);
   }
   if (issueOutcome(issue) === 'not-found') {
     const column = blindCast<
@@ -294,12 +268,7 @@ function mapColumnIssue(
     SqlColumnIR,
     'a not-equal column issue always carries the expected column node'
   >(issue.expected);
-  const actual = blindCast<
-    SqlColumnIR,
-    'a not-equal column issue always carries the actual column node'
-  >(issue.actual);
-  const kind = sqlColumnTypesEqual(expected, actual) ? 'nullabilityConflict' : 'typeMismatch';
-  return notOk(issueConflict(kind, issue.path.join('/'), issueLocation(tableName, expected.name)));
+  return notOk(issueConflict(issue.path.join('/'), issueLocation(tableName, expected.name)));
 }
 
 function mapIndexIssue(
@@ -307,12 +276,7 @@ function mapIndexIssue(
 ): Result<readonly SqliteOpFactoryCall[], SqlPlannerConflict> {
   const tableName = issue.path[1];
   if (tableName === undefined) {
-    return notOk(
-      issueConflict(
-        'unsupportedOperation',
-        `Index issue has no table in its path: ${issue.path.join('/')}`,
-      ),
-    );
+    throw new InvariantError(`Index issue has no table in its path: ${issue.path.join('/')}`);
   }
   if (issueOutcome(issue) === 'not-found') {
     const index = blindCast<
@@ -333,7 +297,7 @@ function mapIndexIssue(
   // not-equal: index type/options/uniqueness drift. SQLite can't ALTER an
   // index in place and the legacy planner never absorbed this into a
   // recreate either — surfaces as a conflict, matching `index_mismatch`.
-  return notOk(issueConflict('indexIncompatible', issue.path.join('/'), issueLocation(tableName)));
+  return notOk(issueConflict(issue.path.join('/'), issueLocation(tableName)));
 }
 
 export function mapNodeIssueToCall(
@@ -342,11 +306,8 @@ export function mapNodeIssueToCall(
 ): Result<readonly SqliteOpFactoryCall[], SqlPlannerConflict> {
   const node = issueNode(issue);
   if (node === undefined) {
-    return notOk(
-      issueConflict(
-        'unsupportedOperation',
-        `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
-      ),
+    throw new InvariantError(
+      `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
     );
   }
   switch (node.nodeKind) {
@@ -360,16 +321,15 @@ export function mapNodeIssueToCall(
     case RelationalSchemaNodeKind.primaryKey:
     case RelationalSchemaNodeKind.foreignKey:
     case RelationalSchemaNodeKind.unique:
-      return notOk(issueConflict(absorbedConflictKind(node.nodeKind), issue.path.join('/')));
+      return notOk(issueConflict(issue.path.join('/')));
     case RelationalSchemaNodeKind.check:
       return notOk(
         issueConflict(
-          'unsupportedOperation',
           `The SQLite target does not support CHECK constraint DDL: ${issue.path.join('/')}`,
         ),
       );
     default:
-      return notOk(issueConflict('unsupportedOperation', `Unhandled node kind: ${node.nodeKind}`));
+      throw new InvariantError(`Unhandled node kind: ${node.nodeKind}`);
   }
 }
 
@@ -588,22 +548,12 @@ export function conflictForDisallowedCall(
   const summary = `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`;
   const location = locationForCall(call);
   return {
-    kind: conflictKindForCall(call),
+    kind: 'MIGRATION.POLICY_VIOLATION',
     summary,
     why: 'Use `migration new` to author a custom migration for this change.',
     refusedOperationClass: call.operationClass,
     ...(location ? { location } : {}),
   };
-}
-
-function conflictKindForCall(call: SqliteOpFactoryCall): SqlPlannerConflict['kind'] {
-  switch (call.factoryName) {
-    case 'createIndex':
-    case 'dropIndex':
-      return 'indexIncompatible';
-    default:
-      return 'missingButNonAdditive';
-  }
 }
 
 function locationForCall(call: SqliteOpFactoryCall): SqlPlannerConflictLocation | undefined {

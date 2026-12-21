@@ -6,8 +6,8 @@ import type {
   MigrationDataLoss,
   MigrationOperationPolicy,
   MigrationPlanner,
-  MigrationPlannerConflict,
   MigrationPlannerResult,
+  MigrationPlannerSuccessResult,
   MigrationPlanWithAuthoringSurface,
   MigrationScaffoldContext,
   ModelCoordinate,
@@ -36,6 +36,7 @@ import { documentsNotRewrittenWarnings } from './mongo-documents-not-rewritten';
 import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   type DiscriminatorFilter,
   type OrderedRewrite,
@@ -86,18 +87,18 @@ export type PlanCallsResult =
       readonly kind: 'success';
       readonly calls: FrameworkOpFactoryCall[];
       /** One for each change a collection's control policy left out of the plan. */
-      readonly warnings: readonly MigrationPlannerConflict[];
+      readonly warnings: readonly MongoPlannerConflict[];
     }
-  | { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[] };
+  | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
 
 type MongoPlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: OpFactoryCall[];
       /** One for each change a collection's control policy left out of the plan. */
-      readonly warnings: readonly MigrationPlannerConflict[];
+      readonly warnings: readonly MongoPlannerConflict[];
     }
-  | { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[] };
+  | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
 
 /**
  * Each collection drop of the plan, with every model whose documents it loses. When such a model
@@ -212,8 +213,8 @@ function planMongoCalls(
   const validatorOps: OpFactoryCall[] = [];
   const mutableOptionOps: OpFactoryCall[] = [];
   const collDrops: OpFactoryCall[] = [];
-  const conflicts: MigrationPlannerConflict[] = [];
-  const warnings: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
+  const warnings: MongoPlannerConflict[] = [];
 
   const allCollectionNames = new Set([
     ...schemas.origin.collectionNames,
@@ -259,7 +260,7 @@ function planMongoCalls(
   for (const call of allCalls) {
     if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
       conflicts.push({
-        kind: 'policy-violation',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary: `${call.operationClass} operation disallowed: ${call.label}`,
         why: `Policy does not allow '${call.operationClass}' operations`,
         refusedOperationClass: call.operationClass,
@@ -293,7 +294,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       return {
         kind: 'failure',
         conflicts: reserved.map((collection) => ({
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary: reservedCollectionSummary(collection),
           why: reservedCollectionWhy(
             collection,
@@ -318,7 +319,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
    */
   #statementPlanOf(
     options: MongoPlanOptions,
-  ): Result<StatementPlan, readonly MigrationPlannerConflict[]> {
+  ): Result<StatementPlan, readonly MongoPlannerConflict[]> {
     return planStatements({
       statements: renamesOf(options.statements),
       fromContract: options.fromContract,
@@ -339,7 +340,12 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     });
   }
 
-  #planFrom(options: MongoPlanOptions, statementPlan: StatementPlan): MigrationPlannerResult {
+  #planFrom(
+    options: MongoPlanOptions,
+    statementPlan: StatementPlan,
+  ):
+    | MigrationPlannerSuccessResult
+    | { readonly kind: 'failure'; readonly conflicts: readonly MongoPlannerConflict[] } {
     const contract = mongoContractOf(options.contract);
     const fromContract = options.fromContract;
     const renames = renamesOf(options.statements);
@@ -501,7 +507,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           model: destination,
           storedKey: undefined,
           keepAdvice: 'put the field back',
-          renameStatement: undefined,
+          statement: undefined,
         }),
       ),
       ...casts.map(
@@ -513,7 +519,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           model: change.destination,
           storedKey: undefined,
           keepAdvice: "put back the field's old type",
-          renameStatement: undefined,
+          statement: undefined,
         }),
       ),
       ...transforms.flatMap(({ outcome }) =>
@@ -528,7 +534,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           model: subject.kind === 'field' ? subject : undefined,
           storedKey: undefined,
           keepAdvice: 'make the field optional',
-          renameStatement: undefined,
+          statement: undefined,
         }),
       ),
     ];
