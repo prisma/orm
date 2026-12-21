@@ -8,6 +8,7 @@ changes:
       matches:
         - '\.where\s*(?:\?\.)?\('
         - 'MongoFieldFilter\.'
+        - 'Parameters<typeof [^>]*\.where>'
   - id: mongo-write-with-an-empty-filter-is-refused
     summary: |
       The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition, such as after `where({})`, a filter object that came out empty, or `variant(...)` alone, which used to count. To change every document on purpose, write `where(all())`, with `all` from `@prisma/orm-mongo/orm`; it does not satisfy `updateFirst`, `deleteFirst` or `upsert`.
@@ -39,6 +40,8 @@ For each value in a `where` object, and each value in a filter expression such a
 The compiler reports a value that may be `undefined` in a `where` object with a message that starts "this value may be undefined". A value that may be `undefined` passed to `MongoFieldFilter`, such as `MongoFieldFilter.eq('status', status)`, is a compile error too. The compiler does not see an object typed with optional properties, a value inside an embedded document (its fields are typed `unknown`), a cast, a value wrapped in `MongoParamRef`, or plain JavaScript; those throw `ORM.ARGUMENT_INVALID` with `meta.problem: 'undefined-filter-value'` or `'undefined-comparison-value'` when the call runs, and `meta.field` names the path. Search for `where(` given a variable.
 
 An `undefined` item of a list, such as `where({ tags: [tag, other] })` or `MongoFieldFilter.in('status', statuses)` with an `undefined` in `statuses`, is refused too: remove such items before the call, as in `statuses.filter((s) => s !== undefined)`.
+
+A type written as `Parameters<typeof collection.where>[0]` now names the parameter of `where`'s last overload, which reads as a hint, not a filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
 
 `where` given `undefined`, `null`, a number, a string, an array or a promise is refused with `ORM.ARGUMENT_INVALID`. A number or a promise used to add no condition; `undefined` and `null` threw a `TypeError`, and a string or an array filtered on fields named `0`, `1`, …
 
