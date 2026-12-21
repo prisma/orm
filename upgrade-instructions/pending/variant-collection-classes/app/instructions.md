@@ -17,7 +17,7 @@ For each key that names a variant:
 
 1. Remove the key from `collections`.
 2. Find the code that calls the class's methods on the variant's collection, such as `db.orm.public.Bug.critical()`, and sort the methods by the fields they use.
-3. A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, `class TaskCollection extends Collection<Contract, 'Task'>`, registered as `collections: { Task: TaskCollection }`. A class's methods are gone after `variant(value)`, so call the method before it: `db.orm.public.Task.titled('Crash').variant('bug')`.
+3. A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, `class TaskCollection extends Collection<Contract, 'Task'>`, registered as `collections: { Task: TaskCollection }`. A class's methods are gone after `variant(value)`, so call the method before it, as for a class method `titled(...)` of your own: `db.orm.public.Task.titled('Crash').variant('bug')`.
 4. A method that uses a field only the variant declares, such as `severity` on `Bug`, does not compile on the base model's class. Turn it into a fragment made from the variant's collection, and apply it with `with`:
 
    ```ts

@@ -22,7 +22,7 @@ In every file matched by `detection` in an extension, its example projects or it
 
 For each key that names a variant, remove it from `collections` and sort the class's methods by the fields they use:
 
-- A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, registered under the base model's name. A class's methods are gone after `variant(value)`, so call the method before it: `db.orm.public.Task.titled('Crash').variant('bug')`.
+- A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, registered under the base model's name. A class's methods are gone after `variant(value)`, so call the method before it, as for a class method `titled(...)` of your own: `db.orm.public.Task.titled('Crash').variant('bug')`.
 - A method that uses a field only the variant declares, such as `severity` on `Bug`, does not compile on the base model's class. Turn it into a fragment made from the variant's collection and apply it with `with`: `const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, then `db.orm.public.Bug.with(critical).all()`. A method that takes arguments becomes a function that returns a fragment.
 
 Run the tests that cover these calls afterwards.
