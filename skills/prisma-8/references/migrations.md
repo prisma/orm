@@ -344,6 +344,22 @@ Self-emit:
 node migrations/app/20260515T1200_add_user_name/migration.ts
 ```
 
+### A required field of a variant that shares its base model's table
+
+On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a fill that already limits the rows, with one slot for the value, before the check:
+
+```typescript
+this.fillVariantColumn({
+  schema: 'public',
+  table: 'task',
+  column: 'severity',
+  variants: { discriminatorColumn: 'type', values: ['bug'] },
+  value: placeholder('Bug.severity:value'),
+}),
+```
+
+Replace `placeholder('Bug.severity:value')` with the value, self-emit, then `db migrate`. Leave `variants` as written: it keeps the other variants' rows unchanged. When several variants require the same column, each `--backfill` writes its own fill for its own variant, and a variant whose field no statement names stops the apply at the check, naming that field.
+
 ### SQLite
 
 On SQLite, `--backfill User.name` writes a `dataTransform` with one slot, `User.name:run`, and no `check`; the table rebuild after it makes the column required, and fails, changing nothing, if a row still has no value. `run` is a closure that returns the SQL text of one statement:
@@ -445,7 +461,7 @@ Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so t
 
 - **A type change that can lose values is a question.** Answer it with `--convert User.age` (the plan has a slot for the conversion: `using: placeholder('User.age:convert')` in `this.alterColumnType(...)` on Postgres, the column's copy expression in `this.recreateTable(...)` on SQLite; write SQL over the column, such as `'"age"::integer'`, self-emit, `db migrate`) or `--delete User.age` (the database's own cast runs; it is listed as `accept lossy type change of field "User.age"`). The cast may cut or round values: on Postgres a longer text is cut to a shorter `VarChar` and a number rounded to fewer digits. A value the cast cannot convert fails the apply, changes nothing, and the error names `--convert`. On SQLite the rebuild checks after its copy that every value took the new type: each column listed in `retypedColumns` is checked, as the conversion when it has a copy expression in `copyExpressions` and as SQLite's own cast when it has none, and a column with a copy expression that is not listed is checked as a conversion too. A hand-written rebuild that converts needs only its copy expression. A widening such as `int4` to `int8` asks nothing.
 - **A new required field** gets a temporary value in the existing rows (`''`, `0`, `false`, …) with no question and no placeholder; the output names the field and the value. On SQLite the rebuild writes it in `temporaryValues: { name: sql`''` }`, apart from the conversions in `copyExpressions`. `--backfill User.name` writes a data transform to fill instead: add nullable, fill (`check` and `run` slots on Postgres, `run` on SQLite), then make it required. A new unique, primary-key or foreign-key field, or one whose values come from a value set, gets no temporary value: on a table with rows, use `--backfill`.
-- **An optional field made required** is tightened directly. If rows hold NULL, the apply fails and counts them (`3 rows of "Item" hold NULL in "note", so it cannot become required.`); set the values and re-run, or plan with `--backfill`.
+- **An optional field made required** is tightened directly. If rows hold NULL, the apply fails and counts them (`3 rows of "Item" hold NULL in "note", so it cannot become required.`); set the values and re-run, or plan with `--backfill`. A required field of a variant that shares its base model's table works the same way on PostgreSQL, counting only that variant's rows; its `--backfill` writes `fillVariantColumn` (see *A required field of a variant that shares its base model's table*).
 - **On MongoDB** the same questions are asked about the documents. A validator change (`collMod(..., { ..., checkDocuments: true })`) checks the documents as its own precheck, after the plan's rewrites, and stops while one does not fit; operations that ran before it stay applied, and a re-run skips them. To apply a validator over documents that do not fit, set `checkDocuments: false` on its `collMod` in `migration.ts`. `--delete User.age` casts with `$convert` (`castField`), only where the result keeps what the values mean: `String` to `Boolean` or `DateTime` to `Int` offer `--convert` only; a cast that keeps every value, such as `Int` to `BigInt`, asks nothing. `--convert User.age` and `--backfill User.plan` write `dataTransform('User.age', { check, run })` with the filter written and the update as `placeholder('User.age:update')`, which you replace with an update document (`{ $set: { … } }`) or an aggregation pipeline (`[{ $set: { age: { $toInt: '$age' } } }]`); the `run` uses `rawUpdateMany(..., { bypassDocumentValidation: true })`, and a hand-written one must skip validation too. A new required field gets a temporary value (`fillField`), or none, as the table after this paragraph says. A discriminator renamed without `--rename` is refused, and the refusal gives the `--rename` to pass; a model's first discriminator is left to the document check. On a collection with documents, such a field stops the apply: a unique one at its index build, where the documents that lack it all hold `null`, and any other at the validator change's document check. Both errors name `--backfill`, so use it. A required field of a variant new to the collection, such as `Bug.severity` when `Task` gains its first discriminator, has no documents to backfill yet: set it in the update you write for `--backfill Task.type`, or keep it optional until a later change. A field that gains an enum or changes type inside a value object is not a statement: the plan warns, and you add a `dataTransform` before the validator change.
 
   | New required field on MongoDB | Temporary value |

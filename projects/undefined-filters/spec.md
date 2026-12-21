@@ -110,6 +110,19 @@ Comparisons in a MongoDB ORM filter are query-AST field filters (`MongoFieldFilt
 
 Prisma 7 treated `undefined` in a query as "leave this out", with the same consequences: `findFirst({ where: { email: undefined } })` returned the first user and `deleteMany({ where: { id: undefined } })` emptied the table. Its preview option `strictUndefinedChecks` made an explicit `undefined` an error, and `Prisma.skip` said "leave this out" on purpose. Prisma 8 has no `Prisma.skip` (ADR 299).
 
+### A shorter form for optional equality filters
+
+For a list endpoint with several optional equality filters, `optionalFilters` (plan, slice 5) shortens the `with` lines to one:
+
+```ts
+db.orm.public.Article
+  .where({ tenantId })
+  .with(optionalFilters({ status, published }))
+  .all();
+```
+
+It adds each value that is set and skips each that is `undefined`. It is built on `with` and changes nothing in this design; it only adds an API, so it is not tied to 8.0.
+
 ## Non-goals
 
 - Proving that a filter limits any rows. `notIn([])` is true for every row, as it was in Prisma 7, so `where((m) => m.id.notIn([])).deleteAll()` still changes every row. `or(all())`, `not(or())` and a raw `TRUE` fragment are not recognised as always true either.
@@ -213,7 +226,7 @@ What the types cannot see, and the run-time check covers: an optional property, 
 - A condition is trivially true if it is an `AND` whose parts are all trivially true. That covers `and()`, `all()` and the nothing that `where({})` leaves behind, so a callback that returns `and(...conditions)` with an empty list is refused.
 - `where({ tenantId }).where({}).deleteAll()` runs: the collection holds a real condition, and deletes what that condition names.
 - On MongoDB, `where(all())` does not satisfy `updateFirst` and `deleteFirst`: MongoDB refuses an `orderBy` before them, so they could only pick an arbitrary document.
-- A `variant(...)` condition does not count. A variant names a kind of row, not a filter the caller wrote, so `db.Task.variant('bug').deleteAll()` is refused like `db.Task.deleteAll()`, and deleting every bug is `db.Task.variant('bug').where(all()).deleteAll()`. The polymorphism project (menelaus-48) makes `variant()` stop setting `hasWhere` in the types; this project's run-time check follows the same rule.
+- A `variant(...)` condition does not count. A variant names a kind of row, not a filter the caller wrote, so `db.Task.variant('bug').deleteAll()` is refused like `db.Task.deleteAll()`, and deleting every bug is `db.Task.variant('bug').where(all()).deleteAll()`. `variant()` sets no `hasWhere` in the types either, so `variant(...).deleteAll()` is a compile error as well. This change was planned in the polymorphism project; this project makes it, because it must land before the release candidate.
 - The SQL types already refuse a write on a collection that is not known to be filtered. That stays, and this check covers what the types cannot see.
 - The check is one function per collection class, called first by each method. `deleteAll` and `updateAll` throw when called; the others, being async, reject before the ORM call is set up.
 
@@ -227,7 +240,7 @@ Nested writes on a to-many relation:
 - `updateAll` and `deleteAll` without a `where` keep changing every row related to the parent, as documented: the parent is the filter. With a `where` that came out empty, such as `posts.where({}).deleteAll()`, they throw `ORM.WHERE_MISSING`, also after `variant(...)`, whose condition does not count once `where` was called; the relation mutator records that `where` was called, because today an empty one leaves no trace.
 - `updateFirst` and `deleteFirst` keep their own refusal, which adopts the trivially-true rule and moves from `ORM.ARGUMENT_INVALID` with `problem: 'missing-where'` to `ORM.WHERE_MISSING`. A `variant(...)` condition does not count there, as today.
 
-`ORM.WHERE_MISSING` has `meta: { model, method }`. Example: message "Cannot deleteAll Post: the collection has no filter"; why "deleteAll changes every row that matches the filter, and this filter has no conditions."; fix "Add a where with at least one condition. To change every row on purpose, write where(all()) before deleteAll()." Where `where(all())` is not available, the fix does not mention it: MongoDB's `updateFirst`, `deleteFirst` and `upsert`, and nested writes. A nested `where({}).deleteAll()` says to remove the `where` to change every related row.
+`ORM.WHERE_MISSING` has `meta: { model, method }`. Example: message "Cannot deleteAll Post: its filter has no condition"; why "deleteAll changes every row that matches the filter, and this filter has no conditions."; fix "Add a where with at least one condition. To change every row on purpose, write where(all()) before deleteAll()." Where `where(all())` is not available, the fix does not mention it: MongoDB's `updateFirst`, `deleteFirst` and `upsert`, and nested writes. A nested `where({}).deleteAll()` says to remove the `where` to change every related row.
 
 Nested `connect` and `disconnect`, and `whereUnique`, keep their own errors for a missing or incomplete criterion: they name one row, so `where(all())` is no answer to them. An `undefined` field is reported first, as section 2 says.
 

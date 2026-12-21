@@ -32,10 +32,6 @@ export type CollectionConstructor<TContract extends Contract<SqlStorage>> = new 
   options?: CollectionInit<TContract>,
 ) => Collection<TContract, string, unknown, CollectionTypeState>;
 
-export type WithWhereState<State extends CollectionTypeState> = Omit<State, 'hasWhere'> & {
-  readonly hasWhere: true;
-};
-
 export type WithVariantState<State extends CollectionTypeState, V extends string> = Omit<
   State,
   'variantValue'

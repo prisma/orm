@@ -177,6 +177,7 @@ export function lowerColumn(
             codecLookup,
           )
         : undefined,
+    requiredInVariants: undefined,
   });
   return { column, derivedChecks: lowerRenderedChecks(placement.tableName, candidates) };
 }

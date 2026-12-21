@@ -19,6 +19,7 @@ export {
   primaryKey,
   unique,
 } from '@internal/sql-relational-core/contract-free';
+export type { CheckRequiredColumn } from '../core/migrations/operations/constraints';
 export type {
   DataTransformClosure,
   DataTransformOptions,

@@ -30,7 +30,8 @@ type OrmSubcode =
   | 'MUTATION_DATA_MISSING'
   | 'MUTATION_ROW_MISSING'
   | 'ROW_IDENTITY_MISSING'
-  | 'CAPABILITY_MISSING';
+  | 'CAPABILITY_MISSING'
+  | 'WHERE_MISSING';
 
 export function ormError(
   code: OrmCode,
