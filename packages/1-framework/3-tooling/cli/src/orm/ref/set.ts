@@ -27,6 +27,15 @@ function setPresentations(document: RefSetResult, output: MigrationRefSetOutput)
           { text: document.hash, tone: 'identifier' },
         ],
       },
+      ...(document.fromRef === undefined || document.addedInvariants.length === 0
+        ? []
+        : [
+            {
+              kind: 'summary' as const,
+              status: 'info' as const,
+              text: `Added the invariants ${document.fromRef} requires: ${document.addedInvariants.join(', ')}.`,
+            },
+          ]),
     ],
     json: () => output,
   };
@@ -41,7 +50,10 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
         'resolves to a contract hash. The contract is given as a hash or prefix,\n' +
         'another ref name, a migration directory name or path, or <dir>^ for that\n' +
         "migration's source contract. Offline — the contract must already be a\n" +
-        'node of the on-disk migration graph, with its snapshot present.',
+        'node of the on-disk migration graph, with its snapshot present.\n\n' +
+        "Given another ref, it promotes: the ref takes the other ref's contract and\n" +
+        'also requires every invariant the other ref requires, so no data change\n' +
+        'either ref requires is dropped. The ref keeps its own policies.',
       examples: [
         'migration ref set staging 4cb4256',
         'migration ref set production 20260101T1000_add_user',
@@ -71,9 +83,10 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       if (!result.ok) {
         return notOk(normalizeError(result.failure));
       }
-      const { ref, hash, invariants, policies } = result.value;
+      const { ref, hash, invariants, policies, addedInvariants } = result.value;
       const output: MigrationRefSetOutput = {
         ref: refOf({ name: ref, hash, invariants, ...ifDefined('policies', policies) }),
+        addedInvariants: [...addedInvariants],
       };
       return ok(ctx.present({ data: output }, setPresentations(result.value, output)));
     },

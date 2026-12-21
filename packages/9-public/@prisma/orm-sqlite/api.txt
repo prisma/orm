@@ -3,7 +3,7 @@
 (not exported) type EnumsConstraint = Record<string, EnumTypeHandle>
 (not exported) type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults']
 (not exported) type ModelsConstraint = Record<string, ModelLike>
-(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
+(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type SqlFamily = typeof sqlFamilyPack
 (not exported) type SqliteAdapter = typeof sqliteAdapterContractContributions
 (not exported) type SqliteBaseScaffold<Required extends RequiredCapabilities, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined> = Omit<ContractInput<SqlFamily, SqlitePack, Record<never, never>, Record<never, never>, Extensions>, 'adapter' | 'codecLookup' | 'createNamespace' | 'dataTypeLookup' | 'databaseTypes' | 'enums' | 'family' | 'foreignKeyDefaults' | 'models' | 'namespaces' | 'requiredCapabilities' | 'target'> & { readonly requiredCapabilities: Required; readonly foreignKeyDefaults?: ForeignKeyDefaults; readonly codecLookup?: CodecLookupWithDescriptors; readonly dataTypeLookup?: DataTypeLookup; }
@@ -14,7 +14,7 @@
 (not exported) type SqliteScaffold<Required extends RequiredCapabilities, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint> = SqliteBaseScaffold<Required, Extensions, ForeignKeyDefaults> & { readonly enums?: Enums; }
 (not exported) type SqliteStackProvides<TContract extends Contract<SqlStorage>> = StackProvides<TContract, { readonly adapter: typeof sqliteAdapter; readonly driver: typeof @prisma/orm-target-sqlite.sqliteDriver; }>
 (not exported) type UnboundEnums<TContract extends Contract<SqlStorage>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
-(not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
+(not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
 ./adapter/codec-types: everything from @prisma/orm-target-sqlite/adapter/codec-types
 ./adapter/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
@@ -150,7 +150,7 @@
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: class SqliteRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: export IsolationLevel = sqliteIsolationLevels from @prisma/orm-target-sqlite/target/runtime
-./runtime: export default = function sqlite<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SqliteOptions<TContract, TCollections> & SqliteStackProvides<TContract>): SqliteClient<TContract, TCollections>
+./runtime: export default = function sqlite<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses>(options: SqliteOptions<TContract, TCollections> & SqliteStackProvides<TContract>): SqliteClient<TContract, TCollections>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
@@ -161,27 +161,27 @@
 ./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<ClientRuntime>
 ./runtime: interface SqliteClient, required method runtime(): ClientRuntime
 ./runtime: interface SqliteClient, required method transaction<R>(fn: SqliteTransactionCallback<TContract, TCollections, R>, options?: SqliteTransactionOptions): Promise<R>
-./runtime: interface SqliteClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends SqliteQueryMembers<TContract, TCollections>, SqliteStaticMembers<TContract>
+./runtime: interface SqliteClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends SqliteQueryMembers<TContract, TCollections>, SqliteStaticMembers<TContract>
 ./runtime: interface SqliteOptionsBase extends SqlExecutionOptions<SqliteTargetId>
 ./runtime: interface SqliteOptionsBase, readonly optional property transactionOptions?: SqliteTransactionOptions | undefined
 ./runtime: interface SqliteQueryMembers, readonly required property orm: SqliteOrm<TContract, TCollections>
 ./runtime: interface SqliteQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface SqliteQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface SqliteRuntime extends Runtime
 ./runtime: interface SqliteStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<SqliteTargetId>
 ./runtime: interface SqliteStaticMembers<TContract extends Contract<SqlStorage>> extends SqliteStaticContext<TContract>
 ./runtime: interface SqliteTransactionContext, readonly required property enums: SqliteStaticContext<TContract>['enums']
 ./runtime: interface SqliteTransactionContext, required method transaction<R>(fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>): Promise<R>
-./runtime: interface SqliteTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends TransactionContext, SqliteQueryMembers<TContract, TCollections>
+./runtime: interface SqliteTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends TransactionContext, SqliteQueryMembers<TContract, TCollections>
 ./runtime: interface SqliteTransactionOptions
 ./runtime: interface SqliteTransactionOptions, readonly optional property isolationLevel?: SqliteIsolationLevel | undefined
 ./runtime: interface SqliteTransactionOptions, readonly optional property timeout?: null | number | undefined
 ./runtime: type SqliteBindingInput = { readonly path: string; }
-./runtime: type SqliteOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SqliteOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; readonly path?: string; }
-./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
+./runtime: type SqliteOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = SqliteOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; readonly path?: string; }
+./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type SqliteTargetId = 'sqlite'
-./runtime: type SqliteTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
+./runtime: type SqliteTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract>, R> = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./static: export default = function sqliteStatic<TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<SqliteTargetId>[]; }): SqliteStaticContext<TContract>
 ./static: export type FutureCase from @prisma/orm-framework/utils/types
 ./static: export type NonExhaustive from @prisma/orm-framework/utils/types

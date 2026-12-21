@@ -50,7 +50,13 @@ Manage refs with:
 pnpm prisma migration ref set <name> <hash-or-ref>
 pnpm prisma migration ref list
 pnpm prisma migration ref delete <name>
+pnpm prisma migration ref invariant add <ref> <id>...
+pnpm prisma migration ref invariant delete <ref> <id>...
 ```
+
+A ref's `invariants` are the data changes a database must have had to reach its contract: each id is the `invariantId` of a `dataTransform` in a migration, and a deploy to the ref takes a route that runs the ones the database has not had. Record one with `migration ref invariant add`; do not type it into the JSON. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` that has the `dataTransform` with `node` first, which writes the id into its `migration.json`. `migration ref invariant delete` stops a ref requiring an id; a refused deploy is not a reason to use it, because the deploy is refusing to reach the contract without that data change. Every command writes the ids sorted.
+
+`migration ref set <a> <b>` with `<b>` another ref promotes: `<a>` takes `<b>`'s contract and the ids of both refs, keeps its own policies, and prints the ids it added. Given a hash or a migration instead, it keeps `<a>`'s ids as they are.
 
 A ref's `policies` are read and written with `migration ref policy show`, `set` and `delete`; `references/migrations.md` § *Policies* says what each does.
 
