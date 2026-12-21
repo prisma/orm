@@ -69,7 +69,7 @@ function argumentFix(filter: unknown, { method, nestedWrite, relation }: FilterP
     return `${given} To read the first row, call ${method}() without an argument.`;
   }
   return method === 'where' && !nestedWrite
-    ? `${given} If the filter is optional, write .with((q) => filter !== undefined && q.where(filter)), which matches more rows when there is no filter.`
+    ? `${given} If the filter is optional, write .with((q) => filter != null && q.where(filter)), which matches more rows when there is no filter.`
     : given;
 }
 

@@ -503,9 +503,9 @@ function createRelationFilterAccessor<
     buildExistsExpr(context, relation, scope, correlate(), mode, predicateOf(mode, args));
 
   const filters: RelationFilterAccessor<TContract, string, string> = {
-    some: (...args) => exists('some', args),
+    some: (...args: readonly unknown[]) => exists('some', args),
     every: (...args) => exists('every', args),
-    none: (...args) => exists('none', args),
+    none: (...args: readonly unknown[]) => exists('none', args),
   };
 
   if (isToOneCardinality(relation.cardinality)) {

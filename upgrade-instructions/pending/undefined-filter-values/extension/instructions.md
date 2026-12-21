@@ -8,6 +8,7 @@ changes:
       matches:
         - '\.(?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)\s*(?:\?\.)?\('
         - '\[[''"](?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)[''"]\]'
+        - '\[\s*[A-Za-z_$][\w$.]*\s*\]\s*(?:\?\.)?\('
   - id: with-result-must-be-an-object
     summary: |
       In the SQL ORM client, the function given to `with()` must return an object, such as a collection or a promise, or `undefined`, `null`, `false` or `''`, which leave the collection unchanged. Other results are a compile error and throw `ORM.ARGUMENT_INVALID`. A function that returns `any` gives the collection's type, where it gave `any`.
@@ -68,6 +69,7 @@ In every file matched by `detection` in an extension, its example projects or it
 - an object whose type has optional properties, such as `where(input)` with `input: { status?: string }`;
 - a variable annotated as `ShorthandWhereFilter<…>`, and `flag ? filter : {}`;
 - plain JavaScript, and values typed `any`.
+- a call through a computed method name, such as `rows[method]({ status })`.
 
 Build such a filter without the missing keys, or write each condition with `with`.
 

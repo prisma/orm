@@ -736,14 +736,16 @@ export type RelationFilterAccessor<
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = {
+  some(): AnyExpression;
   some<Given extends object>(
-    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+    predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
   every<Given extends object>(
     predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
+  none(): AnyExpression;
   none<Given extends object>(
-    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+    predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): AnyExpression;
 };
 
@@ -790,8 +792,9 @@ export type ToManyRelationAccessor<
   RelatedNsId extends DomainNamespaceId<TContract>,
   RelatedModelName extends string,
 > = RelationFilterAccessor<TContract, RelatedNsId, RelatedModelName> & {
+  count(): Orderable;
   count<Given extends object>(
-    predicate?: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
+    predicate: CheckedRelationPredicateInput<TContract, RelatedNsId, RelatedModelName, Given>,
   ): Orderable;
 };
 

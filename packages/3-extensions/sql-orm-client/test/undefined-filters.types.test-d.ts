@@ -210,6 +210,14 @@ test('a relation filter takes the fields of the related model and refuses undefi
   User.where((u) => u.posts.some({ title: knownTitle }));
   User.where((u) => u.posts.some((p) => p.title.eq(knownTitle)));
   User.where((u) => u.posts.some());
+  User.where((u) => u.posts.none());
+  User.orderBy((u) => u.posts.count().desc());
+  // @ts-expect-error the predicate may be undefined
+  User.where((u) => u.posts.some(undefined));
+  // @ts-expect-error the predicate may be undefined
+  User.where((u) => u.posts.none(maybeFilter));
+  // @ts-expect-error the predicate may be undefined
+  User.orderBy((u) => u.posts.count(maybeFilter).desc());
   // @ts-expect-error title may be undefined
   User.where((u) => u.posts.some({ title }));
   // @ts-expect-error title may be undefined

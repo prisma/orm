@@ -274,7 +274,7 @@ describe('an argument that was passed and is undefined, or is no filter at all',
     [
       'where',
       ({ Post }) => Post.where(undefined),
-      'Pass an object or a function, and check it before the call if it may be missing. If the filter is optional, write .with((q) => filter !== undefined && q.where(filter)), which matches more rows when there is no filter.',
+      'Pass an object or a function, and check it before the call if it may be missing. If the filter is optional, write .with((q) => filter != null && q.where(filter)), which matches more rows when there is no filter.',
     ],
     [
       'where with a Map',

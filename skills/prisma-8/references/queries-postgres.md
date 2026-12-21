@@ -101,7 +101,7 @@ Coming from Prisma 7:
 | `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
 | `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where((a) => a.createdAt.gte(since)))`<br>`.with((q) => until && q.where((a) => a.createdAt.lte(until)))` |
 | `where: { title: { contains: search, mode: 'insensitive' } }` | ``.with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))`` |
-| `...(search && { OR: [{ title: … }, { body: … }] })` | `.with((q) => search && q.where((a) => or(a.title.ilike(pattern), a.body.ilike(pattern))))` |
+| `...(search && { OR: [{ title: … }, { body: … }] })` | ``.with((q) => search && q.where((a) => or(a.title.ilike(`%${search}%`), a.body.ilike(`%${search}%`))))`` |
 | `status: { in: statuses }` | `.with((q) => statuses && q.where((a) => a.status.in(statuses)))` |
 | `tags: tag ? { some: { name: tag } } : undefined` | `.with((q) => tag && q.where((a) => a.tags.some({ name: tag })))` |
 | `published` (boolean or `undefined`) | `.with((q) => published !== undefined && q.where({ published }))` |
