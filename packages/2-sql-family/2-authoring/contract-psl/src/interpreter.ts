@@ -182,6 +182,11 @@ import {
   sqlAttributeSpecs,
 } from './sql-attribute-specs';
 import type { ValueObjectTypes } from './value-object-default';
+import {
+  type VariantDeclaration,
+  variantRefusals,
+  withoutRestatedFields,
+} from './variant-refusals';
 
 export interface InterpretPslDocumentToSqlContractInput {
   readonly documents: readonly DocumentAst[];
@@ -2999,10 +3004,27 @@ export function interpretPslDocumentToSqlContract(
     }
   }
 
+  const variantDeclarations: VariantDeclaration[] = [];
+  for (const [variantKey, baseDecl] of baseDeclarations) {
+    const variantNode = modelNodes.get(baseDecl.model);
+    const baseNode = modelNodes.get(baseDecl.base.model);
+    if (variantNode === undefined || baseNode === undefined) continue;
+    variantDeclarations.push({
+      variant: baseDecl.model,
+      variantNode,
+      base: baseDecl.base.model,
+      baseNode,
+      sharesTable: stiVariantKeys.has(variantKey),
+    });
+  }
+  const refusedVariants = variantRefusals(variantDeclarations, input.sources);
+  for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
+
   const { modelNodes: mtiLinkedModelNodes, syntheticPkFieldsByVariant } =
     materializeMtiVariantStorageLinks(
       Array.from(modelNodes, ([symbol, model]) => ({
         ...model,
+        fields: withoutRestatedFields(model, refusedVariants.restatedFields.get(symbol)),
         ...(modelRelations.has(symbol)
           ? {
               relations: [...(modelRelations.get(symbol) ?? [])].sort((left, right) =>
@@ -3053,6 +3075,7 @@ export function interpretPslDocumentToSqlContract(
     );
     const baseDecl = variantKey === undefined ? undefined : baseDeclarations.get(variantKey);
     invariant(baseDecl !== undefined, "a shared-table refusal names one of the base's variants");
+    if (refusedVariants.refusedVariants.has(baseDecl.model)) continue;
     const node =
       refusal.kind === 'foreignKey' || refusal.kind === 'defaultedForeignKey'
         ? refusal.foreignKey

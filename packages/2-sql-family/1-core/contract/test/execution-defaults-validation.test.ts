@@ -5,12 +5,12 @@ import {
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
-import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { col, model, table } from '../src/factories';
 import { StorageColumn } from '../src/ir/storage-column';
 import type { SqlStorage } from '../src/types';
 import { validateSqlContractFully } from '../src/validators';
+import { createContract } from './contract-with-column-codecs';
 
 const instantNow = { kind: 'generator', id: 'instantNow' } as const;
 

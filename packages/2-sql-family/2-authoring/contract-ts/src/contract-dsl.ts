@@ -2361,12 +2361,31 @@ export function model<
     );
   }
 
+  refusePolymorphismKeys(
+    input,
+    typeof modelNameOrInput === 'string' ? modelNameOrInput : undefined,
+  );
+
   return new ContractModelBuilder({
     ...(typeof modelNameOrInput === 'string' ? { modelName: modelNameOrInput } : {}),
     ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
     fields: input.fields,
     relations: (input.relations ?? {}) as Relations,
   });
+}
+
+const polymorphismKeys = ['discriminator', 'variants', 'base'] as const;
+
+/** A JavaScript or cast caller can pass the keys a PSL model's polymorphism lowers to; the SQL builder would ignore them and give each variant a table of its own. */
+function refusePolymorphismKeys(input: object, modelName: string | undefined): void {
+  const key = polymorphismKeys.find((candidate) => Object.hasOwn(input, candidate));
+  if (key === undefined) return;
+  const call = modelName === undefined ? 'model(...)' : `model("${modelName}")`;
+  throw contractError(
+    'CONTRACT.VALIDATION_FAILED',
+    `${call} was given "${key}", but the SQL TypeScript contract builder cannot declare polymorphism. Declare the model's variants in a PSL schema instead.`,
+    { meta: { ...(modelName === undefined ? {} : { modelName }), key } },
+  );
 }
 
 /**

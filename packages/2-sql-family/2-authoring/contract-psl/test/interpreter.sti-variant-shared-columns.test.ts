@@ -71,7 +71,7 @@ describe('a single-table variant column another model of the table also maps', (
   it('refuses a variant foreign key on a column the base model maps as a plain field', () => {
     const schema = [
       contactOf(''),
-      actor.replace('kind String', 'kind      String\n  contactId Int?'),
+      actor.replace('kind String', 'kind      String\n  contactId Int'),
       humanWithContact(''),
     ].join('\n\n');
 
@@ -130,11 +130,11 @@ describe('a single-table variant column another model of the table also maps', (
 
   it('refuses a variant backing index the base already declares under another name', () => {
     const schema = [
-      contactOf('  actors Actor[]'),
+      contactOf('  actors Actor[] @relation("ActorOwner")'),
       actor
         .replace(
           'kind String',
-          'kind      String\n  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)\n  contactId Int?',
+          'kind      String\n  owner     Contact @relation("ActorOwner", fields: [contactId], references: [id], onDelete: Cascade)\n  contactId Int',
         )
         .replace(
           '@@discriminator(kind)',

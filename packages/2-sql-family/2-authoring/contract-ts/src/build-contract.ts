@@ -83,6 +83,7 @@ import {
   resolveColumnTypeQualifier,
 } from './target-authoring-hooks';
 import { requiredUnmappedColumnWarnings } from './unmapped-column-warnings';
+import { modelsWithoutRestatedBaseFields } from './variant-refusals';
 
 function assertStorageSemantics(
   contract: Contract<SqlStorage>,
@@ -365,15 +366,14 @@ export function buildSqlContractFromDefinition(
     );
   }
 
+  const models = modelsWithoutRestatedBaseFields(definition);
   const modelDescriptionContext = {
     ...modelLookupsOf(definition),
     declaredTables: declaredTableKeys(definition),
     foreignKeyDefaults: definition.foreignKeyDefaults,
     qualifyColumnType,
   };
-  const components = definition.models.map((model) =>
-    describeModel(model, modelDescriptionContext),
-  );
+  const components = models.map((model) => describeModel(model, modelDescriptionContext));
   const tableNodes = (definition.tables ?? []).map((table) =>
     describeTableNode(table, modelDescriptionContext),
   );

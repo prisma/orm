@@ -38,6 +38,7 @@ import { composeSqlEntityKinds } from './entity-kinds';
 import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
+import { validateFieldCodecsMatchColumns, validateVariantStorage } from './variant-validation';
 
 export {
   CheckConstraintSchema,
@@ -1208,6 +1209,8 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
     );
   }
   validateModelStorageReferences(validated);
+  validateVariantStorage(validated);
+  validateFieldCodecsMatchColumns(validated);
   validateExecutionDefaultsTargetMappedColumns(validated);
   validateRelationJoinFields(validated);
   validateRelationThroughConsistency(validated, options?.dataTypes ?? createDataTypeLookup([]));

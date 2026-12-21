@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import { modelsOf } from './fixtures';
+import { diagnosticsOf, interpret, tablesOf } from './sti-variant-support';
+
+const task = (fields = '') => `model Task {
+  id    Int    @id @default(autoincrement())
+  title String
+  type  String
+${fields}
+  @@discriminator(type)
+  @@map("tasks")
+}`;
+
+const at = (schema: string, text: string, from = 0) =>
+  expect.objectContaining({
+    start: expect.objectContaining({ offset: schema.indexOf(text, from) }),
+  });
+
+describe('a variant field that restates a base field', () => {
+  const modelOf = (schema: string, name: string) => {
+    const result = interpret(schema);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+    return modelsOf(result.value)[name];
+  };
+
+  it('is accepted on a shared-table variant when it restates the field exactly, and the variant inherits it', () => {
+    const schema = `${task()}
+
+model Bug {
+  title    String
+  severity String
+
+  @@base(Task, "bug")
+}`;
+    expect(Object.keys(modelOf(schema, 'Bug')?.fields ?? {})).toEqual(['severity']);
+    expect(Object.keys(tablesOf(schema)['tasks']?.columns ?? {}).sort()).toEqual([
+      'id',
+      'severity',
+      'title',
+      'type',
+    ]);
+  });
+
+  it('is accepted on an own-table variant when it restates a field exactly, and its table has no column for it', () => {
+    const schema = `${task()}
+
+model Feature {
+  id       Int    @id @default(autoincrement())
+  title    String
+  priority Int
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(Object.keys(modelOf(schema, 'Feature')?.fields ?? {})).toEqual(['priority']);
+    expect(Object.keys(tablesOf(schema)['features']?.columns ?? {}).sort()).toEqual([
+      'id',
+      'priority',
+    ]);
+  });
+
+  it('is refused on a shared-table variant when its type differs, at the field', () => {
+    const schema = `${task()}
+
+model Bug {
+  title Int
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Field "Bug.title" restates field "title" of base model "Task" with a different type. A variant\'s rows hold its base\'s fields, so declare it exactly as the base does, or remove it from the variant.',
+        span: at(schema, 'title Int'),
+      }),
+    ]);
+  });
+
+  it('is refused on an own-table variant, naming each difference', () => {
+    const schema = `${task()}
+
+model Feature {
+  title String? @map("heading")
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Field "Feature.title" restates field "title" of base model "Task" with a different @map and optionality. A variant\'s rows hold its base\'s fields, so declare it exactly as the base does, or remove it from the variant.',
+      }),
+    ]);
+  });
+
+  it('is refused when its default differs', () => {
+    const schema = `${task()}
+
+model Bug {
+  title String @default("untitled")
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: expect.stringContaining('with a different default.'),
+      }),
+    ]);
+  });
+
+  it('is refused when it restates a relation field of the base', () => {
+    const schema = `model Person {
+  id    Int    @id
+  tasks Task[]
+  bugs  Bug[]
+}
+
+${task('  owner   Person? @relation(fields: [ownerId], references: [id])\n  ownerId Int?\n')}
+
+model Bug {
+  owner   Person? @relation(fields: [ownerId], references: [id])
+  ownerId Int?
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Field "Bug.owner" restates relation field "owner" of base model "Task". A variant inherits its base\'s relations; remove "owner" from "Bug".',
+        span: at(schema, 'owner   Person?', schema.indexOf('model Bug')),
+      }),
+    ]);
+  });
+
+  it('is refused when a shared-table variant field is stored in the column of a base field', () => {
+    const schema = `${task()}
+
+model Bug {
+  heading Int @map("title")
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_DUPLICATE_STORED_NAME',
+        message:
+          'Fields "Task.title" and "Bug.heading" are both stored in column "title", and "Bug" shares the table of its base model "Task" (single-table inheritance), so its rows hold the base\'s fields too. Give each field its own column with @map.',
+        span: at(schema, 'heading Int'),
+      }),
+    ]);
+  });
+
+  it('accepts an own-table variant field on a column with the name of a base column', () => {
+    const schema = `${task()}
+
+model Feature {
+  heading Int @map("title")
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(interpret(schema).ok).toBe(true);
+  });
+});
+
+describe('a column two shared-table variants map', () => {
+  it('accepts one type', () => {
+    const schema = `${task()}
+
+model Bug {
+  note String
+
+  @@base(Task, "bug")
+}
+
+model Chore {
+  note String?
+
+  @@base(Task, "chore")
+}`;
+    expect(interpret(schema).ok).toBe(true);
+  });
+
+  it('is refused with different types, at the later field, naming both models', () => {
+    const schema = `${task()}
+
+model Bug {
+  note String
+
+  @@base(Task, "bug")
+}
+
+model Chore {
+  remark Int @map("note")
+
+  @@base(Task, "chore")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
+        message:
+          'Field "Chore.remark" maps column "note" as "pg/int4@1", but field "Bug.note" maps it as "pg/text@1". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
+        span: at(schema, 'remark Int'),
+      }),
+    ]);
+  });
+
+  it('is refused when one variant maps it as a list and the other as one value', () => {
+    const schema = `${task()}
+
+model Bug {
+  tags String[]
+
+  @@base(Task, "bug")
+}
+
+model Chore {
+  tags String
+
+  @@base(Task, "chore")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
+        message:
+          'Field "Chore.tags" maps column "tags" as "pg/text@1", but field "Bug.tags" maps it as a list of "pg/text@1". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
+      }),
+    ]);
+  });
+});
+
+describe('a variant with its own table', () => {
+  it('is refused when its base has no primary key, at @@map', () => {
+    const schema = `model Task {
+  code String @unique
+  type String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Feature {
+  priority Int
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_TABLE_NEEDS_BASE_KEY',
+        message:
+          'Model "Feature" has a table of its own, joined to its base model "Task" by the primary key of "Task", but "Task" has no @id or @@id. Give "Task" a primary key, or remove @@map from "Feature" to store it in the table of "Task".',
+        span: at(schema, '@@map("features")'),
+      }),
+    ]);
+  });
+});
+
+describe('autoincrement() on a shared-table variant', () => {
+  it('is refused at the @default', () => {
+    const schema = `${task()}
+
+model Bug {
+  seq Int @default(autoincrement())
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_SHARED_AUTOINCREMENT',
+        message:
+          'Field "Bug.seq" uses @default(autoincrement()), but "Bug" shares the table of its base model "Task" (single-table inheritance), where its column holds null for the rows of other variants, and a column filled from a sequence cannot. Declare the field on "Task", or give "Bug" a table of its own with @@map.',
+        span: at(schema, '@default(autoincrement())', schema.indexOf('model Bug')),
+      }),
+    ]);
+  });
+
+  it('is accepted on an own-table variant', () => {
+    const schema = `${task()}
+
+model Feature {
+  seq Int @default(autoincrement())
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(interpret(schema).ok).toBe(true);
+  });
+});

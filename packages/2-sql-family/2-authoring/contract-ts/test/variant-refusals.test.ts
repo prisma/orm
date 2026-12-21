@@ -1,0 +1,183 @@
+import { crossRef } from '@internal/contract/types';
+import { describe, expect, it } from 'vitest';
+import type { ModelNode } from '../src/contract-definition';
+import { build, definitionOf, field } from './table-node-helpers';
+
+const task = (extraFields: ModelNode['fields'] = [], withKey = true): ModelNode => ({
+  modelName: 'Task',
+  tableName: 'tasks',
+  fields: [field('id'), field('title', 'pg/text@1'), field('type', 'pg/text@1'), ...extraFields],
+  ...(withKey ? { id: { columns: ['id'] } } : {}),
+});
+
+const sharing = (modelName: string, fields: ModelNode['fields']): ModelNode => ({
+  modelName,
+  tableName: 'tasks',
+  sharesBaseTable: true,
+  fields,
+});
+
+const ownTable = (fields: ModelNode['fields'], extra: Partial<ModelNode> = {}): ModelNode => ({
+  modelName: 'Feature',
+  tableName: 'features',
+  base: crossRef('Task', 'public'),
+  fields,
+  ...extra,
+});
+
+const nullableText = (name: string) => field(name, 'pg/text@1', { nullable: true });
+
+describe('a column that single-table variants share', () => {
+  it('is refused when two variants give it different types, naming both', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task([nullableText('note')]),
+          sharing('Bug', [field('note', 'pg/text@1')]),
+          sharing('Chore', [field('note', 'pg/int4@1', { nullable: true })]),
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_COLUMN_TYPE_CONFLICT',
+        message:
+          'Models "Bug" and "Chore" share table "tasks" (single-table inheritance) and give its column "note" different types: "pg/text@1" and "pg/int4@1". A column has one type; give one of the fields a column of its own.',
+        meta: {
+          modelName: 'Chore',
+          otherModelName: 'Bug',
+          namespaceId: 'public',
+          tableName: 'tasks',
+          columnName: 'note',
+        },
+      }),
+    );
+  });
+
+  it('is refused when a variant gives a base column another type', () => {
+    expect(() =>
+      build(definitionOf([task(), sharing('Bug', [field('title', 'pg/int4@1')])])),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Model "Bug" shares table "tasks" with its base model "Task" (single-table inheritance), and its field "title" gives column "title" type "pg/int4@1", where the table declares "pg/text@1". Give the field a column of its own.',
+        meta: {
+          modelName: 'Bug',
+          baseModelName: 'Task',
+          namespaceId: 'public',
+          tableName: 'tasks',
+          fieldName: 'title',
+        },
+      }),
+    );
+  });
+
+  it('accepts one type', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task([nullableText('note')]),
+          sharing('Bug', [field('note', 'pg/text@1')]),
+          sharing('Chore', [nullableText('note')]),
+        ]),
+      ),
+    ).not.toThrow();
+  });
+
+  it('is refused with an autoincrement() default', () => {
+    const seq = field('seq', 'pg/int4@1', {
+      nullable: true,
+      default: { kind: 'function', expression: 'autoincrement()' },
+    });
+    expect(() => build(definitionOf([task([seq]), sharing('Bug', [seq])]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_SHARED_AUTOINCREMENT',
+        message:
+          'Model "Bug" shares table "tasks" with its base model "Task" (single-table inheritance), and its field "seq" has an autoincrement() default. The column holds null for the rows of other models of the table, which a column filled from a sequence cannot; declare the field on the base model, or give the variant a table of its own.',
+        meta: {
+          modelName: 'Bug',
+          baseModelName: 'Task',
+          namespaceId: 'public',
+          tableName: 'tasks',
+          fieldName: 'seq',
+        },
+      }),
+    );
+  });
+});
+
+describe('a variant with a table of its own', () => {
+  const linked = (fields: ModelNode['fields']) =>
+    ownTable([field('id'), ...fields], {
+      id: { columns: ['id'] },
+      foreignKeys: [
+        {
+          columns: ['id'],
+          references: { model: 'Task', table: 'tasks', columns: ['id'] },
+          constraint: true,
+          onDelete: 'cascade',
+        },
+      ],
+    });
+
+  it('accepts the base key it is joined on', () => {
+    expect(() => build(definitionOf([task(), linked([field('priority')])]))).not.toThrow();
+  });
+
+  it('is refused when its base has no primary key', () => {
+    expect(() => build(definitionOf([task([], false), ownTable([field('priority')])]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
+        message:
+          'Model "Feature" has table "features" of its own, joined to its base model "Task" by the primary key of "Task", but "Task" has none. Give "Task" a primary key, or store "Feature" in the table of "Task".',
+        meta: { modelName: 'Feature', baseModelName: 'Task', namespaceId: 'public' },
+      }),
+    );
+  });
+
+  it('inherits a field it restates exactly, keeping the base key it joins on', () => {
+    const contract = build(
+      definitionOf([task(), linked([field('title', 'pg/text@1'), field('priority')])]),
+    );
+    const feature = contract.domain.namespaces['public']?.models['Feature'];
+    expect(Object.keys(feature?.fields ?? {})).toEqual(['id', 'priority']);
+    expect(
+      Object.keys(
+        contract.storage.namespaces['public']?.entries.table?.['features']?.columns ?? {},
+      ),
+    ).toEqual(['id', 'priority']);
+  });
+
+  it('accepts a field named like a field a single-table sibling puts on the base table', () => {
+    const bugAssignee = field('assigneeId', 'pg/int4@1', {
+      columnName: 'bug_assignee_id',
+      nullable: true,
+    });
+    expect(() =>
+      build(
+        definitionOf([
+          task([bugAssignee]),
+          sharing('Bug', [bugAssignee]),
+          linked([field('assigneeId', 'pg/int4@1', { columnName: 'feature_assignee_id' })]),
+        ]),
+      ),
+    ).not.toThrow();
+  });
+
+  it('is refused when a field restates a base field differently', () => {
+    expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Model "Feature" restates field "title" of its base model "Task" differently. A variant\'s rows hold its base\'s fields, so restate it exactly or remove it from the variant.',
+        meta: {
+          modelName: 'Feature',
+          baseModelName: 'Task',
+          namespaceId: 'public',
+          tableName: 'features',
+          fieldName: 'title',
+        },
+      }),
+    );
+  });
+});

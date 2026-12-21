@@ -5,11 +5,11 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { type ContractModel, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
-import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { col, fk, model, pk, table } from '../src/factories';
 import type { SqlModelFieldStorage, SqlStorage } from '../src/types';
 import { validateSqlContractFully } from '../src/validators';
+import { createContract } from './contract-with-column-codecs';
 
 function storage<T extends Record<string, unknown>>(tables: T) {
   return {

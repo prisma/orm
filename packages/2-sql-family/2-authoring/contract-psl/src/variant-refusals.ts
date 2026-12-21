@@ -1,0 +1,197 @@
+import {
+  diagnosticSource,
+  type FieldSymbol,
+  type ModelSymbol,
+  nodePslSpan,
+  type PslDiagnostic,
+} from '@internal/psl-parser';
+import type { PslSources } from '@internal/psl-parser/syntax';
+import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
+import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import { getAttribute } from './psl-attribute-parsing';
+
+/** A model declaring `@@base`, with its base, as the refusals below read them. */
+export interface VariantDeclaration {
+  readonly variant: ModelSymbol;
+  readonly variantNode: ModelNode;
+  readonly base: ModelSymbol;
+  readonly baseNode: ModelNode;
+  /** The variant has no `@@map`, so it shares its base's table. */
+  readonly sharesTable: boolean;
+}
+
+export interface VariantRefusals {
+  readonly diagnostics: readonly PslDiagnostic[];
+  /** The variants refused here, whose shared-table refusals would only repeat the problem. */
+  readonly refusedVariants: ReadonlySet<ModelSymbol>;
+  /** The fields each variant restates exactly as its base declares them, which the variant inherits and so does not declare again. */
+  readonly restatedFields: ReadonlyMap<ModelSymbol, ReadonlySet<string>>;
+}
+
+type ModelField = ModelNode['fields'][number];
+
+function valueObjectOf(field: ModelField): string | undefined {
+  return 'valueObjectName' in field ? field.valueObjectName : undefined;
+}
+
+/**
+ * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, and `autoincrement()`; and a table of its own when the base has no primary key to join it on. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
+ */
+export function variantRefusals(
+  declarations: readonly VariantDeclaration[],
+  sources: PslSources,
+): VariantRefusals {
+  const diagnostics: PslDiagnostic[] = [];
+  const refusedVariants = new Set<ModelSymbol>();
+  const restatedFields = new Map<ModelSymbol, ReadonlySet<string>>();
+  const sharedColumns = new Map<
+    ModelSymbol,
+    Map<string, { readonly variant: ModelSymbol; readonly field: ModelField }>
+  >();
+  const at = (field: FieldSymbol, span = field.span) =>
+    diagnosticSource(sources, field.node.syntax).at(span);
+  const refuse = (variant: ModelSymbol, diagnostic: PslDiagnostic) => {
+    diagnostics.push(diagnostic);
+    refusedVariants.add(variant);
+  };
+
+  for (const { variant, variantNode, base, baseNode, sharesTable } of declarations) {
+    const restated = new Set<string>();
+    restatedFields.set(variant, restated);
+    for (const field of Object.values(variant.fields)) {
+      if (!Object.hasOwn(base.fields, field.name)) continue;
+      const own = variantNode.fields.find((candidate) => candidate.fieldName === field.name);
+      const inherited = baseNode.fields.find((candidate) => candidate.fieldName === field.name);
+      if (own === undefined || inherited === undefined) {
+        refuse(variant, {
+          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: `Field "${variant.name}.${field.name}" restates relation field "${field.name}" of base model "${base.name}". A variant inherits its base's relations; remove "${field.name}" from "${variant.name}".`,
+          ...at(field),
+        });
+        continue;
+      }
+      const differences = restatementDifferences(own, inherited);
+      if (differences.length === 0) {
+        restated.add(field.name);
+        continue;
+      }
+      refuse(variant, {
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: `Field "${variant.name}.${field.name}" restates field "${field.name}" of base model "${base.name}" with a different ${differences.join(' and ')}. A variant's rows hold its base's fields, so declare it exactly as the base does, or remove it from the variant.`,
+        ...at(field),
+      });
+    }
+
+    if (!sharesTable) {
+      if (baseNode.id === undefined || baseNode.id.columns.length === 0) {
+        const map = getAttribute(variant.attributes, 'map');
+        refuse(variant, {
+          code: 'PSL_VARIANT_TABLE_NEEDS_BASE_KEY',
+          message: `Model "${variant.name}" has a table of its own, joined to its base model "${base.name}" by the primary key of "${base.name}", but "${base.name}" has no @id or @@id. Give "${base.name}" a primary key, or remove @@map from "${variant.name}" to store it in the table of "${base.name}".`,
+          ...diagnosticSource(sources, variant.node.syntax).at(
+            map === undefined ? variant.span : nodePslSpan(map.node.syntax, sources),
+          ),
+        });
+      }
+      continue;
+    }
+
+    const baseFieldOfColumn = new Map(
+      baseNode.fields.map((field) => [field.columnName, field.fieldName]),
+    );
+    const claimed = sharedColumns.get(base) ?? new Map();
+    sharedColumns.set(base, claimed);
+    for (const field of variantNode.fields) {
+      const symbol = variant.fields[field.fieldName];
+      if (symbol === undefined || Object.hasOwn(base.fields, field.fieldName)) continue;
+      const baseField = baseFieldOfColumn.get(field.columnName);
+      if (baseField !== undefined) {
+        refuse(variant, {
+          code: 'PSL_DUPLICATE_STORED_NAME',
+          message: `Fields "${base.name}.${baseField}" and "${variant.name}.${field.fieldName}" are both stored in column "${field.columnName}", and "${variant.name}" shares the table of its base model "${base.name}" (single-table inheritance), so its rows hold the base's fields too. Give each field its own column with @map.`,
+          ...at(symbol),
+        });
+        continue;
+      }
+      if (field.default?.kind === 'function' && field.default.expression === 'autoincrement()') {
+        const written = getAttribute(symbol.attributes, 'default');
+        refuse(variant, {
+          code: 'PSL_VARIANT_SHARED_AUTOINCREMENT',
+          message: `Field "${variant.name}.${field.fieldName}" uses @default(autoincrement()), but "${variant.name}" shares the table of its base model "${base.name}" (single-table inheritance), where its column holds null for the rows of other variants, and a column filled from a sequence cannot. Declare the field on "${base.name}", or give "${variant.name}" a table of its own with @@map.`,
+          ...at(symbol, written?.span ?? symbol.span),
+        });
+      }
+      const earlier = claimed.get(field.columnName);
+      if (earlier === undefined) {
+        claimed.set(field.columnName, { variant, field });
+        continue;
+      }
+      if (columnTypeKey(earlier.field) === columnTypeKey(field)) continue;
+      refuse(variant, {
+        code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
+        message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}" as ${describeColumnType(field)}, but field "${earlier.variant.name}.${earlier.field.fieldName}" maps it as ${describeColumnType(earlier.field)}. "${earlier.variant.name}" and "${variant.name}" share the table of "${base.name}" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.`,
+        ...at(symbol),
+      });
+    }
+  }
+
+  return { diagnostics, refusedVariants, restatedFields };
+}
+
+function typeKey(field: ModelField): string {
+  return canonicalStringify({
+    codecId: field.descriptor.codecId,
+    typeParams: nonEmpty(field.descriptor.typeParams),
+    valueObject: valueObjectOf(field),
+    enum: 'enumTypeHandle' in field ? field.enumTypeHandle?.enumName : undefined,
+  });
+}
+
+function columnTypeKey(field: ModelField): string {
+  return canonicalStringify([typeKey(field), field.many === true]);
+}
+
+function nonEmpty(params: Record<string, unknown> | undefined) {
+  return params !== undefined && Object.keys(params).length > 0 ? params : undefined;
+}
+
+function describeColumnType(field: ModelField): string {
+  const params = nonEmpty(field.descriptor.typeParams);
+  const type =
+    params === undefined
+      ? `"${field.descriptor.codecId}"`
+      : `"${field.descriptor.codecId}" ${canonicalStringify(params)}`;
+  const valueObject = valueObjectOf(field);
+  const named = valueObject === undefined ? type : `value object "${valueObject}" in ${type}`;
+  return field.many === true ? `a list of ${named}` : named;
+}
+
+/** A variant's fields without those it restates exactly as its base declares them. */
+export function withoutRestatedFields(
+  model: ModelNode,
+  restated: ReadonlySet<string> | undefined,
+): ModelNode['fields'] {
+  return restated === undefined || restated.size === 0
+    ? model.fields
+    : model.fields.filter((field) => !restated.has(field.fieldName));
+}
+
+function restatementDifferences(own: ModelField, inherited: ModelField): readonly string[] {
+  const differences: string[] = [];
+  if (own.columnName !== inherited.columnName) differences.push('@map');
+  if (typeKey(own) !== typeKey(inherited)) differences.push('type');
+  if (own.nullable !== inherited.nullable) differences.push('optionality');
+  if (
+    canonicalStringify([own.many === true, own.elementNullable === true]) !==
+    canonicalStringify([inherited.many === true, inherited.elementNullable === true])
+  ) {
+    differences.push('list shape');
+  }
+  if (
+    canonicalStringify([own.default ?? null, own.executionDefaults ?? null]) !==
+    canonicalStringify([inherited.default ?? null, inherited.executionDefaults ?? null])
+  ) {
+    differences.push('default');
+  }
+  return differences;
+}
