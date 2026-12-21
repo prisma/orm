@@ -415,6 +415,18 @@ describe('a write whose filter has no condition', () => {
     expect(commandOf(plans[0])).toMatchObject({ filter: MongoExistsExpr.exists('_id') });
   });
 
+  it('treats an $and of all() from another copy of the package as where(all())', async () => {
+    const { collection, plans } = setup();
+    const foreignAnd = { __prismaMongoFilter__: true, kind: 'and', exprs: [all()] };
+    expect(foreignAnd).not.toBeInstanceOf(MongoAndExpr);
+    await expect(
+      (collection as MongoCollection<Contract, 'User'>)
+        .where(foreignAnd as unknown as MongoFilterExpr)
+        .deleteFirst(),
+    ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    expect(plans).toEqual([]);
+  });
+
   it('recognises all() by its mark, not by being one object, and not a plain _id $exists', async () => {
     const { collection, plans } = setup();
     const userCollection = collection as MongoCollection<Contract, 'User'>;

@@ -1,8 +1,4 @@
-import {
-  MongoAndExpr,
-  MongoExistsExpr,
-  type MongoFilterExpr,
-} from '@internal/mongo-query-ast/execution';
+import { MongoExistsExpr, type MongoFilterExpr } from '@internal/mongo-query-ast/execution';
 
 /** Fixed through 8.x: two copies of the package at different versions recognise each other's `all()` by this key. */
 const allMark = Symbol.for('@prisma/orm-mongo/all');
@@ -33,5 +29,5 @@ export function isAll(filter: unknown): boolean {
 /** Whether a filter matches every document: `all()`, or an `$and` whose parts all do. Such a filter says every document, as `where(all())` does, and is not a condition. */
 export function isTriviallyTrue(filter: MongoFilterExpr): boolean {
   if (isAll(filter)) return true;
-  return filter instanceof MongoAndExpr && filter.exprs.every(isTriviallyTrue);
+  return filter.kind === 'and' && filter.exprs.every(isTriviallyTrue);
 }
