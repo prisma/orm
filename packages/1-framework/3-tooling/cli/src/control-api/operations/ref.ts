@@ -22,7 +22,12 @@ import {
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
-import { type RefEntry, readRef, validateRefName, writeRef } from '@internal/migration-tools/refs';
+import {
+  type RefEntry,
+  readExistingRef,
+  validateRefName,
+  writeRef,
+} from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
@@ -193,7 +198,7 @@ async function promoteRef(
   hash: string,
   fromInvariants: readonly string[],
 ): Promise<{ readonly written: RefEntry; readonly addedInvariants: readonly string[] }> {
-  const existing = await readRefIfPresent(refsDir, name);
+  const existing = await readExistingRef(refsDir, name);
   const required = existing?.invariants ?? [];
   const addedInvariants = [...new Set(fromInvariants)]
     .filter((id) => !required.includes(id))
@@ -205,15 +210,6 @@ async function promoteRef(
   };
   await writeRef(refsDir, name, written);
   return { written, addedInvariants };
-}
-
-async function readRefIfPresent(refsDir: string, name: string): Promise<RefEntry | undefined> {
-  try {
-    return await readRef(refsDir, name);
-  } catch (error) {
-    if (MigrationToolsError.is(error) && error.code === 'MIGRATION.UNKNOWN_REF') return undefined;
-    throw error;
-  }
 }
 
 export async function executeRefDeleteCommand(

@@ -216,6 +216,11 @@ describe('ref set', () => {
         ref: { name: 'production', hash: HASH_B, invariants: ['hotfix-null-emails'] },
         addedInvariants: [],
       });
+      expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
+        formatVersion: 1,
+        hash: HASH_B,
+        invariants: ['hotfix-null-emails'],
+      });
     });
   });
 

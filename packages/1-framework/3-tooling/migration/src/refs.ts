@@ -312,7 +312,11 @@ export async function advanceRef(refsDir: string, name: string, hash: string): P
   return entry;
 }
 
-async function readExistingRef(refsDir: string, name: string): Promise<RefEntry | undefined> {
+/** The ref named `name`, or undefined when no file exists for it. */
+export async function readExistingRef(
+  refsDir: string,
+  name: string,
+): Promise<RefEntry | undefined> {
   try {
     return await readRef(refsDir, name);
   } catch (error) {

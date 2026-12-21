@@ -96,6 +96,8 @@
     "./cli/migration-new-output.schema.json": "./dist/cli/migration-new-output.schema.json",
     "./cli/migration-plan-output.schema.json": "./dist/cli/migration-plan-output.schema.json",
     "./cli/migration-ref-delete-output.schema.json": "./dist/cli/migration-ref-delete-output.schema.json",
+    "./cli/migration-ref-invariant-add-output.schema.json": "./dist/cli/migration-ref-invariant-add-output.schema.json",
+    "./cli/migration-ref-invariant-delete-output.schema.json": "./dist/cli/migration-ref-invariant-delete-output.schema.json",
     "./cli/migration-ref-list-output.schema.json": "./dist/cli/migration-ref-list-output.schema.json",
     "./cli/migration-ref-policy-delete-output.schema.json": "./dist/cli/migration-ref-policy-delete-output.schema.json",
     "./cli/migration-ref-policy-set-output.schema.json": "./dist/cli/migration-ref-policy-set-output.schema.json",
