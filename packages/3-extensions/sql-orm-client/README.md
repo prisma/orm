@@ -596,7 +596,7 @@ await db.Task.variant('feature').create({
 });
 ```
 
-A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the base row as for any other model. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include`, or when a row has relation callbacks, which may change the row after it is inserted, they read the rows back by key instead, and `createAll()` then returns them in no particular order.
+A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the base row as for any other model. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
 
 #### Connecting and disconnecting rows
 
