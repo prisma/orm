@@ -36,6 +36,7 @@ export {
   model,
   now,
   rel,
+  sort,
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
 export type {

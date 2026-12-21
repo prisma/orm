@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
@@ -10,7 +10,7 @@ import mysql from '@internal/target-mysql/control';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { emitFixture } from '../emit';
+import { emitContractFile, emitFixture } from '../emit';
 import { frameworkComponents } from '../example-contract';
 import {
   applyPrismaContractSpace,
@@ -212,6 +212,46 @@ describe('ordered index columns on MySQL', { timeout: timeouts.databaseOperation
         ],
         verified: true,
         planAgain: 0,
+      });
+    });
+  });
+
+  it('round-trips the example emitted from the Prisma schema and from TypeScript, and reports its DESC column made ASC by hand', async () => {
+    const [fromPsl, fromTypeScript] = await Promise.all([
+      emitContractFile('sorted-example.prisma'),
+      emitContractFile('sorted-example-contract.ts'),
+    ]);
+    const contract = fromPsl.contract;
+    const ordered = contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.table?.[
+      'Post'
+    ]?.indexes.find((index) => index.prefix === 'Post_userId_createdAt_idx');
+    if (ordered === undefined) throw new Error('the example has no index on userId, createdAt');
+    await withDriver(async (driver, family) => {
+      await planAndApply(driver, family, contract);
+      const applied = {
+        stored: await collations(driver, 'Post'),
+        verified: await verify(driver, family, contract),
+        planAgain: (await plan(driver, family, contract)).operations.length,
+      };
+      await driver.query(`DROP INDEX \`${ordered.name}\` ON \`Post\``);
+      await driver.query(
+        `CREATE INDEX \`${ordered.name}\` ON \`Post\` (\`userId\`, \`createdAt\`)`,
+      );
+      expect({
+        sameContract: fromTypeScript.contractJson,
+        ...applied,
+        madeAscending: await verify(driver, family, contract),
+      }).toEqual({
+        sameContract: fromPsl.contractJson,
+        stored: [
+          'Post_title_idx_c6c13b9e title A',
+          'Post_userId_createdAt_idx_36535c62 userId A',
+          'Post_userId_createdAt_idx_36535c62 createdAt D',
+          'PRIMARY id A',
+        ],
+        verified: true,
+        planAgain: 0,
+        madeAscending: ['index:Post_userId_createdAt_idx_'],
       });
     });
   });

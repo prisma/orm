@@ -31,6 +31,7 @@
 ./contract-builder: export model from @prisma/orm-mysql/contract-builder
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
+./contract-builder: export sort from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
