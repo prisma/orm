@@ -27,7 +27,7 @@ The skill teaches *the system's mental model* — what a ref is, what a contract
 
 ### Origin
 
-The **origin** is the database's *current contract hash*. The database carries a row in Prisma 8's contract signature table that records *"this database is at hash X"*. When the CLI runs online (a `--db <url>` is provided, or `db.connection` is set in `prisma.config.ts`), Prisma 8 reads the signature and that hash is the origin. Offline (no DB connection), the origin is unknown — many commands degrade to listing the on-disk migrations and skip the per-edge applied/pending status.
+The **origin** is the database's *current contract hash*. The database carries a row in Prisma 8's contract signature table that records *"this database is at hash X"*. The database is named with `--db <url>`, or by `db.connection` in `prisma.config.ts`, and Prisma 8 reads the signature there; that hash is the origin. Without a database there is no origin: `migration status` and `db migrate --dry-run` refuse with `CONFIG.DB_CONNECTION_REQUIRED`, and `migration list` or `migration graph` show the migrations on disk.
 
 A live DB is therefore the authoritative source of origin. The "recorded signature" in any other artifact (refs, local cache, your assumptions) is a working copy that can drift; the live DB never does.
 
@@ -48,9 +48,9 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 
 `migration status` queries the graph for the path from origin to destination and reports per-edge status:
 
-- **applied** — the database's ledger records the migration as applied. Only a run connected to a database reports this.
+- **applied** — the database's ledger records the migration as applied.
 - **pending** — on the path from the origin to the destination and not yet applied (what would run).
-- **`null`** — neither: the migration is off the path to the destination, or the run is offline and cannot see what the database applied. In data lines this is an empty field.
+- **`null`** — neither: the migration is off the path to the destination. In data lines this is an empty field.
 
 ### Diagnostic codes
 
@@ -62,7 +62,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 | `MIGRATION.MISSING_INVARIANTS` | Signature reached the destination structurally but lacks invariants the target ref declares. | `db migrate --to <name> --db $URL` to take a path that covers them. |
 | `CONTRACT.UNREADABLE` | `contract.json` couldn't be read. | `contract emit` to regenerate it. |
 
-Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no edge provides), and the ref-resolution errors for a bad `--to` / `--from`.
+Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no edge provides), and the ref-resolution errors for a bad `--to`.
 
 ### Graph-tree output
 
@@ -101,7 +101,7 @@ The command:
 3. Renders the path between them as an ordered list of migrations, with per-edge `applied` / `pending` status (none for an edge off the path), and an explicit summary line of the form *"N migration(s) behind ref 'staging'"*.
 4. Prints a header that names the config, migrations directory, the active ref, and the database connection (masked) — so the framing is visible in the output.
 
-If you omit `--db`, the command runs offline: it lists the migrations on disk but cannot tell you what's applied, because it has no origin. That's fine for *"what's on this branch?"*; it's not fine for *"what's about to run on staging?"* — for that you need staging's live signature.
+It needs staging's database: without `--db`, it reads the database `db.connection` names, and with neither it refuses. For *"what's on this branch?"* without a database, use `migration list`. To see the exact migrations the deploy would run, in order, and whether it would be refused, run `db migrate --dry-run --to staging --db "$STAGING_DATABASE_URL"`: `migration status` shows where the database stands against the ref, and the dry run previews the deploy itself.
 
 If you omit `--to`, the destination defaults to the contract head — which answers *"is this branch's contract reachable from the database, and how?"*, not *"what runs on deploy"*. Pass the ref explicitly when the question is about a specific environment.
 
@@ -175,14 +175,14 @@ The whole job is one command:
 
 `db migrate` is safe to run unattended, by design. Before any operation runs it reads the live contract signature and refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` if that hash is not a node in the on-disk graph, which is what a database changed outside the migration system looks like. Each operation then evaluates its own `precheck[]` and stops if the database is not in the state the operation expects. A successful run writes the destination hash as the new signature. Nothing runs before `db migrate` in the job.
 
-`db migrate --dry-run --to staging --db $URL` is what a human, an agent or a CI job runs to answer *"what will run on deploy?"* before merging: it reads that database and lists the migrations the deploy would run, refusing (exit `2`) where the deploy would. It writes nothing and takes no locks, so a connection whose role may only read is enough. It has no `--from`: offline, nothing knows where the database is or which data changes it has had, so a CI job without a connection has no preview, and the deploy itself refuses without changing anything if it cannot succeed. `migration status --to staging --db $URL` reports the same database's position against the ref; `migration log --db $URL` gives the applied history after a deploy.
+`db migrate --dry-run --to staging --db $URL` is what a human, an agent or a CI job runs to answer *"what will run on deploy?"* before merging: it reads that database and lists the migrations the deploy would run, refusing (exit `2`) where the deploy would. It writes nothing and takes none of the locks the deploy takes, so a connection whose role may only read is enough. On a database whose Prisma tables a Prisma 8 release candidate left where it kept them, the run moves them first, and the dry run refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` until a command on the new release that changes the database, such as the deploy, has moved them. It has no `--from`: offline, nothing knows where the database is or which data changes it has had, so a CI job without a connection has no preview, and the deploy itself refuses before it applies any migration, for every reason the dry run gives except a database a Prisma 8 release candidate left behind. `migration status --to staging --db $URL` reports the same database's position against the ref; `migration log --db $URL` gives the applied history after a deploy.
 
 `db migrate` is interactive-free and asks nothing — the questions about data loss are asked by `migration plan` when it writes the package, and by `db update` (see the `references/migrations.md` skill). Whatever the planner put in the migration graph is what `db migrate` runs; review happens at `migration plan` and at `migration status` time, before the apply step.
 
 ## Common Pitfalls
 
 1. **Reading `migration status` without `--to` for a deploy question.** That asks *"can this branch's contract reach the head?"*, not *"what's about to run on staging?"*. Always pass the ref when the question is about a specific environment.
-2. **Reading `migration status` without `--db` for a deploy question.** Without a live DB, you have no origin. The output lists what's on disk; it can't say what's applied on the environment. Pass `--db $URL` for any high-stakes question.
+2. **Reading `migration status` against the wrong database for a deploy question.** Without `--db` it reads the database `db.connection` names, usually your development database. Pass the environment's `--db $URL`.
 3. **Confusing the ref with a DB connection.** `--to staging` selects the destination hash, not the database. Pass both `--to` and `--db` explicitly.
 4. **Treating diamond convergence as a special procedure.** It's not. It's the normal *edit → plan → apply* loop applied to the post-rebase state. The only extra step is *"port any data-transform logic from your old `migration.ts` over."*
 5. **Running `migration ref set` to silence a CI mismatch without understanding the cause.** That can mask out-of-band changes or rollback drift. Investigate first.

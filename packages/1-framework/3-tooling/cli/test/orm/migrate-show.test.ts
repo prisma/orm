@@ -151,6 +151,25 @@ describe('migrate --dry-run', () => {
     });
   });
 
+  it('refuses a ref requiring a data change no migration provides, as the run does', async () => {
+    const cwd = await buildProject();
+    await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'prod', {
+      hash: C2,
+      invariants: ['never-written'],
+    });
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--dry-run', '--to', 'prod', '--json'],
+      { cwd },
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.UNKNOWN_INVARIANT' },
+    });
+  });
+
   describe('the @contract label', () => {
     it('marks the working contract, not the --to target', async () => {
       const cwd = await buildProject();

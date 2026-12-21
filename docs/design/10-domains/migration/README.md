@@ -292,7 +292,7 @@ There is deliberately no core sandbox-execution verb. An earlier draft proposed 
 ### Reading — live (touches the DB)
 
 - **`db verify`** — *"does the live DB satisfy the contract?"* Compares contract signature + introspection against the contract; reports drift kinds.
-- **`migration status [--to <contract>]`** — *"what needs to happen to reach the target contract?"* (equivalently: *"what will `migrate --to <contract>` do?"*). Reads the signature, computes the path, lists migrations + ops + ref changes. It always reads the database: offline, nothing knows where a database is or which data changes it has had. `db migrate --dry-run --to <contract>`, with a read-only connection, is the deploy preview for CI ([ADR 349](../../../architecture%20docs/adrs/ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md)). **The main CI/CD question.**
+- **`migration status [--to <contract>]`** — *"what needs to happen to reach the target contract?"*. Reads the signature, computes the path, lists migrations + ops + ref changes. It always reads the database: offline, nothing knows where a database is or which data changes it has had. `db migrate --dry-run --to <contract>`, with a read-only connection, answers *"what will `db migrate --to <contract>` do?"*, and is the deploy preview for CI ([ADR 349](../../../architecture%20docs/adrs/ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md)).
 - **`migration log`** — *"what did this DB execute, and when?"* Reads the ledger. Audit history of executed migrations.
 - **`db schema`** — print the live schema (tree or JSON).
 

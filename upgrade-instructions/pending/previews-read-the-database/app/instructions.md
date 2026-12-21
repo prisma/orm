@@ -20,10 +20,10 @@ A dry run answers "what will `db migrate` do on this database?", and `db migrate
 For each `db migrate --dry-run` or `migration status` that passes `--from`:
 
 1. Remove `--from` and its value.
-2. Make sure the command reaches the database you want to preview, with `--db <url>` or the config's `db.connection`. To preview a deploy, use a connection to that environment's database; a role that may only read is enough, since the dry run writes nothing and takes no locks.
+2. Make sure the command reaches the database you want to preview, with `--db <url>` or the config's `db.connection`. To preview a deploy, use a connection to that environment's database; a role that may only read is enough, since the dry run writes nothing and takes none of the locks the run takes.
 3. Keep `--to`. To preview the deploy of a ref, run `prisma db migrate --dry-run --to <ref> --db <url>`.
 
-A preview without any database has no replacement: nothing offline knows which contract a database is at or which data changes it has had. In a pull request check that cannot reach production, leave the preview out; the deploy itself refuses without changing the database if it cannot succeed. A step that checked which migrations a new database would run (`migration status --from @empty`) can be removed: a new database runs the migrations `db migrate` chooses. To see the migration graph without a database, run `prisma migration graph`.
+A preview without any database has no replacement: nothing offline knows which contract a database is at or which data changes it has had. In a pull request check that cannot reach production, leave the preview out; the deploy itself refuses before it applies any migration, for every reason the dry run gives except a database a Prisma 8 release candidate left behind. Replace a step that checked which migrations a new database would run (`migration status --from @empty`) with a look at `prisma migration graph`.
 
 ## `status-origin-given-unknown-removed`
 

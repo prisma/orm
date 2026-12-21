@@ -39,6 +39,7 @@ import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
 import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
+import { refuseUnknownInvariants } from './invariants';
 import {
   migratePathDecisionOf,
   neverPlannedSpaceFailure,
@@ -243,6 +244,17 @@ export async function executeMigrateShowPlan(
     });
     if (!checked.ok) {
       return notOk(checked.failure);
+    }
+    if (namedRef !== undefined && namedRef.invariants.length > 0) {
+      const unknownInvariants = refuseUnknownInvariants({
+        graph: appGraph,
+        signatureInvariants: appSignature?.invariants ?? [],
+        refInvariants: namedRef.invariants,
+        refName: namedRef.name,
+      });
+      if (unknownInvariants) {
+        return notOk(unknownInvariants);
+      }
     }
     // The preview refuses a run the database's policies would refuse, with the same envelope.
     const permitted = checkRunPolicies({

@@ -236,7 +236,7 @@ pnpm prisma db migrate --dry-run --db $DATABASE_URL
 pnpm prisma db migrate --dry-run --to <ref> --db $DATABASE_URL
 ```
 
-`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes no locks, so a role that may only read can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
+`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes, so a role that may only read can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
@@ -669,7 +669,8 @@ Author migrations that bring it back onto the graph, and deploy them. The contra
 2. `prisma contract emit`, and check that the emitted storage hash is `<signed contract hash>`. If it is not, stop and ask a person.
 3. Plan a migration from the last graph contract to the database's contract: `prisma migration plan --from <lastGraphHash> --name rejoin_<database>`. Nothing will run it against this database; it only puts the database's contract in the graph. A fresh database could still run it, so copy the data transforms of every migration in `meta.missingMigrations` into it, in ledger order (`prisma migration log`), from the git commits that held them, and review them.
 4. Restore the contract source (`git checkout HEAD -- <contract source>`; without `HEAD` git restores the version step 1 staged), run `prisma contract emit`, then plan from the database's contract to the target: `prisma migration plan --from <signed contract hash> --name <slug>`. A plan that loses data needs `--delete` or `--rename` (see *Answer the data-loss questions*). Review it like any migration, and add data transforms for any data the deleted migration's replacement would have moved.
-5. Commit both migrations and deploy.
+5. Check the route a new database would take. Path finding takes the shortest route, so if these two migrations make a shorter route from the last graph contract to the target than the main line, a new database would take it. Look at `prisma migration graph`; when they do, ask a person how to proceed.
+6. Commit both migrations and deploy.
 
 Do not `db sign` the database to a contract you inferred: that rewrites its signature without a migration, and a database whose change policy permits only migrations refuses it.
 
