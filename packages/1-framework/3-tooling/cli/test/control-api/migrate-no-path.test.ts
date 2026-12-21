@@ -366,7 +366,7 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('plans the first migration from @empty as a command when an offline --from names the empty contract', () => {
+  it('plans the first migration from @empty as a command when the signature of the database names the empty contract', () => {
     const failure = neverPlannedSpaceFailure(
       {
         spaceId: 'app',
