@@ -290,11 +290,16 @@ import type { OperationTypes, QueryOperationTypes } from '@internal/extension-po
 
 ## Testing
 
-PGlite has no PostGIS, so the tests named `*.postgis.integration.test.ts` run against a PostGIS server that `POSTGIS_URL` names. Each test file creates a database of its own on that server. In CI the package tests run against `postgis/postgis:15-3.5` and fail when `POSTGIS_URL` is not set; elsewhere they skip. To run them locally:
+PGlite has no PostGIS, so the tests named `*.live.test.ts` run against a PostGIS server that `POSTGIS_URL` names. Each test file creates a database of its own on that server. In CI the package tests run against `postgis/postgis:15-3.5` and fail when `POSTGIS_URL` is not set; elsewhere they skip. The image is published for amd64 only, so on Apple Silicon it runs emulated. To run them locally, start the server with `docker compose up -d --wait postgis` at the repository root, or with:
 
 ```bash
-docker run -d --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5
-POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm test
+docker run -d --rm --platform linux/amd64 -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5
+```
+
+Then run the package's tests:
+
+```bash
+POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm --filter @internal/extension-postgis test
 ```
 
 ## Demo

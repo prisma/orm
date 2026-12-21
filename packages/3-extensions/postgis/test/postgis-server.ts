@@ -21,7 +21,7 @@ export function requirePostgisServer(): void {
     if (inCi)
       throw new Error('POSTGIS_URL is not set, so the PostGIS database tests skipped in CI.');
     context.skip(
-      `POSTGIS_URL is not set. To run the PostGIS database tests, run \`docker run -d --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5\` and set POSTGIS_URL="${LOCAL_URL}".`,
+      `POSTGIS_URL is not set. To run the PostGIS database tests, run \`docker compose up -d --wait postgis\` or \`docker run -d --rm --platform linux/amd64 -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5\` and set POSTGIS_URL="${LOCAL_URL}".`,
     );
   });
 }
