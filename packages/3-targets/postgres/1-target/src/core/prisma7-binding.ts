@@ -117,11 +117,6 @@ export const prisma7PostgresBinding = {
         importName: 'citext',
         importPath: '@prisma/orm-postgres-contrib/citext/control',
       },
-      pg_trgm: {
-        id: 'pg_trgm',
-        importName: 'pgTrgm',
-        importPath: '@prisma/orm-postgres-contrib/pg_trgm/control',
-      },
     },
   },
   indexTypes: {

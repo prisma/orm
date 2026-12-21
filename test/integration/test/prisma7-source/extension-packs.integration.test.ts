@@ -1,19 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import citext from '@internal/extension-citext/control';
-import pgTrgm from '@internal/extension-pg_trgm/control';
 import pgvector from '@internal/extension-pgvector/control';
 import postgis from '@internal/extension-postgis/control';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { dirname, join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 
-const descriptors = new Map([pgvector, postgis, citext, pgTrgm].map((pack) => [pack.id, pack]));
+const descriptors = new Map([pgvector, postgis, citext].map((pack) => [pack.id, pack]));
 const internalPackages = new Map([
   ['@internal/extension-pgvector', pgvector.id],
   ['@internal/extension-postgis', postgis.id],
   ['@internal/extension-citext', citext.id],
-  ['@internal/extension-pg_trgm', pgTrgm.id],
 ]);
 const publicPackagesDir = join(
   dirname(fileURLToPath(import.meta.url)),

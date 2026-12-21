@@ -7140,9 +7140,6 @@ importers:
       '@internal/extension-citext':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/3-extensions/citext
-      '@internal/extension-pg_trgm':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../packages/3-extensions/pg_trgm
       '@internal/extension-pgvector':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/3-extensions/pgvector
