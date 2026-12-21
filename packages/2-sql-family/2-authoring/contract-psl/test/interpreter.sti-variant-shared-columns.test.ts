@@ -144,6 +144,7 @@ describe('a single-table variant column another model of the table also maps', (
     ].join('\n\n');
 
     expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({ code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD' }),
       expect.objectContaining({
         code: 'PSL_UNSCOPED_INDEX_ON_STI_VARIANT',
         message:

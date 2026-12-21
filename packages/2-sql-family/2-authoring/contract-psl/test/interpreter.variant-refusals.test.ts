@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { modelsOf } from './fixtures';
-import { diagnosticsOf, interpret, tablesOf } from './sti-variant-support';
+import {
+  actor,
+  contactOf,
+  diagnosticsOf,
+  humanWithContact,
+  interpret,
+  tablesOf,
+} from './sti-variant-support';
 
 const task = (fields = '') => `model Task {
   id    Int    @id @default(autoincrement())
@@ -370,5 +377,28 @@ model Feature {
   @@map("features")
 }`;
     expect(interpret(schema).ok).toBe(true);
+  });
+});
+
+describe('a relation of a shared-table variant over a field it restates exactly', () => {
+  it('is refused when the base declares the same foreign key, instead of failing to build', () => {
+    const schema = [
+      contactOf('  actors Actor[] @relation("ActorOwner")'),
+      actor.replace(
+        'kind String',
+        'kind      String\n  owner     Contact @relation("ActorOwner", fields: [contactId], references: [id], onDelete: Cascade)\n  contactId Int',
+      ),
+      humanWithContact(''),
+    ].join('\n\n');
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message:
+          'Field "HumanActor.contactId" restates field "contactId" of base model "Actor", so "HumanActor" inherits it, but its relation uses it, and "Actor" already declares that relation\'s foreign key. Declare the relation on "Actor", or use a field of "HumanActor" of its own.',
+        span: expect.objectContaining({
+          start: expect.objectContaining({ offset: schema.indexOf('@relation("Human", fields') }),
+        }),
+      }),
+    ]);
   });
 });

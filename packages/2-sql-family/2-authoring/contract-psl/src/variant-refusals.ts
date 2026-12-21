@@ -120,6 +120,19 @@ export function variantRefusals(
       continue;
     }
 
+    const restatedRelations = refusedVariants.has(variant)
+      ? []
+      : relationsRestatingBaseForeignKeys(variantNode, baseNode, restated);
+    for (const refusal of restatedRelations) {
+      const symbol = variant.fields[refusal.fieldName];
+      if (symbol === undefined) continue;
+      diagnostics.push({
+        code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message: `Field "${variant.name}.${refusal.fieldName}" restates field "${refusal.fieldName}" of base model "${base.name}", so "${variant.name}" inherits it, but its relation uses it, and "${base.name}" already declares that relation's foreign key. Declare the relation on "${base.name}", or use a field of "${variant.name}" of its own.`,
+        ...(siteOf(refusal.node)?.location ?? at(symbol)),
+      });
+    }
+
     const baseFieldOfColumn = new Map(
       baseNode.fields.map((field) => [field.columnName, field.fieldName]),
     );
@@ -173,6 +186,29 @@ function writtenType(field: FieldSymbol, sources: PslSources): string {
 function writtenTypeOf(model: ModelSymbol, fieldName: string, sources: PslSources): string {
   const field = model.fields[fieldName];
   return field === undefined ? `"${fieldName}"` : writtenType(field, sources);
+}
+
+/**
+ * The foreign keys of a variant that shares its base's table and uses a field it restates exactly, where the base declares the same foreign key. The table merge keeps such a foreign key once, but the variant inherits the field, so its relation has no field to join on. A foreign key that differs from the base's is left to the table merge, which refuses it as a conflict.
+ */
+function relationsRestatingBaseForeignKeys(
+  variant: ModelNode,
+  base: ModelNode,
+  restated: ReadonlySet<string>,
+): readonly RestatedFieldUse[] {
+  const fieldOfColumn = new Map(
+    variant.fields
+      .filter((field) => restated.has(field.fieldName))
+      .map((field) => [field.columnName, field.fieldName]),
+  );
+  const baseForeignKeys = new Set((base.foreignKeys ?? []).map((fk) => canonicalStringify(fk)));
+  return (variant.foreignKeys ?? []).flatMap((foreignKey) => {
+    const column = foreignKey.columns.find((candidate) => fieldOfColumn.has(candidate));
+    const fieldName = column === undefined ? undefined : fieldOfColumn.get(column);
+    return fieldName !== undefined && baseForeignKeys.has(canonicalStringify(foreignKey))
+      ? [{ fieldName, what: 'relation', node: foreignKey }]
+      : [];
+  });
 }
 
 interface RestatedFieldUse {

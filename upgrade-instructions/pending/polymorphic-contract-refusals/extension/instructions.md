@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '(?=[\s\S]*(?:\w*ContractSerializer\b|@prisma/orm-family-sql))[\s\S]*\.deserializeContract\s*(?:<[^>]*>)?\s*\('
+        - '(?<![\s\S])(?=[\s\S]*(?:\w*ContractSerializer\b|@prisma/orm-family-sql))[\s\S]*\.deserializeContract\s*(?:<[^>]*>)?\s*\('
 ---
 
 ## `sql-target-loads-contract-with-storage-checks`

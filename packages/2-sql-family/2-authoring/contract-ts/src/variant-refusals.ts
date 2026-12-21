@@ -123,6 +123,21 @@ export function modelFieldType(field: ModelField): SqlFieldType {
   };
 }
 
+/** The type a field's column stores, by its codec, type parameters and list shape: a value object field's column holds the target's storage type for value objects, which a join key column copies. */
+function storedType(field: ModelField): SqlFieldType {
+  return {
+    kind: 'scalar',
+    codecId: field.descriptor.codecId,
+    typeParams: field.descriptor.typeParams,
+    many: field.many === true && !('valueObjectName' in field),
+    enumName: undefined,
+  };
+}
+
+function sameStoredType(a: ModelField, b: ModelField): boolean {
+  return sameSqlFieldType(storedType(a), storedType(b));
+}
+
 function restatementDiffers(own: ModelField, inherited: ModelField): boolean {
   const rest = (field: ModelField) =>
     canonicalStringify({
@@ -193,6 +208,21 @@ export function modelsWithoutRestatedBaseFields(
         field.columnName === inherited.columnName &&
         baseKey.includes(field.columnName) &&
         linkColumns.includes(field.columnName);
+      if (joinsOnBaseKey && !sameStoredType(field, inherited)) {
+        throw contractError(
+          'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+          `Model "${model.modelName}" joins its table "${model.tableName}" to its base model "${base.modelName}" on column "${field.columnName}", but its field "${field.fieldName}" stores it as ${describeSqlFieldType(storedType(field))}, where the base stores it as ${describeSqlFieldType(storedType(inherited))}. Give the join key the type of the base's key.`,
+          {
+            meta: {
+              modelName: model.modelName,
+              baseModelName: base.modelName,
+              namespaceId,
+              tableName: model.tableName,
+              fieldName: field.fieldName,
+            },
+          },
+        );
+      }
       if (joinsOnBaseKey) {
         joinKeyFields.push(field.fieldName);
         return true;

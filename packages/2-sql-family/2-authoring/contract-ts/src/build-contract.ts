@@ -149,6 +149,31 @@ function withoutDomainFields(
   };
 }
 
+/** A variant's description without the execution defaults of the base key fields its table holds to join on: their values come from the base's row, so the base's defaults fill them. */
+function withoutJoinKeyExecutionDefaults(
+  description: ModelDescription,
+  model: ContractDefinition['models'][number],
+  joinKeyFields: readonly string[],
+): ModelDescription {
+  if (joinKeyFields.length === 0) return description;
+  const joinKeyColumns = new Set(
+    model.fields
+      .filter((field) => joinKeyFields.includes(field.fieldName))
+      .map((field) => field.columnName),
+  );
+  return {
+    ...description,
+    domain: {
+      ...description.domain,
+      executionDefaults: description.domain.executionDefaults.filter(
+        (executionDefault) =>
+          executionDefault.ref.entry !== model.tableName ||
+          !joinKeyColumns.has(executionDefault.ref.field),
+      ),
+    },
+  };
+}
+
 function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): Set<string> {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   const declared = [
@@ -426,7 +451,12 @@ export function buildSqlContractFromDefinition(
         ),
       )
       .map((field) => field.fieldName);
-    return withoutDomainFields(describeModel(model, modelDescriptionContext), [
+    const described = withoutJoinKeyExecutionDefaults(
+      describeModel(model, modelDescriptionContext),
+      model,
+      joinKeyFields,
+    );
+    return withoutDomainFields(described, [
       ...joinKeyFields,
       ...(model.sharesBaseTable === true ? [] : variantFields),
     ]);

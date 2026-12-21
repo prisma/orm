@@ -217,6 +217,47 @@ describe('a variant with a table of its own', () => {
     );
   });
 
+  it('leaves out the execution default of the base key its table joins on, which the base fills', () => {
+    const generatedId = field('id', 'pg/text@1', {
+      executionDefaults: { onCreate: { kind: 'generator', id: 'uuidv4' } },
+    });
+    const base = { ...task(), fields: [generatedId, field('title', 'pg/text@1')] };
+    const contract = accepted(
+      definitionOf([
+        base,
+        ownTable([generatedId, field('priority')], {
+          id: { columns: ['id'] },
+          foreignKeys: [
+            {
+              columns: ['id'],
+              references: { model: 'Task', table: 'tasks', columns: ['id'] },
+              constraint: true,
+              onDelete: 'cascade',
+            },
+          ],
+        }),
+      ]),
+    );
+    expect(contract.execution?.mutations.defaults.map(({ ref }) => ref.entry)).toEqual(['tasks']);
+  });
+
+  it('is refused when the key its table joins on has another type than the base key', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task(),
+          { ...linked([]), fields: [field('id', 'pg/text@1'), field('priority')] },
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Model "Feature" joins its table "features" to its base model "Task" on column "id", but its field "id" stores it as "pg/text@1", where the base stores it as "pg/int4@1". Give the join key the type of the base\'s key.',
+      }),
+    );
+  });
+
   it('is refused when a field restates a base field differently', () => {
     expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(
       expect.objectContaining({
