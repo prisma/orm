@@ -93,6 +93,7 @@ import type {
 import {
   deriveValueSetFromEntity,
   FOREIGN_KEY_INDEX_UNRESOLVED,
+  indexNullsOrderUnavailableMessage,
   isAuthoredIndexInput,
   providesPslEntityPlacement,
   requiresNameUniqueAcrossNamespaces,
@@ -136,6 +137,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
+import { modelConstraintSortDiagnostics } from './constraint-sort';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
@@ -865,6 +867,12 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         blockPrimaryKeyDeclared = true;
         continue;
       }
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        blockPrimaryKeyDeclared = true;
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -908,6 +916,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       continue;
     }
     if (modelAttribute.name === 'unique') {
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -962,6 +975,16 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         diagnostics,
       });
       if (parsed === undefined) {
+        continue;
+      }
+      const nullsRefusals = indexNullsPlacementDiagnostics(
+        parsed.fields ?? [],
+        model.name,
+        input.capabilities,
+        source,
+      );
+      if (nullsRefusals.length > 0) {
+        diagnostics.push(...nullsRefusals);
         continue;
       }
       let columnNames: readonly IndexColumn[] | undefined;
@@ -1123,6 +1146,20 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
             `model attribute "@@${modelAttribute.name}" on model "${model.name}" lowered to a malformed index. A contributed attribute that returns { index } must return an authored-index input: exactly one of a columns list or an expression, plus explicit where/unique/name/map and a type-with-options pair.`,
             { meta: { attribute: modelAttribute.name, modelName: model.name } },
           );
+        }
+        const contributedNullsRefusals = contributedIndexNullsPlacementDiagnostics(
+          lowered.index.columns ?? [],
+          model.name,
+          (columnName) =>
+            Object.values(model.fields).find(
+              (field) => storageName(field, input.physicalNames) === columnName,
+            )?.name ?? columnName,
+          input.capabilities,
+          source.at(modelAttribute.span),
+        );
+        if (contributedNullsRefusals.length > 0) {
+          diagnostics.push(...contributedNullsRefusals);
+          continue;
         }
         indexNodes.push(
           sited(lowered.index, {
@@ -3269,6 +3306,48 @@ export function interpretPslDocumentToSqlContract(
   };
 
   return ok(patchedContract);
+}
+
+function indexNullsPlacementDiagnostics(
+  fields: readonly (string | TypedFuncCall)[],
+  modelName: string,
+  capabilities: readonly string[] | undefined,
+  source: DiagnosticSource,
+): readonly PslDiagnostic[] {
+  const capability = `${DATABASE}.indexNullsOrder`;
+  if (capabilities === undefined || capabilities.includes(capability)) return [];
+  return fields.flatMap((element) =>
+    typeof element === 'string' || element.args['nulls'] === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, indexFieldName(element)),
+            ...source.at(element.span),
+          },
+        ],
+  );
+}
+
+function contributedIndexNullsPlacementDiagnostics(
+  columns: readonly IndexColumn[],
+  modelName: string,
+  fieldNameOfColumn: (columnName: string) => string,
+  capabilities: readonly string[] | undefined,
+  site: Pick<PslDiagnostic, 'filename' | 'range'>,
+): readonly PslDiagnostic[] {
+  if (capabilities === undefined || capabilities.includes(`${DATABASE}.indexNullsOrder`)) return [];
+  return columns.flatMap((column) =>
+    typeof column === 'string' || column.nulls === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, fieldNameOfColumn(column.name)),
+            ...site,
+          },
+        ],
+  );
 }
 
 function indexColumnOf(element: string | TypedFuncCall, columnName: string): IndexColumn {

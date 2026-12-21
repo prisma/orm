@@ -10,6 +10,7 @@ const postgres15Capabilities = Object.freeze([
   'db.forShare',
   'db.forUpdate',
   'db.fullJoin',
+  'db.indexNullsOrder',
   'db.insertOnConflictSkip',
   'db.insertOnConflictTarget',
   'db.insertOnConflictWithoutTarget',

@@ -118,6 +118,12 @@ describe('postgresIndexTypes', () => {
     }
   });
 
+  it('registers btree as the only type with a column order', () => {
+    expect(
+      postgresIndexTypes.entries.filter((entry) => entry.ordered === true).map((e) => e.type),
+    ).toEqual(['btree']);
+  });
+
   it('creates a fullText index as a gin index', () => {
     expect(postgresAccessMethodOf('fullText')).toBe('gin');
     expect(postgresAccessMethodOf('btree')).toBe('btree');
@@ -187,6 +193,34 @@ describe('contract build registers postgres index types end-to-end', () => {
     if (!result.ok) return;
     const ns = result.value.storage.namespaces['public'] as PostgresSchema;
     expect(ns.table['Widgets']?.indexes.map((idx) => idx.type)).toEqual(['hash']);
+  });
+
+  it('accepts sort(...) on @@index(..., type: "btree")', () => {
+    const result = interpret(`
+model Widgets {
+  id   Int @id
+  code Int
+  @@index([sort(code, Desc)], type: "btree")
+}
+`);
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses sort(...) on @@index(..., type: "gin"), which has no column order', () => {
+    expect(() =>
+      interpret(`
+model Widgets {
+  id   Int @id
+  code Int
+  @@index([sort(code, Desc)], type: "gin")
+}
+`),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message: expect.stringMatching(/of type "gin" orders the column "code"/),
+      }),
+    );
   });
 
   it('still rejects a bogus, unregistered index type — registering real methods does not disable the check', () => {
