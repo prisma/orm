@@ -195,12 +195,49 @@ describe('errorUnknownInvariant', () => {
     expect(err.why).toContain('backfill-user-status');
   });
 
-  it('fix text names typo-or-unattested as the two failure modes', () => {
+  it('lists the ids migrations provide in the why message', () => {
     const err = errorUnknownInvariant({
-      unknown: ['x'],
-      declared: [],
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone', 'split-user-name'],
     });
-    expect(err.fix).toMatch(/typo|attest/i);
+    expect(err.why).toBe(
+      'Ref "production" requires invariants no migration provides: "backfill-user-status". Migrations provide "backfill-user-phone", "split-user-name".',
+    );
+  });
+
+  it('says to run the migration, or to replace a misspelt id in the ref', () => {
+    const err = errorUnknownInvariant({
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone'],
+    });
+    expect(err.fix).toBe(
+      'If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete production backfill-user-status, then {bin} migration ref invariant add production <id>.',
+    );
+  });
+
+  it('says when no migration provides any invariant', () => {
+    const err = errorUnknownInvariant({ refName: 'production', unknown: ['x'], declared: [] });
+    expect(err.why).toBe(
+      'Ref "production" requires invariants no migration provides: "x". No migration provides an invariant.',
+    );
+  });
+
+  it('gives an id named to ref invariant add advice to run its migration, never to delete', () => {
+    const err = errorUnknownInvariant({
+      refName: 'production',
+      unknown: ['backfill-user-status'],
+      declared: ['backfill-user-phone'],
+      given: 'to-add',
+    });
+    expect(err.message).toBe('No migration provides this invariant');
+    expect(err.why).toBe(
+      'No migration provides "backfill-user-status", so the ref cannot require it. Migrations provide "backfill-user-phone".',
+    );
+    expect(err.fix).toBe(
+      'If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again. If an id is misspelt, name the id a migration provides.',
+    );
   });
 });
 

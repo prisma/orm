@@ -64,6 +64,14 @@ export const BIN_GROUPS = {
       'environment name — staging, production — to a contract hash, so a command\n' +
       'can name the environment instead of the hash.',
   },
+  'migration ref invariant': {
+    brief: 'The invariants a ref requires',
+    description:
+      'Add and delete ids in the invariants field of migrations/app/refs/<ref>.json.\n' +
+      'Each id is the invariantId of a dataTransform in a migration. A deploy to\n' +
+      'the ref takes a route that runs each data change the database has not had.\n\n' +
+      'These commands change only the ref file and never connect to a database.',
+  },
   'migration ref policy': {
     brief: 'The policies a ref declares for its database',
     description:

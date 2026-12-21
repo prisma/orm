@@ -22,8 +22,7 @@ import {
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
-import type { RefEntry } from '@internal/migration-tools/refs';
-import { validateRefName } from '@internal/migration-tools/refs';
+import { type RefEntry, readRef, validateRefName, writeRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
@@ -51,6 +50,10 @@ export interface RefSetResult {
   readonly hash: string;
   readonly invariants: readonly string[];
   readonly policies?: DeclaredDatabasePolicies;
+  /** The invariants the ref named as the contract required that this ref did not, sorted. */
+  readonly addedInvariants: readonly string[];
+  /** The ref named as the contract, when it was one. */
+  readonly fromRef?: string;
 }
 
 export interface RefDeleteResult {
@@ -112,6 +115,7 @@ export async function executeRefSetCommand(
     const refs = loaded.value.aggregate.app.refs;
 
     let resolvedHash: string;
+    let fromRef: string | undefined;
     if (validateRefValue(contractInput)) {
       resolvedHash = contractInput;
     } else {
@@ -124,6 +128,8 @@ export async function executeRefSetCommand(
         return notOk(mapRefResolutionError(refResult.failure));
       }
       resolvedHash = refResult.value.hash;
+      const { provenance } = refResult.value;
+      if (provenance.kind === 'ref') fromRef = provenance.refName;
     }
 
     if (resolvedHash === EMPTY_CONTRACT_HASH) {
@@ -159,16 +165,54 @@ export async function executeRefSetCommand(
       throw readError;
     }
 
-    const written = await advanceRef(refsDir, name, resolvedHash);
+    const promotion =
+      fromRef === undefined
+        ? { written: await advanceRef(refsDir, name, resolvedHash), addedInvariants: [] }
+        : await promoteRef(refsDir, name, resolvedHash, refs[fromRef]?.invariants ?? []);
+    const { written, addedInvariants } = promotion;
     return ok({
       ok: true as const,
       ref: name,
       hash: written.hash,
-      invariants: written.invariants,
+      invariants: [...written.invariants].sort(),
       ...ifDefined('policies', written.policies),
+      addedInvariants,
+      ...ifDefined('fromRef', fromRef),
     });
   } catch (error) {
     return notOk(errorFromCaught(error, (message) => message));
+  }
+}
+
+/**
+ * Points ref `name` at `hash` and adds the invariants the other ref requires, so a promotion never drops a data change either ref requires. Keeps the ref's policies.
+ */
+async function promoteRef(
+  refsDir: string,
+  name: string,
+  hash: string,
+  fromInvariants: readonly string[],
+): Promise<{ readonly written: RefEntry; readonly addedInvariants: readonly string[] }> {
+  const existing = await readRefIfPresent(refsDir, name);
+  const required = existing?.invariants ?? [];
+  const addedInvariants = [...new Set(fromInvariants)]
+    .filter((id) => !required.includes(id))
+    .sort();
+  const written: RefEntry = {
+    ...existing,
+    hash,
+    invariants: [...required, ...addedInvariants],
+  };
+  await writeRef(refsDir, name, written);
+  return { written, addedInvariants };
+}
+
+async function readRefIfPresent(refsDir: string, name: string): Promise<RefEntry | undefined> {
+  try {
+    return await readRef(refsDir, name);
+  } catch (error) {
+    if (MigrationToolsError.is(error) && error.code === 'MIGRATION.UNKNOWN_REF') return undefined;
+    throw error;
   }
 }
 

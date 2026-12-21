@@ -3,6 +3,13 @@
   "title": "The result of prisma migration ref set --json",
   "type": "object",
   "properties": {
+    "addedInvariants": {
+      "type": "array",
+      "description": "Invariants the other ref required that this ref did not; empty unless the contract was given as a ref",
+      "items": {
+        "type": "string"
+      }
+    },
     "ref": {
       "type": "object",
       "properties": {
@@ -47,5 +54,5 @@
       "required": ["hash", "invariants", "name"]
     }
   },
-  "required": ["ref"]
+  "required": ["addedInvariants", "ref"]
 }

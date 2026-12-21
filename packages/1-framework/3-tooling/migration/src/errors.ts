@@ -535,25 +535,51 @@ export function errorNoInvariantPath(args: {
   );
 }
 
+function quotedList(ids: readonly string[]): string {
+  return ids.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/**
+ * Invariants no migration provides, read from a ref (`given: 'ref'`) or named to `migration ref invariant add` (`given: 'to-add'`). Only the advice for a ref's ids names deleting one, and only to replace a misspelt id: deleting an id a migration provides would let a deploy skip its data change.
+ */
 export function errorUnknownInvariant(args: {
   readonly refName?: string;
   readonly unknown: readonly string[];
   readonly declared: readonly string[];
+  readonly given?: 'ref' | 'to-add';
 }): MigrationToolsError {
-  const { refName, unknown, declared } = args;
-  const refClause = refName ? `Ref "${refName}" declares` : 'Declares';
-  const unknownList = unknown.map((id) => JSON.stringify(id)).join(', ');
+  const { refName, unknown, declared, given = 'ref' } = args;
+  const ref = refName ?? '<ref>';
+  const ids = unknown.join(' ');
+  const provided =
+    declared.length === 0
+      ? 'No migration provides an invariant.'
+      : `Migrations provide ${quotedList(declared)}.`;
+  const meta = {
+    unknown,
+    declared,
+    ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
+  };
+  if (given === 'to-add') {
+    const one = unknown.length === 1;
+    return new MigrationToolsError(
+      'MIGRATION.UNKNOWN_INVARIANT',
+      one ? 'No migration provides this invariant' : 'No migration provides these invariants',
+      {
+        why: `No migration provides ${quotedList(unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
+        fix: `If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add ${ref} ${ids} again. If an id is misspelt, name the id a migration provides.`,
+        meta,
+      },
+    );
+  }
+  const refClause = refName === undefined ? 'The target' : `Ref "${refName}"`;
   return new MigrationToolsError(
     'MIGRATION.UNKNOWN_INVARIANT',
-    'Ref declares invariants no migration in the graph provides',
+    'Ref requires invariants no migration provides',
     {
-      why: `${refClause} invariants no migration in the graph provides. unknown=[${unknownList}].`,
-      fix: 'Either the ref has a typo, or the declaring migration has not been authored/attested yet. Re-check the ref file and the migrations directory.',
-      meta: {
-        unknown,
-        declared,
-        ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
-      },
+      why: `${refClause} requires invariants no migration provides: ${quotedList(unknown)}. ${provided}`,
+      fix: `If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete ${ref} ${ids}, then {bin} migration ref invariant add ${ref} <id>.`,
+      meta,
     },
   );
 }
