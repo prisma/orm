@@ -22,6 +22,21 @@ afterEach(() => {
 });
 
 describe('contractFromJson', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have', () => {
+    const json = structuredClone(fixtureContractJson);
+    json.domain.namespaces.unbound.models.Post.fields.views.type.codecId = 'sqlite/text@1';
+
+    expect(() => new SqliteContractSerializer().deserializeContract(json)).not.toThrow();
+    expect(() => contractFromJson(json)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "views" has codec "sqlite/text@1"',
+        ),
+      }),
+    );
+  });
+
   it('returns the contract the SQLite serializer hydrates', () => {
     const json = freshContractJson();
 

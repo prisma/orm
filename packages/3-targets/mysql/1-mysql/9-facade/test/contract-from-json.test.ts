@@ -6,6 +6,23 @@ import mysqlStatic, { contractFromJson } from '../src/exports/static';
 import type { Contract } from './fixtures/generated/contract.d';
 import fixtureContractJson from './fixtures/generated/contract.json' with { type: 'json' };
 
+describe('a MySQL contract.json the application loads', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have', () => {
+    const json = structuredClone(fixtureContractJson);
+    json.domain.namespaces.unbound.models.Post.fields.authorId.type.codecId = 'mysql/datetime@1';
+
+    expect(() => new MysqlContractSerializer().deserializeContract(json)).not.toThrow();
+    expect(() => contractFromJson(json)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "authorId" has codec "mysql/datetime@1"',
+        ),
+      }),
+    );
+  });
+});
+
 describe('a MySQL contract and its format version', () => {
   it('reads a contract file in a format version it knows', () => {
     expect(contractFromJson<Contract>(structuredClone(fixtureContractJson)).target).toBe('mysql');
