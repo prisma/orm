@@ -138,29 +138,38 @@ export function variantRefusals(
 /**
  * Reads the rows a write wrote back by their keys, with a condition the rows must meet, such as the collection's filter, and fails with `refusals.outside` when it finds fewer rows than keys. The write runs in a transaction with it, so the failure rolls the write back.
  */
+/** On a collection narrowed to a variant, reads the rows that failed the check with the variant's condition alone, so a row of another variant fails with `refusal` instead of the check's own refusal. */
+export interface OtherVariantRows {
+  readonly ast: SelectAst;
+  readonly refusal: () => Error;
+}
+
 export class WrittenRowCheck extends StatementNode<Keyed> {
   readonly slots = { keys: 'one', state: 'list', requires: 'list' } as const;
   readonly ast: SelectAst;
   readonly keyColumns: readonly ColumnMapping[];
   readonly owner: WrittenRowOwner;
   readonly refusals: CheckRefusals;
+  readonly otherVariant: OtherVariantRows | undefined;
 
   constructor(
     ast: SelectAst,
     keyColumns: readonly ColumnMapping[],
     owner: WrittenRowOwner,
     refusals: CheckRefusals,
+    otherVariant: OtherVariantRows | undefined,
   ) {
     super();
     this.ast = ast;
     this.keyColumns = Object.freeze([...keyColumns]);
     this.owner = owner;
     this.refusals = refusals;
+    this.otherVariant = otherVariant;
     Object.freeze(this);
   }
 
   get statements(): readonly StatementAst[] {
-    return [this.ast];
+    return this.otherVariant === undefined ? [this.ast] : [this.ast, this.otherVariant.ast];
   }
 
   get returns(): readonly ProjectionItem[] {
@@ -176,14 +185,23 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    const { refusals } = this;
-    const statementFor = (chunk: readonly StorageRow[]) => this.#statementFor(chunk);
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      const found: StorageRow[] = [];
+    const { refusals, otherVariant } = this;
+    const statementFor = (ast: SelectAst, chunk: readonly StorageRow[]) =>
+      this.#statementFor(ast, chunk);
+    const rowsOf = async (ast: SelectAst) => {
+      const rows: StorageRow[] = [];
       for (const chunk of chunks) {
-        found.push(...(await run.query(statementFor(chunk)).toArray()));
+        rows.push(...(await run.query(statementFor(ast, chunk)).toArray()));
       }
+      return rows;
+    };
+    const { ast } = this;
+    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
+      const found = await rowsOf(ast);
       if (found.length < keys.length) {
+        if (otherVariant !== undefined && (await rowsOf(otherVariant.ast)).length < keys.length) {
+          throw otherVariant.refusal();
+        }
         throw refusals.outside(keys.length - found.length, keys.length);
       }
       yield* found;
@@ -191,10 +209,10 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
     return new AsyncIterableResult(generator());
   }
 
-  #statementFor(keys: readonly StorageRow[]): SelectAst {
+  #statementFor(ast: SelectAst, keys: readonly StorageRow[]): SelectAst {
     const conditions = keys.map((key) => keyCondition(this.keyColumns, key));
-    const existing = this.ast.where === undefined ? [] : [this.ast.where];
-    return this.ast.withWhere(combineWhereExprs([...existing, anyOf(conditions)]));
+    const existing = ast.where === undefined ? [] : [ast.where];
+    return ast.withWhere(combineWhereExprs([...existing, anyOf(conditions)]));
   }
 
   override withReturning(columns: readonly ProjectionItem[]): WrittenRowCheck {
@@ -203,6 +221,7 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       this.keyColumns,
       this.owner,
       this.refusals,
+      this.otherVariant,
     );
   }
 }

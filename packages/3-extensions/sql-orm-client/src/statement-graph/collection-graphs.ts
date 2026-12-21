@@ -410,6 +410,7 @@ export function createAllGraph(
             operation: rows.length === 1 ? 'create' : 'createAll',
             modelName: collection.modelName,
           },
+          undefined,
         ),
     }),
   );
@@ -434,10 +435,15 @@ export function createGraph(
         shape: shapeOf(collection),
         variantValue: collection.state.variantValue,
         checkWritten: (inserted) =>
-          addFilterCheck(b, collection, inserted, identityColumnsOf(collection), 'create()', {
-            operation: 'create',
-            modelName: collection.modelName,
-          }),
+          addFilterCheck(
+            b,
+            collection,
+            inserted,
+            identityColumnsOf(collection),
+            'create()',
+            { operation: 'create', modelName: collection.modelName },
+            undefined,
+          ),
       },
     ),
   );
@@ -512,7 +518,15 @@ export function createAllVariantGraph(
   });
 
   for (const base of bases) {
-    addFilterCheck({ graph, context }, collection, base, keyColumns, 'createAll()', owner);
+    addFilterCheck(
+      { graph, context },
+      collection,
+      base,
+      keyColumns,
+      'createAll()',
+      owner,
+      undefined,
+    );
   }
 
   const [only, ...others] = joins;
@@ -568,7 +582,7 @@ export function upsertGraph(
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
   const readKey = upsertReadKey(collection, create, conflictColumns);
-  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
+  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner, conflictColumns);
   addVariantRowCheck(b, collection, upserted, readKey, conflictColumns, owner);
   b.graph.setResult(
     readBack(b, modelOf(collection), upserted, readKey, {
@@ -644,11 +658,26 @@ function addFilterCheck(
   keyColumns: readonly string[],
   method: string,
   owner: { readonly operation: string; readonly modelName: string },
+  upsertConflictColumns: readonly string[] | undefined,
 ): void {
   const { state, modelName } = collection;
   if (!hasCallerFilter(state)) {
     return;
   }
+  const variant = checkedVariantOf(collection);
+  const otherVariant =
+    upsertConflictColumns === undefined ||
+    variant === undefined ||
+    state.variantFilter === undefined
+      ? undefined
+      : {
+          condition: {
+            filters: [state.variantFilter],
+            variantValue: variant.value,
+            variantFilter: state.variantFilter,
+          },
+          refusal: () => variantRefusals(variant, modelName, upsertConflictColumns).outside(1, 1),
+        };
   addCheck(
     b,
     collection,
@@ -659,6 +688,7 @@ function addFilterCheck(
     },
     { written, keyColumns, owner },
     filterRefusals(method, modelName),
+    otherVariant,
   );
 }
 
@@ -688,6 +718,7 @@ function addVariantRowCheck(
     },
     { written, keyColumns, owner },
     variantRefusals(variant, modelName, conflictColumns),
+    undefined,
   );
 }
 
@@ -705,6 +736,12 @@ function addCheck(
     readonly owner: { readonly operation: string; readonly modelName: string };
   },
   refusals: CheckRefusals,
+  otherVariant:
+    | {
+        readonly condition: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>;
+        readonly refusal: () => Error;
+      }
+    | undefined,
 ): void {
   const { context } = collection;
   const model = modelOf(collection);
@@ -715,16 +752,21 @@ function addCheck(
   if (!interactiveTransactionsAvailable(context.contract)) {
     throw refusals.capabilityMissing();
   }
-  const ast = selectAstOf(
-    context,
-    model,
-    { ...emptyState(model.tables), ...condition },
-    'identity',
-  );
+  const identityRead = (
+    rows: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
+  ): SelectAst => selectAstOf(context, model, { ...emptyState(model.tables), ...rows }, 'identity');
   const mappings = projectTableColumns(context.contract, root, keyColumns).map(
     (column): ColumnMapping => [column, column],
   );
-  const check = new WrittenRowCheck(ast, mappings, owner, refusals);
+  const check = new WrittenRowCheck(
+    identityRead(condition),
+    mappings,
+    owner,
+    refusals,
+    otherVariant === undefined
+      ? undefined
+      : { ast: identityRead(otherVariant.condition), refusal: otherVariant.refusal },
+  );
   b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
 }
 

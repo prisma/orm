@@ -874,6 +874,43 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
       }).toEqual({ statements: ['select', 'select', 'select'], settled: ['rolled back'] });
     });
 
+    it('rejects with the variant conflict when a row of another variant appears between the read before the upsert and the upsert', async () => {
+      const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[], [{ id: 1, title: 'Updated', type: 'chore' }], [], []]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.VARIANT_KEY_CONFLICT',
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+      });
+      expect({
+        statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+        settled,
+      }).toEqual({
+        statements: ['select', 'insert', 'select', 'select'],
+        settled: ['rolled back'],
+      });
+    });
+
+    it('rejects as outside the filter when the upserted row is of the variant and outside the filter', async () => {
+      const { bugs, runtime } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[], [{ id: 1, title: 'Other', type: 'bug' }], [], [{ id: 1 }]]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Other' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'upsert()', model: 'Task', problem: 'row-outside-filter' },
+      });
+    });
+
     it('rejects as outside the filter when the row is of the variant and outside the filter', async () => {
       const { bugs, runtime } = createTransactionalMixedPolyCollection();
       runtime.setNextResults([[{ id: 1 }], [], [{ id: 1 }]]);
