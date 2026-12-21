@@ -5,6 +5,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { ormError } from './orm-errors';
+import type { COMPARISON_METHODS_META } from './types';
 
 export type FilterMethod =
   | 'where'
@@ -218,10 +219,30 @@ export function isBuiltinComparison(name: string): boolean {
   return Object.hasOwn(builtinComparisons, name) && Reflect.get(builtinComparisons, name) === true;
 }
 
-const FIELD_COMPARISONS: ReadonlySet<string> = new Set(['neq', 'like', 'ilike']);
+/** Whether each method of a field compares it with a value; a new method fails the type check until it is listed. */
+const fieldComparisons = {
+  eq: true,
+  neq: true,
+  gt: true,
+  gte: true,
+  lt: true,
+  lte: true,
+  in: true,
+  notIn: true,
+  like: true,
+  asc: false,
+  desc: false,
+  isNull: false,
+  isNotNull: false,
+} as const satisfies Record<keyof typeof COMPARISON_METHODS_META, boolean>;
 
 function isComparison(operator: string): boolean {
-  return isBuiltinComparison(operator) || FIELD_COMPARISONS.has(operator);
+  return (
+    isBuiltinComparison(operator) ||
+    (Object.hasOwn(fieldComparisons, operator) &&
+      Reflect.get(fieldComparisons, operator) === true) ||
+    operator === 'ilike'
+  );
 }
 
 function operandSubject({ model, field, aggregate }: ComparisonPlace, operator: string): string {
