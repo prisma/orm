@@ -401,7 +401,12 @@ function createHavingBuilder<
             fn: operation,
             column,
           }).codec.codecId,
-        { model: modelName, field, method: 'having' },
+        {
+          model: modelName,
+          field,
+          method: 'having',
+          aggregate: `${operation}(${field ?? ''})`,
+        },
       );
     };
   }

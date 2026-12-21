@@ -67,6 +67,7 @@ import {
   assertBoundOperands,
   assertFilter,
   assertReturnedCondition,
+  type CallPlace,
   type ComparisonPlace,
   type RelationFilterMethod,
 } from './undefined-values';
@@ -107,8 +108,7 @@ export function createModelAccessor<
   modelName: ModelName,
   tables: CollectionTables,
   variantValue?: VariantValue,
-  method?: string,
-  nestedWrite?: boolean,
+  place: CallPlace = {},
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   return createModelAccessorInScope(
     context,
@@ -118,8 +118,7 @@ export function createModelAccessor<
     tables.scope,
     tables.root,
     variantValue === undefined ? undefined : tables.variants.get(variantValue),
-    method,
-    nestedWrite,
+    place,
   );
 }
 
@@ -134,10 +133,9 @@ export function createModelCallbackTools<
   context: ExecutionContext<TContract>,
   modelName: ModelName,
   tables: CollectionTables,
-  method?: string,
-  nestedWrite?: boolean,
+  place: CallPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId> {
-  return callbackToolsFor(context, modelName, tables.root, method, nestedWrite);
+  return callbackToolsFor(context, modelName, tables.root, place);
 }
 
 function callbackToolsFor<
@@ -148,13 +146,12 @@ function callbackToolsFor<
   context: ExecutionContext<TContract>,
   modelName: ModelName,
   aliasedTable: AliasedTable,
-  method?: string,
-  nestedWrite?: boolean,
+  place: CallPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   return createCallbackTools<TContract, ModelName, NsId>(
     context,
     () => indexReferencesOf(context, modelName, aliasedTable),
-    { model: modelName, method, nestedWrite },
+    { ...place, model: modelName },
   );
 }
 
@@ -211,8 +208,7 @@ function createModelAccessorInScope<
   scope: TableScope,
   table: AliasedTable,
   variantTable: AliasedTable | undefined,
-  method?: string,
-  nestedWrite?: boolean,
+  place: CallPlace = {},
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   const contract = context.contract;
   const fieldColumns = getModelAndVariantFieldColumns(
@@ -273,6 +269,7 @@ function createModelAccessorInScope<
               variantFieldTable,
               prop,
               variantRelation,
+              place,
             );
           }
         }
@@ -288,6 +285,7 @@ function createModelAccessorInScope<
             table,
             prop,
             relation,
+            place,
           );
         }
 
@@ -330,7 +328,7 @@ function createModelAccessorInScope<
           traits,
           operations,
           context,
-          { model: modelName, field: prop, method, nestedWrite },
+          { ...place, model: modelName, field: prop },
         );
       },
     },
@@ -492,7 +490,16 @@ function createRelationFilterAccessor<
   parentTable: AliasedTable,
   relationName: string,
   relation: ResolvedModelRelation,
+  outer: CallPlace,
 ): RelationAccessor<TContract> {
+  const placeOf = (
+    method: RelationFilterMethod,
+  ): CallPlace & { readonly method: RelationFilterMethod } => ({
+    method,
+    oneRow: outer.oneRow,
+    nestedWrite: outer.nestedWrite,
+    relation: relationName,
+  });
   const relatedTableName = resolveModelTableName(
     context.contract,
     relation.toNamespace,
@@ -515,7 +522,7 @@ function createRelationFilterAccessor<
   ): RelationPredicateInput<TContract, string, string> | undefined => {
     const [predicate] = args;
     if (args.length > 0 && typeof predicate !== 'function') {
-      assertFilter(predicate, { model: relation.to, method, relation: relationName });
+      assertFilter(predicate, { ...placeOf(method), model: relation.to, method });
     }
     return blindCast<
       RelationPredicateInput<TContract, string, string> | undefined,
@@ -523,7 +530,15 @@ function createRelationFilterAccessor<
     >(predicate);
   };
   const exists = (mode: RelationFilterMode, args: readonly unknown[]) =>
-    buildExistsExpr(context, relation, scope, correlate(), mode, predicateOf(mode, args));
+    buildExistsExpr(
+      context,
+      relation,
+      scope,
+      correlate(),
+      mode,
+      predicateOf(mode, args),
+      placeOf(mode),
+    );
 
   const filters: RelationFilterAccessor<TContract, string, string> = {
     some: (...args: readonly unknown[]) => exists('some', args),
@@ -556,7 +571,7 @@ function createRelationFilterAccessor<
     count: (...args: readonly unknown[]) => {
       const predicate = predicateOf('count', args);
       return createOrderable(() =>
-        buildRelationCountExpr(context, relation, scope, correlate(), predicate),
+        buildRelationCountExpr(context, relation, scope, correlate(), predicate, placeOf('count')),
       );
     },
   };
@@ -617,13 +632,14 @@ function buildRelationCountExpr<TContract extends Contract<SqlStorage>>(
   scope: TableScope,
   rows: CorrelatedRelatedRows,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  place: CallPlace & { readonly method: RelationFilterMethod },
 ): AnyExpression {
   const childWhere = toRelationWhereExpr(
     context,
     relation.toNamespace,
     relation.to,
     predicate,
-    'count',
+    place,
     scope,
     rows.child,
   );
@@ -710,13 +726,14 @@ function buildExistsExpr<TContract extends Contract<SqlStorage>>(
   rows: CorrelatedRelatedRows,
   mode: RelationFilterMode,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  place: CallPlace & { readonly method: RelationFilterMethod },
 ): AnyExpression {
   const childWhere = toRelationWhereExpr(
     context,
     relation.toNamespace,
     relation.to,
     predicate,
-    mode,
+    place,
     scope,
     rows.child,
   );
@@ -802,7 +819,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   relatedNamespaceId: string,
   relatedModelName: string,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
-  method: RelationFilterMethod,
+  place: CallPlace & { readonly method: RelationFilterMethod },
   scope: TableScope,
   table: AliasedTable,
 ): AnyExpression | undefined {
@@ -819,15 +836,15 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     scope,
     table,
     undefined,
-    method,
+    place,
   );
 
   if (typeof predicate === 'function') {
     const condition = predicate(
       accessor,
-      callbackToolsFor(context, relatedModelName, table, method),
+      callbackToolsFor(context, relatedModelName, table, place),
     );
-    assertReturnedCondition(condition, { model: relatedModelName, method });
+    assertReturnedCondition(condition, { ...place, model: relatedModelName });
     return conditionExpr(condition);
   }
 

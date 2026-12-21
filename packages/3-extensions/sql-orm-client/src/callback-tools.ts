@@ -33,6 +33,7 @@ import {
   assertConditionPart,
   assertOperand,
   type ComparisonPlace,
+  isBuiltinComparison,
 } from './undefined-values';
 
 /**
@@ -110,24 +111,12 @@ function logical<CT extends CodecTypes>(
 ) {
   return (...conditions: (AnyExpression | ConditionOperand<CT>)[]) => {
     for (const condition of conditions) {
-      if (typeof condition !== 'boolean' && condition !== null) {
-        assertConditionPart(condition, method);
-      }
+      // `true` is the query builder's literal for "no condition"; `value && condition` never gives it.
+      if (condition !== true) assertConditionPart(condition, method);
     }
     return fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
   };
 }
-
-const comparisonNames: ReadonlySet<string> = new Set([
-  'eq',
-  'ne',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'in',
-  'notIn',
-]);
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
@@ -159,7 +148,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
             return orderableValue(context, result);
           };
         }
-        if (!comparisonNames.has(prop)) return fn;
+        if (!isBuiltinComparison(prop)) return fn;
         return (left: unknown, right: unknown) => {
           assertOperand(left, prop, place);
           assertOperand(right, prop, place);

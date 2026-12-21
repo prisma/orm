@@ -364,18 +364,14 @@ describe('a contributed method given undefined', () => {
     expect(() => searchUsers(undefined)).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
-        meta: {
-          model: 'User',
-          method: 'users_search',
-          argument: 'query',
-          problem: 'undefined-comparison-value',
-        },
+        message: 'Cannot call users_search on User: argument 0 is undefined',
+        meta: { model: 'User', method: 'users_search', argument: 0, problem: 'undefined-argument' },
       }),
     );
     expect(runtime.executions).toHaveLength(0);
   });
 
-  it('reaches the method body with the arguments the caller passed, so a body can tell an argument left out from one passed as undefined', () => {
+  it('refuses an optional argument passed as undefined before the body runs, and passes one left out', () => {
     const counts: number[] = [];
     const receiver: CollectionMethodReceiver = { where: () => receiver, orderBy: () => receiver };
     const body: CollectionMethodBody = (collection, ...args) => {
@@ -385,11 +381,16 @@ describe('a contributed method given undefined', () => {
     const methods = blindCast<
       Record<string, (...args: unknown[]) => unknown>,
       'the test calls the method with the arguments a JavaScript caller can pass'
-    >(createCollectionMethods(receiver, { m: body }));
+    >(createCollectionMethods(receiver, { nearest: body }, 'Post'));
 
-    methods['m']?.(1);
-    methods['m']?.(1, undefined);
-
-    expect(counts).toEqual([1, 2]);
+    methods['nearest']?.([1, 2]);
+    expect(() => methods['nearest']?.([1, 2], undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { model: 'Post', method: 'nearest', argument: 1, problem: 'undefined-argument' },
+        fix: 'Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.nearest(value)), which matches more rows when there is no value.',
+      }),
+    );
+    expect(counts).toEqual([1]);
   });
 });

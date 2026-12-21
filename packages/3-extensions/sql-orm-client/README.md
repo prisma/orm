@@ -301,9 +301,9 @@ await db.Article
 
 - A comparison given `undefined`: `a.status.eq(undefined)` and the other comparisons on a field, `fns.eq(a.status, undefined)` and the other comparisons in `fns`, an operation an extension registers such as `a.title.ilike(undefined)`, a comparison in `having`, and an `undefined` item of an `in` or `notIn` list (`problem: 'undefined-comparison-value'`). Pass `null` to `eq` or `neq` to compare with no value.
 - A callback given to `where`, `first`, `firstOrThrow`, `having`, a relation filter or a nested write's `where` that returns no condition, as `(a) => status && a.status.eq(status)` does when `status` is `undefined` (`problem: 'not-a-condition'`). So does a part of `and`, `or` or `not` that is not a condition. Put an optional filter inside `with` and return a condition from the callback.
-- A contributed method given `undefined` for an argument it uses as a condition: pgvector's `using.<field>_nearest(vector, undefined)`, and PostgreSQL's full-text `using.<index>(undefined)`. Leaving `maxDistance` out stays allowed and orders without a limit.
+- A method called through `using` that is given an argument as `undefined`, such as pgvector's `using.<field>_nearest(vector, undefined)` and PostgreSQL's full-text `using.<index>(undefined)` (`problem: 'undefined-argument'`). The client checks every contributed method this way. Leaving `maxDistance` out stays allowed and orders without a limit.
 
-A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too. It used to be sent as `NULL`: for a value to write, pass `null`.
+A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta.problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too. It used to be sent as `NULL`: for a value to write, pass `null`.
 
 **A write to every row** says so with `where(all())`, using `all` from the ORM client, which a later filter narrows:
 

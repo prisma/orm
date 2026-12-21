@@ -147,20 +147,40 @@ describe('a comparison with an undefined operand', () => {
     );
     expect(error).toMatchObject({
       meta: expect.objectContaining({ method }),
-      fix: `Check the value before the query: without the condition, ${method} could return any row. To compare with no value, pass null to eq or neq.`,
+      fix: `Check the value before the query: without it, ${method} could return any row. To compare with no value, pass null to eq or neq.`,
     });
   });
 
-  it('having refuses it', async () => {
+  it('inside a relation filter inside first, the fix does not suggest with', async () => {
+    expect(
+      await refusal(({ User }) =>
+        User.first((user: Row) =>
+          user['posts']?.['some']?.((post: Row) => post['title']?.['eq']?.(undefined)),
+        ),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'some' }),
+      fix: 'Check the value before the query: without it, first could return any row. To compare with no value, pass null to eq or neq.',
+    });
+  });
+
+  it.each([
+    ['sum', 'views', 'Cannot compare sum(views) of Post with gt: the value is undefined'],
+    ['count', undefined, 'Cannot compare count() of Post with gt: the value is undefined'],
+  ])('having on %s refuses it and names the aggregate', async (aggregate, field, message) => {
     expect(
       await refusal(({ Post }) =>
         Post.groupBy('userId').having((having) =>
-          blindCast<FieldConditions, 'a metric has comparisons'>(having['sum']?.('views'))['gt']?.(
-            undefined,
-          ),
+          blindCast<FieldConditions, 'a metric has comparisons'>(
+            having[aggregate]?.(...(field === undefined ? [] : [field])),
+          )['gt']?.(undefined),
         ),
       ),
-    ).toEqual(undefinedComparison({ model: 'Post', method: 'having', operator: 'gt' }));
+    ).toMatchObject({
+      message,
+      meta: expect.objectContaining({ model: 'Post', method: 'having', operator: 'gt' }),
+      fix: 'Check the value before the query, and call having only when there is one.',
+    });
   });
 
   it('names the field, the operator and the fix', async () => {
@@ -173,16 +193,34 @@ describe('a comparison with an undefined operand', () => {
     });
   });
 
-  it('inside a relation filter, the fix puts the whole relation condition inside with', async () => {
+  it.each(['some', 'every', 'none'])(
+    'inside %s, the fix puts the whole relation condition inside with',
+    async (method) => {
+      expect(
+        await refusal(({ User }) =>
+          User.where((user: Row) =>
+            user['posts']?.[method]?.((post: Row) => post['title']?.['eq']?.(undefined)),
+          ),
+        ),
+      ).toMatchObject({
+        meta: expect.objectContaining({ model: 'Post', field: 'title', method }),
+        fix: `If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.${method}((r) => r.title.eq(value)))). To compare with no value, pass null to eq or neq.`,
+      });
+    },
+  );
+
+  it('inside count, the fix puts the whole order inside with', async () => {
     expect(
       await refusal(({ User }) =>
-        User.where((user: Row) =>
-          user['posts']?.['some']?.((post: Row) => post['title']?.['eq']?.(undefined)),
+        User.orderBy((user: Row) =>
+          blindCast<{ desc(): unknown }, 'count returns an orderable'>(
+            user['posts']?.['count']?.((post: Row) => post['title']?.['eq']?.(undefined)),
+          ).desc(),
         ),
       ),
     ).toMatchObject({
-      meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'some' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.relation.some((r) => r.field.eq(value)))). To compare with no value, pass null to eq or neq.',
+      meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'count' }),
+      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.posts.count((r) => r.title.eq(value)).desc())). To compare with no value, pass null to eq or neq.',
     });
   });
 
@@ -197,7 +235,28 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ model: 'Post', field: 'id', method: 'where' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.id.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+    });
+  });
+
+  it("inside a relation filter inside a nested write's where, the fix does not use with", async () => {
+    type Mutator = { where(filter: unknown): { deleteAll(): unknown } };
+    expect(
+      await refusal(({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          posts: (posts: Mutator) =>
+            posts
+              .where((post: Row) =>
+                post['comments']?.['some']?.((comment: Row) =>
+                  comment['body']?.['eq']?.(undefined),
+                ),
+              )
+              .deleteAll(),
+        }),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ field: 'body', method: 'some' }),
+      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.comments.some((r) => r.body.eq(value))).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
     });
   });
 
@@ -223,9 +282,22 @@ describe('a callback or a part of a condition that is not a condition', () => {
     expect(await refusal(({ Post }) => Post.firstOrThrow(condition))).toEqual(
       notACondition('firstOrThrow'),
     );
+    for (const method of ['some', 'every', 'none']) {
+      expect(
+        await refusal(({ User }) =>
+          User.where((user: Row) => user['posts']?.[method]?.(condition)),
+        ),
+      ).toEqual(notACondition(method));
+    }
     expect(
-      await refusal(({ User }) => User.where((user: Row) => user['posts']?.['some']?.(condition))),
-    ).toEqual(notACondition('some'));
+      await refusal(({ User }) =>
+        User.orderBy((user: Row) =>
+          blindCast<{ desc(): unknown }, 'count returns an orderable'>(
+            user['posts']?.['count']?.(condition),
+          ).desc(),
+        ),
+      ),
+    ).toEqual(notACondition('count'));
     expect(await refusal(({ Post }) => Post.groupBy('userId').having(() => returned))).toEqual(
       notACondition('having'),
     );
@@ -235,7 +307,18 @@ describe('a callback or a part of a condition that is not a condition', () => {
     expect(await refusal(({ Post }) => Post.first(() => undefined))).toMatchObject({
       message:
         'Cannot filter Post: the function given to first returned undefined, not a condition',
-      fix: 'Return a condition from the function. If its value may be missing, check it before the query: without a condition, first could return any row. To read the first row, call first() without an argument.',
+      fix: 'Return a condition from the function. Check the value before the query: without it, first could return any row. To read the first row, call first() without an argument.',
+    });
+  });
+
+  it('a relation filter inside first does not point to with', async () => {
+    expect(
+      await refusal(({ User }) =>
+        User.first((user: Row) => user['posts']?.['some']?.(() => undefined)),
+      ),
+    ).toMatchObject({
+      meta: { model: 'Post', method: 'some', problem: 'not-a-condition' },
+      fix: 'Return a condition from the function. Check the value before the query: without it, first could return any row.',
     });
   });
 
@@ -249,7 +332,7 @@ describe('a callback or a part of a condition that is not a condition', () => {
       ),
     ).toMatchObject({
       meta: { model: 'Post', method: 'where', problem: 'not-a-condition' },
-      fix: 'Return a condition from the function. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.',
+      fix: 'Return a condition from the function. If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.',
     });
   });
 
@@ -268,15 +351,24 @@ describe('a callback or a part of a condition that is not a condition', () => {
     expect(() => not(condition)).toThrow(notACondition('not'));
   });
 
-  it.each(['and', 'or'])('fns.%s refuses undefined and accepts a boolean', async (method) => {
-    expect(
-      await refusal(({ Post }) =>
-        Post.where((_post: Row, { fns }: Tools) => fns[method]?.(undefined)),
-      ),
-    ).toEqual(notACondition(method));
-    const { Post } = untyped();
-    expect(() =>
-      Post.where((post: Row, { fns }: Tools) => fns[method]?.(true, post['title']?.['eq']?.('x'))),
-    ).not.toThrow();
-  });
+  it.each(['and', 'or'])(
+    'fns.%s refuses undefined, false and null, and accepts true',
+    async (method) => {
+      for (const part of [undefined, false, null]) {
+        expect(
+          await refusal(({ Post }) =>
+            Post.where((post: Row, { fns }: Tools) =>
+              fns[method]?.(post['title']?.['eq']?.('x'), part),
+            ),
+          ),
+        ).toEqual(notACondition(method));
+      }
+      const { Post } = untyped();
+      expect(() =>
+        Post.where((post: Row, { fns }: Tools) =>
+          fns[method]?.(true, post['title']?.['eq']?.('x')),
+        ),
+      ).not.toThrow();
+    },
+  );
 });

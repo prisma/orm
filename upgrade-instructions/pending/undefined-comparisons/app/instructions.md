@@ -18,14 +18,14 @@ changes:
         - '\b(?:and|or|not)\s*\('
   - id: undefined-in-contributed-methods
     summary: |
-      pgvector's `using.<field>_nearest(vector, maxDistance)` throws `ORM.ARGUMENT_INVALID` when `maxDistance` is passed as `undefined`; leaving it out still orders without a limit. PostgreSQL's full-text `using.<index>(query)` throws it when `query` is `undefined`.
+      A method called through `using` throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-argument'`) when an argument is passed as `undefined`, such as pgvector's `using.<field>_nearest(vector, maxDistance)` with `maxDistance` undefined and PostgreSQL's full-text `using.<index>(query)` with `query` undefined. Leaving an optional argument out still works.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\.using\s*(?:\?\.)?\.'
   - id: undefined-prepared-parameter
     summary: |
-      Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`details.problem: 'undefined-param-value'`), for statements from the ORM client and from the query builder alike. Such a parameter used to be sent as `NULL`, so a prepared insert or update with an optional value used to store `NULL`; pass `null` for that.
+      Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`meta.problem: 'undefined-param-value'`; the parameter's name moved from `details.name` to `meta.name`, also when it is missing), for statements from the ORM client and from the query builder alike. Such a parameter used to be sent as `NULL`, so a prepared insert or update with an optional value used to store `NULL`; pass `null` for that.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -80,7 +80,7 @@ maxDistance === undefined
   : q.using.embedding_nearest(vector, maxDistance);
 ```
 
-For a full-text search whose query may be missing, check it before the call, or write `.with((q) => query !== undefined && q.using.<index>(query))`, which matches every row when there is no query.
+The same holds for every method called through `using`: leave an optional argument out instead of passing `undefined`. For a full-text search whose query may be missing, check it before the call, or write `.with((q) => query !== undefined && q.using.<index>(query))`, which matches every row when there is no query.
 
 ## `undefined-prepared-parameter`
 
@@ -96,4 +96,4 @@ Find where a prepared statement runs (`ps.query(target, params)` and its other r
   await insertUser.execute(db.runtime(), { email, bio: bio ?? null });
   ```
 
-- **A value in a filter.** Pass a value. `null` compares with `NULL` and matches no row, so if the filter is optional, prepare a second statement without that parameter, and run it when there is no value.
+- **A value in a filter.** Pass a value. `null` is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.

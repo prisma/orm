@@ -210,6 +210,7 @@ import {
 import {
   assertFilter,
   assertReturnedCondition,
+  type CallPlace,
   describeGiven,
   isNestedWrite,
 } from './undefined-values';
@@ -560,7 +561,11 @@ export class CollectionBase<
     tables: CollectionTables,
     method: 'where' | 'first' | 'firstOrThrow',
   ): WhereArg {
-    const nestedWrite = isNestedWrite(this);
+    const place = {
+      method,
+      oneRow: method === 'where' ? undefined : method,
+      nestedWrite: isNestedWrite(this),
+    };
     const condition = filter(
       createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
         this.ctx.context,
@@ -568,12 +573,11 @@ export class CollectionBase<
         this.modelName,
         tables,
         this.state.variantValue,
-        method,
-        nestedWrite,
+        place,
       ),
-      this.#callbackTools(tables, method, nestedWrite),
+      this.#callbackTools(tables, place),
     );
-    assertReturnedCondition(condition, { model: this.modelName, method, nestedWrite });
+    assertReturnedCondition(condition, { ...place, model: this.modelName });
     return whereArgOf(condition);
   }
 
@@ -584,6 +588,7 @@ export class CollectionBase<
     this.#using ??= createCollectionMethods(
       blindCast<CollectionMethodReceiver, 'a collection has where and orderBy'>(this),
       collectionMethodTable(this.ctx.context, this.namespaceId, this.modelName),
+      this.modelName,
     );
     return blindCast<
       ContributedCollectionMethods<TContract, ModelName, State['nsId'], this>,
@@ -632,15 +637,13 @@ export class CollectionBase<
 
   #callbackTools(
     tables: CollectionTables,
-    method?: string,
-    nestedWrite?: boolean,
+    place?: CallPlace,
   ): ModelCallbackTools<TContract, ModelName, State['nsId']> {
     return createModelCallbackTools<TContract, ModelName, State['nsId']>(
       this.ctx.context,
       this.modelName,
       tables,
-      method,
-      nestedWrite,
+      place,
     );
   }
 

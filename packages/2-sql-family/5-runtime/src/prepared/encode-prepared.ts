@@ -1,54 +1,58 @@
-import { runtimeError } from '@internal/framework-components/runtime';
 import type { ContractCodecRegistry, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import { structuredError } from '@internal/utils/structured-error';
 import { encodeParamsWithMetadata } from '../codecs/encoding';
 import type { LoweredPreparedStatement } from './prepared-statement';
 
-/**
- * Resolve a PreparedStatement's slot order to the unencoded values it
- * will carry into encode. Literal slots come from the lowered AST;
- * bind slots are looked up by name on `userParams`. A user param that is
- * missing or `undefined` surfaces `RUNTIME.PREPARE_MISSING_PARAM` so the
- * caller cannot silently bind `undefined`.
- */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function undefinedParam(name: string) {
-  return Object.assign(
-    runtimeError(
-      'RUNTIME.PREPARE_MISSING_PARAM',
-      `Prepared statement parameter '${name}' is undefined`,
-      { name, problem: 'undefined-param-value' },
-    ),
-    {
-      why: 'A parameter bound to undefined has no value to send: a write would store NULL without being asked to, and a filter would match no row, or rows the statement does not name.',
-      fix: `Pass a value for '${name}'. If it is a value to write, pass null to store no value. If it is a value in a filter, null compares with NULL and matches no row: prepare a second statement without the parameter, and run that one when there is no value.`,
-    },
-  );
-}
+const optionalFilter =
+  'null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.';
 
+/**
+ * Resolve a PreparedStatement's slot order to the unencoded values it will carry into encode. Literal slots come from the lowered AST; bind slots are looked up by name on `userParams`. A user param that is missing or `undefined` surfaces `RUNTIME.PREPARE_MISSING_PARAM`, because an `undefined` would otherwise be sent as `NULL`.
+ */
 export function resolvePreparedSlotValues(
   ps: LoweredPreparedStatement,
   userParams: unknown,
 ): unknown[] {
   if (!isRecord(userParams)) {
-    throw runtimeError(
+    throw structuredError(
       'RUNTIME.PREPARE_MISSING_PARAM',
       'Prepared statement parameters must be an object',
+      {
+        why: 'A prepared statement looks its parameters up by name.',
+        fix: 'Pass an object with a value for each declared parameter.',
+      },
     );
   }
   return ps.slots.map((slot) => {
     if (slot.kind === 'literal') return slot.value;
-    if (!Object.hasOwn(userParams, slot.name)) {
-      throw runtimeError(
+    const { name } = slot;
+    if (!Object.hasOwn(userParams, name)) {
+      throw structuredError(
         'RUNTIME.PREPARE_MISSING_PARAM',
-        `Prepared statement query is missing parameter '${slot.name}'`,
-        { name: slot.name },
+        `Prepared statement query is missing parameter '${name}'`,
+        {
+          why: 'Every declared parameter needs a value when the statement runs.',
+          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          meta: { name },
+        },
       );
     }
-    const value = userParams[slot.name];
-    if (value === undefined) throw undefinedParam(slot.name);
+    const value = userParams[name];
+    if (value === undefined) {
+      throw structuredError(
+        'RUNTIME.PREPARE_MISSING_PARAM',
+        `Prepared statement parameter '${name}' is undefined`,
+        {
+          why: 'A parameter bound to undefined has no value to send: a write would store NULL without being asked to, and a filter would match rows the statement does not name, or none.',
+          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          meta: { name, problem: 'undefined-param-value' },
+        },
+      );
+    }
     return value;
   });
 }

@@ -356,7 +356,7 @@ describe('runtime.prepare', () => {
     );
     await expect(ps.query(runtime, {} as { userId: number }).toArray()).rejects.toMatchObject({
       code: 'RUNTIME.PREPARE_MISSING_PARAM',
-      details: { name: 'userId' },
+      meta: { name: 'userId' },
     });
   });
 
@@ -370,8 +370,8 @@ describe('runtime.prepare', () => {
     ).rejects.toMatchObject({
       code: 'RUNTIME.PREPARE_MISSING_PARAM',
       message: "Prepared statement parameter 'userId' is undefined",
-      details: { name: 'userId', problem: 'undefined-param-value' },
-      fix: "Pass a value for 'userId'. If it is a value to write, pass null to store no value. If it is a value in a filter, null compares with NULL and matches no row: prepare a second statement without the parameter, and run that one when there is no value.",
+      meta: { name: 'userId', problem: 'undefined-param-value' },
+      fix: 'Pass a value for \'userId\'. To write no value, pass null. null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.',
     });
     expect(driver.__spies.query).not.toHaveBeenCalled();
     expect(driver.__spies.execute).not.toHaveBeenCalled();

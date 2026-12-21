@@ -2,7 +2,7 @@
 changes:
   - id: contributed-method-keeps-its-condition
     summary: |
-      A collection method a package contributes to the SQL ORM client must not drop a condition because an argument is `undefined`. Check an optional argument by how many arguments were passed, and throw `ORM.ARGUMENT_INVALID` with `problem: 'undefined-comparison-value'` when it was passed as `undefined`. pgvector's `_nearest` and PostgreSQL's full-text methods now do.
+      The SQL ORM client refuses a call to a contributed collection method (`using.<name>(…)`) when an argument was passed as `undefined`, with `ORM.ARGUMENT_INVALID` (`problem: 'undefined-argument'`, `meta.argument` its position), before the method body runs. An argument left out is still allowed. A method that reads a value out of an object argument must refuse an `undefined` field itself.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -20,36 +20,25 @@ changes:
 
 ## `contributed-method-keeps-its-condition`
 
-In each contribution's method body, find an argument that decides whether the method adds a `where`. Read whether it was given from the argument count, not from its value, and refuse an `undefined` that was passed. `methodsFor(model)` receives the model, so pass `model.name` into the function that builds the method body:
+No change is needed for a method whose arguments are values: the ORM client now refuses an argument passed as `undefined`, and a method body only receives the arguments the caller passed, so `args.length` still tells an optional argument left out from one that was given. Remove any check of your own that only re-tests this.
+
+A method that takes an object of options and adds a condition for one of its fields must refuse that field when it is present and `undefined`; the client sees the object, not its fields:
 
 ```ts
 // Before
-function nearestMethod(field: string): CollectionMethodBody {
-  return (collection, ...args) => {
-    const [vector, maxDistance] = args;
-    const ordered = collection.orderBy((model) => distance(model, vector).asc());
-    return maxDistance === undefined ? ordered : ordered.where((model) => distance(model, vector).lt(maxDistance));
-  };
-}
+return options.maxDistance === undefined ? ordered : ordered.where((model) => distance(model).lt(options.maxDistance));
 
 // After
-function nearestMethod(modelName: string, field: string): CollectionMethodBody {
-  const method = `${field}_nearest`;
-  return (collection, ...args) => {
-    const [vector, maxDistance] = args;
-    if (args.length > 1 && maxDistance === undefined) {
-      throw structuredError('ORM.ARGUMENT_INVALID', `Cannot filter ${modelName} with ${method}: maxDistance was passed as undefined`, {
-        fix: 'Leave maxDistance out to order without a limit, or pass a number.',
-        meta: { model: modelName, method, argument: 'maxDistance', problem: 'undefined-comparison-value' },
-      });
-    }
-    const ordered = collection.orderBy((model) => distance(model, vector).asc());
-    return maxDistance === undefined ? ordered : ordered.where((model) => distance(model, vector).lt(maxDistance));
-  };
+if ('maxDistance' in options && options.maxDistance === undefined) {
+  throw structuredError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${modelName}: maxDistance is undefined`, {
+    fix: 'Leave maxDistance out to order without a limit, or pass a number.',
+    meta: { model: modelName, method, argument: 'maxDistance', problem: 'undefined-argument' },
+  });
 }
+return options.maxDistance === undefined ? ordered : ordered.where((model) => distance(model).lt(options.maxDistance));
 ```
 
-`methodsFor` then calls `nearestMethod(model.name, name)`. A required argument that is `undefined`, such as the vector here, is refused the same way.
+`methodsFor(model)` receives the model, so pass `model.name` into the function that builds the method body for the message.
 
 ## `operation-with-undefined-parameter`
 
