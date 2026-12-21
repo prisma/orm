@@ -8,7 +8,7 @@ The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull req
 | --- | --- | --- | --- |
 | 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `where(all())` says every row | — | Merged (#31494) |
 | 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included | 1 | Not started |
-| 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
+| 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Built, in review |
 | 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |
 
 Slice 2 comes before slice 3 because it stops the writes that empty a table.
