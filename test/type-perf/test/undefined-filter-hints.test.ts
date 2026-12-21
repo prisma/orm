@@ -37,7 +37,7 @@ const calls = {
   'orm.Task0.orderBy((task) => task.id.asc()).cursor({ id })': hint.cursor,
   'orm.Project0.where({ id: projectId }).updateFirst({ tasks: (tasks) => tasks.where({ title }).deleteAll() })':
     hint.nestedWhere,
-  "orm.Task0.select('id').deleteAll()": 'CallWhereFirstOrWhereAllForEveryRow',
+  "orm.Task0.select('id').deleteAll()": 'CallWhereFirstOrPassAllToWhereForEveryRow',
   "orm.Task0.where([{ title: 'a' }, { title: 'b' }])":
     'pass one object; for several conditions use or(…) in a callback',
   'orm.Task0.where(1)': 'pass an object or a function',

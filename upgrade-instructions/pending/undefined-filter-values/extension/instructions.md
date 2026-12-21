@@ -27,7 +27,7 @@ changes:
         - '\bvariantFilter\b'
   - id: write-constraint-name
     summary: |
-      The bulk writes of a SQL ORM collection name their requirement `CallWhereFirstOrWhereAllForEveryRow` in compile errors, where they named `HasWhere`.
+      The bulk writes of a SQL ORM collection name their requirement `CallWhereFirstOrPassAllToWhereForEveryRow` in compile errors, where they named `HasWhere`: filter the collection, or write `where(all())` to write every row.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -100,7 +100,7 @@ A conditional that ends in the collection itself, `with((posts) => (search ? pos
 
 ## `write-constraint-name`
 
-A test that asserts the printed compile error of `updateAll`, `updateAndCount`, `updateFirst`, `deleteAll`, `deleteAndCount` or `deleteFirst` must expect `CallWhereFirstOrWhereAllForEveryRow` in place of `HasWhere`. `Filtered<C>` and `HasWhere` still mean that a `where` was called; `where(all())` satisfies them, as it did before.
+A test that asserts the printed compile error of `updateAll`, `updateAndCount`, `updateFirst`, `deleteAll`, `deleteAndCount` or `deleteFirst` must expect `CallWhereFirstOrPassAllToWhereForEveryRow` in place of `HasWhere`. `Filtered<C>` and `HasWhere` still mean that a `where` was called; `where(all())` satisfies them, as it did before.
 
 ## `collection-state-where-all`
 

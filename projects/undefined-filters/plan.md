@@ -39,7 +39,7 @@ Slice 2 comes before slice 3 because it stops the writes that empty a table.
 
 **1.** Covers spec sections 1, 3 and 5, and the parts of section 2 that take an object or a relation filter's argument. `where(all())` must record itself in the collection's state here, with a test that the mark survives later calls, because slice 2's check reads it. ADR 175, 259, 265 (the meaning of `hasWhere`) and 299. Pull request: prisma/orm#31494, retitled.
 
-**2.** Covers spec section 4. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide keeps its example, because `where(all())` does not exist in that release, and gains a sentence that points forward.
+**2.** Covers spec section 4. Better Auth's `filterFor` returns `all()` for an empty `where`, including for the single-record `update` and `delete`, which must not pass the new check; they stop using `all()`, so with no clauses they are refused, with tests. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide's `where({})` example becomes `where(all())`, which already works in that release.
 
 **3.** The rest of spec section 2, including PostgreSQL's full-text `using` method. ADR 272.
 

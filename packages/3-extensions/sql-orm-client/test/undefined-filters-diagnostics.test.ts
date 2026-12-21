@@ -102,7 +102,7 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.with((posts) => views && posts.where({ views }))': skipHint,
         'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))': skipHint,
         'Post.deleteAll()':
-          "'this' of type 'CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter'",
+          "'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
         'Post.first({ title }, () => {})':
           'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'Post.firstOrThrow({ title })':

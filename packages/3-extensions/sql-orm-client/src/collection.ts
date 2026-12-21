@@ -89,7 +89,7 @@ import {
   withScopeCopy,
 } from './collection-tables';
 import type {
-  CallWhereFirstOrWhereAllForEveryRow,
+  CallWhereFirstOrPassAllToWhereForEveryRow,
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
@@ -2570,7 +2570,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends CallWhereFirstOrWhereAllForEveryRow, Values>(
+  async updateFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow, Values>(
     this: Self,
     data:
       | MutationUpdateInput<TContract, ModelName, State['nsId']>
@@ -2654,7 +2654,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter, Values>(
+  updateAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter, Values>(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
@@ -2739,7 +2739,7 @@ export class CollectionBase<
    * ```
    */
   async updateAndCount<
-    Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter,
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter,
     Values,
   >(
     this: Self,
@@ -2787,7 +2787,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async deleteFirst<Self extends CallWhereFirstOrWhereAllForEveryRow>(
+  async deleteFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
@@ -2821,7 +2821,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter>(
+  deleteAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
@@ -2845,7 +2845,7 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter>(
+  async deleteAndCount<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;

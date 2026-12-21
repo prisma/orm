@@ -398,7 +398,7 @@ The ORM returns inserted / updated rows by default. The `.returning(...)` select
 
 ```typescript
 const posts = search ? db.orm.public.Post.where({ title: search }) : db.orm.public.Post;
-await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereFirstOrWhereAllForEveryRow & …'
+await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & …'
 ```
 
 Make the write only where the filter was applied, or filter on every path:
@@ -420,7 +420,7 @@ await db.orm.public.Article.where(all())
   .updateAll({ archived: true });
 ```
 
-Do not add `.where(all())` to get past the compile error: check first that the code is meant to change every row. An empty `and()` and `.where({})` do not say that every row is meant.
+Do not add `.where(all())` to get past the compile error: check first that the code is meant to change every row. An empty `and()` and `.where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `.where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `.with(...)`.
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `updateFirst` and `deleteFirst` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `updateFirst` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 

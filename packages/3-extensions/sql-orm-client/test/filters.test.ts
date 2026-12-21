@@ -10,7 +10,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
-import { all, and, not, or, shorthandToWhereExpr } from '../src/filters';
+import { all, and, isAll, not, or, shorthandToWhereExpr } from '../src/filters';
 import { createModelAccessor } from '../src/model-accessor';
 import { columnPassedForField, fieldUnknown, getTestContext } from './helpers';
 import { unboundTables } from './unbound-tables';
@@ -121,6 +121,13 @@ describe('filters', () => {
       expect(and()).toEqual(AndExpr.of([]));
       expect(or()).toEqual(OrExpr.of([]));
     });
+  });
+
+  it('marks all() under a key that stays the same through 8.x, so another copy of the package recognises it', () => {
+    const key = Symbol.for('@prisma/orm-client/all');
+    expect(key in all()).toBe(true);
+    expect(isAll({ [key]: true })).toBe(true);
+    expect(isAll(and())).toBe(false);
   });
 
   it('wraps scalar binary operators in NotExpr', () => {

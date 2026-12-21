@@ -91,6 +91,7 @@ export function not(expr: AnyCondition): AnyExpression | TypedOperand {
   return isFunctionCondition(expr) ? combined([expr], ast) : ast;
 }
 
+/** Fixed through 8.x: two copies of the package at different versions recognise each other's `all()` by this key. */
 const allMark = Symbol.for('@prisma/orm-client/all');
 
 /** An empty `AND` that `where` reads as every row on purpose; to the renderers it is any other empty `AND`. */

@@ -17,7 +17,7 @@ export interface HasTypeState<State = CollectionTypeState> {
 }
 
 /** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter: filter it, or write `where(all())` to write every row. */
-export interface CallWhereFirstOrWhereAllForEveryRow
+export interface CallWhereFirstOrPassAllToWhereForEveryRow
   extends HasTypeState<{ readonly hasWhere: true }> {}
 
 /** The fact that a filter has been applied, which may be `where(all())`: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection. */
