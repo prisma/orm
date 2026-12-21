@@ -23,7 +23,7 @@ import type {
   RelationMutator,
   VariantAwareModelAccessor,
 } from './types';
-import { assertFilter, describeGiven, isPromise } from './undefined-values';
+import { assertFilter, describeGiven, isPromise, markNestedWrite } from './undefined-values';
 import { isWhereDirectInput } from './where-interop';
 
 export interface RelationCollection<
@@ -90,6 +90,7 @@ function createFilteredRelationMutator<
       if (typeof input !== 'function' && !isWhereDirectInput(input)) {
         assertFilter(input, { model: related.modelName, method: 'where', nestedWrite: true });
       }
+      markNestedWrite(related);
       return createFilteredRelationMutator<TContract, ModelName>(
         related.where(
           blindCast<

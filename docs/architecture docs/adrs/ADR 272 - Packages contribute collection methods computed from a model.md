@@ -211,6 +211,16 @@ db.orm.public.Post.orderBy((p) => p.pinned.desc()).using.post_search(q); // pinn
 db.orm.public.Post.using.post_search(q).orderBy((p) => p.id.asc());       // by relevance, then by id among equal matches
 ```
 
+## An argument that is `undefined`
+
+A method must not drop a condition because an argument is `undefined`. The SQL ORM client refuses an `undefined` filter value and an `undefined` comparison value, because leaving the condition out makes a query read or change rows the caller did not name. A contributed method builds its own condition, so the client keeps the same promise for it: every call through `using` passes one function in the client, which throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, `model`, `method` (the contributed method's name) and `argument` (the argument's position) when any argument was passed as `undefined`, before the method's body runs.
+
+- **An argument that may be left out** stays optional: an argument left out is not in the list the body receives, so `embedding_nearest(v)` orders by distance, and `embedding_nearest(v, undefined)` is refused. TypeScript lets an optional parameter be passed `undefined`, so only the run-time check catches it.
+- **A required argument** that is `undefined` is refused the same way, as `using.post_search(undefined)` is.
+- **A package writes no check of its own.** The exception is a method that reads a value out of an object argument, such as `{ limit }`: the client sees the object, not its fields, so that method must refuse an `undefined` field itself.
+
+The client also refuses a field operation (such as `cosineDistance`) or a `fns` operation whose expression binds a parameter to `undefined`, which covers a value a method passes on from inside an object argument when it builds the condition with one.
+
 ## Cost
 
 With the Postgres full-text and pgvector contributions registered and no method in use, type checking `examples/prisma-8-demo` takes 1.2% more type instantiations than the main branch this builds on (906,529 against 896,074). The ORM client package takes 0.7% more (2,445,578 against 2,427,715) with its test-only contributions removed; its tests register four test-only type halves, which serve only the models of their own fixture contract, and with them it takes 1.2% more (2,457,184). Ten uses add 0.2 points in the demo and 0.1 points in the client package. Requiring each method's signature in the type half's table costs 41 instantiations in the package and none in the demo. Measured with `pnpm typecheck --extendedDiagnostics` on TypeScript 5.9.3; each count was the same in two runs.

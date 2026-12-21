@@ -304,7 +304,15 @@ await db.Article
 - The filter is optional: use `with`, with `optionalFilters` for equality.
 - Rows that have no value are meant: pass `null`.
 
-`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.
+`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs.
+
+**A comparison, a callback and a contributed method refuse `undefined` too**, with `ORM.ARGUMENT_INVALID`, before any statement is sent:
+
+- A comparison given `undefined`: `a.status.eq(undefined)` and the other comparisons on a field, `fns.eq(a.status, undefined)` and the other comparisons in `fns`, an operation an extension registers such as `a.title.ilike(undefined)`, a comparison in `having`, and an `undefined` item of an `in` or `notIn` list (`problem: 'undefined-comparison-value'`). Pass `null` to `eq` or `neq` to compare with no value.
+- A callback given to `where`, `first`, `firstOrThrow`, `having`, a relation filter or a nested write's `where` that returns no condition, as `(a) => status && a.status.eq(status)` does when `status` is `undefined` (`problem: 'not-a-condition'`). So does a part of `and`, `or` or `not` that is not a condition. Put an optional filter inside `with` and return a condition from the callback.
+- A method called through `using` that is given an argument as `undefined`, such as pgvector's `using.<field>_nearest(vector, undefined)` and PostgreSQL's full-text `using.<index>(undefined)` (`problem: 'undefined-argument'`). The client checks every contributed method this way. Leaving `maxDistance` out stays allowed and orders without a limit.
+
+A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta.problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too. It used to be sent as `NULL`: for a value to write, pass `null`.
 
 **A write to every row** says so with `where(all())`, using `all` from the ORM client, which a later filter narrows:
 
