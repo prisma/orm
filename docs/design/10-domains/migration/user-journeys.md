@@ -72,6 +72,24 @@ This is the "freeze + promise" verb: producing the migration package and writing
 
 **Exercised by:** `schema-evolution-migrations.e2e.test.ts`, `multi-step-migration.e2e.test.ts`, `migration-plan-details.e2e.test.ts`, `migration-round-trip.e2e.test.ts`.
 
+### Record a data change and promote it
+
+**Persona:** application developer whose migration backfills data, and the operator who promotes it from staging to production.
+**Question:** "How do I make sure every database that reaches this contract has had my data change, including production after I promote staging?"
+
+```bash
+# write a dataTransform({ invariantId: 'backfill-user-phone', … }) in migration.ts
+node migrations/app/<dir>/migration.ts                   # writes the id into migration.json
+migration ref invariant add staging backfill-user-phone  # staging now requires it
+migrate --to staging                                     # runs it on staging
+migration ref set production staging                     # production takes staging's contract
+                                                         # and keeps both refs' ids
+```
+
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id is always a separate act with `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
+
+**Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts`.
+
 ---
 
 ## Operating

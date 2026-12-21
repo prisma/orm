@@ -2873,7 +2873,7 @@ A scaffolded migration still contains a `placeholder(...)` call that the author 
 
 ### MIGRATION.UNKNOWN_INVARIANT
 
-A ref declares required invariants that no migration anywhere in the graph provides, either the ref has a typo or the providing migration has not been authored yet. Payload: `unknown`, `declared`, `ref` (`{ name }`, when applicable).
+An invariant id that no migration on disk provides. `db migrate --to <ref>` and `migration status --to <ref>` raise it when the ref requires such an id and the database's contract signature does not record it; `migration ref invariant add` raises it for an id it was given, and leaves the ref file as it was. A migration provides an id once a `dataTransform` with that `invariantId` is in its `migration.ts` and that `migration.ts` has been run with `node`, which writes the id into `migration.json`. The error lists the ids migrations provide. Its advice: run the migration's `migration.ts`; or, for a misspelt id in a ref, `migration ref invariant delete` it and `add` the right one. This is the only error whose advice names `ref invariant delete`, because deleting an id a migration provides would let a deploy skip its data change. Payload: `unknown`, `declared` (the ids migrations provide), `ref` (`{ name }`, when applicable).
 
 ### MIGRATION.UNKNOWN_REF
 

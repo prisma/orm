@@ -48,7 +48,7 @@ The CLI is namespaced by the *subject* of the command, not by whether it touches
 | **`db <verb>`** | A live database. | `db update`, `db verify`, `db sign`, `db init` |
 | **`migration <verb>`** | The migration artifacts and graph. | `migration plan`, `migration new`, `migration show`, `migration list`, `migration graph`, `migration check`, `migration status`, `migration log` |
 | **`contract <verb>`** | Contracts. | `contract emit` |
-| **`ref <verb>`** | Refs. | `ref set`, `ref list`, `ref delete`, `ref policy show`, `ref policy set`, `ref policy delete` |
+| **`ref <verb>`** | Refs. | `ref set`, `ref list`, `ref delete`, `ref invariant add`, `ref invariant delete`, `ref policy show`, `ref policy set`, `ref policy delete` |
 
 ### Read-only vs mutating, not offline vs live
 
@@ -58,7 +58,7 @@ The earlier "offline vs live" axis is replaced by a finer-grained safety axis: *
 |---|---|---|
 | **Mutating live** | Changes the database | `migrate --to <ref>`, `db init`, `db update`, `db sign` |
 | **Read-only live** | Reads the database; answers questions about it | `db verify`, `migration status`, `migration log` |
-| **Mutating offline** | Writes to the filesystem only | `migration plan`, `migration new`, `contract emit`, `ref set` |
+| **Mutating offline** | Writes to the filesystem only | `migration plan`, `migration new`, `contract emit`, `ref set`, `ref invariant add` |
 | **Read-only offline** | Reads filesystem only | `migration list`, `migration graph`, `migration show`, `migration check` |
 
 **The load-bearing safety property:** users (and agents) must be able to tell from the verb whether it mutates state, and whether it touches a real DB. The verb's namespace alone is not sufficient — `migration status` (live, read-only) and `migration plan` (offline, mutating) share the `migration` namespace but differ on both axes. Help text and `--dry-run` discipline must surface this distinction.
@@ -222,7 +222,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Invariant** / **Data invariant** — a named, checkable predicate over data (e.g. "all user phone numbers are normalized to E.164"). The correctness primitive for data that the contract hash cannot capture.
 - **Invariant id** (`invariantId`) — opt-in routing key on a data transform. When set, the transform is *routing-visible*: refs may require that id.
 - **Provided invariants** (`providedInvariants`) — the set of `invariantId`s a migration declares. Part of the migration's identity.
-- **Required invariants** — the set of invariant ids a ref declares it requires.
+- **Required invariants** — the set of invariant ids a ref declares it requires. Recorded with `ref invariant add`, and kept on promotion by `ref set <name> <other-ref>`, which takes the union of both refs' ids.
 - **Effective required** — `ref.invariants − signature.invariants`. The invariants still pending against the database for that ref.
 - **Find-path outcome** — discriminated result of routing: `ok` (path covers required) / `unreachable` (no structural path) / `unsatisfiable` (structurally reachable, but no path covers required invariants).
 
@@ -271,7 +271,8 @@ Grouped by intent.
 - **`migration plan`** — diff `<ref>` ref's contract → current contract; scaffold a migration package with ops auto-filled; advance the named ref to the new contract's hash. *The "freeze + promise" verb.* (Ref advancement — `--advance <ref>` — is resolved in the domain model but not yet implemented; tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560). Today `plan` advances no ref.)
 - **`migration new`** — scaffold a migration package with `from`/`to` storage hashes but **no ops**. For hand-authored migrations. *Sibling of `plan` — same artifact shape, different ops source.*
 - **`migration compile`** — execute `migration.ts`, (re)write `ops.json` + `migration.json`. The TS → JSON build step; consumers run this after editing `migration.ts` by hand.
-- **`ref set <name> <contract>`** — directly set a ref's target contract. (In the domain model the normal path is `migration plan --advance <ref>` advancing a ref atomically; that is not yet implemented — tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560) — so today `ref set` is the way refs move, and it is the first remedy `MIGRATION.PLAN_ORIGIN_UNKNOWN` suggests.) Verb is `set` (not `move`) because refs are stored values being written, not entities traversing the graph — the spatial-movement vocabulary is reserved for `migrate`. No default contract: writing a production-class ref accidentally is too dangerous.
+- **`ref set <name> <contract>`** — directly set a ref's target contract. (In the domain model the normal path is `migration plan --advance <ref>` advancing a ref atomically; that is not yet implemented — tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560) — so today `ref set` is the way refs move, and it is the first remedy `MIGRATION.PLAN_ORIGIN_UNKNOWN` suggests.) Verb is `set` (not `move`) because refs are stored values being written, not entities traversing the graph — the spatial-movement vocabulary is reserved for `migrate`. No default contract: writing a production-class ref accidentally is too dangerous. Given another ref as `<contract>`, it promotes: the ref takes that ref's contract and the invariants of both refs, so a promotion never drops a data change either requires.
+- **`ref invariant add <ref> <id>...` / `ref invariant delete <ref> <id>...`** — record, or stop requiring, the data changes a ref requires. `add` refuses an id no migration provides. A refused deploy is not a reason to delete an id; only a misspelt one is ever deleted on advice ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
 
 ### Mutating a live database
 
