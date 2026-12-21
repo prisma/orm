@@ -23,12 +23,7 @@ import type {
   RelationMutator,
   VariantAwareModelAccessor,
 } from './types';
-import {
-  assertFilter,
-  assertReturnedCondition,
-  describeGiven,
-  isPromise,
-} from './undefined-values';
+import { assertFilter, describeGiven, isPromise, markNestedWrite } from './undefined-values';
 import { isWhereDirectInput } from './where-interop';
 
 export interface RelationCollection<
@@ -95,24 +90,13 @@ function createFilteredRelationMutator<
       if (typeof input !== 'function' && !isWhereDirectInput(input)) {
         assertFilter(input, { model: related.modelName, method: 'where', nestedWrite: true });
       }
-      const filter =
-        typeof input === 'function'
-          ? (...args: Parameters<typeof input>) => {
-              const condition = input(...args);
-              assertReturnedCondition(condition, {
-                model: related.modelName,
-                method: 'where',
-                nestedWrite: true,
-              });
-              return condition;
-            }
-          : input;
+      markNestedWrite(related);
       return createFilteredRelationMutator<TContract, ModelName>(
         related.where(
           blindCast<
             RelationMutationFilter<TContract, ModelName>,
             'a checked filter is a filter of the same model'
-          >(filter),
+          >(input),
         ),
       );
     },

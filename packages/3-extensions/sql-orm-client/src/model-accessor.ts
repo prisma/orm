@@ -108,6 +108,7 @@ export function createModelAccessor<
   tables: CollectionTables,
   variantValue?: VariantValue,
   method?: string,
+  nestedWrite?: boolean,
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   return createModelAccessorInScope(
     context,
@@ -118,6 +119,7 @@ export function createModelAccessor<
     tables.root,
     variantValue === undefined ? undefined : tables.variants.get(variantValue),
     method,
+    nestedWrite,
   );
 }
 
@@ -133,8 +135,9 @@ export function createModelCallbackTools<
   modelName: ModelName,
   tables: CollectionTables,
   method?: string,
+  nestedWrite?: boolean,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
-  return callbackToolsFor(context, modelName, tables.root, method);
+  return callbackToolsFor(context, modelName, tables.root, method, nestedWrite);
 }
 
 function callbackToolsFor<
@@ -146,11 +149,12 @@ function callbackToolsFor<
   modelName: ModelName,
   aliasedTable: AliasedTable,
   method?: string,
+  nestedWrite?: boolean,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   return createCallbackTools<TContract, ModelName, NsId>(
     context,
     () => indexReferencesOf(context, modelName, aliasedTable),
-    { model: modelName, method },
+    { model: modelName, method, nestedWrite },
   );
 }
 
@@ -208,6 +212,7 @@ function createModelAccessorInScope<
   table: AliasedTable,
   variantTable: AliasedTable | undefined,
   method?: string,
+  nestedWrite?: boolean,
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   const contract = context.contract;
   const fieldColumns = getModelAndVariantFieldColumns(
@@ -325,7 +330,7 @@ function createModelAccessorInScope<
           traits,
           operations,
           context,
-          { model: modelName, field: prop, method },
+          { model: modelName, field: prop, method, nestedWrite },
         );
       },
     },
@@ -814,10 +819,14 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     scope,
     table,
     undefined,
+    method,
   );
 
   if (typeof predicate === 'function') {
-    const condition = predicate(accessor, callbackToolsFor(context, relatedModelName, table));
+    const condition = predicate(
+      accessor,
+      callbackToolsFor(context, relatedModelName, table, method),
+    );
     assertReturnedCondition(condition, { model: relatedModelName, method });
     return conditionExpr(condition);
   }

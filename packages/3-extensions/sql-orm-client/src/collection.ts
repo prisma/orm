@@ -207,7 +207,12 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
-import { assertFilter, assertReturnedCondition, describeGiven } from './undefined-values';
+import {
+  assertFilter,
+  assertReturnedCondition,
+  describeGiven,
+  isNestedWrite,
+} from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
@@ -555,6 +560,7 @@ export class CollectionBase<
     tables: CollectionTables,
     method: 'where' | 'first' | 'firstOrThrow',
   ): WhereArg {
+    const nestedWrite = isNestedWrite(this);
     const condition = filter(
       createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
         this.ctx.context,
@@ -563,10 +569,11 @@ export class CollectionBase<
         tables,
         this.state.variantValue,
         method,
+        nestedWrite,
       ),
-      this.#callbackTools(tables, method),
+      this.#callbackTools(tables, method, nestedWrite),
     );
-    assertReturnedCondition(condition, { model: this.modelName, method });
+    assertReturnedCondition(condition, { model: this.modelName, method, nestedWrite });
     return whereArgOf(condition);
   }
 
@@ -626,12 +633,14 @@ export class CollectionBase<
   #callbackTools(
     tables: CollectionTables,
     method?: string,
+    nestedWrite?: boolean,
   ): ModelCallbackTools<TContract, ModelName, State['nsId']> {
     return createModelCallbackTools<TContract, ModelName, State['nsId']>(
       this.ctx.context,
       this.modelName,
       tables,
       method,
+      nestedWrite,
     );
   }
 

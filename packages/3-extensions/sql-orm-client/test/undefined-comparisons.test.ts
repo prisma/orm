@@ -173,6 +173,34 @@ describe('a comparison with an undefined operand', () => {
     });
   });
 
+  it('inside a relation filter, the fix puts the whole relation condition inside with', async () => {
+    expect(
+      await refusal(({ User }) =>
+        User.where((user: Row) =>
+          user['posts']?.['some']?.((post: Row) => post['title']?.['eq']?.(undefined)),
+        ),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'some' }),
+      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.relation.some((r) => r.field.eq(value)))). To compare with no value, pass null to eq or neq.',
+    });
+  });
+
+  it("inside a nested write's where, the fix does not use with", async () => {
+    type Mutator = { where(filter: unknown): { deleteAll(): unknown } };
+    expect(
+      await refusal(({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          posts: (posts: Mutator) =>
+            posts.where((post: Row) => post['id']?.['eq']?.(undefined)).deleteAll(),
+        }),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ model: 'Post', field: 'id', method: 'where' }),
+      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+    });
+  });
+
   it('null is still a comparison with null', async () => {
     const { Post, runtime } = untyped();
     await Post.where((post: Row) => post['title']?.['eq']?.(null)).all();

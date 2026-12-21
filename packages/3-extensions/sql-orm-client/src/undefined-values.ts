@@ -142,6 +142,19 @@ export interface ComparisonPlace {
   readonly model?: string | undefined;
   readonly field?: string | undefined;
   readonly method?: string | undefined;
+  /** Whether the comparison is in the `where` of a nested write, which has no `with`. */
+  readonly nestedWrite?: boolean | undefined;
+}
+
+const nestedWriteCollections = new WeakSet<object>();
+
+/** Marks a collection as the related rows of a nested write, so its filters print fixes that do not use `with`. */
+export function markNestedWrite(collection: object): void {
+  nestedWriteCollections.add(collection);
+}
+
+export function isNestedWrite(collection: object): boolean {
+  return nestedWriteCollections.has(collection);
 }
 
 const COMPARISON_OPERATORS: ReadonlySet<string> = new Set([
@@ -167,7 +180,7 @@ function operandSubject({ model, field }: ComparisonPlace, operator: string): st
     : `Cannot filter ${model} with fns.${operator}`;
 }
 
-function operandFix(operator: string, { field, method }: ComparisonPlace): string {
+function operandFix(operator: string, { field, method, nestedWrite }: ComparisonPlace): string {
   if (method === 'having') {
     return 'Check the value before the query, and call having only when there is one.';
   }
@@ -180,6 +193,13 @@ function operandFix(operator: string, { field, method }: ComparisonPlace): strin
       : 'To compare with no value, pass null to eq or neq.';
   if (method === 'first' || method === 'firstOrThrow') {
     return `Check the value before the query: without the condition, ${method} could return any row. ${passNull}`;
+  }
+  const checkFirst = 'If the value is required, check it before the query.';
+  if (isRelationFilterMethod(method)) {
+    return `${checkFirst} ${optionalFilterAdvice(method, false)} ${passNull}`;
+  }
+  if (nestedWrite === true) {
+    return `${checkFirst} ${optionalFilterAdvice('where', true)} ${passNull}`;
   }
   const comparison =
     field === undefined ? `fns.${operator}(row.field, value)` : `row.${field}.${operator}(value)`;
@@ -254,25 +274,39 @@ export type ConditionCallbackMethod =
   | 'having'
   | RelationFilterMethod;
 
+function isRelationFilterMethod(method: string | undefined): method is RelationFilterMethod {
+  return method === 'some' || method === 'every' || method === 'none' || method === 'count';
+}
+
+/** What to write for an optional filter in a `where` (in a nested write when `nestedWrite`) or a relation filter. */
+function optionalFilterAdvice(
+  method: 'where' | RelationFilterMethod,
+  nestedWrite: boolean,
+): string {
+  switch (method) {
+    case 'where':
+      return nestedWrite
+        ? 'If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.'
+        : 'If the filter is optional, put the test around the where: .with((q) => value !== undefined && q.where((row) => row.field.eq(value))), which matches more rows when there is no value.';
+    case 'some':
+    case 'every':
+    case 'none':
+      return `If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.relation.${method}((r) => r.field.eq(value)))).`;
+    case 'count':
+      return 'If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.relation.count((r) => r.field.eq(value)).desc())).';
+  }
+}
+
 function returnedConditionFix(method: ConditionCallbackMethod, nestedWrite: boolean): string {
   const returnOne = 'Return a condition from the function.';
   switch (method) {
-    case 'where':
-      if (nestedWrite) {
-        return `${returnOne} If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.`;
-      }
-      return `${returnOne} If the filter is optional, put the test around the where: .with((q) => value !== undefined && q.where((row) => row.field.eq(value))), which matches more rows when there is no value.`;
     case 'first':
     case 'firstOrThrow':
       return `${returnOne} If its value may be missing, check it before the query: without a condition, ${method} could return any row. To read the first row, call ${method}() without an argument.`;
     case 'having':
       return `${returnOne} Call having only when there is a condition.`;
-    case 'some':
-    case 'every':
-    case 'none':
-      return `${returnOne} If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.relation.${method}((r) => r.field.eq(value)))).`;
-    case 'count':
-      return `${returnOne} If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.relation.count((r) => r.field.eq(value)).desc())).`;
+    default:
+      return `${returnOne} ${optionalFilterAdvice(method, nestedWrite)}`;
   }
 }
 
