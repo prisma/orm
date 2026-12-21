@@ -1,24 +1,29 @@
 import { defineIndexTypes } from '@internal/sql-contract/index-types';
 import { type } from 'arktype';
 
-const positiveInteger = type('number.integer > 0').or(
-  type('string').narrow(
-    (text, context) => /^[1-9][0-9]*$/.test(text) || context.mustBe('a positive whole number'),
-  ),
-);
+function wholeNumberFrom(min: number, max: number) {
+  return type('number | string').narrow((value, context) => {
+    const parsed =
+      typeof value === 'number' || /^[1-9][0-9]*$/.test(value) ? Number(value) : Number.NaN;
+    return (
+      (Number.isInteger(parsed) && parsed >= min && parsed <= max) ||
+      context.mustBe(`a whole number from ${min} to ${max}`)
+    );
+  });
+}
 
 export const pgvectorIndexTypes = defineIndexTypes()
   .add('hnsw', {
     options: type({
       '+': 'reject',
-      'm?': positiveInteger,
-      'ef_construction?': positiveInteger,
+      'm?': wholeNumberFrom(2, 100),
+      'ef_construction?': wholeNumberFrom(4, 1000),
     }),
   })
   .add('ivfflat', {
     options: type({
       '+': 'reject',
-      'lists?': positiveInteger,
+      'lists?': wholeNumberFrom(1, 32768),
     }),
   });
 

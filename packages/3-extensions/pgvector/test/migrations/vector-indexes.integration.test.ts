@@ -215,6 +215,36 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 
+  it('applies the model of the README and plans nothing more', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const contract = await loadPslContract(`extension vector {}
+
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+
+  @@index(expression: sql\`"embedding" vector_cosine_ops\`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  @@index(expression: sql\`"embedding" vector_cosine_ops\`, type: "ivfflat", options: { lists: "4" }, name: "item_ivfflat_cosine")
+  @@map("item")
+}
+`);
+
+    await applyOrThrow(contract);
+
+    expect({ indexes: await indexDefinitions(), replanned: await operationIds(contract) }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX "?item_embedding_cosine_[0-9a-f]{8}"? ON public\.item USING hnsw \(embedding vector_cosine_ops\) WITH \(m='16'\)$/,
+        ),
+        expect.stringMatching(
+          /^CREATE INDEX "?item_ivfflat_cosine_[0-9a-f]{8}"? ON public\.item USING ivfflat \(embedding vector_cosine_ops\) WITH \(lists='4'\)$/,
+        ),
+      ],
+      replanned: [],
+    });
+  });
+
   it('uses the HNSW cosine index for the nearest-neighbour query of the ORM client', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
@@ -262,6 +292,7 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
       db.orm.public.Item.using.embedding_nearest([1, 0, 0]).select('id').limit(5).prepared.all()
         .plan,
     );
+    await db.close();
     const explained = await driver!.query<{ 'QUERY PLAN': unknown }>(
       `EXPLAIN (FORMAT JSON) ${query.sql}`,
       query.params.map((param) => (Array.isArray(param) ? JSON.stringify(param) : param)),
@@ -302,7 +333,7 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 
-  it('today infers such an index without its operator class, and the inferred contract plans nothing against the database it came from', {
+  it('today infers such an index without its operator class, and the inferred contract plans nothing and verifies against the database it came from', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     await applyOrThrow(
@@ -319,11 +350,23 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     );
     const inferredContract = await loadPslContract(printed.replace('// use prisma-8\n', ''));
 
-    expect({ printed, replanned: await operationIds(inferredContract) }).toEqual({
+    const verified = familyInstance.verifySchema({
+      contract: inferredContract,
+      schema: await familyInstance.introspect({ driver: driver!, contract: inferredContract }),
+      strict: true,
+      frameworkComponents,
+    });
+
+    expect({
+      printed,
+      replanned: await operationIds(inferredContract),
+      verified: { ok: verified.ok, issues: verified.schema.issues },
+    }).toEqual({
       printed: expect.stringMatching(
         /@@index\(\[embedding\], map: "item_embedding_cosine_[0-9a-f]{8}", type: "hnsw", options: \{ m: "16" \}\)/,
       ),
       replanned: [],
+      verified: { ok: true, issues: [] },
     });
   });
 
