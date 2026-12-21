@@ -90,7 +90,6 @@ export type IncludeRefinementCollection<
   Collection<TContract, ModelName, Row, State>,
   | IncludeRefinementTerminals
   | 'whereUnique'
-  | 'everyRow'
   | (IsToMany extends true ? never : IncludeRefinementScalarMethods<TContract>)
 >;
 

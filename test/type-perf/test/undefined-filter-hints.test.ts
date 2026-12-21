@@ -37,8 +37,7 @@ const calls = {
   'orm.Task0.orderBy((task) => task.id.asc()).cursor({ id })': hint.cursor,
   'orm.Project0.where({ id: projectId }).updateFirst({ tasks: (tasks) => tasks.where({ title }).deleteAll() })':
     hint.nestedWhere,
-  'orm.Task0.where({ id: projectId }).everyRow().deleteAll()':
-    'this collection already has a filter; remove everyRow()',
+  "orm.Task0.select('id').deleteAll()": 'CallWhereFirstOrWhereAllForEveryRow',
   "orm.Task0.where([{ title: 'a' }, { title: 'b' }])":
     'pass one object; for several conditions use or(…) in a callback',
   'orm.Task0.where(1)': 'pass an object or a function',
@@ -64,12 +63,14 @@ const controls = [
   'orm.Task0.first(undefined, () => {})',
   'orm.Task0.firstOrThrow((task) => task.projectId.eq(projectId), () => {})',
   'orm.Task0.prepared.first({ projectId })',
-  'orm.Task0.everyRow().deleteAll()',
+  'orm.Task0.where(all()).deleteAll()',
+  'orm.Task0.where({ projectId }).where(all()).deleteAll()',
   'orm.Organization0.where((org) => org.users.some({ name: name ?? null }))',
   'orm.Task0.orderBy((task) => task.id.asc()).cursor({ id: projectId })',
 ];
 
 const program = `import { db } from '#db';
+import { all } from '@prisma/orm-postgres/orm-client';
 
 const orm = db.orm.public;
 declare const projectId: string;

@@ -96,7 +96,7 @@ Coming from Prisma 7:
 | Prisma 7 | Prisma 8 |
 | --- | --- |
 | `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()` |
-| `deleteMany()` | `.everyRow().deleteAll()`, or `.everyRow().deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
+| `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
 | `where: { authorId: null }` | `.where({ authorId: null })` |
 | `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
 | `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where((a) => a.createdAt.gte(since)))`<br>`.with((q) => until && q.where((a) => a.createdAt.lte(until)))` |
@@ -398,7 +398,7 @@ The ORM returns inserted / updated rows by default. The `.returning(...)` select
 
 ```typescript
 const posts = search ? db.orm.public.Post.where({ title: search }) : db.orm.public.Post;
-await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereOrEveryRowFirst & …'
+await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereFirstOrWhereAllForEveryRow & …'
 ```
 
 Make the write only where the filter was applied, or filter on every path:
@@ -411,16 +411,16 @@ if (search) {
 
 The same holds for an `if` with an early return, a `switch`, a loop, a reassigned `let`, and a filter inside `.with(...)` that may be skipped.
 
-To change every row on purpose, say so with `.everyRow()`. `deleteAndCount()` and `updateAndCount(...)` resolve to the number of rows, where Prisma 7's `deleteMany` and `updateMany` gave `{ count }`. A later filter narrows it, which is how to write a bulk write whose filter is optional:
+To change every row on purpose, say so with `.where(all())`, importing `all` from the ORM client as you import `and` and `or`. `deleteAndCount()` and `updateAndCount(...)` resolve to the number of rows, where Prisma 7's `deleteMany` and `updateMany` gave `{ count }`. A later filter narrows it, which is how to write a bulk write whose filter is optional:
 
 ```typescript
-await db.orm.public.Session.everyRow().deleteAll();
-await db.orm.public.Article.everyRow()
+await db.orm.public.Session.where(all()).deleteAll();
+await db.orm.public.Article.where(all())
   .with((q) => status !== undefined && q.where({ status }))
   .updateAll({ archived: true });
 ```
 
-Do not add `.everyRow()` to get past the compile error: check first that the code is meant to change every row. It is refused on a collection that already has a filter.
+Do not add `.where(all())` to get past the compile error: check first that the code is meant to change every row. An empty `and()` and `.where({})` do not say that every row is meant.
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `updateFirst` and `deleteFirst` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `updateFirst` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 
@@ -484,7 +484,7 @@ const newest: QueryFragment<PostCollection, Ordered<PostCollection>> = (posts) =
 await Post.with(newest).limit(20).all();
 ```
 
-What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered, or marked with `.everyRow()`:
+What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered, which may be with `.where(all())`:
 
 ```typescript
 function deleteMatching(posts: Filtered<PostCollection>) {
@@ -833,7 +833,7 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 - [ ] Compared and serialised aggregate *results* as what they are — a `bigint` from a suffixed variant needs `0n` literals and `String(value)` rather than bare `JSON.stringify` — leaving the ORM's `having(...)` operands as numbers, and matching each SQL-builder comparison literal to the aggregate's own result codec (`fns.gt(fns.count(), 1)`).
 - [ ] Expressed ranges as chained `.where(...)` clauses or a single `and(...)` clause — did NOT reach for a non-existent `.between(...)` operator.
 - [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.
-- [ ] Used `.everyRow()` only where the code is meant to change every row.
+- [ ] Used `.where(all())` only where the code is meant to change every row.
 - [ ] For cursor pagination, used `.orderBy(...).cursor({ field: lastValue }).limit(n).all()` — did NOT hand-write a `.where(p => p.field.lt(cursor))` workaround when the `.cursor()` API serves the same purpose.
 - [ ] For ORM combinators, imported `and` / `or` / `not` from `@prisma/orm-postgres/orm-client`.
 - [ ] Wrote a query piece shared between places as a function: a query fragment from `db.fragment(fields, body)` or `collection.fragment(body)` run with `.with(...)`, a `where` callback typed with `CodecField`, or `orderByField` for an order parameter from a request.

@@ -1,6 +1,7 @@
 import { field, type } from '@prisma/orm-postgres/contract-builder';
 import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
 import {
+  all,
   type CodecField,
   type CodecListField,
   Collection,
@@ -104,7 +105,7 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
   }
 
   everyPost() {
-    return this.everyRow();
+    return this.where(all());
   }
 
   ordered() {

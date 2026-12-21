@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
+import { all, and, or } from '../src/filters';
 import { createChainingOrm, PostCollection } from './collection-chaining-fixture';
 import { buildStiPolyContract, createMockRuntime, getTestContext } from './helpers';
 
@@ -55,18 +56,23 @@ describe('with', () => {
   });
 });
 
-describe('everyRow', () => {
+describe('where(all())', () => {
   it('records that every row is meant, adds no filter, and keeps the class', () => {
     const { db } = createChainingOrm();
-    const everyPost = db.Post.everyRow();
+    const everyPost = db.Post.where(all());
     expect(everyPost).toBeInstanceOf(PostCollection);
-    expect(everyPost.state).toEqual({ ...db.Post.state, everyRow: true });
-    expect(db.Post.state.everyRow).toBe(false);
+    expect(everyPost.state).toEqual({ ...db.Post.state, whereAll: true });
+    expect(db.Post.state.whereAll).toBe(false);
+  });
+
+  it('records it from a callback that returns all()', () => {
+    const { db } = createChainingOrm();
+    expect(db.Post.where(() => all()).state).toEqual({ ...db.Post.state, whereAll: true });
   });
 
   it('is remembered by every later call', () => {
     const { db } = createChainingOrm();
-    const everyPost = db.Post.everyRow();
+    const everyPost = db.Post.where(all());
     for (const later of [
       everyPost.orderBy((p) => p.id.asc()),
       everyPost.select('id'),
@@ -81,12 +87,18 @@ describe('everyRow', () => {
       everyPost.with((posts) => posts.published()),
       everyPost.with(() => undefined),
     ]) {
-      expect(later.state.everyRow).toBe(true);
+      expect(later.state.whereAll).toBe(true);
     }
     expect(everyPost.where({ id: 1 }).state.filters).toHaveLength(1);
   });
 
-  it('is remembered by variant, which adds its own filter', () => {
+  it('narrows nothing after a filter', () => {
+    const { db } = createChainingOrm();
+    const filtered = db.Post.where({ id: 1 });
+    expect(filtered.where(all()).state).toEqual({ ...filtered.state, whereAll: true });
+  });
+
+  it('keeps the filter of a variant, before or after it', () => {
     const users = new Collection(
       {
         runtime: createMockRuntime(),
@@ -95,38 +107,32 @@ describe('everyRow', () => {
       'User',
       { namespaceId: 'public' },
     );
-    const admins = users.everyRow().variant('admin' as never);
-    expect(admins.state.everyRow).toBe(true);
-    expect(admins.state.filters).toHaveLength(1);
+    const admins = users.variant('admin' as never);
+    expect(admins.where(all()).state).toEqual({ ...admins.state, whereAll: true });
+    expect(users.where(all()).variant('admin' as never).state).toEqual({
+      ...admins.state,
+      whereAll: true,
+    });
   });
 
-  it.each<[string, () => { everyRow(): unknown }]>([
-    ['where', () => createChainingOrm().plain.Post.where({ id: 1 }) as never],
-    ['select after where', () => createChainingOrm().plain.Post.where({ id: 1 }).select('id')],
-    ['a class method that filters', () => createChainingOrm().db.Post.published() as never],
-  ])('is refused after %s', (_name, filtered) => {
-    expect(() => filtered().everyRow()).toThrow(
-      expect.objectContaining({
-        code: 'ORM.ARGUMENT_INVALID',
-        message: 'Cannot call everyRow on Post: the collection already has a filter',
-        meta: { method: 'everyRow', model: 'Post', problem: 'every-row-filtered' },
-      }),
-    );
-  });
-
-  it('is refused inside an include refinement, which never writes', () => {
-    const { plain } = createChainingOrm();
-    const everyRow = plain.Post.fragment((posts) => posts.everyRow());
-    expect(() => plain.User.include('posts', (posts) => posts.with(everyRow))).toThrow(
-      expect.objectContaining({ code: 'ORM.INCLUDE_INVALID' }),
-    );
+  it.each<[string, () => { readonly state: { readonly whereAll: boolean } }]>([
+    ['an empty and()', () => createChainingOrm().plain.Post.where(and())],
+    [
+      'a callback that returns an empty and()',
+      () => createChainingOrm().plain.Post.where(() => and()),
+    ],
+    ['an empty object', () => createChainingOrm().plain.Post.where({})],
+    ['all() inside or()', () => createChainingOrm().plain.Post.where((p) => or(all(), p.id.eq(1)))],
+    ['all() inside and()', () => createChainingOrm().plain.Post.where(and(all()))],
+  ])('is not recorded for %s', (_name, filtered) => {
+    expect(filtered().state.whereAll).toBe(false);
   });
 
   it('makes a fragment for one model refuse the collection as its source', () => {
     const { plain } = createChainingOrm();
-    const everyPost = plain.Post.everyRow() as unknown as typeof plain.Post;
+    const everyPost = plain.Post.where(all()) as unknown as typeof plain.Post;
     expect(() => everyPost.fragment((posts) => posts.limit(1))).toThrow(
-      expect.objectContaining({ meta: expect.objectContaining({ state: 'everyRow' }) }),
+      expect.objectContaining({ meta: expect.objectContaining({ state: 'where(all())' }) }),
     );
   });
 });

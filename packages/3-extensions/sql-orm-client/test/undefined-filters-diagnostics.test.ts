@@ -17,7 +17,6 @@ const calls = [
   'Post.with((posts) => views && posts.where({ views }))',
   'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))',
   'Post.deleteAll()',
-  'Post.where({ id: 1 }).everyRow().deleteAll()',
   'Post.first({ title }, () => {})',
   'Post.firstOrThrow({ title })',
   'Post.prepared.first({ title })',
@@ -27,16 +26,13 @@ const calls = [
   'Post.where(maybeFilter)',
   'Post.first(maybeFilter)',
   'Post.firstOrThrow(maybeFilter, () => {})',
-  "tasks.variant('bug').everyRow()",
   'Post.where(count)',
   'Post.where((post) => title && post.title.eq(title))',
   'Post.first((post) => title && post.title.eq(title))',
 ] as const;
 
 const fixture = `
-import type { Collection } from '../src/collection';
 import { createChainingOrm } from './collection-chaining-fixture';
-import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 
 const { Post, User } = createChainingOrm().plain;
 declare const title: string | undefined;
@@ -44,7 +40,6 @@ declare const views: number | undefined;
 declare const onlyMine: boolean | undefined;
 declare const count: number;
 declare const maybeFilter: { title: string } | undefined;
-declare const tasks: Collection<PolyContract, 'Task'>;
 ${calls.map((call) => `${call};`).join('\n')}
 `;
 
@@ -106,9 +101,8 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.with((posts) => { posts.where({ id: 1 }); })': skipHint,
         'Post.with((posts) => views && posts.where({ views }))': skipHint,
         'Post.with((posts) => onlyMine && posts.where({ userId: 1 }))': skipHint,
-        'Post.deleteAll()': "'this' of type 'CallWhereOrEveryRowFirst & HasNoUniqueFilter'",
-        'Post.where({ id: 1 }).everyRow().deleteAll()':
-          'this collection already has a filter; remove everyRow()',
+        'Post.deleteAll()':
+          "'this' of type 'CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter'",
         'Post.first({ title }, () => {})':
           'this value may be undefined; check it before the query; to match rows that have no value, pass null',
         'Post.firstOrThrow({ title })':
@@ -127,8 +121,6 @@ describe('the compile errors for a filter that may be lost', () => {
           'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
         'Post.firstOrThrow(maybeFilter, () => {})':
           'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
-        "tasks.variant('bug').everyRow()":
-          'variant() adds a filter; call everyRow() before variant()',
         'Post.where(count)': 'pass an object or a function',
         'Post.where((post) => title && post.title.eq(title))':
           "is not assignable to type 'WhereCallbackResult<",

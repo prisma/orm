@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
+import { all } from '../src/filters';
 import { orm } from '../src/orm';
 import type { RelationPredicate, ShorthandWhereFilter } from '../src/types';
 import { createMockRuntime, type TestContract } from './helpers';
@@ -96,7 +97,7 @@ test('the public-namespace User facet read row carries its unique field `email`'
   }
 });
 
-test('where, with and everyRow check the fields of the model in its own namespace', () => {
+test('where, with and where(all()) check the fields of the model in its own namespace', () => {
   const token = 'x' as string | undefined;
   db.auth.User.where({ token: 'x' });
   // @ts-expect-error token may be undefined
@@ -106,7 +107,7 @@ test('where, with and everyRow check the fields of the model in its own namespac
   expectTypeOf(db.auth.User.with((users) => token && users.where({ token }))).toEqualTypeOf(
     db.auth.User,
   );
-  db.auth.User.everyRow().deleteAll();
+  db.auth.User.where(all()).deleteAll();
 });
 
 test('the auth-namespace User facet read row carries its unique field `token`', async () => {

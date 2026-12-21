@@ -17,21 +17,6 @@ changes:
       matches:
         - '\.with\s*(?:\?\.)?\('
         - '\[[''"]with[''"]\]'
-  - id: every-row-member
-    summary: |
-      Every collection of the SQL ORM client has a method named `everyRow`, so a custom collection class can no longer declare a member of that name with another signature, and an aggregate operation can no longer have the name.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
-      matches:
-        - '\beveryRow\b'
-  - id: filtered-accepts-every-row
-    summary: |
-      In the SQL ORM client, `Filtered<C>` and `HasWhere` now also accept a collection after `everyRow()`, which has no filter. A helper typed with them may receive every row of the table.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
-      matches:
-        - '\bFiltered<'
-        - '\bHasWhere\b'
 ---
 
 ## `undefined-in-filter-objects`
@@ -81,6 +66,8 @@ Other code that stops compiling:
 
 A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.
 
+**Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `where(all())` in its place.
+
 The MongoDB ORM is unchanged: it still leaves out a field whose value is `undefined`.
 
 ## `with-result-must-be-an-object`
@@ -94,11 +81,3 @@ In each `with()` call the compiler reports:
 - **A generic wrapper around `with`**, such as `<R>(fn: (posts: PostCollection) => R) => posts.with(fn)`: write `<R extends object>`.
 
 A conditional that ends in the collection itself, `with((posts) => (search ? posts.where(…) : posts))`, stays correct.
-
-## `every-row-member`
-
-Rename a member called `everyRow` of a custom collection class. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `everyRow()` in its place.
-
-## `filtered-accepts-every-row`
-
-`Filtered<C>` and `HasWhere` mean that the chain has said which rows a write covers, with a filter or with `everyRow()`. Before, only a filter satisfied them. Look at each helper typed with them. If the helper relies on a real filter, for example because it deletes or updates the rows it receives, check that no caller passes a collection after `everyRow()`.

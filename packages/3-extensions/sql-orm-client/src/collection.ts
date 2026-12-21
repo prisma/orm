@@ -89,11 +89,10 @@ import {
   withScopeCopy,
 } from './collection-tables';
 import type {
-  CallWhereOrEveryRowFirst,
+  CallWhereFirstOrWhereAllForEveryRow,
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
-  HasNoFilter,
   HasNoUniqueFilter,
   HasNoVariant,
   HasOrderBy,
@@ -110,7 +109,7 @@ import type {
   UniquelyFiltered,
   WithoutUniqueFilter,
 } from './collection-types';
-import { shorthandToWhereExpr, whereArgOf } from './filters';
+import { isAll, shorthandToWhereExpr, whereArgOf } from './filters';
 import {
   assertFragmentBody,
   assertModelFragmentReceiver,
@@ -534,6 +533,9 @@ export class CollectionBase<
               tables.root,
               'where',
             );
+    if (isAll(whereArg)) {
+      return this.#cloneSelf<HasWhere>({ whereAll: true });
+    }
     const condition = normalizeWhereArg(whereArg, {
       contract: this.contract,
       tables: tableAliases(tables),
@@ -564,36 +566,6 @@ export class CollectionBase<
       ContributedCollectionMethods<TContract, ModelName, State['nsId'], this>,
       'the run time offers the methods each contribution gives this model, as the type does for the registry'
     >(this.#using);
-  }
-
-  /**
-   * Mark the collection as deliberately unfiltered, so that the methods that write to every matching row, such as `deleteAll`, accept it.
-   *
-   * ```typescript
-   * await db.orm.Session.everyRow().deleteAll();
-   * ```
-   */
-  everyRow<Self extends HasNoFilter>(this: Self): Filtered<Self & this>;
-  everyRow(): Filtered<this> {
-    if (this.includeRefinementMode) {
-      throw ormError(
-        'ORM.INCLUDE_INVALID',
-        'everyRow() is not available inside include() refinement callbacks',
-        { meta: { action: 'everyRow()' } },
-      );
-    }
-    if (this.state.filters.length > 0) {
-      throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `Cannot call everyRow on ${this.modelName}: the collection already has a filter`,
-        {
-          why: 'everyRow says that a write covers every row, and the filter already limits the rows.',
-          fix: 'Remove everyRow() to write the rows the filter matches, or remove the filter, which may be the one variant() adds.',
-          meta: { method: 'everyRow', model: this.modelName, problem: 'every-row-filtered' },
-        },
-      );
-    }
-    return this.#cloneSelf<HasWhere>({ everyRow: true });
   }
 
   whereUnique<Self>(
@@ -2598,7 +2570,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends CallWhereOrEveryRowFirst, Values>(
+  async updateFirst<Self extends CallWhereFirstOrWhereAllForEveryRow, Values>(
     this: Self,
     data:
       | MutationUpdateInput<TContract, ModelName, State['nsId']>
@@ -2682,7 +2654,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends CallWhereOrEveryRowFirst & HasNoUniqueFilter, Values>(
+  updateAll<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter, Values>(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
@@ -2766,7 +2738,10 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends CallWhereOrEveryRowFirst & HasNoUniqueFilter, Values>(
+  async updateAndCount<
+    Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter,
+    Values,
+  >(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
@@ -2812,7 +2787,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async deleteFirst<Self extends CallWhereOrEveryRowFirst>(
+  async deleteFirst<Self extends CallWhereFirstOrWhereAllForEveryRow>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
@@ -2846,7 +2821,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends CallWhereOrEveryRowFirst & HasNoUniqueFilter>(
+  deleteAll<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
@@ -2870,7 +2845,7 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends CallWhereOrEveryRowFirst & HasNoUniqueFilter>(
+  async deleteAndCount<Self extends CallWhereFirstOrWhereAllForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
@@ -3019,7 +2994,6 @@ const reservedCollectionMembers = [
   'deleteFirst',
   'distinct',
   'distinctOn',
-  'everyRow',
   'first',
   'firstOrThrow',
   'forKeyShare',

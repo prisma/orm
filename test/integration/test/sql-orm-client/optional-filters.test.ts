@@ -13,7 +13,7 @@ import {
   postgresDriver,
   rel,
 } from '@internal/postgres/contract-builder';
-import { and, or, orm } from '@internal/sql-orm-client';
+import { all, and, or, orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
@@ -303,17 +303,17 @@ describe('optional filters with with()', { timeout: timeouts.spinUpPpgDev }, () 
   });
 });
 
-describe('everyRow() against a database', { timeout: timeouts.spinUpPpgDev }, () => {
+describe('where(all()) against a database', { timeout: timeouts.spinUpPpgDev }, () => {
   it('updateAll and deleteAll change every row', async () => {
     await withArticles(async (db) => {
-      const updated = await db.Comment.everyRow().updateAll({ approved: true }).toArray();
+      const updated = await db.Comment.where(all()).updateAll({ approved: true }).toArray();
       expect(
         updated.map(({ id, approved }) => ({ id, approved })).sort((a, b) => a.id - b.id),
       ).toEqual([
         { id: 1, approved: true },
         { id: 2, approved: true },
       ]);
-      const deleted = await db.Comment.everyRow().deleteAll().toArray();
+      const deleted = await db.Comment.where(all()).deleteAll().toArray();
       expect(deleted).toHaveLength(2);
       expect(await db.Comment.all().toArray()).toEqual([]);
     });
@@ -322,7 +322,7 @@ describe('everyRow() against a database', { timeout: timeouts.spinUpPpgDev }, ()
   it('a later filter narrows it, so a bulk write with an optional filter can be written', async () => {
     await withArticles(async (db) => {
       const close = (status: string | undefined) =>
-        db.Article.everyRow()
+        db.Article.where(all())
           .with((q) => status && q.where({ status }))
           .updateAndCount({ published: false });
       expect(await close('draft')).toBe(1);
@@ -332,7 +332,7 @@ describe('everyRow() against a database', { timeout: timeouts.spinUpPpgDev }, ()
 
   it('updateFirst and deleteFirst choose from every row', async () => {
     await withArticles(async (db) => {
-      const oldest = await db.Comment.everyRow()
+      const oldest = await db.Comment.where(all())
         .orderBy((c) => c.id.asc())
         .deleteFirst();
       expect(oldest?.id).toBe(1);

@@ -14090,8 +14090,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3e95f23d4f4f68d8",
-    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "7ecd94161e466d48",
+    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./runtime",
@@ -14387,8 +14387,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "615f2cd887a2ecc3",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -14432,8 +14432,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "615f2cd887a2ecc3",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -14441,8 +14441,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "615f2cd887a2ecc3",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -18347,8 +18347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3e95f23d4f4f68d8",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `everyRow`, which is `true` after `everyRow()`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "7ecd94161e466d48",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -18365,7 +18365,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "41d2fbe2c17fe498",
+    "fingerprint": "0ca8ce27a56b1c47",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
@@ -18374,7 +18374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "41d2fbe2c17fe498",
+    "fingerprint": "0ca8ce27a56b1c47",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values."
   }
 ]

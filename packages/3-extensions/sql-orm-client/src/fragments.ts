@@ -442,7 +442,7 @@ function firstQueryState(state: CollectionState): string | undefined {
     ['an include', state.includes.length > 0],
     ['selected fields', state.selectedFields !== undefined],
     ['a row lock', state.locking !== undefined],
-    ['everyRow', state.everyRow],
+    ['where(all())', state.whereAll],
   ];
   return present.find(([, isPresent]) => isPresent)?.[0];
 }

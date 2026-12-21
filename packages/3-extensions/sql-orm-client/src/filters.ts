@@ -91,8 +91,27 @@ export function not(expr: AnyCondition): AnyExpression | TypedOperand {
   return isFunctionCondition(expr) ? combined([expr], ast) : ast;
 }
 
+const allMark = Symbol.for('@prisma/orm-client/all');
+
+/** An empty `AND` that `where` reads as every row on purpose; to the renderers it is any other empty `AND`. */
+class AllRowsExpr extends AndExpr {
+  constructor() {
+    super([]);
+  }
+
+  get [allMark](): true {
+    return true;
+  }
+}
+
+/** A condition every row meets. `where(all())` says that a write covers every row; an empty `and()` or `where({})` does not. */
 export function all(): AnyExpression {
-  return AndExpr.true();
+  return new AllRowsExpr();
+}
+
+/** Whether a filter is the result of `all()`, from this copy of the package or another. */
+export function isAll(filter: unknown): boolean {
+  return typeof filter === 'object' && filter !== null && allMark in filter;
 }
 
 export function shorthandToWhereExpr<

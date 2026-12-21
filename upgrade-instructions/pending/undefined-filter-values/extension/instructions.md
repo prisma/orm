@@ -17,16 +17,9 @@ changes:
       matches:
         - '\.with\s*(?:\?\.)?\('
         - '\[[''"]with[''"]\]'
-  - id: every-row-member
+  - id: collection-state-where-all
     summary: |
-      Every collection of the SQL ORM client has a method named `everyRow`, so a custom collection class can no longer declare a member of that name with another signature, and an aggregate operation can no longer have the name.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
-      matches:
-        - '\beveryRow\b'
-  - id: collection-state-every-row
-    summary: |
-      `CollectionState` of the SQL ORM client has a required property `everyRow`, which is `true` when `everyRow()` marked the collection.
+      `CollectionState` of the SQL ORM client has a required property `whereAll`, which is `true` when `where(all())` said that a write covers every row.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -34,7 +27,7 @@ changes:
         - '\bvariantFilter\b'
   - id: write-constraint-name
     summary: |
-      The bulk writes of a SQL ORM collection name their requirement `CallWhereOrEveryRowFirst` in compile errors, where they named `HasWhere`. A filtered collection, or one marked with `everyRow()`, satisfies both, so `Filtered<C>` no longer proves that a filter exists.
+      The bulk writes of a SQL ORM collection name their requirement `CallWhereFirstOrWhereAllForEveryRow` in compile errors, where they named `HasWhere`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -89,6 +82,8 @@ Other code that stops compiling:
 
 A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.
 
+**Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `where(all())` in its place.
+
 The MongoDB ORM is unchanged: it still leaves out a field whose value is `undefined`.
 
 ## `with-result-must-be-an-object`
@@ -103,14 +98,10 @@ In each `with()` call the compiler reports:
 
 A conditional that ends in the collection itself, `with((posts) => (search ? posts.where(…) : posts))`, stays correct.
 
-## `every-row-member`
-
-Rename a member called `everyRow` of a custom collection class, and an aggregate operation of that name, which `orm()` refuses. To change every row of a table on purpose, call `everyRow()` before the write: `db.orm.public.Session.everyRow().deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `everyRow()` in its place.
-
 ## `write-constraint-name`
 
-A function that takes `Filtered<C>` or `C extends HasWhere` still compiles, and now also accepts a collection marked with `everyRow()`. If the function relies on there being a filter, say so in its documentation, or add the filter itself. A test that asserts the printed compile error of `updateAll`, `updateAndCount`, `updateFirst`, `deleteAll`, `deleteAndCount` or `deleteFirst` must expect `CallWhereOrEveryRowFirst` in place of `HasWhere`.
+A test that asserts the printed compile error of `updateAll`, `updateAndCount`, `updateFirst`, `deleteAll`, `deleteAndCount` or `deleteFirst` must expect `CallWhereFirstOrWhereAllForEveryRow` in place of `HasWhere`. `Filtered<C>` and `HasWhere` still mean that a `where` was called; `where(all())` satisfies them, as it did before.
 
-## `collection-state-every-row`
+## `collection-state-where-all`
 
-Code that builds a `CollectionState` object property by property must add `everyRow: false`. A state copied from a collection's `state` has it.
+Code that builds a `CollectionState` object property by property must add `whereAll: false`. A state copied from a collection's `state` has it.

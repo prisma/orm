@@ -134,8 +134,8 @@ export interface CollectionState {
   /** The discriminator filter `variant()` added to `filters`, which the contract implies, apart from the caller's own filters. */
   readonly variantFilter: AnyExpression | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
-  /** Whether `everyRow()` said that a write covers every row. */
-  readonly everyRow: boolean;
+  /** Whether `where(all())` said that a write covers every row. */
+  readonly whereAll: boolean;
 }
 
 export function emptyState(tables: CollectionTables): CollectionState {
@@ -153,7 +153,7 @@ export function emptyState(tables: CollectionTables): CollectionState {
     variantValue: undefined,
     variantFilter: undefined,
     locking: undefined,
-    everyRow: false,
+    whereAll: false,
   };
 }
 

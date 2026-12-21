@@ -8,7 +8,7 @@ const testDirectory = dirname(fileURLToPath(import.meta.url));
 const files = [
   'undefined-filters.types.test-d.ts',
   'with-unchanged.types.test-d.ts',
-  'every-row.types.test-d.ts',
+  'where-all.types.test-d.ts',
 ].map((name) => resolve(testDirectory, name));
 
 it(

@@ -6,7 +6,7 @@ The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull req
 
 | Slice | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `everyRow()` says every row | — | Merged (#31494) |
+| 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `where(all())` says every row | — | Merged (#31494) |
 | 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included | 1 | Not started |
 | 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
 | 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |
@@ -28,7 +28,7 @@ Slice 2 comes before slice 3 because it stops the writes that empty a table.
 | 2. Types | SQL | | | MongoDB |
 | 3. Examples | SQL | | | MongoDB's own table |
 | 4. `with` | all but the run-time refusal of a write | that refusal | | MongoDB |
-| 5. `everyRow()` | recorded in the state, live writes | still passes with the check | | MongoDB |
+| 5. `where(all())` | recorded in the state, live writes | still passes with the check | | MongoDB |
 | 6. `variant` and nested bulk writes | | SQL | | MongoDB |
 | 7. Better Auth | still type-checks | all | | |
 | 8. Type cost | SQL | | | MongoDB |
@@ -37,9 +37,9 @@ Slice 2 comes before slice 3 because it stops the writes that empty a table.
 
 ## Slice notes
 
-**1.** Covers spec sections 1, 3 and 5, and the parts of section 2 that take an object or a relation filter's argument. `everyRow()` must record itself in the collection's state here, with a test that the mark survives later calls, because slice 2's check reads it. ADR 175, 259, 265 (the meaning of `hasWhere`) and 299. Pull request: prisma/orm#31494, retitled.
+**1.** Covers spec sections 1, 3 and 5, and the parts of section 2 that take an object or a relation filter's argument. `where(all())` must record itself in the collection's state here, with a test that the mark survives later calls, because slice 2's check reads it. ADR 175, 259, 265 (the meaning of `hasWhere`) and 299. Pull request: prisma/orm#31494, retitled.
 
-**2.** Covers spec section 4. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide keeps its example, because `everyRow()` does not exist in that release, and gains a sentence that points forward.
+**2.** Covers spec section 4. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide keeps its example, because `where(all())` does not exist in that release, and gains a sentence that points forward.
 
 **3.** The rest of spec section 2, including PostgreSQL's full-text `using` method. ADR 272.
 

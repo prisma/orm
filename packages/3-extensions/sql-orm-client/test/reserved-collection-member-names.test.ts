@@ -22,7 +22,6 @@ const namesReservedIn80 = [
   'deleteAndCount',
   'distinct',
   'distinctOn',
-  'everyRow',
   'first',
   'firstOrThrow',
   'forKeyShare',

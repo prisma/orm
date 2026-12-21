@@ -16,24 +16,12 @@ export interface HasTypeState<State = CollectionTypeState> {
   readonly [TypeState]: State;
 }
 
-export declare const FilterApplied: unique symbol;
+/** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter: filter it, or write `where(all())` to write every row. */
+export interface CallWhereFirstOrWhereAllForEveryRow
+  extends HasTypeState<{ readonly hasWhere: true }> {}
 
-/** What a method that writes to every matching row needs. Its name is what the compile error prints on a collection with no filter. */
-export interface CallWhereOrEveryRowFirst extends HasTypeState<{ readonly hasWhere: true }> {}
-
-/** The fact that the chain has said which rows a write covers, with a filter or with `everyRow()`: the type-state flag `hasWhere` is `true`. `Filtered<C>` adds it. A write on a collection without it is refused with an error that names `CallWhereOrEveryRowFirst`. */
-export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {
-  readonly [FilterApplied]?: true;
-}
-
-/** What `everyRow` needs: a collection that is not known to be filtered, with no variant selected. */
-export interface HasNoFilter
-  extends HasTypeState<{
-    readonly hasWhere: boolean;
-    readonly variantValue: undefined | 'variant() adds a filter; call everyRow() before variant()';
-  }> {
-  readonly [FilterApplied]?: 'this collection already has a filter; remove everyRow()';
-}
+/** The fact that a filter has been applied, which may be `where(all())`: the type-state flag `hasWhere` is `true`. Write `Filtered<C>` for a filtered collection. */
+export interface HasWhere extends HasTypeState<{ readonly hasWhere: true }> {}
 
 /** The fact that an order has been applied: the type-state flag `hasOrderBy` is `true`. Write `Ordered<C>` for an ordered collection; error messages print `HasOrderBy`. */
 export interface HasOrderBy extends HasTypeState<{ readonly hasOrderBy: true }> {}
@@ -58,7 +46,7 @@ export type WithoutUniqueFilter<Self> = [Self] extends [
   ? never
   : unknown;
 
-/** A collection whose chain has said which rows a write covers, with a filter or with `everyRow()`: `C & HasWhere`. */
+/** A collection with a filter applied: `C & HasWhere`. */
 export type Filtered<C> = C & HasWhere;
 
 export type UniquelyFiltered<C> = C & HasWhere & HasUniqueFilter;
