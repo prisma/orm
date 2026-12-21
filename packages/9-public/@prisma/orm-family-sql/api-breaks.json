@@ -18397,24 +18397,6 @@
   },
   {
     "path": "./contract-ts/contract-builder",
-    "export": "ContractInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1d164f5d9b3546ef",
-    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "ComposedAuthoringHelpers",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "aed494ad8f378864",
-    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
     "export": "ContractModelBuilder",
     "test": "type",
     "kind": "break",
