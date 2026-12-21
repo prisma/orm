@@ -38,6 +38,55 @@ function statusesBySpace(result: unknown) {
   }));
 }
 
+/** A project with an extension space at its head whose head ref requires `ext-backfill`, its migrations seeded by `seed`. */
+async function extensionAtHeadLacking(
+  seed: (extensionDir: string) => Promise<readonly { readonly migrationHash: string }[]>,
+) {
+  const project = await createOfflineProject({ storageHash: HASH_HEAD });
+  const appInit = await seedMigrationPackage({
+    appMigrationsDir: project.appMigrationsDir,
+    dirName: '20260101T0000_initial',
+    from: null,
+    to: HASH_HEAD,
+  });
+  const extensionDir = join(project.migrationsDir, EXTERNAL_SPACE);
+  const applied = [appInit, ...(await seed(extensionDir))];
+  await seedContractSnapshot({
+    migrationsDir: project.migrationsDir,
+    storageHash: HASH_EXTERNAL_HEAD,
+  });
+  await writeRef(join(extensionDir, 'refs'), 'head', {
+    hash: HASH_EXTERNAL_HEAD,
+    invariants: ['ext-backfill'],
+  });
+  const db = fakeDatabase({
+    signatures: new Map([
+      ['app', { storageHash: HASH_HEAD, invariants: [] }],
+      [EXTERNAL_SPACE, { storageHash: HASH_EXTERNAL_HEAD, invariants: [] }],
+    ]),
+    ledger: applied.map(({ migrationHash }) => ({ migrationHash })),
+  });
+  const config = {
+    ...driverConfig(project, db),
+    extensions: [
+      {
+        kind: 'extension',
+        id: EXTERNAL_SPACE,
+        familyId: 'sql',
+        targetId: 'postgres',
+        version: '1.0.0',
+        create: () => ({}),
+        contractSpace: {
+          contractJson: contractJson(HASH_EXTERNAL_HEAD),
+          headRef: { hash: HASH_EXTERNAL_HEAD, invariants: ['ext-backfill'] },
+          migrations: [],
+        },
+      },
+    ],
+  };
+  return { project, config };
+}
+
 describe('migration status marks pending the route db migrate takes', () => {
   it('marks pending a migration on the route that the ledger records, as after a rollback', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
@@ -78,54 +127,22 @@ describe('migration status marks pending the route db migrate takes', () => {
   });
 
   it('marks pending the data-only migration of an extension at its head whose signature lacks an invariant its head ref requires', async () => {
-    const project = await createOfflineProject({ storageHash: HASH_HEAD });
-    const extensionDir = join(project.migrationsDir, EXTERNAL_SPACE);
-    const init = await seedMigrationPackage({
-      appMigrationsDir: extensionDir,
-      dirName: '20260101T0000_ext_init',
-      from: null,
-      to: HASH_EXTERNAL_HEAD,
+    const { project, config } = await extensionAtHeadLacking(async (extensionDir) => {
+      const init = await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260101T0000_ext_init',
+        from: null,
+        to: HASH_EXTERNAL_HEAD,
+      });
+      await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260102T0000_ext_backfill',
+        from: HASH_EXTERNAL_HEAD,
+        to: HASH_EXTERNAL_HEAD,
+        ops: [dataOp('ext-backfill')],
+      });
+      return [init];
     });
-    await seedMigrationPackage({
-      appMigrationsDir: extensionDir,
-      dirName: '20260102T0000_ext_backfill',
-      from: HASH_EXTERNAL_HEAD,
-      to: HASH_EXTERNAL_HEAD,
-      ops: [dataOp('ext-backfill')],
-    });
-    await seedContractSnapshot({
-      migrationsDir: project.migrationsDir,
-      storageHash: HASH_EXTERNAL_HEAD,
-    });
-    await writeRef(join(extensionDir, 'refs'), 'head', {
-      hash: HASH_EXTERNAL_HEAD,
-      invariants: ['ext-backfill'],
-    });
-    const db = fakeDatabase({
-      signatures: new Map([
-        ['app', { storageHash: HASH_HEAD, invariants: [] }],
-        [EXTERNAL_SPACE, { storageHash: HASH_EXTERNAL_HEAD, invariants: [] }],
-      ]),
-      ledger: [{ migrationHash: init.migrationHash }],
-    });
-    const config = {
-      ...driverConfig(project, db),
-      extensions: [
-        {
-          kind: 'extension',
-          id: EXTERNAL_SPACE,
-          familyId: 'sql',
-          targetId: 'postgres',
-          version: '1.0.0',
-          create: () => ({}),
-          contractSpace: {
-            contractJson: contractJson(HASH_EXTERNAL_HEAD),
-            headRef: { hash: HASH_EXTERNAL_HEAD, invariants: ['ext-backfill'] },
-            migrations: [],
-          },
-        },
-      ],
-    };
 
     const run = await harness(config).run(
       ['migration', 'status', '--space', EXTERNAL_SPACE, '--json'],
@@ -142,5 +159,61 @@ describe('migration status marks pending the route db migrate takes', () => {
         },
       },
     ]);
+  });
+  it('refuses as db migrate does when no route provides what an extension at its head requires', async () => {
+    const { project, config } = await extensionAtHeadLacking(async (extensionDir) => {
+      const init = await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260101T0000_ext_init',
+        from: null,
+        to: HASH_EXTERNAL_HEAD,
+      });
+      await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260102T0000_ext_side',
+        from: null,
+        to: HASH_BASE,
+        ops: [dataOp('ext-backfill')],
+      });
+      return [init];
+    });
+
+    const status = await harness(config).run(
+      ['migration', 'status', '--space', EXTERNAL_SPACE, '--json'],
+      { cwd: project.dir },
+    );
+    // The error db migrate gives for the same space: `unsatisfiableSpaceFailure` builds it with
+    // `errorExtensionNoInvariantPath` from the same pathfinder outcome.
+    expect(status.envelope).toMatchObject({
+      ok: false,
+      exitCode: 2,
+      error: {
+        code: 'MIGRATION.NO_INVARIANT_PATH',
+        summary: `No route of the migrations of extension space "${EXTERNAL_SPACE}" provides the data changes its head requires`,
+        why: `The head of extension space "${EXTERNAL_SPACE}" requires data changes that no route of its migrations from the contract its contract signature names ("${HASH_EXTERNAL_HEAD}") provides: "ext-backfill".`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Install a version of the extension whose migrations start from the contract the database is at',
+          },
+          {
+            kind: 'run-command',
+            label: `List the migrations of extension space "${EXTERNAL_SPACE}"`,
+            command: `prisma-test migration list --space ${EXTERNAL_SPACE}`,
+          },
+          { kind: 'run-command', label: 'Run db migrate again', command: 'prisma-test db migrate' },
+        ],
+        meta: {
+          spaceId: EXTERNAL_SPACE,
+          fromHash: HASH_EXTERNAL_HEAD,
+          targetHash: HASH_EXTERNAL_HEAD,
+          required: ['ext-backfill'],
+          missing: ['ext-backfill'],
+          providedBy: [{ invariantId: 'ext-backfill', migrations: ['20260102T0000_ext_side'] }],
+          structuralPath: [],
+        },
+      },
+    });
   });
 });

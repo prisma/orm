@@ -1,5 +1,9 @@
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { findPath, findPathWithDecision } from '@internal/migration-tools/migration-graph';
+import {
+  findPath,
+  findPathWithDecision,
+  type UnsatisfiedInvariants,
+} from '@internal/migration-tools/migration-graph';
 import type { MigrationEdgeAnnotation } from '../../utils/formatters/migration-graph-labels';
 
 export interface DeriveStatusEdgeAnnotationsInput {
@@ -11,16 +15,21 @@ export interface DeriveStatusEdgeAnnotationsInput {
   readonly requiredInvariants?: ReadonlySet<string>;
 }
 
+/** The status of each migration, and, when no route provides the required invariants, why. */
+export interface StatusOverlay {
+  readonly annotations: ReadonlyMap<string, MigrationEdgeAnnotation>;
+  /** Present when no route provides the required invariants, where `db migrate` refuses. */
+  readonly unsatisfied?: UnsatisfiedInvariants;
+}
+
 /**
  * Every migration on the route `db migrate` takes from the origin to the target is pending, marked
  * `runsAgain` when the ledger records it as applied; every other migration the ledger records is
  * applied. The route is the pathfinder's, with the inputs `db migrate` gives it. When no route
- * provides the required invariants, `db migrate` refuses, and the structural route's migrations the
- * ledger does not record are pending.
+ * provides the required invariants, the structural route's migrations the ledger does not record
+ * are pending, and `unsatisfied` says why.
  */
-export function deriveStatusEdgeAnnotations(
-  input: DeriveStatusEdgeAnnotationsInput,
-): ReadonlyMap<string, MigrationEdgeAnnotation> {
+export function deriveStatusOverlay(input: DeriveStatusEdgeAnnotationsInput): StatusOverlay {
   const annotations = new Map<string, MigrationEdgeAnnotation>();
   const applied = input.appliedMigrationHashes;
 
@@ -31,7 +40,7 @@ export function deriveStatusEdgeAnnotations(
   }
 
   if (!input.graph.nodes.has(input.originHash)) {
-    return annotations;
+    return { annotations };
   }
 
   const outcome = findPathWithDecision(input.graph, input.originHash, input.targetHash, {
@@ -44,7 +53,7 @@ export function deriveStatusEdgeAnnotations(
         ...(applied.has(edge.migrationHash) ? { runsAgain: true } : {}),
       });
     }
-    return annotations;
+    return { annotations };
   }
 
   for (const edge of findPath(input.graph, input.originHash, input.targetHash) ?? []) {
@@ -52,7 +61,7 @@ export function deriveStatusEdgeAnnotations(
       annotations.set(edge.migrationHash, { status: 'pending' });
     }
   }
-  return annotations;
+  return outcome.kind === 'unsatisfiable' ? { annotations, unsatisfied: outcome } : { annotations };
 }
 
 export function appliedHashesFromLedger(

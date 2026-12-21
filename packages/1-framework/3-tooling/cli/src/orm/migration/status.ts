@@ -45,7 +45,7 @@ import {
 } from '../../control-api/operations/migration-list';
 import {
   appliedHashesFromLedger,
-  deriveStatusEdgeAnnotations,
+  deriveStatusOverlay,
   statusForMigrationHash,
 } from '../../control-api/operations/migration-status-overlay';
 import {
@@ -65,6 +65,7 @@ import {
   readContractEnvelope,
 } from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import { errorExtensionNoInvariantPath } from '../../utils/extension-path-failure';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
 import {
@@ -766,13 +767,29 @@ export const migrationStatusCommand = defineOrmCommand({
           isAppSpace && activeRefEntry !== undefined
             ? activeRefEntry.invariants
             : (space.headRef?.invariants ?? []);
-        const annotations = deriveStatusEdgeAnnotations({
+        const required = lackedInvariants(targetInvariants, signature);
+        const { annotations, unsatisfied } = deriveStatusOverlay({
           graph,
           targetHash,
           originHash,
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
-          requiredInvariants: new Set(lackedInvariants(targetInvariants, signature)),
+          requiredInvariants: new Set(required),
         });
+        if (unsatisfied !== undefined && !isAppSpace) {
+          return notOk(
+            normalizeError(
+              errorExtensionNoInvariantPath({
+                spaceId: entry.space,
+                fromHash: originHash,
+                targetHash,
+                required,
+                unsatisfied,
+                command: 'db migrate',
+                invocation,
+              }),
+            ),
+          );
+        }
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
           refs: [...migration.refs],
