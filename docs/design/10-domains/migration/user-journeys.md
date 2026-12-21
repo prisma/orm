@@ -103,11 +103,12 @@ The CD signal is a three-part flow:
 migration check         # graph integrity: every migration self-consistent,
                         # every edge's from/to lines up, no orphans,
                         # no dangling refs. Read-only, no DB.
-migration status --from <contract>  # offline preview of the deploy path
-migrate --to production  # the actual execution
+db migrate --dry-run --to production --db <read-only url>
+                        # preview: reads production, writes nothing
+db migrate --to production  # the actual execution
 ```
 
-The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity; `migration status --from` previews the deploy path. Both are fully offline: diffing runs against on-disk contract snapshots, so there is no sandbox execution and no shadow database will ever exist. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
+The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity, offline. The dry run previews the deploy against production itself, with a connection whose role may only read: it takes exactly the inputs of the deploy, so it starts where production is and counts the data changes production has had, and exits `2` when the deploy would be refused. Without a connection to production there is no preview, because nothing offline knows where production is; the deploy is then the check, and it refuses without changing production. There is still no sandbox execution and no shadow database. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
 
 **Exercised by:** `migration-check.e2e.test.ts` (integrity); the operational side rolls up through every end-to-end migration journey.
 
@@ -123,10 +124,9 @@ The preview is required to be **rock solid** — it is the go/no-go signal. `mig
 ```bash
 migration status                   # the single landing pad
 migration status --to <ref>        # path & pending against a target
-migration status --from <contract> # offline mode; ignore the live DB
 ```
 
-This is the load-bearing CI/CD question and the most-likely "I just got dropped into a repo and want to orient myself" verb. It is live but offline-capable via `--from`.
+This is the main CI/CD question and the most-likely "I just got dropped into a repo and want to orient myself" verb. It reads the database; without one, `migration graph` shows the migrations alone.
 
 **Exercised by:** `migration-status-diagnostics.e2e.test.ts`.
 
