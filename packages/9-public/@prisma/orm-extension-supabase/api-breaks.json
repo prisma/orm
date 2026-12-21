@@ -428,7 +428,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e3c848659e36be2c",
+    "fingerprint": "08d31c25511a1bf3",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the Supabase contract, whose capability list and profile hash change because the PostgreSQL list gains `db.indexNullsOrder`. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
@@ -437,7 +437,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "686a5bc5b3fbcfd1",
+    "fingerprint": "eac3a5fed57d226c",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the Supabase contract, whose capability list and profile hash change because the PostgreSQL list gains `db.indexNullsOrder`. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   }
 ]
