@@ -56,51 +56,6 @@ function useDatabase(): void {
 
 // Vitest retries an `it.fails` test whose body throws, before it inverts the result. A retry would run the call again on the rows the first attempt changed, and get another outcome.
 describe('SQLite ORM calls known to fail', { retry: 0 }, () => {
-  describe('select before create on a variant', () => {
-    useDatabase();
-
-    it.fails('returns only the selected fields of a variant stored in its own table', async () => {
-      await expectKnownFailure(
-        () =>
-          db.orm.Task.variant('feature')
-            .select('id', 'title')
-            .create({ id: 2, title: 'Dark mode', priority: 3 }),
-        {
-          today: {
-            value: { id: 2, title: 'Dark mode', kind: 'feature', priority: 3, projectId: null },
-          },
-          expected: { value: { id: 2, title: 'Dark mode' } },
-        },
-      );
-    });
-  });
-
-  describe('create on a variant with a relation callback', () => {
-    useDatabase();
-
-    beforeAll(async () => {
-      await db.orm.Project.createAndCount([{ id: 1 }]);
-    });
-
-    it.fails('stores a variant in its own table', async () => {
-      await expectKnownFailure(
-        () =>
-          db.orm.Task.variant('feature').create({
-            id: 2,
-            title: 'Dark mode',
-            priority: 3,
-            project: (project) => project.connect({ id: 1 }),
-          }),
-        {
-          today: { error: 'ORM.FIELD_UNKNOWN' },
-          expected: {
-            value: { id: 2, title: 'Dark mode', kind: 'feature', priority: 3, projectId: 1 },
-          },
-        },
-      );
-    });
-  });
-
   describe('upsert on a variant whose key a row of another variant holds', () => {
     useDatabase();
 

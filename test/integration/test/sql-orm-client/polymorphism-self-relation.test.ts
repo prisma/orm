@@ -300,3 +300,37 @@ describe.each(includeStrategies)('integration/polymorphism-self-relation (%s)', 
     timeouts.spinUpPpgDev,
   );
 });
+
+describe('integration/polymorphism-self-relation create', () => {
+  it(
+    'create on a variant in its own table returns its row as a relation callback left it',
+    async () => {
+      await withPushedContractRuntime(contract, async (runtime) => {
+        const created = await tasksOf(runtime, 'join')
+          .variant('feature')
+          .create({
+            id: 6,
+            title: 'Self-review',
+            priority: 1,
+            subtasks: (subtasks) => subtasks.connect({ id: 6 }),
+          });
+
+        expect({
+          created,
+          stored: await runtime.query('select id, parent_id from tasks'),
+        }).toEqual({
+          created: {
+            id: 6,
+            title: 'Self-review',
+            type: 'feature',
+            parentId: 6,
+            priority: 1,
+            blockedById: null,
+          },
+          stored: [{ id: 6, parent_id: 6 }],
+        });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});
