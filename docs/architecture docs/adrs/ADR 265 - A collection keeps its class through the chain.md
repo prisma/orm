@@ -80,6 +80,8 @@ The facts live in two declared properties on the class, the **type state** and t
 
 The methods that depend on a fact read it from the receiver. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` require `hasWhere`; `cursor` and `distinctOn` require `hasOrderBy`.
 
+**A write also refuses at run time a filter with no condition.** `hasWhere` says that `where` was called, not that it added a condition: `where({})`, a filter object built from data that came out empty, and a callback that returns `and()` of an empty list all set it and add nothing, and a JavaScript caller or a cast skips the type guard altogether. So the six writes throw `ORM.WHERE_MISSING` before any statement is sent, unless the collection holds a condition that is not trivially true (an `AND` whose parts are all trivially true counts as none) or `where(all())` was called. A `variant(...)` condition does not count: a variant names a kind of row, not a filter the caller wrote, so `db.Task.variant('bug').where(all()).deleteAll()` is how to delete every bug. The check is one function the six methods call first. It sits beside the type guard, not in place of it: the types catch a missing `where` while the code is written, and the run-time check catches the filter that came out empty, which no type can see. A refusal can be relaxed within 8.x; adding one later could not be done.
+
 What this decision does not cover is described under "Later decisions".
 
 ## Why the facts are added to the receiver's type, not carried in a type argument
@@ -218,8 +220,6 @@ A conditional makes TypeScript compare the two branch types. It caches the compa
 **The MongoDB ORM client.** Its collection keeps the type it had. Extracting the ADR 175 shared interface would need it to adopt the `this`-typed chaining, the symbol-keyed state and row, and the `boolean` flags.
 
 **`whereUnique`.** `whereUnique(criterion)` adds the fact that the collection holds at most one record (`UniquelyFiltered<C>`, built on `HasUniqueFilter`). The many-record methods (`all`, `aggregate`, `groupBy`, `orderBy`, `limit`, `offset`, `cursor`, `distinct`, `distinctOn`, `updateAll`, `deleteAll` and their counting forms) require that fact to be absent, so they fail to compile after it, while the user's class and its own methods remain. Three designs were rejected. A separate single-record type would drop every method of the user's class after the call, and would need `include`, `select` and every mutation declared again. A conditional `this` type alone cannot be resolved over the polymorphic `this` inside a subclass body, so `this.orderBy(...)` there would break. Returning the plain filtered collection would let the name promise what the type does not hold. Accepted consequences: the refused methods still appear in autocomplete, and a conditional that mixes a uniquely filtered collection with another is not refused.
-
-**A run-time guard on `deleteAll` and `updateAll`.** The type guard has no run-time counterpart. A JavaScript caller, or a TypeScript caller that casts, can call them on a collection with no filter; the statement then has no `WHERE` and affects every row. Whether to refuse that at run time is a separate decision.
 
 ## Alternatives considered
 

@@ -308,6 +308,8 @@ await db.Article.where(all())
 
 After a filter or `variant()`, `where(all())` narrows nothing further. An empty `and()` and `where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `with`.
 
+**A write needs a condition when it runs.** `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` throw `ORM.WHERE_MISSING` before any statement is sent when the collection holds no condition and `where(all())` was not called. The types already refuse a write with no `where`; this covers what they cannot see: `where({})`, a filter object built from data that came out empty, and a callback that returns `and()` of an empty list. An `and()` whose parts are all empty counts as no condition. `where({ tenantId }).where({})` still runs, because the collection holds the first condition. A `variant(...)` condition does not count: a variant names a kind of row, not a filter, so `db.Task.variant('bug').deleteAll()` is refused, and `db.Task.variant('bug').where(all()).deleteAll()` deletes every bug. `deleteAll` and `updateAll` throw when called; the others return a promise that rejects. `updateFirst` and `deleteFirst` after `where(all())` choose from every row, in the collection's order.
+
 ## Query fragments
 
 A piece of a query shared between places is a function. A **row fragment** is a function of the model accessor, and `where` and `orderBy` take it. A **query fragment**, or **fragment** for short, is a function from a collection to a collection, and `with` runs it. A **scope** is a fragment that only imposes conditions on the query, such as `notDeleted` below, and is also run with `with`. When the condition is a function of one row and needs no declared fields, pass a row fragment to `where`. When the same condition should apply to every model that has some fields, write a scope: it declares the fields, checks them at run time, and returns the receiver with the `Filtered` fact. `with` also runs what `where` cannot express, such as a shared `select` and `include`, an order, a limit or offset, or a variant. Three helpers make the fragments TypeScript cannot type on its own. See [ADR 259](../../../docs/architecture%20docs/adrs/ADR%20259%20-%20Query%20fragments%20are%20functions.md).
@@ -536,7 +538,7 @@ await db.User.where({ id: 1 }).updateFirst({
 | `r.where(w).updateFirst(data)`, `r.where(w).deleteFirst()` | `updateFirst()` | all |
 | `r.updateFirst(data)`, `r.deleteFirst()` | `updateFirst()` | to-one |
 
-An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `updateFirst` and `deleteFirst` on a to-many relation without a `where` that filters, which is refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`).
+An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `updateFirst` and `deleteFirst` on a to-many relation without a `where` that filters, which is refused with `ORM.WHERE_MISSING`.
 
 `r.disconnect()` sets the foreign key of the relation to null: on a relation the record holds the key for, the record's key; on a relation the related rows hold the key for, theirs. When that key is required, `disconnect` is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`, with the model and fields of the key in `model` and `fields`) before any statement runs, and is a type error, also when it would have changed no row. When `model` is the model being updated, the record holds the key (a many-to-one relation, such as `Post.author`): link it to another row with `connect`, or delete the record. Otherwise the related rows hold the key (one-to-many, or one-to-one from the side without the key): connect them to another record, or delete them. Or make the key optional.
 
@@ -622,7 +624,7 @@ await db.User.where({ id: 1 }).updateFirst({
 
 `where` takes every input a collection's `where` takes for the related model: a callback over the related model, a field/value object, or an expression. Chained `where` calls combine with AND.
 
-Unlike a collection's `updateAll` and `deleteAll`, which need a preceding `where`, the nested forms do not: without `where` they apply to every row related to the record.
+Unlike a collection's `updateAll` and `deleteAll`, which need a preceding `where`, the nested forms do not: without `where` they apply to every row related to the record. With a `where` that has no conditions, such as `where({})` or a filter built from data that came out empty, they throw `ORM.WHERE_MISSING` before any statement is sent; to change every related row, leave the `where` out. After `variant(...)` the same holds: the variant's condition does not count once `where` was called.
 
 ```ts
 await db.User.where({ id: 1 }).updateFirst({
@@ -663,7 +665,7 @@ await db.User.where({ id: 1 }).updateFirst({
 ```
 
 - When no related row matches, or a to-one relation links no row, nothing changes and no error is raised.
-- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, `where({})`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).updateFirst()` is not refused.
+- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, `where({})`, type-checks but is refused at run time, and so is a `variant(...)` with no `where`. Both are refused with `ORM.WHERE_MISSING`. A collection's own `where({}).updateFirst()` is refused the same way.
 - `updateFirst` data is the related model's own fields, each a plain value or an expression, with its update defaults, and on a one-to-many and one-to-one relation the same `parent-link-column` refusal as `updateAll`. `updateFirst` also takes a callback that returns the data, as `updateAll` does (see [Updating with expressions](#updating-with-expressions)).
 - `updateFirst()` data that sets a field of the foreign key the record holds for a relation and also has a callback on that relation, such as `{ authorId: 2, author: (author) => author.updateFirst({ name: 'Ada' }) }`, is refused with `ORM.ARGUMENT_INVALID` (`problem: 'foreign-key-with-relation-mutation'`, with the relation in `relation` and the fields in `fields`) before any statement runs, whatever operation the callback returns. The key and the callback name different rows; set the key or use the callback. It is not a type error.
 - On a relation the record holds the key for, `deleteFirst` sets the record's foreign key to null and then deletes the row it pointed at; when that key is required, `deleteFirst` is a type error and is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`).

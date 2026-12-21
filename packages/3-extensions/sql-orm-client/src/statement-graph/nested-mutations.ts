@@ -54,6 +54,7 @@ import { storageTableForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
 import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from '../types';
 import { type CollectionState, emptyState } from '../types';
+import { hasWriteCondition } from '../write-guards';
 import { Assert } from './assert';
 import {
   addDeleteAll,
@@ -316,7 +317,7 @@ export function addBeforeWrite(
   let unlinksAfterWrite = false;
   for (const relationMutation of relationMutations) {
     rejectFilteredWriteOnToOne(relationMutation);
-    rejectSingleRowWrite(relationMutation);
+    rejectWriteWithoutCondition(relationMutation);
   }
   for (const relationMutation of parentOwned) {
     for (const mutation of relationMutation.mutations) {
@@ -528,27 +529,37 @@ function isSingleRowWrite(mutation: Mutation): mutation is SingleRowWrite {
   return mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst';
 }
 
-function rejectSingleRowWrite({
-  name,
-  relation,
-  relatedCollection,
-  mutations,
-}: ParsedRelationMutation): void {
-  for (const mutation of mutations.filter(isSingleRowWrite)) {
-    const { kind } = mutation;
-    const { filters, variantValue } = mutation.state;
-    const related = relatedCollection(relation);
-    const unfiltered = variantValue === undefined ? related : related.variant(variantValue);
-    if (
-      !isToOneCardinality(relation.cardinality) &&
-      filters.length <= unfiltered.state.filters.length
-    ) {
+function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelationMutation): void {
+  if (isToOneCardinality(relation.cardinality)) {
+    return;
+  }
+  for (const mutation of mutations.filter(isFilteredWrite)) {
+    const { kind, state } = mutation;
+    const needsCondition = isSingleRowWrite(mutation) || mutation.whereCalled;
+    if (!needsCondition || hasWriteCondition(state)) {
+      continue;
+    }
+    const meta = { model: relation.to, method: kind, relation: name };
+    if (isSingleRowWrite(mutation)) {
       throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `${kind}() nested mutation for relation "${name}" requires where() on a to-many relation`,
-        { meta: { kind, relation: name, problem: 'missing-where' } },
+        'ORM.WHERE_MISSING',
+        `Cannot ${kind} ${relation.to} through the relation ${name}: it has no filter`,
+        {
+          why: `${name} holds many rows, and ${kind} changes one of them, which a filter must choose.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a filter.'}`,
+          fix: `Call where with at least one condition before ${kind}, such as where({ id }).`,
+          meta,
+        },
       );
     }
+    throw ormError(
+      'ORM.WHERE_MISSING',
+      `Cannot ${kind} ${relation.to} through the relation ${name}: its where has no conditions`,
+      {
+        why: `A where with no conditions is most likely a filter that came out empty. Without a where, ${kind} changes every row related to this one.`,
+        fix: 'Add a condition to the where. To change every related row, remove the where.',
+        meta,
+      },
+    );
   }
 }
 

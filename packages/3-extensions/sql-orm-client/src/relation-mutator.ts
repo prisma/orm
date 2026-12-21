@@ -84,6 +84,7 @@ function createFilteredRelationMutator<
   ModelName extends string,
 >(
   related: RelationCollection<TContract, ModelName>,
+  whereCalled: boolean,
 ): FilteredRelationMutator<TContract, ModelName> {
   return {
     where(input) {
@@ -97,13 +98,19 @@ function createFilteredRelationMutator<
             'a checked filter is a filter of the same model'
           >(input),
         ),
+        true,
       );
     },
     updateAll(data: RelationUpdateData<TContract, ModelName>) {
-      return { kind: 'updateAll', state: related.state, data: dataOf(related, data) };
+      return {
+        kind: 'updateAll',
+        state: related.state,
+        whereCalled,
+        data: dataOf(related, data),
+      };
     },
     deleteAll() {
-      return { kind: 'deleteAll', state: related.state };
+      return { kind: 'deleteAll', state: related.state, whereCalled };
     },
     updateFirst(data: RelationUpdateData<TContract, ModelName>) {
       return { kind: 'updateFirst', state: related.state, data: dataOf(related, data) };
@@ -119,7 +126,7 @@ export function createRelationMutator<
   ModelName extends string,
 >(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
   const mutator = {
-    ...createFilteredRelationMutator<TContract, ModelName>(related),
+    ...createFilteredRelationMutator<TContract, ModelName>(related, false),
     create(
       data:
         | MutationCreateInput<TContract, ModelName>
@@ -142,7 +149,7 @@ export function createRelationMutator<
       const { state } = variantCollection;
       const { variantValue } = state;
       return {
-        ...createFilteredRelationMutator<TContract, ModelName>(variantCollection),
+        ...createFilteredRelationMutator<TContract, ModelName>(variantCollection, false),
         create: (
           data:
             | MutationCreateInput<TContract, ModelName>

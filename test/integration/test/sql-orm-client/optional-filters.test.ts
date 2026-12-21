@@ -340,3 +340,38 @@ describe('where(all()) against a database', { timeout: timeouts.spinUpPpgDev }, 
     });
   });
 });
+
+describe('a write whose filter came out empty', { timeout: timeouts.spinUpPpgDev }, () => {
+  it('is refused before anything is sent, and changes no row', async () => {
+    await withArticles(async (db) => {
+      const filterBuiltFromRequest: { status?: string } = {};
+      const archive = db.Article.where(filterBuiltFromRequest);
+      expect(() => archive.deleteAll()).toThrow(
+        expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
+      );
+      await expect(archive.updateAndCount({ published: false })).rejects.toMatchObject({
+        code: 'ORM.WHERE_MISSING',
+      });
+      await expect(db.Article.where(() => and()).deleteFirst()).rejects.toMatchObject({
+        code: 'ORM.WHERE_MISSING',
+      });
+      expect(await idsOf(db.Article)).toEqual([1, 2, 3, 4]);
+    });
+  });
+
+  it('nested: deleteAll without where changes every related row; after an empty where it is refused', async () => {
+    await withArticles(async (db) => {
+      await expect(
+        db.Article.where({ id: 2 }).updateFirst({
+          comments: (comments) => comments.where({}).deleteAll(),
+        }),
+      ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+      expect(await idsOf(db.Comment)).toEqual([1, 2]);
+
+      await db.Article.where({ id: 2 }).updateFirst({
+        comments: (comments) => comments.deleteAll(),
+      });
+      expect(await idsOf(db.Comment)).toEqual([]);
+    });
+  });
+});

@@ -210,6 +210,20 @@ function customAdapter({
       return whereFilter(found, where);
     };
 
+    const oneRecordFilterFor = (
+      method: 'update' | 'delete',
+      model: string,
+      found: FoundModel,
+      where: readonly CleanedWhere[] | undefined,
+    ) => {
+      if (where === undefined || where.length === 0) {
+        throw new BetterAuthError(
+          `Better Auth's ${method} on model "${model}" has no where clause. ${method} changes one record, which a where clause must name.`,
+        );
+      }
+      return filterFor(model, found, where);
+    };
+
     const selectionOf = (model: string): readonly string[] => {
       instance.defaultSelections ??= defaultSelections(schema, betterAuthOptions, usePlural);
       const fields = instance.defaultSelections.get(model);
@@ -281,7 +295,9 @@ function customAdapter({
       async update({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));
         const { found, collection } = resolve(model);
-        return collection.where(filterFor(model, found, where)).updateFirst(update);
+        return collection
+          .where(oneRecordFilterFor('update', model, found, where))
+          .updateFirst(update);
       },
       async updateMany({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));
@@ -290,7 +306,7 @@ function customAdapter({
       },
       async delete({ model, where }) {
         const { found, collection } = resolve(model);
-        await collection.where(filterFor(model, found, where)).deleteAndCount();
+        await collection.where(oneRecordFilterFor('delete', model, found, where)).deleteAndCount();
       },
       async deleteMany({ model, where }) {
         const { found, collection } = resolve(model);

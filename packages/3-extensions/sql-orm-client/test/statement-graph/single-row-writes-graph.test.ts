@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { all, and } from '../../src/filters';
 import { parseMutationInput } from '../../src/relation-mutations';
 import { createGraph, updateFirstGraph } from '../../src/statement-graph/collection-graphs';
 import { queryGraph } from '../../src/statement-graph/run-graph';
@@ -10,6 +11,8 @@ interface SingleRowMutator {
   where(filter: object): SingleRowMutator;
   updateFirst(data: object): unknown;
   deleteFirst(): unknown;
+  updateAll(data: object): unknown;
+  deleteAll(): unknown;
 }
 
 interface LinkMutator extends SingleRowMutator {
@@ -257,25 +260,49 @@ describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
       'updateFirst() without where() on a to-many relation',
       'User',
       { posts: (posts: SingleRowMutator) => posts.updateFirst({ views: 1 }) },
-      'ORM.ARGUMENT_INVALID',
-      'updateFirst() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'updateFirst', relation: 'posts', problem: 'missing-where' },
+      'ORM.WHERE_MISSING',
+      'Cannot updateFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'updateFirst', relation: 'posts' },
     ],
     [
       'deleteFirst() without where() on a to-many relation',
       'User',
       { posts: (posts: SingleRowMutator) => posts.deleteFirst() },
-      'ORM.ARGUMENT_INVALID',
-      'deleteFirst() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'deleteFirst', relation: 'posts', problem: 'missing-where' },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'deleteFirst', relation: 'posts' },
     ],
     [
       'deleteFirst() after where() with an empty filter on a to-many relation',
       'User',
       { posts: (posts: SingleRowMutator) => posts.where({}).deleteFirst() },
-      'ORM.ARGUMENT_INVALID',
-      'deleteFirst() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'deleteFirst', relation: 'posts', problem: 'missing-where' },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'deleteFirst', relation: 'posts' },
+    ],
+    [
+      'updateFirst() after where() with an empty and() on a to-many relation',
+      'User',
+      { posts: (posts: SingleRowMutator) => posts.where(() => and()).updateFirst({ views: 1 }) },
+      'ORM.WHERE_MISSING',
+      'Cannot updateFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'updateFirst', relation: 'posts' },
+    ],
+    [
+      'deleteAll() after where() with an empty filter on a to-many relation',
+      'User',
+      { posts: (posts: SingleRowMutator) => posts.where({}).deleteAll() },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteAll Post through the relation posts: its where has no conditions',
+      { model: 'Post', method: 'deleteAll', relation: 'posts' },
+    ],
+    [
+      'updateAll() after where() with an empty and() on a to-many relation',
+      'User',
+      { posts: (posts: SingleRowMutator) => posts.where(() => and()).updateAll({ views: 1 }) },
+      'ORM.WHERE_MISSING',
+      'Cannot updateAll Post through the relation posts: its where has no conditions',
+      { model: 'Post', method: 'updateAll', relation: 'posts' },
     ],
     [
       'updateFirst() data that sets the link to the parent',
@@ -289,9 +316,9 @@ describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
       'deleteFirst() without where() on a many-to-many relation',
       'User',
       { tags: (tags: SingleRowMutator) => tags.deleteFirst() },
-      'ORM.ARGUMENT_INVALID',
-      'deleteFirst() nested mutation for relation "tags" requires where() on a to-many relation',
-      { kind: 'deleteFirst', relation: 'tags', problem: 'missing-where' },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Tag through the relation tags: it has no filter',
+      { model: 'Tag', method: 'deleteFirst', relation: 'tags' },
     ],
     [
       'deleteFirst() on a relation the parent holds a required key for',
@@ -311,6 +338,29 @@ describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
     expect(() => printUpdate(input, modelName)).toThrow(
       expect.objectContaining({ code, message, meta }),
     );
+  });
+
+  it('changes every related row with updateAll() or deleteAll() without where(), and the same after where(all())', () => {
+    const without = printUpdate({
+      posts: (posts: SingleRowMutator) => [posts.updateAll({ views: 1 }), posts.deleteAll()],
+    });
+    expect(without).toContain('Delete posts <- FilterData n1 (id->user_id)');
+    expect(
+      printUpdate({
+        posts: (posts: SingleRowMutator) => [
+          posts.where(all()).updateAll({ views: 1 }),
+          posts.where(all()).deleteAll(),
+        ],
+      }),
+    ).toBe(without);
+  });
+
+  it('accepts updateFirst() after where(all()) on a to-many relation, choosing from every related row', () => {
+    expect(
+      printUpdate({
+        posts: (posts: SingleRowMutator) => posts.where(all()).updateFirst({ views: 1 }),
+      }),
+    ).toContain('Find posts limit 1 <- FilterData n1 (id->user_id)');
   });
 
   it.each([

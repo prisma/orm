@@ -770,15 +770,30 @@ describe('updateFirst and deleteFirst on a variant', () => {
         }),
       ),
     ).toMatchObject({
-      code: 'ORM.ARGUMENT_INVALID',
-      message:
-        'updateFirst() nested mutation for relation "tasks" requires where() on a to-many relation',
-      meta: { kind: 'updateFirst', relation: 'tasks', problem: 'missing-where' },
+      code: 'ORM.WHERE_MISSING',
+      message: 'Cannot updateFirst Task through the relation tasks: it has no filter',
+      why: 'tasks holds many rows, and updateFirst changes one of them, which a filter must choose. A variant names a kind of row, and does not count as a filter.',
+      meta: { model: 'Task', method: 'updateFirst', relation: 'tasks' },
     });
   });
 });
 
 describe('updateAll and deleteAll on a variant', () => {
+  it.each([
+    [
+      'updateAll',
+      (tasks: VariantMutator) => tasks.variant('bug').where({}).updateAll({ title: 'Seen' }),
+    ],
+    ['deleteAll', (tasks: VariantMutator) => tasks.variant('bug').where({}).deleteAll()],
+  ] as const)('refuses %s after variant() and a where with no conditions', (method, write) => {
+    expect(thrownBy(() => updateOf('Project', { tasks: write }))).toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+      message: `Cannot ${method} Task through the relation tasks: its where has no conditions`,
+      fix: 'Add a condition to the where. To change every related row, remove the where.',
+      meta: { model: 'Task', method, relation: 'tasks' },
+    });
+  });
+
   it('add the discriminator and filter by fields of a variant stored in the base table on 1:N', () => {
     expect(
       printGraph(

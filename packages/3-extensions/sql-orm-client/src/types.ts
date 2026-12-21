@@ -2502,12 +2502,16 @@ export interface RelationMutationUpdateAll<
 > {
   readonly kind: 'updateAll';
   readonly state: CollectionState;
+  /** Whether `where` was called, which a to-many write then needs a condition from. */
+  readonly whereCalled: boolean;
   readonly data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>;
 }
 
 export interface RelationMutationDeleteAll {
   readonly kind: 'deleteAll';
   readonly state: CollectionState;
+  /** Whether `where` was called, which a to-many write then needs a condition from. */
+  readonly whereCalled: boolean;
 }
 
 export interface RelationMutationUpdateFirst<
