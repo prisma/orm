@@ -1,5 +1,6 @@
 import type { GeneratedValueSpec } from '@internal/contract/types';
 import { timestampNowRuntimeGenerator } from '@internal/family-sql/runtime';
+import { assembleDataTypes } from '@internal/framework-components/codec';
 import type { RuntimeAdapterInstance } from '@internal/framework-components/execution';
 import type { RuntimeMutationDefaultGenerator } from '@internal/framework-components/runtime';
 import { builtinGeneratorIds } from '@internal/ids';
@@ -50,6 +51,7 @@ const sqliteRuntimeAdapterDescriptor: Omit<
   mutationDefaultGenerators: createSqliteMutationDefaultGenerators,
   rawCodecInferer: sqliteRawCodecInferer,
   create(stack): SqliteRuntimeAdapterInstance {
+    assembleDataTypes([stack.target, stack.adapter, ...stack.extensions]);
     const codecRegistry = assembleSqliteCodecRegistry(stack.target, stack.extensions);
     return createSqliteAdapterWithCodecRegistry(codecRegistry);
   },
