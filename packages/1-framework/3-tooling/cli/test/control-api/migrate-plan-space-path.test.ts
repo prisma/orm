@@ -1,9 +1,11 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { planSpacePath, unsatisfiableSpaceFailure } from '../../src/control-api/operations/migrate';
+import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -223,5 +225,50 @@ describe('planSpacePath — empty-graph spaces', () => {
     });
 
     expect(outcome.kind).toBe('at-head');
+  });
+});
+
+describe('unsatisfiableSpaceFailure for the application space', () => {
+  const HEAD = `sha256:${'2'.repeat(64)}`;
+  const graph = buildGraph([
+    { ...entry(EMPTY_CONTRACT_HASH, `sha256:${'1'.repeat(64)}`, 'side'), invariants: ['backfill'] },
+    entry(EMPTY_CONTRACT_HASH, HEAD, 'init'),
+  ]);
+  const outcome = (refName: string | undefined) =>
+    ({
+      kind: 'unsatisfiable',
+      spaceId: 'app',
+      isAppSpace: true,
+      targetHash: HEAD,
+      required: ['backfill'],
+      unsatisfied: unsatisfiedInvariants(graph, HEAD, HEAD, new Set(['backfill'])),
+      targetSpace: { graph: () => graph },
+      liveHash: HEAD,
+      refName,
+    }) as unknown as Parameters<typeof unsatisfiableSpaceFailure>[0];
+
+  it('ends its fix with db migrate --to the ref when the invocation carries no rerun flags', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
+    });
+
+    expect(failure.fix).toMatch(/then run `\{bin\} db migrate --to production`$/);
+  });
+
+  it('repeats the rerun flags the invocation carries', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: {
+        cwd: '/project',
+        configPath: undefined,
+        dbGiven: false,
+        rerunArgs: ['--to', 'production', '--permit-policy-change'],
+      },
+    });
+
+    expect(failure.fix).toMatch(
+      /then run `\{bin\} db migrate --to production --permit-policy-change`$/,
+    );
   });
 });

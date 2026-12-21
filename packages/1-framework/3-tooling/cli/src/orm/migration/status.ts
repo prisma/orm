@@ -670,9 +670,10 @@ export const migrationStatusCommand = defineOrmCommand({
         return undefined;
       };
       const held = new Set(appSignature?.invariants ?? []);
-      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])]
-        .sort()
-        .filter((id) => !held.has(id));
+      const appInScope = scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId);
+      const requiredInvariants = appInScope
+        ? [...(activeRefEntry?.invariants ?? [])].sort().filter((id) => !held.has(id))
+        : [];
       for (const entry of scopedSpaces) {
         const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
         if (space === undefined) {

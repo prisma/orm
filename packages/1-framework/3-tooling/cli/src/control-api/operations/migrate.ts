@@ -70,7 +70,12 @@ import {
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import { type CliInvocation, cliCommand, dbMigrateRerun } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  dbMigrateRerun,
+  dbMigrateTo,
+} from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
@@ -914,7 +919,10 @@ export function unsatisfiableSpaceFailure(
     graph: outcome.targetSpace.graph(),
     refName: outcome.refName,
     emittedHash: run.appSpace.emittedHash,
-    apply: dbMigrateRerun(run.invocation),
+    apply:
+      run.invocation.rerunArgs === undefined && outcome.refName !== undefined
+        ? dbMigrateTo(run.invocation, outcome.refName)
+        : dbMigrateRerun(run.invocation),
     invocation: run.invocation,
   });
 }

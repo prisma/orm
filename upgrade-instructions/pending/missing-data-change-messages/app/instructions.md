@@ -2,7 +2,7 @@
 changes:
   - id: no-invariant-path-payload
     summary: |
-      `MIGRATION.NO_INVARIANT_PATH` has one payload from `prisma db migrate`, `prisma db migrate --dry-run` and `prisma migration status --to <ref>`: `spaceId`, `fromHash`, `targetHash`, `required`, `missing`, `providedBy`, `structuralPath` and `ref`. `missing` now lists only the data changes no route to the target provides; it used to list every one the route `db migrate` would take lacked. `required` lists only those the database has not had; from `db migrate` it used to list every id the ref requires. `spaceId` is now always present; `db migrate` used to leave it out for the application space. The dry run used to give only `spaceId` and `missing`.
+      `MIGRATION.NO_INVARIANT_PATH` has one payload from `prisma db migrate`, `prisma db migrate --dry-run` and `prisma migration status --to <ref>`: `spaceId`, `fromHash`, `targetHash`, `required`, `missing`, `providedBy`, `structuralPath` and, when a ref was named, `ref`. `missing` now lists only the data changes no route to the target provides; it used to list every one the route `db migrate` would take lacked. `required` lists only those the database has not had; from `db migrate` it used to list every id the ref requires. `spaceId` is now always present; `db migrate` used to leave it out for the application space. The dry run used to give only `spaceId` and `missing`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
       matches: "NO_INVARIANT_PATH"

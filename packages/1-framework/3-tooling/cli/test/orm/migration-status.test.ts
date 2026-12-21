@@ -621,6 +621,38 @@ describe('migration status', () => {
     });
   });
 
+  it("leaves the application space's missing data changes out when --space names an extension", async () => {
+    const project = await projectWithOneMigration();
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_side',
+      from: null,
+      to: HASH_BASE,
+      ops: [dataOp('backfill')],
+    });
+    await addAllExternalSpace(project);
+    const db = fakeDatabase({ signatures: signaturesWithExternalAtHead(HASH_HEAD) });
+
+    const run = await harness(withAllExternalExtension(driverConfig(project, db))).run(
+      ['migration', 'status', '--to', 'prod', '--space', EXTERNAL_SPACE],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect({
+      exitCode: run.exitCode,
+      headline: run.presented?.presentation.human.at(-1),
+      codes: codesAndSeverities(run.presented?.diagnostics ?? []),
+    }).toEqual({
+      exitCode: 0,
+      headline: { kind: 'summary', status: 'ok', text: 'No migrations found' },
+      codes: [],
+    });
+  });
+
   it('repeats a given --db in the db migrate the run summary line names', async () => {
     const project = await projectWithOneMigration();
 
