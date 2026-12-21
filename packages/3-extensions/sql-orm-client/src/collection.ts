@@ -72,7 +72,6 @@ import type {
   IsToManyRelation,
   WhereInput,
   WithVariantState,
-  WithWhereState,
 } from './collection-internal-types';
 import {
   type ContributedCollectionMethods,
@@ -535,7 +534,7 @@ export class CollectionBase<
               'where',
             );
     if (isAll(whereArg)) {
-      return this.#cloneSelf<HasWhere>({ whereAll: true });
+      return this.#cloneSelf<HasWhere>({ whereAll: true, whereCalled: true });
     }
     const condition = normalizeWhereArg(whereArg, {
       contract: this.contract,
@@ -543,15 +542,13 @@ export class CollectionBase<
     });
 
     if (!condition) {
-      return blindCast<
-        Filtered<this>,
-        'where() records its static state even when normalization produces no filter'
-      >(this);
+      return this.#cloneSelf<HasWhere>({ whereCalled: true });
     }
 
     return this.#cloneSelf<HasWhere>({
       tables,
       filters: [...this.state.filters, condition],
+      whereCalled: true,
     });
   }
 
@@ -736,7 +733,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, S['nsId']>,
-    WithVariantState<WithWhereState<S>, V>
+    WithVariantState<S, V>
   >;
   variant<V extends DiscriminatorValues<TContract, ModelName, State['nsId']>>(
     this: HasNoVariant,
@@ -745,7 +742,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, State['nsId']>,
-    WithVariantState<WithWhereState<State>, V>
+    WithVariantState<State, V>
   >;
   variant<V extends DiscriminatorValues<TContract, ModelName, State['nsId']>>(
     value: V,
@@ -753,7 +750,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, State['nsId']>,
-    WithVariantState<WithWhereState<State>, V>
+    WithVariantState<State, V>
   > {
     const polyInfo = resolvePolymorphismInfo(this.contract, this.namespaceId, this.modelName);
     const selectedVariantValue = this.state.variantValue;
@@ -808,7 +805,7 @@ export class CollectionBase<
 
     return this.#cloneWithRow<
       VariantModelRow<TContract, ModelName, V, State['nsId']>,
-      WithVariantState<WithWhereState<State>, V>
+      WithVariantState<State, V>
     >({
       filters: [...this.state.filters, filter],
       variantValue: variantInfo.value,

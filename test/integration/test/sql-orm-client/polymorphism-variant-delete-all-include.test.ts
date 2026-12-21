@@ -156,7 +156,7 @@ describe('integration/polymorphism-variant-delete-all-include: a variant is not 
         runtime.resetExecutions();
         const unfiltered = blindCast<
           { deleteAll(): unknown },
-          'variant() is not a filter, so the types are to refuse deleteAll() on it; the cast stands for a JavaScript caller, whom the run-time check stops'
+          'variant() is not a filter, so the types refuse deleteAll() on it; the cast stands for a JavaScript caller, whom the run-time check stops'
         >(bugs);
         expect(() => unfiltered.deleteAll()).toThrow(
           expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),

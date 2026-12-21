@@ -550,7 +550,7 @@ function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelati
         },
       );
     }
-    if (!mutation.whereCalled || hasWriteCondition(state)) {
+    if (!state.whereCalled || hasWriteCondition(state)) {
       continue;
     }
     throw ormError(

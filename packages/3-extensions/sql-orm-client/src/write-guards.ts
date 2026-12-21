@@ -53,25 +53,32 @@ export function hasWriteCondition(state: CollectionState): boolean {
   return state.whereAll || hasCallerCondition(state);
 }
 
-const FIRST_ROW_WRITES: ReadonlySet<string> = new Set(['updateFirst', 'deleteFirst']);
+/** The collection methods that change the rows a filter matches. */
+export type FilteredWriteMethod =
+  | 'updateAll'
+  | 'updateAndCount'
+  | 'updateFirst'
+  | 'deleteAll'
+  | 'deleteAndCount'
+  | 'deleteFirst';
 
-/** Throws `ORM.WHERE_MISSING` when `method`, a write of the matching rows, would run on a collection with no condition, such as after `where({})` or a filter that came out empty. */
+/** Throws `ORM.WHERE_MISSING` when `method` would run on a collection whose filter has no condition, such as after `where({})` or a filter that came out empty. */
 export function assertWriteHasCondition(
   state: CollectionState,
   modelName: string,
-  method: string,
+  method: FilteredWriteMethod,
 ): void {
   if (hasWriteCondition(state)) {
     return;
   }
-  const firstRow = FIRST_ROW_WRITES.has(method);
+  const firstRow = method === 'updateFirst' || method === 'deleteFirst';
   const variant =
     state.variantFilter === undefined
       ? ''
       : ' A variant names a kind of row, and does not count as a condition.';
   throw ormError(
     'ORM.WHERE_MISSING',
-    `Cannot ${method} ${modelName}: the collection has no filter`,
+    `Cannot ${method} ${modelName}: its filter has no condition`,
     {
       why: `${method} changes ${firstRow ? 'the first row' : 'every row'} that matches the filter, and this filter has no conditions.${variant}`,
       fix: `Add a where with at least one condition. To ${firstRow ? 'choose from' : 'change'} every row on purpose, write where(all()) before ${method}().`,

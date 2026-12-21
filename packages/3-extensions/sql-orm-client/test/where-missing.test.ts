@@ -41,7 +41,7 @@ const emptyFilters: ReadonlyArray<[string, (posts: Posts) => unknown]> = [
 function whereMissing(method: string) {
   return expect.objectContaining({
     code: 'ORM.WHERE_MISSING',
-    message: `Cannot ${method} Post: the collection has no filter`,
+    message: `Cannot ${method} Post: its filter has no condition`,
     meta: { model: 'Post', method },
   });
 }
@@ -119,10 +119,19 @@ describe('a write that changes the matching rows needs a condition', () => {
 
   it('deleteFirst after where(all()) chooses from every row, in order', async () => {
     const { plain, runtime } = createChainingOrm();
+    runtime.setNextResults([[{ id: 7, title: 'x' }], [{ id: 7, title: 'x' }]]);
     await plain.Post.where(all())
       .orderBy((p) => p.id.asc())
+      .select('id', 'title')
       .deleteFirst();
-    expect(runtime.executions.length).toBeGreaterThan(0);
+    const [chosen, deleted] = runtime.executions.map((execution) => execution.plan.ast);
+    expect(chosen).toMatchObject({
+      kind: 'select',
+      where: undefined,
+      orderBy: [{ dir: 'asc', expr: { column: 'id' } }],
+      limit: 1,
+    });
+    expect(deleted).toMatchObject({ kind: 'delete', where: { right: { value: 7 } } });
   });
 });
 
@@ -142,7 +151,7 @@ describe('a variant does not count as a condition', () => {
     expect(await attempt(() => write(writable(admins)))).toEqual(
       expect.objectContaining({
         code: 'ORM.WHERE_MISSING',
-        message: `Cannot ${method} User: the collection has no filter`,
+        message: `Cannot ${method} User: its filter has no condition`,
         why: expect.stringContaining(
           'A variant names a kind of row, and does not count as a condition.',
         ),

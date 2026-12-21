@@ -91,7 +91,7 @@ type Client = ReturnType<typeof clientOf>;
 /**
  * Article 1 is a draft with no stock and no author, 2 and 3 are live. Article 4 belongs to another tenant. Article 2 has tag ('news', 1), and article 3 has tags ('news', 0) and ('orm', 1).
  */
-async function withArticles(use: (db: Client) => Promise<void>): Promise<void> {
+async function withArticles(use: (db: Client, runtime: Runtime) => Promise<void>): Promise<void> {
   await withPushedContractRuntime(contract, async (runtime) => {
     await runtime.query(`insert into of_articles
       (id, "tenantId", status, title, slug, body, stock, published, "authorId", "createdAt") values
@@ -108,7 +108,7 @@ async function withArticles(use: (db: Client) => Promise<void>): Promise<void> {
     await runtime.query(
       `insert into of_comments (id, "articleId", approved) values (1, 2, true), (2, 2, false)`,
     );
-    await use(clientOf(runtime));
+    await use(clientOf(runtime), runtime);
   });
 }
 
@@ -343,7 +343,8 @@ describe('where(all()) against a database', { timeout: timeouts.spinUpPpgDev }, 
 
 describe('a write whose filter came out empty', { timeout: timeouts.spinUpPpgDev }, () => {
   it('is refused before anything is sent, and changes no row', async () => {
-    await withArticles(async (db) => {
+    await withArticles(async (db, runtime) => {
+      runtime.resetExecutions();
       const filterBuiltFromRequest: { status?: string } = {};
       const archive = db.Article.where(filterBuiltFromRequest);
       expect(() => archive.deleteAll()).toThrow(
@@ -355,17 +356,20 @@ describe('a write whose filter came out empty', { timeout: timeouts.spinUpPpgDev
       await expect(db.Article.where(() => and()).deleteFirst()).rejects.toMatchObject({
         code: 'ORM.WHERE_MISSING',
       });
+      expect(runtime.executions).toHaveLength(0);
       expect(await idsOf(db.Article)).toEqual([1, 2, 3, 4]);
     });
   });
 
   it('nested: deleteAll without where changes every related row; after an empty where it is refused', async () => {
-    await withArticles(async (db) => {
+    await withArticles(async (db, runtime) => {
+      runtime.resetExecutions();
       await expect(
         db.Article.where({ id: 2 }).updateFirst({
           comments: (comments) => comments.where({}).deleteAll(),
         }),
       ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+      expect(runtime.executions).toHaveLength(0);
       expect(await idsOf(db.Comment)).toEqual([1, 2]);
 
       await db.Article.where({ id: 2 }).updateFirst({

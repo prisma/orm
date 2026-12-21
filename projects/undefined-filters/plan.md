@@ -7,7 +7,7 @@ The design is in [spec.md](spec.md). Owner: rhea-77. Will approves each pull req
 | Slice | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
 | 1. SQL: refuse `undefined` in filter objects | An `undefined` value in a filter object is a compile error and a run-time error, `with` accepts a skipped filter, and `where(all())` says every row | — | Merged (#31494) |
-| 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included | 1 | Not started |
+| 2. SQL: writes need a condition | A bulk or first-row write whose filter came out empty is refused at run time, nested writes included, and `variant(...)` alone is no filter in the types either | 1 | Merged (#PR) |
 | 3. SQL: refuse `undefined` everywhere else | Comparisons, callbacks, contributed methods and prepared parameters refuse it too | 1 | Not started |
 | 4. MongoDB | The same rules in the MongoDB client | 1, 2, 3 | Not started |
 
@@ -39,7 +39,7 @@ Slice 2 comes before slice 3 because it stops the writes that empty a table.
 
 **1.** Covers spec sections 1, 3 and 5, and the parts of section 2 that take an object or a relation filter's argument. `where(all())` must record itself in the collection's state here, with a test that the mark survives later calls, because slice 2's check reads it. ADR 175, 259, 265 (the meaning of `hasWhere`) and 299. Pull request: prisma/orm#31494, retitled.
 
-**2.** Covers spec section 4. Better Auth's `filterFor` returns `all()` for an empty `where`, including for the single-record `update` and `delete`, which must not pass the new check; they stop using `all()`, so with no clauses they are refused, with tests. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide's `where({})` example becomes `where(all())`, which already works in that release.
+**2.** Covers spec section 4. It also takes over from the polymorphism project the type change that `variant(...)` sets no `hasWhere`, which that project could not land before the release candidate, so `variant(...).deleteAll()` is a compile error as well as a run-time refusal. Better Auth's `filterFor` returns `all()` for an empty `where`, including for the single-record `update` and `delete`, which must not pass the new check; they stop using `all()`, so with no clauses they are refused, with tests. ADR 265 (the open question on refusing at run time). Tests that assert the old code: `single-row-writes-graph.test.ts` and `nested-variant-graph.test.ts`; afterwards nothing contains `missing-where`. The rc.17 to rc.18 upgrade guide's `where({})` example becomes `where(all())`, which already works in that release.
 
 **3.** The rest of spec section 2, including PostgreSQL's full-text `using` method. ADR 272.
 

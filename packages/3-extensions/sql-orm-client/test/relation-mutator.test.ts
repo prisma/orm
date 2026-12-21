@@ -113,29 +113,25 @@ describe('relation-mutator', () => {
     });
   });
 
-  it('updateAll() and deleteAll() carry the state of the related collection every preceding where() filtered, and whether where() was called', () => {
+  it('updateAll() and deleteAll() carry the state of the related collection every preceding where() filtered, and whether where() was called in that state', () => {
     const mutator: RelationMutator<TestContract, 'Post'> = createRelationMutator(posts);
 
     expect(mutator.updateAll({ id: 2 })).toEqual({
       kind: 'updateAll',
       state: posts.state,
-      whereCalled: false,
       data: { id: 2 },
     });
     expect(mutator.deleteAll()).toEqual({
       kind: 'deleteAll',
       state: posts.state,
-      whereCalled: false,
     });
     expect(mutator.where({}).deleteAll()).toEqual({
       kind: 'deleteAll',
-      state: posts.state,
-      whereCalled: true,
+      state: { ...posts.state, whereCalled: true },
     });
     expect(mutator.where({ id: 1 }).updateAll({ id: 2 })).toEqual({
       kind: 'updateAll',
       state: posts.where({ id: 1 }).state,
-      whereCalled: true,
       data: { id: 2 },
     });
     expect(
@@ -146,7 +142,6 @@ describe('relation-mutator', () => {
     ).toEqual({
       kind: 'deleteAll',
       state: posts.where({ id: 1 }).where((post) => post.title.eq('A')).state,
-      whereCalled: true,
     });
   });
 
@@ -157,7 +152,6 @@ describe('relation-mutator', () => {
     expect(base.deleteAll()).toEqual({
       kind: 'deleteAll',
       state: posts.where({ id: 1 }).state,
-      whereCalled: true,
     });
   });
 
@@ -211,18 +205,15 @@ describe('relation-mutator', () => {
     expect(bugs.updateAll({ title: 'Seen' })).toEqual({
       kind: 'updateAll',
       state: variantTasks.state,
-      whereCalled: false,
       data: { title: 'Seen' },
     });
     expect(bugs.deleteAll()).toEqual({
       kind: 'deleteAll',
       state: variantTasks.state,
-      whereCalled: false,
     });
     expect(bugs.where({ title: 'Crash' }).deleteAll()).toEqual({
       kind: 'deleteAll',
       state: variantTasks.where({ title: 'Crash' }).state,
-      whereCalled: true,
     });
     expect(bugs.where({ title: 'Crash' }).updateFirst({ title: 'Seen' })).toEqual({
       kind: 'updateFirst',
