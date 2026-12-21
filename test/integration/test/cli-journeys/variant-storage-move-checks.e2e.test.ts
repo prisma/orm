@@ -126,7 +126,8 @@ async function moveByHand(
   );
   const kept = blocks.slice(1).filter((block) => !edit.removesOld(block));
   const removing = blocks.slice(1).filter(edit.removesOld);
-  const at = kept.findLastIndex(edit.after) + 1;
+  const fromEnd = [...kept].reverse().findIndex(edit.after);
+  const at = fromEnd === -1 ? 0 : kept.length - fromEnd;
   expect(at, `${label}: the step the copy follows`).toBeGreaterThan(0);
   const written = [...kept.slice(0, at), edit.copy, ...removing, ...kept.slice(at)];
   writeFileSync(file, `${before}${written.join('\n')}${after}`, 'utf-8');
