@@ -312,6 +312,7 @@
 (not exported) interface RelationMutationDeleteAll
 (not exported) interface RelationMutationDeleteAll, readonly required property kind: 'deleteAll'
 (not exported) interface RelationMutationDeleteAll, readonly required property state: CollectionState
+(not exported) interface RelationMutationDeleteAll, readonly required property whereCalled: boolean
 (not exported) interface RelationMutationDeleteFirst
 (not exported) interface RelationMutationDeleteFirst, readonly required property kind: 'deleteFirst'
 (not exported) interface RelationMutationDeleteFirst, readonly required property state: CollectionState
@@ -322,6 +323,7 @@
 (not exported) interface RelationMutationUpdateAll, readonly required property data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>
 (not exported) interface RelationMutationUpdateAll, readonly required property kind: 'updateAll'
 (not exported) interface RelationMutationUpdateAll, readonly required property state: CollectionState
+(not exported) interface RelationMutationUpdateAll, readonly required property whereCalled: boolean
 (not exported) interface RelationMutationUpdateAll<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never>
 (not exported) interface RelationMutationUpdateFirst, readonly required property data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>
 (not exported) interface RelationMutationUpdateFirst, readonly required property kind: 'updateFirst'
