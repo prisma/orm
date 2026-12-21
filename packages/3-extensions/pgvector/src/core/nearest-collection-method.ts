@@ -8,7 +8,18 @@ import type {
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Vector } from '../types/codec-types';
+import type { VectorDistanceOptions } from '../types/operation-types';
 import { VECTOR_CODEC_ID } from './constants';
+import { pgVectorError } from './errors';
+
+/** The distance a nearest-neighbour search orders by. `innerProduct` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. */
+export type NearestDistance = 'cosine' | 'l2' | 'innerProduct' | 'l1';
+
+/** The options of `<field>_nearest`. `maxDistance` bounds the value the search orders by: for `innerProduct`, the negative inner product. */
+export interface NearestOptions extends VectorDistanceOptions {
+  readonly distance?: NearestDistance;
+  readonly maxDistance?: number;
+}
 
 type VectorFieldNames<Fields> = {
   [Name in keyof Fields]: Fields[Name] extends { readonly many: object }
@@ -28,14 +39,14 @@ type NearestMethodTable<Model extends CollectionMethodModelType> = {
   readonly [Name in VectorFieldNames<Model['fields']> & string as `${Name}_nearest`]: {
     readonly parameters: readonly [
       vector: Vector<VectorLength<Model['fields'][Name & keyof Model['fields']]>>,
-      maxDistance?: number,
+      maxDistanceOrOptions?: number | NearestOptions,
     ];
     readonly filters: false;
     readonly orders: true;
   };
 };
 
-/** One method for each vector field of a model, named `<field>_nearest`: the rows nearest to a vector by cosine distance, nearest first, optionally only those within `maxDistance`. Without `maxDistance` it only orders, so rows whose field is null come back too, last. It declares no filter, because it filters only when `maxDistance` is given. */
+/** One method for each vector field of a model, named `<field>_nearest`: the rows nearest to a vector, nearest first, by cosine distance or the distance the options name, optionally only those within `maxDistance`. Without `maxDistance` it only orders, so rows whose field is null come back too, last. It declares no filter, because it filters only when `maxDistance` is given. */
 export interface PgvectorNearestMethods extends CollectionMethodContributionType {
   readonly methods: NearestMethodTable<this['model']>;
 }
@@ -51,33 +62,97 @@ interface Distance {
   lt(limit: number): unknown;
 }
 
+const distanceMethods = {
+  cosine: 'cosineDistance',
+  l2: 'l2Distance',
+  innerProduct: 'negativeInnerProduct',
+  l1: 'l1Distance',
+} as const satisfies Record<NearestDistance, string>;
+
+type DistanceMethod = (typeof distanceMethods)[NearestDistance];
+
 type VectorFields = Readonly<
-  Record<string, { cosineDistance(vector: readonly number[]): Distance }>
+  Record<
+    string,
+    Record<DistanceMethod, (vector: readonly number[], options?: VectorDistanceOptions) => Distance>
+  >
 >;
 
-function distanceTo(model: unknown, field: string, vector: readonly number[]): Distance {
+function isDistance(value: unknown): value is NearestDistance {
+  return typeof value === 'string' && Object.hasOwn(distanceMethods, value);
+}
+
+function invalidOption(method: string, message: string, received: unknown): Error {
+  return pgVectorError('RUNTIME.ARGUMENT_INVALID', `${method}: ${message}`, {
+    meta: { helper: method, argument: 'options', received },
+  });
+}
+
+interface Search {
+  readonly method: DistanceMethod;
+  readonly maxDistance: number | undefined;
+  readonly options: VectorDistanceOptions | undefined;
+}
+
+function searchOf(
+  method: string,
+  maxDistanceOrOptions: number | NearestOptions | undefined,
+): Search {
+  if (maxDistanceOrOptions === undefined || typeof maxDistanceOrOptions === 'number') {
+    return { method: 'cosineDistance', maxDistance: maxDistanceOrOptions, options: undefined };
+  }
+  const { distance = 'cosine', maxDistance, precision } = maxDistanceOrOptions;
+  if (!isDistance(distance)) {
+    throw invalidOption(
+      method,
+      `the distance ${JSON.stringify(distance)} is not one of "cosine", "l2", "innerProduct" or "l1".`,
+      distance,
+    );
+  }
+  if (Object.hasOwn(maxDistanceOrOptions, 'maxDistance') && maxDistance === undefined) {
+    throw invalidOption(
+      method,
+      'maxDistance is undefined. Leave it out to search without a limit, so a missing limit is not dropped silently.',
+      maxDistance,
+    );
+  }
+  return {
+    method: distanceMethods[distance],
+    maxDistance,
+    options: precision === undefined ? undefined : { precision },
+  };
+}
+
+function distanceTo(
+  model: unknown,
+  field: string,
+  vector: readonly number[],
+  search: Search,
+): Distance {
   const accessor = blindCast<
     VectorFields,
-    'a vector field of the ORM model accessor has cosineDistance'
+    'a vector field of the ORM model accessor has the pgvector distances'
   >(model)[field];
   if (accessor === undefined) {
     throw new InvariantError(`The model accessor has no vector field "${field}".`);
   }
-  return accessor.cosineDistance(vector);
+  return accessor[search.method](vector, search.options);
 }
 
 function nearestMethod(field: string): CollectionMethodBody {
   return (collection, ...args) => {
-    const [vector, maxDistance] = blindCast<
-      readonly [readonly number[], number | undefined],
-      'the type half declares a vector and an optional distance'
+    const [vector, maxDistanceOrOptions] = blindCast<
+      readonly [readonly number[], number | NearestOptions | undefined],
+      'the type half declares a vector and an optional distance or options'
     >(args);
+    const search = searchOf(`${field}_nearest`, maxDistanceOrOptions);
     let shared: Distance | undefined;
     const distance = (model: unknown): Distance => {
-      shared ??= distanceTo(model, field, vector);
+      shared ??= distanceTo(model, field, vector, search);
       return shared;
     };
     const ordered = collection.orderBy((model) => distance(model).asc());
+    const { maxDistance } = search;
     return maxDistance === undefined
       ? ordered
       : ordered.where((model) => distance(model).lt(maxDistance));

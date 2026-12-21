@@ -4,4 +4,10 @@
  * Re-export from types module for public API.
  */
 
-export type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';
+export type {
+  QueryOperationTypes,
+  QueryOperationTypesForCodecs,
+  VectorDistance,
+  VectorDistanceOptions,
+  VectorFunction,
+} from '../types/operation-types';

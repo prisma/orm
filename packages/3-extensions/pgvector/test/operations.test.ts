@@ -23,7 +23,19 @@ describe('pgvector operations', () => {
   it('descriptor provides query operations whose impls build AST with lowering', () => {
     const operations = pgvectorDescriptor.queryOperations!();
     expect(operations).toBeDefined();
-    expect(Object.keys(operations).sort()).toEqual(['cosineDistance', 'cosineSimilarity']);
+    expect(Object.keys(operations).sort()).toEqual([
+      'binaryQuantize',
+      'cosineDistance',
+      'cosineSimilarity',
+      'innerProduct',
+      'l1Distance',
+      'l2Distance',
+      'l2Normalize',
+      'negativeInnerProduct',
+      'subvector',
+      'vectorDims',
+      'vectorNorm',
+    ]);
 
     const vectorCodec: CodecRef = { codecId: 'pg/vector@1', typeParams: { length: 2 } };
     const cosineDistanceOp = operations['cosineDistance'];

@@ -5,19 +5,7 @@
  * `contract infer` reads back from the database.
  */
 
-import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
-import type { Contract } from '@internal/contract/types';
-import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sqlFamilyDescriptor from '@internal/family-sql/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import {
-  APP_SPACE_ID,
-  createControlStack,
-  type MigrationOperationPolicy,
-  PRISMA_CONTRACT_SPACE_ID,
-} from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
-import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import {
   defineContract,
   extension,
@@ -27,36 +15,23 @@ import {
 } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
 import { printPsl } from '@internal/psl-printer';
-import type { SqlStorage } from '@internal/sql-contract/types';
-import postgresTargetDescriptor from '@internal/target-postgres/control';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import pgvectorDescriptor from '../../src/exports/control';
 import pgvectorPack from '../../src/exports/pack';
 import pgvectorRuntime from '../../src/exports/runtime';
 import { loadPslContract } from '../helpers/psl-contract';
-
-const controlStack = createControlStack({
-  family: sqlFamilyDescriptor,
-  target: postgresTargetDescriptor,
-  adapter: postgresAdapterDescriptor,
-  driver: postgresDriverDescriptor,
-  extensions: [pgvectorDescriptor],
-});
-const familyInstance = sqlFamilyDescriptor.create(controlStack);
-const controlAdapter = postgresAdapterDescriptor.create(controlStack);
-const frameworkComponents = [
-  postgresTargetDescriptor,
-  postgresAdapterDescriptor,
-  postgresDriverDescriptor,
-  pgvectorDescriptor,
-] as const;
+import {
+  type ControlDriver,
+  connectToEmptyDatabase,
+  controlStack,
+  familyInstance,
+  indexNames,
+  migrations,
+} from '../helpers/vector-database';
 
 const withDrops: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
 };
-
-type ControlDriver = Awaited<ReturnType<typeof postgresDriverDescriptor.create>>;
 
 const itemSchema = (indexes: string) => `extension vector {}
 
@@ -81,24 +56,13 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     if (database) await database.close();
   }, timeouts.spinUpPpgDev);
 
+  let operationIds: ReturnType<typeof migrations>['operationIds'];
+  let apply: ReturnType<typeof migrations>['apply'];
+  let applyOrThrow: ReturnType<typeof migrations>['applyOrThrow'];
+
   beforeEach(async () => {
-    driver = await postgresDriverDescriptor.create(database.connectionString);
-    await driver.query('drop extension if exists vector cascade');
-    await driver.query('drop schema if exists public cascade');
-    await driver.query('drop schema if exists prisma_contract cascade');
-    await driver.query('drop schema if exists prisma cascade');
-    await driver.query('create schema public');
-    const prismaTables = await applyInstalledContractSpace({
-      spaceId: PRISMA_CONTRACT_SPACE_ID,
-      contractSpace: postgresTargetDescriptor.contractSpace!,
-      driver,
-      familyInstance,
-      migrations: postgresTargetDescriptor.migrations,
-      frameworkComponents,
-    });
-    if (!prismaTables.ok) {
-      throw new Error(`Prisma's own tables: ${JSON.stringify(prismaTables.failure, null, 2)}`);
-    }
+    driver = await connectToEmptyDatabase(database.connectionString);
+    ({ operationIds, apply, applyOrThrow } = migrations(driver));
   }, timeouts.spinUpPpgDev);
 
   afterEach(async () => {
@@ -107,62 +71,6 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
       driver = undefined;
     }
   }, timeouts.spinUpPpgDev);
-
-  async function plan(contract: Contract<SqlStorage>, policy = INIT_ADDITIVE_POLICY) {
-    const result = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
-      contract,
-      schema: await familyInstance.introspect({ driver: driver!, contract }),
-      policy,
-      fromContract: null,
-      origin: null,
-      statements: [],
-      frameworkComponents,
-      spaceId: APP_SPACE_ID,
-      snapshotsImportPath: '../../snapshots',
-    });
-    if (result.kind !== 'success') {
-      throw new Error(`planner failed: ${JSON.stringify(result, null, 2)}`);
-    }
-    return result.plan;
-  }
-
-  async function operationIds(
-    contract: Contract<SqlStorage>,
-    policy = INIT_ADDITIVE_POLICY,
-  ): Promise<readonly string[]> {
-    const planned = await plan(contract, policy);
-    return (await Promise.all(planned.operations)).map((operation) => operation.id);
-  }
-
-  /** Plans the contract against the database and applies it; the runner verifies the schema after it. */
-  async function apply(contract: Contract<SqlStorage>, policy = INIT_ADDITIVE_POLICY) {
-    const planned = await plan(contract, policy);
-    return postgresTargetDescriptor.createRunner(familyInstance).execute({
-      driver: driver!,
-      perSpaceOptions: [
-        {
-          space: APP_SPACE_ID,
-          plan: planned,
-          migrationEdges: [
-            buildFabricatedMigrationEdge({
-              currentSignatureStorageHash: planned.origin?.storageHash,
-              destinationStorageHash: planned.destination.storageHash,
-              operationCount: planned.operations.length,
-            }),
-          ],
-          driver: driver!,
-          destinationContract: contract,
-          policy,
-          frameworkComponents,
-        },
-      ],
-    });
-  }
-
-  async function applyOrThrow(contract: Contract<SqlStorage>, policy = INIT_ADDITIVE_POLICY) {
-    const result = await apply(contract, policy);
-    if (!result.ok) throw new Error(`runner failed: ${JSON.stringify(result.failure, null, 2)}`);
-  }
 
   async function indexDefinitions(): Promise<readonly string[]> {
     const { rows } = await driver!.query<{ indexdef: string }>(
@@ -352,12 +260,3 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 });
-
-/** Every `Index Name` anywhere in an EXPLAIN plan tree. */
-function indexNames(node: unknown): readonly string[] {
-  if (Array.isArray(node)) return node.flatMap(indexNames);
-  if (node === null || typeof node !== 'object') return [];
-  const record: Record<string, unknown> = { ...node };
-  const own = typeof record['Index Name'] === 'string' ? [record['Index Name']] : [];
-  return [...own, ...Object.values(record).flatMap(indexNames)];
-}
