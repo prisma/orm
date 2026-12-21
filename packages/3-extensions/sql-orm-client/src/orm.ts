@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
+import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { aggregateOperationNames } from './aggregate-operations';
 import { type Collection, CollectionBase, reservedCollectionMemberNames } from './collection';
@@ -275,16 +276,19 @@ export function checkCollectionClasses<
     const base = models[key]?.base;
     if (base !== undefined) {
       const baseModel = contract.domain.namespaces[base.namespace]?.models[base.model];
-      const variantValue = Object.entries(baseModel?.variants ?? {}).find(
+      assertDefined(
+        baseModel,
+        `Variant '${key}' names base '${base.model}', which the contract lacks`,
+      );
+      const variantValue = Object.entries(baseModel.variants ?? {}).find(
         ([, variant]) => variant.model === key,
       )?.[0];
-      const variantCall =
-        variantValue === undefined ? 'variant(value)' : `variant('${variantValue}')`;
+      assertDefined(variantValue, `Base '${base.model}' does not list variant '${key}'`);
       throw ormError(
         'ORM.ARGUMENT_INVALID',
         `'${key}' is a variant of '${base.model}': register the collection class for '${base.model}'`,
         {
-          why: `A collection class is registered for the base model; a variant is reached through it with ${variantCall}.`,
+          why: `A collection class is registered for the base model; a variant is reached through it with variant('${variantValue}').`,
           fix: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
           meta: { method: 'orm', argument: 'collections', key, base: base.model },
         },
