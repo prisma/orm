@@ -585,6 +585,42 @@ describe('migration status', () => {
     ]);
   });
 
+  it('marks a data-only migration the ledger records as running again, and says why', async () => {
+    const project = await projectWithOneMigration();
+    const backfill = await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [{ migrationHash: project.migrationHash }, { migrationHash: backfill.migrationHash }],
+    });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod'],
+      { cwd: project.dir },
+    );
+    const backfillRow = stripAnsi(run.stderr + run.stdout)
+      .split('\n')
+      .find((line) => line.includes('20260102T0000_backfill'));
+
+    expect({
+      row: backfillRow?.trim(),
+      why: run.presented?.diagnostics.find(({ code }) => code === 'MIGRATION.MISSING_INVARIANTS')
+        ?.why,
+    }).toEqual({
+      row: expect.stringMatching(/ pending, runs again$/),
+      why: "The database's contract signature does not carry every invariant `prod` requires. `prisma-test db migrate --to prod` runs the migrations that provide them, again where the ledger records one as applied, and the signature then records them.",
+    });
+  });
+
   it('repeats a given --db in the db migrate the run summary line names', async () => {
     const project = await projectWithOneMigration();
 

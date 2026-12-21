@@ -64,6 +64,7 @@ describe('deriveStatusEdgeAnnotations', () => {
     expect(
       ['init', 'backfill'].map((dir) => statusForMigrationHash(`mid_${dir}`, annotations)),
     ).toEqual(['applied', 'pending']);
+    expect(annotations.get('mid_backfill')).toEqual({ status: 'pending', runsAgain: true });
   });
 
   it('skips pending when the origin is not in the graph', () => {

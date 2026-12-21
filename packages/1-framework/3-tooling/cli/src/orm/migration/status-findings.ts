@@ -99,10 +99,11 @@ export function missingInvariantsFinding(inputs: {
     code: 'MIGRATION.MISSING_INVARIANTS',
     severity: 'warn',
     summary: message,
-    why:
+    why: `${
       inputs.refName === undefined
         ? "The database's contract signature does not carry every invariant the target requires."
-        : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`,
+        : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`
+    } \`${dbMigrateTo(inputs.invocation, inputs.refName)}\` runs the migrations that provide them, again where the ledger records one as applied, and the signature then records them.`,
     nextActions: [
       runCommandAction(
         'Apply the migrations that provide them',

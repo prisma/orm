@@ -37,7 +37,10 @@ export function deriveStatusEdgeAnnotations(
       : null;
   if (invariantRoute !== null) {
     for (const edge of invariantRoute) {
-      annotations.set(edge.migrationHash, { status: 'pending' });
+      annotations.set(edge.migrationHash, {
+        status: 'pending',
+        ...(input.appliedMigrationHashes.has(edge.migrationHash) ? { runsAgain: true } : {}),
+      });
     }
     return annotations;
   }

@@ -850,6 +850,12 @@ MigrationCLI.run(import.meta.url, M);
           },
           'T.05: the data-only migration the route runs again is pending',
         ).toEqual({ state: 'pending', pending: ['lowercase_emails'] });
+        expect(
+          missingDiagnostic?.why,
+          'T.05: the why says the applied migration runs again',
+        ).toContain(
+          'runs the migrations that provide them, again where the ledger records one as applied',
+        );
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
         );
@@ -870,6 +876,9 @@ MigrationCLI.run(import.meta.url, M);
           / db migrate --to prod\b/,
         );
         expect(out, 'T.06: not up to date').not.toContain('Up to date');
+        expect(out, 'T.06: the applied data-only migration is marked as running again').toMatch(
+          /lowercase_emails.*pending, runs again/,
+        );
       },
       timeouts.spinUpPpgDev,
     );
