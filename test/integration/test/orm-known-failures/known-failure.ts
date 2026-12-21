@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 
 export type Outcome = { readonly value: unknown } | { readonly error: string };
 
-export async function outcomeOf(run: () => Promise<unknown>): Promise<Outcome> {
+export async function outcomeOf(run: () => PromiseLike<unknown>): Promise<Outcome> {
   try {
     return { value: await run() };
   } catch (error) {
@@ -39,6 +39,9 @@ export function expectKnownOutcome(outcome: Outcome, known: Known): void {
   expect(outcome).toEqual(known.expected);
 }
 
-export async function expectKnownFailure(run: () => Promise<unknown>, known: Known): Promise<void> {
+export async function expectKnownFailure(
+  run: () => PromiseLike<unknown>,
+  known: Known,
+): Promise<void> {
   expectKnownOutcome(await outcomeOf(run), known);
 }

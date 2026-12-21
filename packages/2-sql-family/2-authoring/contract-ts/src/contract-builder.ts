@@ -39,6 +39,7 @@ import {
   rel,
   type ScalarFieldBuilder,
   type SqlStageSpec,
+  sort,
 } from './contract-dsl';
 import { contractError } from './contract-errors';
 import { buildContractDefinition } from './contract-lowering';
@@ -661,4 +662,4 @@ export type {
   ModelLike,
   ScalarFieldBuilder,
 };
-export { check, extensionModel, field, model, rel };
+export { check, extensionModel, field, model, rel, sort };

@@ -21,7 +21,7 @@ export type StorageHash =
   StorageHashBase<'3114264f1eb20c02069fd4fd5a732a0ce1767c273f7f2eb5c08b98688d87fef2'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'5ad2d22ece66aa3a45a4b4a90b39233f79e809d70104e65aa7333196506d76da'>;
+  ProfileHashBase<'0f04232de374d9dc409d05252944a0c353ebbdebf5b5a8efecddf2f4a4309872'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -461,6 +461,7 @@ type ContractBase = Omit<
     | 'db.forShare'
     | 'db.forUpdate'
     | 'db.fullJoin'
+    | 'db.indexNullsOrder'
     | 'db.insertOnConflictSkip'
     | 'db.insertOnConflictWithoutTarget'
     | 'db.jsonAgg'
