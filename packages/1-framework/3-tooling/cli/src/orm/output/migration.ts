@@ -84,7 +84,9 @@ export type StatusOriginKind = (typeof STATUS_ORIGINS)[number];
 const statusMigrationOutput = listedMigrationOutput.and({
   'status?': type
     .enumerated(...MIGRATION_STATUSES)
-    .describe('Absent when the migration is on neither side of the path'),
+    .describe(
+      '`pending`: on the route `db migrate` takes to `targetContract`, including a migration the ledger records as applied when that route runs it again (the human tree marks it `pending, runs again`). `applied`: the ledger records it and that route does not run it. Absent when it is neither',
+    ),
 });
 
 export const migrationStatusOutput = type({
