@@ -45,6 +45,42 @@ export function undefinedItem(
   return undefined;
 }
 
+/** Operators whose operand is a document of operators, not a value to compare. */
+const OPERATOR_DOCUMENT_OPERATORS: ReadonlySet<string> = new Set(['$elemMatch', '$not']);
+
+function undefinedInOperatorDocument(
+  document: Readonly<Record<string, unknown>>,
+  path: string,
+): UndefinedAt | undefined {
+  for (const operator of Object.keys(document)) {
+    const found = undefinedInScalarOperand(operator, document[operator], childPath(path, operator));
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The first `undefined` in the operand of `operator` on a scalar field. A value compared with the field, a `Json` value among them, is looked at only at its top level and in the items of a list. The operator decides what is an operator document: the operand of `$elemMatch` or `$not`, and an `{ $elemMatch: … }` item of `$all`, are looked into operator by operator.
+ */
+export function undefinedInScalarOperand(
+  operator: string,
+  given: unknown,
+  path: string,
+): UndefinedAt | undefined {
+  const value = sentValue(given);
+  if (value === undefined) return { path };
+  if (OPERATOR_DOCUMENT_OPERATORS.has(operator) && isPlainRecord(value)) {
+    return undefinedInOperatorDocument(value, path);
+  }
+  if (!Array.isArray(value)) return undefined;
+  return undefinedItem(value, path, (item, itemPath) => {
+    const sent = sentValue(item);
+    return operator === '$all' && isPlainRecord(sent) && Object.hasOwn(sent, '$elemMatch')
+      ? undefinedInOperatorDocument(sent, itemPath)
+      : undefined;
+  });
+}
+
 function isPromise(value: unknown): boolean {
   return (
     typeof value === 'object' &&

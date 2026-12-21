@@ -110,8 +110,10 @@ export function bindPlaceholders(
       },
     );
   }
+  const values = new Map<string, unknown>();
   for (const placeholder of placeholders) {
     const { name } = placeholder;
+    if (values.has(name)) continue;
     if (!Object.hasOwn(params, name)) {
       throw structuredError(
         'RUNTIME.PREPARE_MISSING_PARAM',
@@ -123,7 +125,8 @@ export function bindPlaceholders(
         },
       );
     }
-    if (params[name] === undefined) {
+    const value = params[name];
+    if (value === undefined) {
       throw structuredError(
         'RUNTIME.PREPARE_MISSING_PARAM',
         `Prepared statement parameter '${name}' is undefined`,
@@ -134,6 +137,7 @@ export function bindPlaceholders(
         },
       );
     }
+    values.set(name, value);
   }
   if (placeholders.length === 0) return draft;
   const bound = new Map<MongoPreparedParamRef, MongoParamRef>();
@@ -141,7 +145,7 @@ export function bindPlaceholders(
     if (!isMongoPreparedParamRef(leaf)) return leaf;
     const existing = bound.get(leaf);
     if (existing !== undefined) return existing;
-    const ref = new MongoParamRef(params[leaf.name], {
+    const ref = new MongoParamRef(values.get(leaf.name), {
       name: leaf.name,
       codecId: leaf.codecId,
       nullable: leaf.nullable,

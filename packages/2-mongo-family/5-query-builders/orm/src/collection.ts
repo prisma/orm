@@ -1,5 +1,4 @@
 import { buildNamespacedEnums, type EnumAccessor } from '@internal/contract/enum-accessor';
-import { isPlainRecord } from '@internal/contract/is-plain-record';
 import {
   type ContractField,
   type ContractModel,
@@ -125,6 +124,7 @@ import {
   type UndefinedAt,
   undefinedComparisonValue,
   undefinedFilterValue,
+  undefinedInScalarOperand,
   undefinedInside,
   undefinedItem,
 } from './undefined-values';
@@ -298,11 +298,15 @@ type FilteredWriteMethod =
   | 'deleteAndCount'
   | 'upsert';
 
-/** An operand that is a document of operators, such as `{ $gt: 1 }`, as `$elemMatch` and `$not` take. */
-function isOperatorDocument(value: unknown): boolean {
-  if (!isPlainRecord(value)) return false;
-  const keys = Object.keys(value);
-  return keys.length > 0 && keys.every((key) => key.startsWith('$'));
+/** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
+function isValueObjectInput(value: unknown): value is Readonly<Record<string, unknown>> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof MongoParamRef) &&
+    !isMongoPreparedParamRef(value)
+  );
 }
 
 const COMPARISON_OPERATORS: ReadonlySet<string> = new Set([
@@ -1277,7 +1281,7 @@ export class MongoCollectionImpl<
         this.#undefinedInFieldValue(item, one, itemPath),
       );
     }
-    if (field.type.kind !== 'valueObject' || !isPlainRecord(value)) return undefined;
+    if (field.type.kind !== 'valueObject' || !isValueObjectInput(value)) return undefined;
     const voFields = this.#valueObjectAt(field.type)?.fields;
     if (voFields === undefined) return undefinedInside(value, path);
     for (const key of Object.keys(value)) {
@@ -1303,12 +1307,8 @@ export class MongoCollectionImpl<
           fieldFilter.value instanceof MongoParamRef ? fieldFilter.value.value : fieldFilter.value;
         const field = this.#fieldAtPath(path);
         const found =
-          field?.type.kind === 'scalar' && !isOperatorDocument(value)
-            ? value === undefined
-              ? { path }
-              : Array.isArray(value)
-                ? undefinedItem(value, path, () => undefined)
-                : undefined
+          field?.type.kind === 'scalar'
+            ? undefinedInScalarOperand(operator, value, path)
             : undefinedInside(value, path);
         if (found !== undefined) {
           throw undefinedComparisonValue({ model, field: path, operator }, found);

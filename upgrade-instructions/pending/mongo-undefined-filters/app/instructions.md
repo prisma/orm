@@ -7,6 +7,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\.where\s*(?:\?\.)?\('
+        - '\[[''"]where[''"]\]'
         - 'MongoFieldFilter\.'
         - 'Parameters<typeof [^>]*\.where>'
   - id: mongo-write-with-an-empty-filter-is-refused
@@ -16,6 +17,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\.(?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst|upsert)[''"]\]'
         - 'requires a \.where\(\) filter'
   - id: mongo-prepared-parameter-undefined
     summary: |

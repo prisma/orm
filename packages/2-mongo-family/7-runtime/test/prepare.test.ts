@@ -259,6 +259,22 @@ describe('running a prepared statement', () => {
     ]);
   });
 
+  it('reads each param once, and binds the value it checked', async () => {
+    const { runtime, resolvedDrafts } = preparedRuntime();
+    const statement = await runtime.prepare({ email: 'test/string@1' }, byEmail);
+    const reads = ['a', undefined];
+    const params = {
+      get email() {
+        return reads.shift();
+      },
+    };
+    await statement.query(runtime, params as { email: string }).toArray();
+    expect(reads).toEqual([undefined]);
+    expect(pipelineOf(resolvedDrafts[0] ?? draftMissing())[0]).toEqual({
+      $match: { email: { $eq: expect.objectContaining({ value: 'a' }) } },
+    });
+  });
+
   it('refuses a missing param before the activity starts', async () => {
     const activityStarted = vi.fn(async () => {});
     const { runtime, driver } = preparedRuntime({

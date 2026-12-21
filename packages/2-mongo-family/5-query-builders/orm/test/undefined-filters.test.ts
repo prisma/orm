@@ -124,6 +124,23 @@ describe('the object form of where', () => {
     );
   });
 
+  it('refuses an undefined field of a value-object class instance', () => {
+    class Address {
+      city: string | undefined = undefined;
+      country = 'US';
+    }
+    expect(() => untypedWhere(users(), { homeAddress: new Address() })).toThrow(
+      expect.objectContaining({
+        message: 'Cannot filter User on homeAddress.city: its value is undefined',
+      }),
+    );
+    class FullAddress {
+      city = 'Paris';
+      country = 'FR';
+    }
+    expect(() => untypedWhere(users(), { homeAddress: new FullAddress() })).not.toThrow();
+  });
+
   it('refuses an undefined item of a list', () => {
     expect(() => untypedWhere(users(), { tags: ['a', undefined] })).toThrow(
       expect.objectContaining({
@@ -278,6 +295,23 @@ describe('a filter expression given to where', () => {
     ).toMatchObject({
       message: 'Cannot compare User.tags with $elemMatch: the value at $eq is undefined',
     });
+  });
+
+  it('does not read a Json value that looks like an operator document as one', () => {
+    expect(() =>
+      users(contractWithJsonName()).where(MongoFieldFilter.eq('name', { $key: missing })),
+    ).not.toThrow();
+  });
+
+  it('refuses an undefined in an $elemMatch document inside $all', () => {
+    expect(
+      refusal(MongoFieldFilter.of('tags', '$all', [{ $elemMatch: { $eq: missing } }])),
+    ).toMatchObject({
+      message: 'Cannot compare User.tags with $all: the value at 0.$elemMatch.$eq is undefined',
+    });
+    expect(() =>
+      users().where(MongoFieldFilter.of('tags', '$all', [{ $elemMatch: { $eq: 'a' } }])),
+    ).not.toThrow();
   });
 
   it('does not look inside a value compared with a Json field', () => {
