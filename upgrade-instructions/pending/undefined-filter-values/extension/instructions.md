@@ -38,7 +38,7 @@ changes:
 
 ## `undefined-in-filter-objects`
 
-In every file matched by `detection` in an extension, its example projects or its test projects, look at the calls of the SQL ORM client. `detection` also matches calls of the MongoDB ORM and the query builders, which are unchanged.
+In every file matched by `detection` in an extension, its example projects or its test projects, look at the calls of the SQL ORM client. `detection` also matches calls of the query builders, which are unchanged, and of the MongoDB ORM, which the `mongo-undefined-filters` instructions cover.
 
 **Compile first.** The compiler reports each field whose value may be `undefined` in `where`, `first`, `firstOrThrow`, their `prepared` forms, `cursor`, the relation filters (`some`, `every`, `none`, `count`) and the `where` of a nested write. For each, decide what was meant, and do not choose `with` because it compiles:
 
@@ -85,7 +85,7 @@ A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condit
 
 **Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, is refused when it runs (see `write-with-an-empty-filter-is-refused`). Write `where(all())` in its place.
 
-The MongoDB ORM is unchanged: it still leaves out a field whose value is `undefined`.
+For the MongoDB ORM, which refuses an `undefined` filter value too, see the `mongo-undefined-filters` instructions.
 
 ## `with-result-must-be-an-object`
 

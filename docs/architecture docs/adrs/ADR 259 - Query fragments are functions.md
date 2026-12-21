@@ -62,7 +62,7 @@ A piece of a query shared between places is a function: a row fragment, a query 
 
 A fragment that may return nothing to apply is run through `with`; calling it directly may give `undefined`.
 
-This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet.
+This holds for the SQL ORM client. The MongoDB ORM client's `with` follows the same rules: the same results leave the collection unchanged, and its types refuse a number, an optional boolean and a function that returns nothing. It has no fragments.
 
 Three helpers cover the fragments applications share most. This ADR names the first two "a fragment for any model with given fields" and "a fragment for one model"; in the code they are the declared-fields fragment (`DeclaredFieldsFragment`, `declared-fields-fragment` tests) and the model fragment (`model-fragment` tests). A model fragment is a plain `QueryFragment<In, Out>`; a declared-fields fragment needs its own type only because it is generic over the collection it receives.
 
