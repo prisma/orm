@@ -360,6 +360,30 @@ If you reference `pgvector.*` without registering the descriptor in the config, 
 
 For canonical worked examples covering single and multi-extension setups, read `examples/prisma-8-demo/prisma.config.ts`, `examples/multi-extension-monorepo/app/prisma.config.ts` and `examples/prisma-8-postgis-demo/prisma.config.ts`.
 
+## Workflow — PostgreSQL contrib modules (`@prisma/orm-postgres-contrib`)
+
+The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`); on Azure, the extension must be allow-listed in `azure.extensions` first.
+
+| Module | What it adds |
+| --- | --- |
+| `citext` | the `citext.Citext` type: text compared without regard to case |
+| `pg_trgm` | no type; on every text field, `trgmSimilarity`, `trgmWordSimilarity`, `trgmStrictWordSimilarity`, the predicates `trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`, and the distances `trgmDistance`, `trgmWordDistance`, `trgmStrictWordDistance`; GIN and GiST trigram indexes, which also serve `ilike` |
+
+A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
+
+```prisma
+extension pg_trgm {}
+
+model Post {
+  id    Int    @id
+  title String
+
+  @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+}
+```
+
+Use `name:`, not `map:`; the name gains a hash suffix. `gin_trgm_ops` serves the predicates and `ilike`; only a GiST index with `gist_trgm_ops` serves ordering by a distance. Without `extension pg_trgm {}`, the migration fails at the index with `operator class "gin_trgm_ops" does not exist`, and a query fails with `operator does not exist: text % unknown`. `contract infer` writes an existing trigram index without its operator class (`@@index([title], type: "gin")`); replace it with the expression form, which rebuilds the index once. The module's README in the package has the details, including the similarity thresholds.
+
 ## Workflow — Raw columns (a type no column type covers)
 
 The concept: ``Raw(sql`<type>`)`` declares a column whose type Prisma does not model, such as `tsvector`, `ltree`, `circle` or a domain of the user's own. Migrations write the text as given, and `db verify` compares it with the type the database reports, exactly. Values are typed `unknown`, read the same flat and through includes, and write back as read. On Postgres the ORM reads each value as the text the database prints for it. On SQLite a value keeps the shape of its storage class: a number, a string, a `Uint8Array` for a BLOB, or null. The ORM offers no filters or ordering on raw values. Raw columns exist on Postgres and SQLite.

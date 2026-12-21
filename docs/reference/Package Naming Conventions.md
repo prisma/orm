@@ -89,6 +89,7 @@ A representative sample (the source of truth is each directory's `package.json`;
 | `packages/3-targets/postgres/9-facade/` | `@internal/postgres` (source of the `@prisma/orm-postgres` facade) |
 | `packages/3-extensions/pgvector/` | `@internal/extension-pgvector` (source of `@prisma/orm-extension-pgvector`) |
 | `packages/3-extensions/citext/` | `@internal/extension-citext` (source of `@prisma/orm-postgres-contrib/citext/*`) |
+| `packages/3-extensions/pg_trgm/` | `@internal/extension-pg_trgm` (source of `@prisma/orm-postgres-contrib/pg_trgm/*`) |
 | `packages/3-targets/postgres/2-adapter/` | `@internal/adapter-postgres` |
 | `packages/9-public/@prisma/orm-postgres/` | `@prisma/orm-postgres` |
 

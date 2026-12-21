@@ -16,13 +16,13 @@ type SqlContract = Parameters<typeof serializer.serializeContract>[0];
 const fixture = (name: string) =>
   fileURLToPath(new URL(`./fixtures/prisma7/${name}.prisma`, import.meta.url));
 
-function load(name: string) {
+function load(name: string, composed: readonly (typeof pgTrgm)[] = [pgTrgm]) {
   const stack = createControlStack({
     family: sqlFamily,
     target: postgresTarget,
     adapter: postgresAdapter,
     driver: postgresDriver,
-    extensions: [pgTrgm],
+    extensions: composed,
   });
   const path = fixture(name);
   return prisma7Contract(path, { binding: prisma7PostgresBinding }).source.load({
@@ -49,6 +49,12 @@ describe('a Prisma 7 schema that lists pg_trgm', () => {
     expect(json.storage.namespaces).toMatchObject({
       unbound: { entries: { extension: { pg_trgm: { kind: 'extension', name: 'pg_trgm' } } } },
     });
+  });
+
+  it('reads without the pack composed, since pg_trgm adds no column type', async () => {
+    const loaded = await load('schema', []);
+
+    expect(loaded.ok).toBe(true);
   });
 
   it('refuses an index with an operator class', async () => {
