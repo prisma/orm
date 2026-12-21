@@ -223,7 +223,7 @@ describe('PostgresMigrationPlanner - subset/superset/conflict handling', () => {
       kind: 'failure',
       conflicts: [
         expect.objectContaining({
-          kind: 'typeMismatch',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           location: {
             entityKind: 'table',
             entityName: 'user',

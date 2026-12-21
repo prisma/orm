@@ -219,7 +219,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
 
     const notFilled = (field: string, reason: string) => [
       {
-        kind: 'requiredFieldNotFilled',
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: `New required field "${field}" gets no value in the existing documents`,
         why: `${reason} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
       },
@@ -283,7 +283,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
         : result,
     ).toEqual([
       {
-        kind: 'requiredFieldNotFilled',
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: 'New required field "NavItem.blob" gets no value in the existing documents',
       },
     ]);
@@ -376,6 +376,35 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       ],
       [],
     ]);
+  });
+
+  it('refuses a --backfill in a time-series collection, carrying the statement', () => {
+    const readings = (seed: string, address: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Reading: {
+            collection: 'readings',
+            fields: ['_id', 'at', 'place'],
+            types: { _id: OBJECT_ID, at: DATE, place: voField('Address') },
+          },
+        },
+        { readings: { timeField: 'at' } },
+        { Address: address },
+      );
+    const statement = backfillAddress('zip');
+    const result = plan({
+      from: readings('from', {}),
+      to: readings('to', { zip: STRING }),
+      schema: [schemaCollection('readings', { timeseries: true })],
+      statements: [statement],
+    });
+
+    expect(
+      result.kind === 'failure'
+        ? result.conflicts.map(({ kind, refusedStatement }) => ({ kind, refusedStatement }))
+        : result,
+    ).toEqual([{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', refusedStatement: statement }]);
   });
 });
 
@@ -482,7 +511,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": collection "users" has control policy "tolerated"',
         why: 'Statements fill only fields of collections whose control policy is "managed". Fill the field in the database yourself and leave out this statement.',
@@ -518,7 +547,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": field "tree" of collection "users" holds it inside "Tree", which contains itself, so the documents can hold it at any depth',
         why: 'The plan fills a key at every path from a field to its objects, and a type that contains itself has no last path. Fill the key in field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or leave out this statement.',
@@ -538,7 +567,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": no existing object is known to lack it, since the origin contract has no such field that is optional, nor this value object or embedded model without it',
         why: 'A --backfill statement fills a required field that a value object or an embedded model gains, or that was optional. Leave out this statement.',
@@ -564,7 +593,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot convert field "Address.zip": model "Address" is embedded in the documents of model "User"',
         why: 'A --convert statement converts a field of a model or a variant. Converting a field inside a value object or an embedded model is not a statement on any database in this release: rewrite the values yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, and leave out this statement.',

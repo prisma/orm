@@ -2,7 +2,6 @@ import { asNamespaceId, type Contract, type ContractWithDomain } from '@internal
 import {
   describeMigrationStatement,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type ModelCoordinate,
   modelDisplayName,
   type ResolvedMigrationStatement,
@@ -35,6 +34,7 @@ import {
   thenEmit,
   twoContractChangesText,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   SEPARATE_THE_MODELS,
   sharedCollectionWhy,
@@ -261,7 +261,7 @@ function refusedChange(
   label: string,
   reason: string,
   why: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return renameRefused(change.statement, `${label}: ${reason}`, why);
 }
 
@@ -276,7 +276,7 @@ function collectionRefusal(
   change: VariantChange,
   input: VariantInput,
   fromContract: Contract,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const label = changeLabel(change, input, fromContract);
   const policy = collectionControlPolicy(input.contract, change.collection);
   if (policy !== 'managed') {
@@ -340,7 +340,7 @@ function sharedCollectionRefusal(
   label: string,
   fromContract: Contract,
   input: VariantInput,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const originCollection = collectionOfModel(fromContract.domain, change.model);
   if (originCollection === undefined) return undefined;
   const others = otherModelsReached(
@@ -414,7 +414,7 @@ function unrenamedDiscriminatorRefusal(
   change: VariantChange,
   input: VariantInput,
   fromContract: ContractWithDomain,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const renamed = input.fieldRenameCalls.some(
     (rename) =>
       rename.collection === change.collection &&
@@ -493,7 +493,7 @@ function callOf(change: VariantChange): ReplaceStoredValueCall | DeleteDocuments
  */
 export function planVariantDocumentRewrites(
   input: VariantInput,
-): Result<VariantDocumentRewrites, readonly MigrationPlannerConflict[]> {
+): Result<VariantDocumentRewrites, readonly MongoPlannerConflict[]> {
   const { fromContract } = input;
   if (fromContract === null) return ok({ deletes: [], replacements: [] });
   const changes = modelCoordinates(fromContract).flatMap((origin) => {

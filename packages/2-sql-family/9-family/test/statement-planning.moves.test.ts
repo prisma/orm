@@ -107,7 +107,7 @@ describe('a model moved to another namespace', () => {
     );
 
     expect(conflict).toMatchObject({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot move table "Invoice" from namespace "app" to namespace "billing": the schema being planned from already has a table "billing.Invoice"',
       why: 'A move cannot replace a table that already exists. Rename, move or drop table "billing.Invoice" first, or leave out this statement.',

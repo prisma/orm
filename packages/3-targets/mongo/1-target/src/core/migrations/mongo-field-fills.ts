@@ -3,7 +3,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ModelCoordinate,
   type ResolvedMigrationStatement,
@@ -28,6 +27,7 @@ import { unrewritableFieldNameReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
 import { modelCoordinates } from './mongo-model-coordinates';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   destinationFieldOf,
   type ModelMatchInput,
@@ -36,7 +36,6 @@ import {
   originModelOf,
   storedFieldsKeptOf,
 } from './mongo-statement-planning';
-
 import { FillFieldCall } from './op-factory-call';
 
 const EMPTY_LIST: MongoTemporaryValue = { expression: [], text: '[]' };
@@ -65,9 +64,9 @@ const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
 export function requiredFieldNotFilledWarning(
   field: string,
   reason: NotFilledReason,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return {
-    kind: 'requiredFieldNotFilled',
+    kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `New required field "${field}" gets no value in the existing documents`,
     why: `${NOT_FILLED_REASONS[reason]} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
   };
@@ -154,7 +153,7 @@ function newDiscriminatorRefusal(
   model: ModelCoordinate,
   field: string,
   collection: string,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const rename =
     input.match === undefined
       ? undefined
@@ -167,7 +166,7 @@ function newDiscriminatorRefusal(
   if (rename === undefined) return undefined;
   const text = fieldStatementText(input.contract, { ...model, field });
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot plan the migration: new discriminator field "${text}" has no value in the documents of collection ${collection}`,
     why: `A document's discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "${rename.from}", which the plan removes: add ${rename.flags} to keep it, and run the command again.`,
   };
@@ -184,11 +183,11 @@ function newDiscriminatorRefusal(
 export function planFieldFills(
   input: FillInput,
 ): Result<
-  { readonly fills: readonly FieldFill[]; readonly warnings: readonly MigrationPlannerConflict[] },
-  readonly MigrationPlannerConflict[]
+  { readonly fills: readonly FieldFill[]; readonly warnings: readonly MongoPlannerConflict[] },
+  readonly MongoPlannerConflict[]
 > {
-  const refusals: MigrationPlannerConflict[] = [];
-  const warnings: MigrationPlannerConflict[] = [];
+  const refusals: MongoPlannerConflict[] = [];
+  const warnings: MongoPlannerConflict[] = [];
   const notFilled = (coordinate: FieldCoordinate, reason: NotFilledReason): FieldFill[] => {
     warnings.push(
       requiredFieldNotFilledWarning(fieldStatementText(input.contract, coordinate), reason),

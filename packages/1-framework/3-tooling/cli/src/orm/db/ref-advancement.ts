@@ -328,7 +328,7 @@ function refNotAdvancedInCIDiagnostic(run: 'apply' | 'preview'): Diagnostic {
   return {
     code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
     severity: 'info',
-    summary: `Ref ${DEFAULT_ADVANCE_REF} ${verb} because CI was detected. Silence this warning with --no-advance-ref.`,
+    summary: `Ref ${DEFAULT_ADVANCE_REF} ${verb} because CI was detected. Silence this notice with --no-advance-ref.`,
     nextActions: [],
   };
 }

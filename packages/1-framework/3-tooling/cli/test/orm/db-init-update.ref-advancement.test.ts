@@ -227,7 +227,7 @@ describe.each([
           code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
           severity: 'info',
           summary:
-            'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+            'Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
           nextActions: [],
         },
       ],
@@ -287,7 +287,7 @@ describe.each([
     }).run([...db], { cwd: projectDir, env: { CI: 'true' } });
 
     expect(noticeLines(settled.stderr)).toEqual([
-      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
       '  docs: https://docs.example/errors/MIGRATION.REF_NOT_ADVANCED_IN_CI',
     ]);
   });
@@ -300,7 +300,7 @@ describe.each([
     }).run([...db], { cwd: projectDir, env: { CI: 'true' } });
 
     expect(noticeLines(settled.stderr)).toEqual([
-      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
     ]);
   });
 
@@ -482,7 +482,7 @@ describe.each([
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
             summary:
-              'Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.',
+              'Ref db would not be advanced because CI was detected. Silence this notice with --no-advance-ref.',
             nextActions: [],
           },
         ],
@@ -498,7 +498,7 @@ describe.each([
       }).run([...db, '--dry-run'], { cwd: projectDir, env: { CI: 'true' } });
 
       expect(noticeLines(settled.stderr)).toEqual([
-        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.',
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db would not be advanced because CI was detected. Silence this notice with --no-advance-ref.',
       ]);
     });
 

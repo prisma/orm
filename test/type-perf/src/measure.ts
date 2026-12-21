@@ -26,7 +26,12 @@ export function tscPath(compiler: CompilerName): string {
   return join(packageDir(compiler), 'bin', 'tsc');
 }
 
-export function runTsc(compiler: CompilerName, args: readonly string[]): Promise<string> {
+/** Runs the compiler and resolves with its output; with `allowErrors`, also when it reports errors. */
+export function runTsc(
+  compiler: CompilerName,
+  args: readonly string[],
+  { allowErrors = false }: { readonly allowErrors?: boolean } = {},
+): Promise<string> {
   return new Promise((resolveOutput, reject) => {
     const child = spawn(process.execPath, [tscPath(compiler), ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -40,7 +45,7 @@ export function runTsc(compiler: CompilerName, args: readonly string[]): Promise
     });
     child.on('error', reject);
     child.on('close', (code) => {
-      if (code === 0) resolveOutput(output);
+      if (code === 0 || (allowErrors && (code === 1 || code === 2))) resolveOutput(output);
       else reject(new Error(`tsc ${args.join(' ')} failed on TypeScript ${compiler}:\n${output}`));
     });
   });

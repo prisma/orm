@@ -50,6 +50,10 @@
       "types": "./dist/exports/operation-descriptors.d.mts",
       "import": "./dist/exports/operation-descriptors.mjs"
     },
+    "./policy-rule": {
+      "types": "./dist/exports/policy-rule.d.mts",
+      "import": "./dist/exports/policy-rule.mjs"
+    },
     "./semantic-lines": {
       "types": "./dist/exports/semantic-lines.d.mts",
       "import": "./dist/exports/semantic-lines.mjs"

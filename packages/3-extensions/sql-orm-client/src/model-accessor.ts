@@ -63,6 +63,7 @@ import {
   type RelationFilterAccessor,
   type VariantAwareModelAccessor,
 } from './types';
+import { assertFilter, type RelationFilterMethod } from './undefined-values';
 
 type ResolvedModelRelation = ReturnType<typeof resolveModelRelations>[string];
 type ResolvedModelRelationWithThrough = ResolvedModelRelation & {
@@ -252,6 +253,7 @@ function createModelAccessorInScope<
               variantCoordinates.name,
               scope,
               variantFieldTable,
+              prop,
               variantRelation,
             );
           }
@@ -266,6 +268,7 @@ function createModelAccessorInScope<
             modelName,
             scope,
             table,
+            prop,
             relation,
           );
         }
@@ -464,6 +467,7 @@ function createRelationFilterAccessor<
   parentModelName: ParentModelName,
   scope: TableScope,
   parentTable: AliasedTable,
+  relationName: string,
   relation: ResolvedModelRelation,
 ): RelationAccessor<TContract> {
   const relatedTableName = resolveModelTableName(
@@ -482,11 +486,26 @@ function createRelationFilterAccessor<
       relation,
     );
 
+  const predicateOf = (
+    method: RelationFilterMethod,
+    args: readonly unknown[],
+  ): RelationPredicateInput<TContract, string, string> | undefined => {
+    const [predicate] = args;
+    if (args.length > 0 && typeof predicate !== 'function') {
+      assertFilter(predicate, { model: relation.to, method, relation: relationName });
+    }
+    return blindCast<
+      RelationPredicateInput<TContract, string, string> | undefined,
+      'an argument that was passed is a function or a filter object'
+    >(predicate);
+  };
+  const exists = (mode: RelationFilterMode, args: readonly unknown[]) =>
+    buildExistsExpr(context, relation, scope, correlate(), mode, predicateOf(mode, args));
+
   const filters: RelationFilterAccessor<TContract, string, string> = {
-    some: (predicate) => buildExistsExpr(context, relation, scope, correlate(), 'some', predicate),
-    every: (predicate) =>
-      buildExistsExpr(context, relation, scope, correlate(), 'every', predicate),
-    none: (predicate) => buildExistsExpr(context, relation, scope, correlate(), 'none', predicate),
+    some: (...args: readonly unknown[]) => exists('some', args),
+    every: (...args) => exists('every', args),
+    none: (...args: readonly unknown[]) => exists('none', args),
   };
 
   if (isToOneCardinality(relation.cardinality)) {
@@ -511,10 +530,12 @@ function createRelationFilterAccessor<
 
   return {
     ...filters,
-    count: (predicate: RelationPredicateInput<TContract, string, string> | undefined) =>
-      createOrderable(() =>
+    count: (...args: readonly unknown[]) => {
+      const predicate = predicateOf('count', args);
+      return createOrderable(() =>
         buildRelationCountExpr(context, relation, scope, correlate(), predicate),
-      ),
+      );
+    },
   };
 }
 
@@ -782,10 +803,6 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   assertModelFieldNames(context.contract, relatedNamespaceId, relatedModelName, predicate);
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(predicate)) {
-    if (value === undefined) {
-      continue;
-    }
-
     const fieldAccessors = blindCast<
       Record<string, FieldConditionMethods>,
       'relation shorthand fields are read from the dynamic model accessor proxy'

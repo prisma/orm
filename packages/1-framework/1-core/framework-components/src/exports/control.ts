@@ -16,9 +16,11 @@ export type {
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   PslSourceSettings,
   SchemaSubjectClassifierCapable,
   SchemaViewCapable,
+  SuppliedCapabilityList,
 } from '../control/control-capabilities';
 export {
   hasContractStore,

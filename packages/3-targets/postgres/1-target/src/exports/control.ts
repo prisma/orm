@@ -30,6 +30,7 @@ import { PostgresSchemaVerifier } from '../core/migrations/postgres-schema-verif
 import { readPostgresOperations } from '../core/migrations/read-operations';
 import { createPostgresMigrationRunner } from '../core/migrations/runner';
 import { PostgresContractSerializer } from '../core/postgres-contract-serializer';
+import { withInferredCapabilities } from '../core/psl-infer/capabilities-block';
 import { inferPostgresPslContract } from '../core/psl-infer/infer-psl-contract';
 import { buildPostgresPslContract } from '../core/psl-print/psl-contract';
 import { postgresQueryOperations } from '../core/query-operations';
@@ -38,6 +39,7 @@ import {
   postgresDiffSubjectEntityKind,
   postgresDiffSubjectGranularity,
 } from '../core/schema-ir/schema-node-kinds';
+import { postgresCapabilitiesByVersion } from '../core/server-version';
 
 const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
   spaceId: PRISMA_CONTRACT_SPACE_ID,
@@ -63,9 +65,14 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     contractSpace: prismaTablesSpace,
     queryOperations: () => postgresQueryOperations(),
     schemaVerifier: new PostgresSchemaVerifier(),
-    inferPslContract(schema, context, describedContracts) {
+    async inferPslContract(schema, context, describedContracts, options) {
       PostgresDatabaseSchemaNode.assert(schema);
-      return inferPostgresPslContract(schema, context, describedContracts);
+      return withInferredCapabilities({
+        document: await inferPostgresPslContract(schema, context, describedContracts),
+        table: postgresCapabilitiesByVersion,
+        serverVersionNumber: schema.serverVersionNumber,
+        supplied: options?.capabilityMixins ?? [],
+      });
     },
     buildPslContract(contract, context) {
       return buildPostgresPslContract(contract, context);

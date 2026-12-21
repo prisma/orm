@@ -364,7 +364,7 @@ describe('migration plan --rename', () => {
         dirs: (await plannedDirs(emptyProject)).map((dir) => dir.replace(/^\d{8}T\d{4}_/, '')),
       },
     }).toEqual({
-      refused: { kind: 'statementRefused', dirs: [] },
+      refused: { kind: 'MIGRATION.STATEMENT_REFUSED', dirs: [] },
       empty: { kind: undefined, dirs: ['baseline', 'delta'] },
     });
   });
@@ -475,7 +475,7 @@ describe('migration plan --convert and --backfill', () => {
       errorMigrationPlanningFailed({
         conflicts: [
           {
-            kind: 'nullabilityConflict',
+            kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
             summary: 'Value object field "GeoPoint.country" is required',
           },
         ],

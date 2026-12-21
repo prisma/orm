@@ -150,13 +150,14 @@ function failureReports(
     ),
     ...ifDefined(
       'rowsWithoutValue',
-      rowsWithoutValue?.map(({ field, reason, rows }) => ({
+      rowsWithoutValue?.map(({ field, reason, rows, dataTransformTakesInvariant }) => ({
         field: field === undefined ? undefined : fieldText(field),
         reason,
         rows,
         discriminator:
           field?.kind === 'field' &&
           isDiscriminatorField(resolution.entry.destinationContract, field),
+        ...ifDefined('dataTransformTakesInvariant', dataTransformTakesInvariant),
       })),
     ),
     ...ifDefined(

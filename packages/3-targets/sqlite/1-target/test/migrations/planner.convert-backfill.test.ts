@@ -242,7 +242,7 @@ describe('SQLite planner, --backfill on a field with a default', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary: 'backfill field "User.tag": the field is new and has a default',
           location: { entityName: 'User', column: 'tag' },
         },

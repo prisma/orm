@@ -7,8 +7,8 @@ const app = asNamespaceId('app');
 
 describe('plannerWarningDiagnostic', () => {
   it('writes the refused statement and the statements to leave out as appliedStatements writes them', () => {
-    const diagnostic = plannerWarningDiagnostic({
-      kind: 'statementRefused',
+    const diagnostic = plannerWarningDiagnostic('postgres', {
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: 'Cannot rename column "user"."name"',
       refusedOperationClass: 'destructive',
       refusedStatement: {
@@ -27,7 +27,6 @@ describe('plannerWarningDiagnostic', () => {
     });
 
     expect(diagnostic.meta).toEqual({
-      kind: 'statementRefused',
       refusedOperationClass: 'destructive',
       refusedStatement: {
         kind: 'rename',
@@ -43,6 +42,38 @@ describe('plannerWarningDiagnostic', () => {
         },
       ],
     });
+  });
+});
+
+describe('plannerWarningDiagnostic codes', () => {
+  it.each([
+    'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
+    'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+    'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
+  ])('gives the warning %s as its code, and leaves it out of meta', (kind) => {
+    const diagnostic = plannerWarningDiagnostic('mongo', {
+      kind,
+      summary: 'something the planner flagged',
+    });
+
+    expect({ code: diagnostic.code, meta: diagnostic.meta }).toEqual({ code: kind, meta: {} });
+  });
+
+  it.each([
+    'typeMismatch',
+    'migration.thing',
+    'MIGRATION.',
+    'MIGRATION.type_mismatch',
+    'MIGRATION',
+  ])('refuses a warning whose kind, %s, is not a code, as a bug in the target it names', (kind) => {
+    expect(() => plannerWarningDiagnostic('postgres', { kind, summary: 'suppressed' })).toThrow(
+      expect.objectContaining({
+        name: 'InvariantError',
+        message: expect.stringMatching(
+          new RegExp(`"postgres" target.*${JSON.stringify(kind).replaceAll('.', '\\.')}`),
+        ),
+      }),
+    );
   });
 });
 
