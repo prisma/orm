@@ -11,6 +11,7 @@ This extension pack adds support for the `vector` data type and vector similarit
 - **Vector Codec**: Provides codec for `pg/vector@1` mapping to `number[]` at runtime, and a `Vector<N>` type for dimensioned typing in `contract.d.ts`
 - **Vector Operations**: Registers vector similarity operations (e.g., `cosineDistance`) for use in queries
 - **Collection Methods**: Contributes `<field>_nearest(vector, maxDistance?)` to the ORM client for each vector field
+- **Index Types**: Registers `hnsw` and `ivfflat`, written as expression indexes with an operator class (see [Indexes](#indexes))
 - **CLI Integration**: Provides extension descriptor for `prisma.config.ts` configuration
 - **Runtime Extension**: Registers codecs and operations at runtime for vector column operations
 - **Pack Ref Export**: Ships a pure `/pack` entrypoint for TypeScript contract authoring without runtime filesystem access
@@ -151,6 +152,90 @@ await db.orm.public.Post.using.embedding_nearest(queryVector, 0.5).limit(10).all
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
+
+## Indexes
+
+The package registers two index types, `hnsw` and `ivfflat`, for pgvector's approximate nearest-neighbour indexes. Each needs an operator class, such as `vector_cosine_ops`, and an index over a list of fields cannot name one. So you write the index as an expression index: the expression is everything between the parentheses of `CREATE INDEX`, the column and its operator class.
+
+In a Prisma schema:
+
+```prisma
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "ivfflat", options: { lists: "4" }, name: "item_ivfflat_cosine")
+  @@map("item")
+}
+```
+
+In a TypeScript contract:
+
+```typescript
+constraints.index({
+  expression: sql`"embedding" vector_cosine_ops`,
+  type: 'hnsw',
+  options: { m: 16, ef_construction: 64 },
+  name: 'item_embedding_cosine',
+})
+```
+
+`prisma migration plan`, `db init`, `db update` and `db migrate` create the index, and a second plan from the same contract is empty.
+
+### Options
+
+| Type | Options |
+| --- | --- |
+| `hnsw` | `m`, `ef_construction` |
+| `ivfflat` | `lists` |
+
+Each option is a positive whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. Any other option is refused when the contract is built. Leave an option out to use pgvector's default.
+
+### Pick the operator class of the distance you query
+
+Postgres uses the index only for a query that orders by the distance of its operator class, with a `LIMIT`. This package's `cosineDistance`, `cosineSimilarity` and `<field>_nearest` use cosine distance, so their index is `vector_cosine_ops`.
+
+| Operator class | Distance | Operator | `hnsw` | `ivfflat` |
+| --- | --- | --- | --- | --- |
+| `vector_cosine_ops` | cosine | `<=>` | yes | yes |
+| `vector_l2_ops` | Euclidean | `<->` | yes | yes |
+| `vector_ip_ops` | negative inner product | `<#>` | yes | yes |
+| `vector_l1_ops` | taxicab | `<+>` | yes | no |
+
+On a small table Postgres may still choose to read the whole table, because that is cheaper.
+
+### What to know about this form
+
+- **Use `name:`, not `map:`.** The stored name is the `name:` with a hash of the index definition added, such as `item_embedding_cosine_cf62a0a1`. With `map:`, the schema check after the migration fails and the migration rolls back: Postgres stores the operator class on a plain column, and Prisma reads the index back without it, so it never matches the expression.
+- **The expression names the database column, quoted.** Write `"embedding"`, the column's name in the database (after `@map`), not the field's name. Renaming the column means editing the expression by hand. In TypeScript you can avoid that: an expression rendered from the field follows the column's name (see below).
+- **`db verify` checks the index by its name only.** A change to the expression, type or options in the contract changes the name, and the planner rebuilds the index. A change made by hand to the index in the database is not detected.
+- **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
+- **This is the current form.** A way to give an index column its own operator class is planned, and will come with upgrade instructions from this form.
+
+In TypeScript, an expression can be rendered from the fields it covers, so it always names the right column:
+
+```typescript
+constraints.index({
+  expression: {
+    fields: [cols.embedding],
+    render: ([column]) => `"${column?.name}" vector_l2_ops`,
+  },
+  type: 'ivfflat',
+  options: { lists: 100 },
+  name: 'post_embedding_l2',
+})
+```
+
+### Adopting an existing index
+
+`prisma contract infer` writes an existing HNSW or IVFFlat index without its operator class:
+
+```prisma
+@@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
+```
+
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses and a `name:`. The next migration drops the old index and creates the new one, once.
 
 ## Types
 
