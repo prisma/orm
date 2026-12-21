@@ -324,6 +324,19 @@ describe('a filter expression given to where', () => {
     );
   });
 
+  it('refuses an undefined item of a list compared with a field inside $elemMatch', () => {
+    expect(() =>
+      users(contractWithJsonName()).where(
+        MongoFieldFilter.of('name', '$elemMatch', { city: [missing] }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Cannot compare User.name with $elemMatch: item 0 of the list at city is undefined',
+      }),
+    );
+  });
+
   it('keeps a value compared inside $elemMatch opaque', () => {
     const json = users(contractWithJsonName());
     expect(() =>

@@ -59,7 +59,7 @@ function isOperatorKeyed(value: unknown): value is Readonly<Record<string, unkno
 }
 
 /**
- * The first `undefined` in a document of predicates, such as the operand of `$elemMatch` or `$not`. A key that starts with `$` is an operator: `$and`, `$or` and `$nor` take a list of such documents, and any other operator takes its operand as `undefinedInScalarOperand` reads it. Any other key names a field of the matched item: its value is a document of operators, or a value compared with it, which is looked at only at its top level.
+ * The first `undefined` in a document of predicates, such as the operand of `$elemMatch` or `$not`. A key that starts with `$` is an operator: `$and`, `$or` and `$nor` take a list of such documents, and any other operator takes its operand as `undefinedInScalarOperand` reads it. Any other key names a field of the matched item: its value is a document of operators, or a value compared with it as `$eq` compares, looked at only at its top level and in the items of a list.
  */
 function undefinedInOperatorDocument(
   document: Readonly<Record<string, unknown>>,
@@ -73,7 +73,7 @@ function undefinedInOperatorDocument(
     const found = !key.startsWith('$')
       ? isOperatorKeyed(value)
         ? undefinedInOperatorDocument(value, keyPath)
-        : undefined
+        : undefinedInScalarOperand('$eq', given, keyPath)
       : LOGICAL_OPERATORS.has(key) && Array.isArray(value)
         ? undefinedItem(value, keyPath, (item, itemPath) => {
             const sent = sentValue(item);
