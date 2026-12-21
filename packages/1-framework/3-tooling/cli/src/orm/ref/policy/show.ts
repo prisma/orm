@@ -6,8 +6,8 @@ import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
 import { refPolicyShowOutputOf } from '../../output/ref';
 import { outputSchemaSpecifier } from '../../output/schema-files';
+import { refPositional } from '../positionals';
 import { showPresentations } from './presentation';
-import { refPositional } from './text';
 
 export function createRefPolicyShowCommand(
   execute: typeof executeRefPolicyShow = executeRefPolicyShow,

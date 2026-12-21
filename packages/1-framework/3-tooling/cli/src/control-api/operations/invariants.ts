@@ -14,7 +14,7 @@ export function refuseUnknownInvariants(args: {
   readonly graph: MigrationGraph;
   readonly signatureInvariants: readonly string[];
   readonly refInvariants: readonly string[];
-  readonly refName?: string;
+  readonly refName: string;
 }): CliStructuredError | null {
   const declared = collectDeclaredInvariants(args.graph);
   const known = new Set<string>(declared);
@@ -24,7 +24,7 @@ export function refuseUnknownInvariants(args: {
     return null;
   }
   return errorUnknownInvariant({
-    ...ifDefined('refName', args.refName),
+    refName: args.refName,
     unknown,
     declared: [...declared].sort(),
   });

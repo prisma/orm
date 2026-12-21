@@ -83,7 +83,7 @@ export type SupabaseTargetId = 'postgres';
 
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = ReturnType<typeof orm<TContract, TCollections>>;
 
 type KeyMaterial =
@@ -92,7 +92,7 @@ type KeyMaterial =
 
 export interface RoleBoundDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresQueryMembers<TContract, TCollections>,
     Ea_PreparedStatementQueryTarget,
     Ea_PreparedStatementExecuteTarget {
@@ -107,7 +107,7 @@ export interface RoleBoundDb<
 /** A transaction on a role-bound client: a Postgres transaction, run under the bound role. */
 export type SupabaseTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = PostgresTransactionContext<TContract, TCollections>;
 
 /**
@@ -142,14 +142,14 @@ export interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseS
  */
 export type ServiceRoleDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = RoleBoundDb<TContract, TCollections> & {
   readonly supabase: SupabaseSchemasDb;
 };
 
 export interface SupabaseDb<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly stack: SqlExecutionStackWithDriver<SupabaseTargetId>;
@@ -183,7 +183,7 @@ type JwksUrlOption = {
 
 export type SupabaseOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = SupabaseBindingOptions &
   PostgresOptionsBase &
   (JwtSecretOption | JwksUrlOption) & {
@@ -364,7 +364,7 @@ function buildSchemasContract(): SupabaseSchemasContract {
  */
 export default async function supabase<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: SupabaseOptions<TContract, TCollections> & SupabaseStackProvides<TContract>,
 ): Promise<SupabaseDb<TContract, TCollections>> {

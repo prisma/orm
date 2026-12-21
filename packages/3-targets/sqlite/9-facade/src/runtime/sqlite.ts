@@ -58,25 +58,26 @@ import { type SqliteTransactionOptions, validateTransactionOptions } from './tra
 export type SqliteTargetId = 'sqlite';
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = ReturnType<typeof ormBuilder<TContract, TCollections>>;
 
 type UnboundSql<TContract extends Contract<SqlStorage>> =
   Db<TContract>[typeof UNBOUND_NAMESPACE_ID];
 type UnboundOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
 /** The models of SQLite's single namespace. */
 export type SqliteOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = UnboundOrm<TContract, TCollections>;
 
-function sqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
-  orm: OrmClient<TContract, TCollections>,
-): SqliteOrm<TContract, TCollections> {
+function sqliteOrm<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+>(orm: OrmClient<TContract, TCollections>): SqliteOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a sqlite builder output');
   return blindCast<
@@ -88,7 +89,7 @@ function sqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends 
 /** The query members of a SQLite client, which its transactions offer with the same types. */
 export interface SqliteQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract>,
     FragmentMember<TContract>,
     RuntimeScope,
@@ -100,7 +101,7 @@ export interface SqliteQueryMembers<
 
 export interface SqliteTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends TransactionContext,
     SqliteQueryMembers<TContract, TCollections> {
   readonly enums: SqliteStaticContext<TContract>['enums'];
@@ -112,7 +113,7 @@ export interface SqliteTransactionContext<
 /** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
 export type SqliteTransactionCallback<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   R,
 > = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
   InteractiveTransactionsListed<TContract>;
@@ -124,7 +125,7 @@ export interface SqliteStaticMembers<TContract extends Contract<SqlStorage>>
 
 export interface SqliteClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends SqliteQueryMembers<TContract, TCollections>,
     SqliteStaticMembers<TContract> {
   connect(bindingInput?: { readonly path: string }): Promise<ClientRuntime>;
@@ -139,7 +140,7 @@ export interface SqliteClient<
 
 interface SqliteTransactionMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -154,7 +155,7 @@ interface SqliteTransactionMembersOptions<
  */
 function buildSqliteTransactionMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: SqliteTransactionMembersOptions<TContract, TCollections>,
   txCtx: TransactionContext,
@@ -198,7 +199,7 @@ export interface SqliteOptionsBase extends SqlExecutionOptions<SqliteTargetId> {
 
 export type SqliteOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = SqliteOptionsBase & {
   readonly contract: TContract;
   readonly collections?: TCollections;
@@ -224,7 +225,7 @@ export type SqliteOptions<
  */
 export default function sqlite<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: SqliteOptions<TContract, TCollections> & SqliteStackProvides<TContract>,
 ): SqliteClient<TContract, TCollections> {
