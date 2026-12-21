@@ -8,6 +8,7 @@ import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { modelNamespaceId } from './model-references';
+import { sameForeignKeyNode } from './shared-table-constraints';
 import type { ColumnDescription, ModelStorage, TableDescription } from './storage-description';
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
@@ -172,12 +173,15 @@ function assertNoRelationOverInheritedField(
   );
   if (base === undefined) return;
   const ownColumns = new Set(variant.fields.map((field) => field.columnName));
-  const baseForeignKeys = new Set((base.foreignKeys ?? []).map((fk) => canonicalStringify(fk)));
   for (const foreignKey of variant.foreignKeys ?? []) {
     const inherited = base.fields.find(
       (field) => foreignKey.columns.includes(field.columnName) && !ownColumns.has(field.columnName),
     );
-    if (inherited === undefined || !baseForeignKeys.has(canonicalStringify(foreignKey))) continue;
+    if (
+      inherited === undefined ||
+      !(base.foreignKeys ?? []).some((baseKey) => sameForeignKeyNode(baseKey, foreignKey))
+    )
+      continue;
     throw contractError(
       'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
       `Model "${variant.modelName}" shares table "${variant.tableName}" with its base model "${base.modelName}" (single-table inheritance) and inherits its field "${inherited.fieldName}", but its foreign key uses it, and "${base.modelName}" already declares that foreign key. Declare the relation on the base model, or use a field of the variant's own.`,
@@ -245,16 +249,15 @@ export function modelsWithoutRestatedBaseFields(
     const baseFields = base.fields.filter((field) => !variantColumns.has(field.columnName));
     const joinKeyFields: string[] = [];
     const fields = model.fields.filter((field) => {
-      const inherited = baseFields.find((candidate) => candidate.fieldName === field.fieldName);
-      if (inherited === undefined) return true;
       const joinsOnBaseKey =
-        field.columnName === inherited.columnName &&
-        baseKey.includes(field.columnName) &&
-        linkColumns.includes(field.columnName);
-      if (joinsOnBaseKey && !sameStoredType(field, inherited)) {
+        baseKey.includes(field.columnName) && linkColumns.includes(field.columnName);
+      const keyField = joinsOnBaseKey
+        ? baseFields.find((candidate) => candidate.columnName === field.columnName)
+        : undefined;
+      if (keyField !== undefined && !sameStoredType(field, keyField)) {
         throw contractError(
           'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
-          `Model "${model.modelName}" joins its table "${model.tableName}" to its base model "${base.modelName}" on column "${field.columnName}", but its field "${field.fieldName}" stores it as ${describeSqlFieldType(storedType(field))}, where the base stores it as ${describeSqlFieldType(storedType(inherited))}. Give the join key the type of the base's key.`,
+          `Model "${model.modelName}" joins its table "${model.tableName}" to its base model "${base.modelName}" on column "${field.columnName}", but its field "${field.fieldName}" stores it as ${describeSqlFieldType(storedType(field))}, where the base stores it as ${describeSqlFieldType(storedType(keyField))}. Give the join key the type of the base's key.`,
           {
             meta: {
               modelName: model.modelName,
@@ -266,7 +269,9 @@ export function modelsWithoutRestatedBaseFields(
           },
         );
       }
-      if (joinsOnBaseKey) {
+      const inherited = baseFields.find((candidate) => candidate.fieldName === field.fieldName);
+      if (inherited === undefined) return true;
+      if (joinsOnBaseKey && field.columnName === inherited.columnName) {
         joinKeyFields.push(field.fieldName);
         return true;
       }

@@ -122,8 +122,8 @@ import {
 import {
   columnsPhrase,
   composedExtensionPackRefs,
+  foreignKeyNodeView,
   mergeSharedTable,
-  type SharedForeignKeyView,
   type SharedTableMerge,
   type SharedTableRefusal,
   type TableSharer,
@@ -2234,19 +2234,6 @@ function tableSharerOf(node: ModelNode): TableSharer<ForeignKeyNode> {
   };
 }
 
-function foreignKeyNodeView(foreignKey: ForeignKeyNode): SharedForeignKeyView {
-  const { columns, references, constraint, index, ...rest } = foreignKey;
-  const { columns: targetColumns, ...target } = references;
-  return {
-    columns,
-    targetColumns,
-    rest: { ...rest, target, constraint: constraint ?? true, index: index ?? true },
-    constraint: constraint !== false,
-    derivesIndex: index === undefined || index === true,
-    namedIndex: typeof index === 'string' ? index : undefined,
-  };
-}
-
 /**
  * Drop the storage-only link fields (added by
  * {@link materializeMtiVariantStorageLinks}) from a variant's domain model, so
@@ -3017,8 +3004,11 @@ export function interpretPslDocumentToSqlContract(
       sharesTable: stiVariantKeys.has(variantKey),
     });
   }
-  const refusedVariants = variantRefusals(variantDeclarations, input.sources, (node) =>
-    constraintSites.get(node),
+  const refusedVariants = variantRefusals(
+    variantDeclarations,
+    input.sources,
+    (node) => constraintSites.get(node),
+    [...modelNodes.values()],
   );
   for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
 

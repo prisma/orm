@@ -10,7 +10,7 @@ import type { PslSources } from '@internal/psl-parser/syntax';
 import { indexColumnName } from '@internal/sql-contract/index-naming';
 import { sameSqlFieldElementType, sameSqlFieldType } from '@internal/sql-contract/validators';
 import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
-import { modelFieldType } from '@internal/sql-contract-ts/family-wiring';
+import { modelFieldType, sameForeignKeyNode } from '@internal/sql-contract-ts/family-wiring';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { getAttribute } from './psl-attribute-parsing';
 
@@ -47,6 +47,7 @@ export function variantRefusals(
   declarations: readonly VariantDeclaration[],
   sources: PslSources,
   siteOf: (node: object) => WrittenSite | undefined,
+  models: readonly ModelNode[],
 ): VariantRefusals {
   const diagnostics: PslDiagnostic[] = [];
   const refusedVariants = new Set<ModelSymbol>();
@@ -172,6 +173,37 @@ export function variantRefusals(
     }
   }
 
+  for (const { variant, variantNode, base, baseNode } of declarations) {
+    const restated = restatedFields.get(variant);
+    if (restated === undefined || restated.size === 0) continue;
+    const fieldOfColumn = new Map(
+      variantNode.fields
+        .filter((field) => restated.has(field.fieldName))
+        .map((field) => [field.columnName, field.fieldName]),
+    );
+    for (const model of models) {
+      for (const foreignKey of model.foreignKeys ?? []) {
+        const { references } = foreignKey;
+        if (
+          references.model !== variantNode.modelName ||
+          (references.namespaceId ?? variantNode.namespaceId) !== variantNode.namespaceId
+        ) {
+          continue;
+        }
+        const column = references.columns.find((candidate) => fieldOfColumn.has(candidate));
+        const fieldName = column === undefined ? undefined : fieldOfColumn.get(column);
+        const site = siteOf(foreignKey);
+        if (fieldName === undefined || site === undefined) continue;
+        const baseField = baseNode.fields.find((field) => field.fieldName === fieldName);
+        diagnostics.push({
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+          message: `A relation of "${model.modelName}" references field "${variant.name}.${fieldName}", which "${variant.name}" restates exactly and so inherits from its base model "${base.name}". A relation cannot reference a field a variant inherits yet; reference "${base.name}.${baseField?.fieldName ?? fieldName}" instead.`,
+          ...site.location,
+        });
+      }
+    }
+  }
+
   return { diagnostics, refusedVariants, restatedFields };
 }
 
@@ -201,11 +233,11 @@ function relationsRestatingBaseForeignKeys(
       .filter((field) => restated.has(field.fieldName))
       .map((field) => [field.columnName, field.fieldName]),
   );
-  const baseForeignKeys = new Set((base.foreignKeys ?? []).map((fk) => canonicalStringify(fk)));
   return (variant.foreignKeys ?? []).flatMap((foreignKey) => {
     const column = foreignKey.columns.find((candidate) => fieldOfColumn.has(candidate));
     const fieldName = column === undefined ? undefined : fieldOfColumn.get(column);
-    return fieldName !== undefined && baseForeignKeys.has(canonicalStringify(foreignKey))
+    return fieldName !== undefined &&
+      (base.foreignKeys ?? []).some((baseKey) => sameForeignKeyNode(baseKey, foreignKey))
       ? [{ fieldName, what: 'relation', node: foreignKey }]
       : [];
   });

@@ -145,6 +145,34 @@ describe('a column that single-table variants share', () => {
     );
   });
 
+  it('compares the foreign key of the variant with the base one by its column pairs, in any order', () => {
+    const owner: ModelNode = {
+      modelName: 'Owner',
+      tableName: 'owners',
+      fields: [field('tenantId'), field('id')],
+      id: { columns: ['tenantId', 'id'] },
+    };
+    const toOwner = (columns: readonly string[], targets: readonly string[]) => ({
+      columns,
+      references: { model: 'Owner', table: 'owners', columns: targets },
+      constraint: true,
+    });
+    const base = {
+      ...task([
+        field('tenantId', 'pg/int4@1', { nullable: true }),
+        field('ownerId', 'pg/int4@1', { nullable: true }),
+      ]),
+      foreignKeys: [toOwner(['tenantId', 'ownerId'], ['tenantId', 'id'])],
+    };
+    const bug = {
+      ...sharing('Bug', [field('severity', 'pg/text@1')]),
+      foreignKeys: [toOwner(['ownerId', 'tenantId'], ['id', 'tenantId'])],
+    };
+    expect(() => build(definitionOf([owner, base, bug]))).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD' }),
+    );
+  });
+
   it('is refused with an autoincrement() default', () => {
     const seq = field('seq', 'pg/int4@1', {
       nullable: true,
@@ -287,6 +315,27 @@ describe('a variant with a table of its own', () => {
         code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
         message:
           'Model "Feature" joins its table "features" to its base model "Task" on column "id", but its field "id" stores it as "pg/text@1", where the base stores it as "pg/int4@1". Give the join key the type of the base\'s key.',
+      }),
+    );
+  });
+
+  it('is refused when a field of another name maps the key its table joins on with another type', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task(),
+          {
+            ...linked([]),
+            fields: [field('taskId', 'pg/text@1', { columnName: 'id' }), field('priority')],
+          },
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: expect.stringContaining(
+          'but its field "taskId" stores it as "pg/text@1", where the base stores it as "pg/int4@1".',
+        ),
       }),
     );
   });

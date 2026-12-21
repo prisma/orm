@@ -402,3 +402,33 @@ describe('a relation of a shared-table variant over a field it restates exactly'
     ]);
   });
 });
+
+describe('a relation that references a field a variant restates exactly', () => {
+  it('is refused at the relation, pointing to the base field', () => {
+    const schema = `${task()}
+
+model Bug {
+  id       Int    @id @default(autoincrement())
+  severity String
+  posts    Post[]
+
+  @@base(Task, "bug")
+}
+
+model Post {
+  id    Int @id
+  bugId Int
+  bug   Bug @relation(fields: [bugId], references: [id])
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message:
+          'A relation of "Post" references field "Bug.id", which "Bug" restates exactly and so inherits from its base model "Task". A relation cannot reference a field a variant inherits yet; reference "Task.id" instead.',
+        span: expect.objectContaining({
+          start: expect.objectContaining({ offset: schema.indexOf('@relation(fields: [bugId]') }),
+        }),
+      }),
+    ]);
+  });
+});
