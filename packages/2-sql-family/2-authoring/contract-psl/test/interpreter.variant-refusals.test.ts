@@ -403,6 +403,46 @@ describe('a relation of a shared-table variant over a field it restates exactly'
   });
 });
 
+describe('a two-column relation of a shared-table variant over fields it restates exactly', () => {
+  it('is refused when the base declares the same foreign key with its column pairs in another order', () => {
+    const schema = `model Person {
+  tenantId Int
+  id       Int
+  actors   Actor[]      @relation("ActorOwner")
+  humans   HumanActor[] @relation("Human")
+
+  @@id([tenantId, id])
+}
+
+model Actor {
+  id       Int    @id
+  kind     String
+  tenantId Int
+  ownerId  Int
+  owner    Person @relation("ActorOwner", fields: [tenantId, ownerId], references: [tenantId, id])
+
+  @@discriminator(kind)
+  @@map("actor")
+}
+
+model HumanActor {
+  tenantId Int
+  ownerId  Int
+  person   Person @relation("Human", fields: [ownerId, tenantId], references: [id, tenantId])
+
+  @@base(Actor, "human")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        span: expect.objectContaining({
+          start: expect.objectContaining({ offset: schema.indexOf('@relation("Human", fields') }),
+        }),
+      }),
+    ]);
+  });
+});
+
 describe('a relation that references a field a variant restates exactly', () => {
   it('is refused at the relation, pointing to the base field', () => {
     const schema = `${task()}

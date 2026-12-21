@@ -983,7 +983,7 @@ A variant uses a field it inherits from its base in something of its own that ne
 - A variant with a table of its own restates a field of its base exactly, so it inherits the field and its table has no column for it, but its primary key beyond the key it joins on, a unique, an index or a foreign key uses the field.
 - A single-table variant has a foreign key over a column its base maps and it does not, and the base declares the same foreign key. The table keeps that foreign key once, from the base, and the variant's relation has no field of its own to join on. A foreign key that differs from the base's is `CONTRACT.FOREIGN_KEY_CONFLICT_ON_STI_VARIANT`.
 
-The PSL source reports both at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
+The PSL source reports both at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. The PSL source also uses that code for a relation of another model that references a field a variant restates exactly; a definition built by hand with that shape is not refused with this code, and fails with `CONTRACT.RELATION_INVALID`. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
 
 ### CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE
 
