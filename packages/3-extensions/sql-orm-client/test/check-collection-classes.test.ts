@@ -33,8 +33,9 @@ describe('checkCollectionClasses', () => {
     expect(() => checkCollectionClasses(poly, { Bug: PostCollection })).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
-        message: "Custom collection 'Bug' is for a variant of 'Task'",
-        fix: "Register the class for the base model, as collections: { Task: ... }, and reach the variant with variant('bug').",
+        message: "'Bug' is a variant of 'Task': register the collection class for 'Task'",
+        why: "A collection class is registered for the base model; a variant is reached through it with variant('bug').",
+        fix: "Register the class for 'Task': collections: { Task: ... }.",
         meta: { method: 'orm', argument: 'collections', key: 'Bug', base: 'Task' },
       }),
     );

@@ -53,17 +53,20 @@ type VariantCollectionClassRefused<
   Base extends string,
 > = `'${Variant}' is a variant of '${Base}': register the collection class for '${Base}'`;
 
-/**
- * Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. A variant model takes no class: its collection is its base's, narrowed to the variant.
- */
-export type CollectionClasses<TContract extends Contract<SqlStorage>> = Partial<
-  Record<string, AnyCollectionClass>
-> & {
+export type VariantCollectionClassesRefused<TContract extends Contract<SqlStorage>> = {
   readonly [V in VariantBaseNames<TContract> as V['variant']]?: VariantCollectionClassRefused<
     V['variant'],
     V['base']
   >;
 };
+
+/**
+ * Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. A variant model takes no class: register the class for its base model.
+ */
+export type CollectionClasses<TContract extends Contract<SqlStorage>> = Partial<
+  Record<string, AnyCollectionClass>
+> &
+  VariantCollectionClassesRefused<TContract>;
 
 /** No custom collection classes: the default of `orm()` and of every client type. */
 export type NoCollectionClasses = Record<never, never>;
@@ -276,10 +279,10 @@ export function checkCollectionClasses<
       )?.[0];
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `Custom collection '${key}' is for a variant of '${base.model}'`,
+        `'${key}' is a variant of '${base.model}': register the collection class for '${base.model}'`,
         {
-          why: `A variant model's collection is its base model's collection narrowed to the variant, so it takes the class registered for '${base.model}'.`,
-          fix: `Register the class for the base model, as collections: { ${base.model}: ... }, and reach the variant with variant('${variantValue}').`,
+          why: `A collection class is registered for the base model; a variant is reached through it with variant('${variantValue}').`,
+          fix: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
           meta: { method: 'orm', argument: 'collections', key, base: base.model },
         },
       );
