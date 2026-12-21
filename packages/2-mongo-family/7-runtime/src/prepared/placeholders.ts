@@ -5,6 +5,7 @@ import {
   MongoParamRef,
   MongoPreparedParamRef,
 } from '@internal/mongo-value';
+import { structuredError } from '@internal/utils/structured-error';
 import { flattenMongoDraftLeaves, mapMongoDraftLeaves } from '../draft-leaves';
 import type { MongoDeclaration } from './types';
 
@@ -86,6 +87,9 @@ export function collectPlaceholders(
   return [...found];
 }
 
+const optionalFilter =
+  'null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -97,17 +101,37 @@ export function bindPlaceholders(
   params: unknown,
 ): MongoLoweredDraft {
   if (!isRecord(params)) {
-    throw runtimeError(
+    throw structuredError(
       'RUNTIME.PREPARE_MISSING_PARAM',
       'Prepared statement parameters must be an object',
+      {
+        why: 'A prepared statement looks its parameters up by name.',
+        fix: 'Pass an object with a value for each declared parameter.',
+      },
     );
   }
   for (const placeholder of placeholders) {
-    if (!Object.hasOwn(params, placeholder.name)) {
-      throw runtimeError(
+    const { name } = placeholder;
+    if (!Object.hasOwn(params, name)) {
+      throw structuredError(
         'RUNTIME.PREPARE_MISSING_PARAM',
-        `Prepared statement is missing parameter '${placeholder.name}'`,
-        { name: placeholder.name },
+        `Prepared statement is missing parameter '${name}'`,
+        {
+          why: 'Every declared parameter needs a value when the statement runs.',
+          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          meta: { name },
+        },
+      );
+    }
+    if (params[name] === undefined) {
+      throw structuredError(
+        'RUNTIME.PREPARE_MISSING_PARAM',
+        `Prepared statement parameter '${name}' is undefined`,
+        {
+          why: 'A parameter bound to undefined has no value to send: the driver would send null, so a write would store null without being asked to, and a filter would also match documents that do not have the field.',
+          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          meta: { name, problem: 'undefined-param-value' },
+        },
       );
     }
   }

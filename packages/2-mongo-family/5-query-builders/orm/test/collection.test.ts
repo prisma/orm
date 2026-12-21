@@ -997,7 +997,9 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.updateFirst({ name: 'Changed' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateFirst({ name: 'Changed' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns updated row via findOneAndUpdate', async () => {
@@ -1329,7 +1331,9 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns the modified count', async () => {
@@ -1347,7 +1351,7 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.deleteFirst()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteFirst()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns deleted row via findOneAndDelete', async () => {
@@ -1390,7 +1394,7 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.deleteAndCount()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteAndCount()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns the deleted count', async () => {
@@ -1434,7 +1438,7 @@ describe('MongoCollection write methods', () => {
           create: { ...defaultUserData, name: 'A' },
           update: { name: 'B' },
         }),
-      ).rejects.toThrow('requires a .where()');
+      ).rejects.toThrow('its filter has no condition');
     });
   });
 

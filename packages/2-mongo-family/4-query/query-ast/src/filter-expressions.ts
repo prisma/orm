@@ -230,3 +230,10 @@ export type MongoFilterExpr =
   | MongoNotExpr
   | MongoExistsExpr
   | MongoExprFilter;
+
+/**
+ * A filter every document matches: `_id $exists: true`, since every document has an `_id`. The query builder's `updateAll` and `deleteAll` send it, and so does the ORM after `where(all())`. A dedicated node, or an empty `$and`, which MongoDB refuses, may replace it.
+ */
+export function matchAllFilter(): MongoFilterExpr {
+  return MongoExistsExpr.exists('_id');
+}

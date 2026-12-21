@@ -1,0 +1,196 @@
+import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { ifDefined } from '@internal/utils/defined';
+import { ormError } from './orm-errors';
+
+/** Where an `undefined` was found inside a value: the dotted path to it, and the index when it is an item of a list. */
+export interface UndefinedAt {
+  readonly path: string;
+  readonly item?: number;
+}
+
+/** The first `undefined` inside `value`, looking through plain objects and arrays, or `undefined` when there is none. */
+export function undefinedInside(value: unknown, path: string): UndefinedAt | undefined {
+  if (value === undefined) return { path };
+  if (Array.isArray(value)) return undefinedItem(value, path, undefinedInside);
+  if (!isPlainRecord(value)) return undefined;
+  for (const key of Object.keys(value)) {
+    const found = undefinedInside(value[key], `${path}.${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** The first `undefined` item of `list`, or the first `undefined` that `inside` finds in an item. */
+export function undefinedItem(
+  list: readonly unknown[],
+  path: string,
+  inside: (item: unknown, path: string) => UndefinedAt | undefined,
+): UndefinedAt | undefined {
+  for (const [index, item] of list.entries()) {
+    if (item === undefined) return { path, item: index };
+    const found = inside(item, `${path}.${index}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+function isPromise(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  );
+}
+
+function describeGiven(value: unknown): string {
+  if (value === null || value === undefined) return String(value);
+  if (typeof value === 'string') return value === '' ? 'an empty string' : 'a string';
+  if (Array.isArray(value)) return 'an array';
+  if (isPromise(value)) return 'a promise';
+  if (value instanceof Map || value instanceof Set || value instanceof Date) {
+    return `a ${value.constructor.name}`;
+  }
+  return typeof value === 'object' ? 'an object' : String(value);
+}
+
+function argumentFix(filter: unknown): string {
+  if (isPromise(filter)) return 'Await the promise, and pass its result.';
+  if (Array.isArray(filter)) {
+    return 'Pass one object. For several conditions, pass MongoOrExpr.of([...]) or MongoAndExpr.of([...]).';
+  }
+  if (filter !== undefined && filter !== null) return 'Pass an object or a filter expression.';
+  return 'Pass an object or a filter expression, and check it before the call if it may be missing. If the filter is optional, write .with((q) => filter != null && q.where(filter)), which matches more documents when there is no filter.';
+}
+
+/** Refuses an argument of the object form of `where` that is not an object of field values. */
+export function assertWhereObject(
+  filter: unknown,
+  model: string,
+): asserts filter is Readonly<Record<string, unknown>> {
+  const isFilterObject =
+    typeof filter === 'object' &&
+    filter !== null &&
+    !Array.isArray(filter) &&
+    !isPromise(filter) &&
+    !(filter instanceof Map || filter instanceof Set || filter instanceof Date);
+  if (isFilterObject) return;
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot filter ${model}: where was given ${describeGiven(filter)}, not a filter`,
+    {
+      why: 'An argument that is not a filter would add no condition, and the query would match documents it was meant to leave out.',
+      fix: argumentFix(filter),
+      meta: {
+        model,
+        method: 'where',
+        problem: filter === undefined ? 'undefined-filter-value' : 'not-a-filter',
+      },
+    },
+  );
+}
+
+const removeUndefinedItems =
+  'Remove undefined items before the call, as in values.filter((v) => v !== undefined).';
+
+/** Refuses an `undefined` found in the object form of `where`, at `at`. */
+export function undefinedFilterValue(model: string, at: UndefinedAt): Error {
+  const { path, item } = at;
+  const meta = {
+    model,
+    method: 'where',
+    field: path,
+    ...ifDefined('item', item),
+    problem: 'undefined-filter-value',
+  };
+  if (item !== undefined) {
+    return ormError(
+      'ORM.ARGUMENT_INVALID',
+      `Cannot filter ${model} on ${path}: item ${item} of the list is undefined`,
+      {
+        why: 'An undefined item has no value to compare with, so the list would not say which documents were meant.',
+        fix: removeUndefinedItems,
+        meta,
+      },
+    );
+  }
+  if (path.includes('.')) {
+    return ormError(
+      'ORM.ARGUMENT_INVALID',
+      `Cannot filter ${model} on ${path}: its value is undefined`,
+      {
+        why: 'An embedded document is compared whole, so leaving the key out would compare a different document.',
+        fix: `Check ${path} before the query. To compare a key that has no value, pass null.`,
+        meta,
+      },
+    );
+  }
+  return ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot filter ${model} on ${path}: its value is undefined`,
+    {
+      why: 'Leaving the field out would match documents the filter does not name.',
+      fix: `If ${path} is required, check it before the query. If the filter is optional, write .with((q) => ${path} !== undefined && q.where({ ${path} })), which matches more documents when there is no value. To match documents that have no value, pass null.`,
+      meta,
+    },
+  );
+}
+
+/** Refuses an `undefined` found in the value of a filter expression, at `at`, which is inside the operand of `operator` on `field`. */
+export function undefinedComparisonValue(
+  place: { readonly model: string; readonly field?: string; readonly operator: string },
+  at: UndefinedAt,
+): Error {
+  const { model, field, operator } = place;
+  const { path, item } = at;
+  const subject =
+    field === undefined
+      ? `Cannot filter ${model} with ${operator}`
+      : `Cannot compare ${model}.${field} with ${operator}`;
+  const inner = field === undefined ? path : path.slice(field.length + 1);
+  const what =
+    item !== undefined
+      ? `item ${item} of the list${inner === '' ? '' : ` at ${inner}`} is undefined`
+      : inner === ''
+        ? 'the value is undefined'
+        : `the value at ${inner} is undefined`;
+  const example =
+    field === undefined
+      ? 'q.where(filter)'
+      : `q.where(MongoFieldFilter.of('${field}', '${operator}', value))`;
+  return ormError('ORM.ARGUMENT_INVALID', `${subject}: ${what}`, {
+    why:
+      item !== undefined
+        ? 'An undefined item has no value to compare with, so the list would not say which documents were meant.'
+        : 'The driver would send undefined as null, and a comparison with null also matches documents that do not have the field.',
+    fix:
+      item !== undefined
+        ? removeUndefinedItems
+        : `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && ${example}), which matches more documents when there is no value. To compare with no value, pass null.`,
+    meta: {
+      model,
+      method: 'where',
+      ...ifDefined('field', field),
+      operator,
+      ...ifDefined('item', item),
+      problem: 'undefined-comparison-value',
+    },
+  });
+}
+
+/** Refuses what the function given to `with` returned when it is neither a collection nor a value that skips it. */
+export function assertWithResult(result: unknown, model: string): void {
+  if (typeof result === 'object' || typeof result === 'function') return;
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot apply with to ${model}: its function returned ${describeGiven(result)}`,
+    {
+      why:
+        typeof result === 'number' || typeof result === 'bigint'
+          ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
+          : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
+      fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+      meta: { method: 'with', model, problem: 'with-result-invalid' },
+    },
+  );
+}

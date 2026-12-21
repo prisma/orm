@@ -269,9 +269,26 @@ describe('running a prepared statement', () => {
       {
         code: 'RUNTIME.PREPARE_MISSING_PARAM',
         message: "Prepared statement is missing parameter 'email'",
-        details: { name: 'email' },
+        meta: { name: 'email' },
       },
     );
+    expect(activityStarted).not.toHaveBeenCalled();
+    expect(driver.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses a param bound to undefined before the activity starts', async () => {
+    const activityStarted = vi.fn(async () => {});
+    const { runtime, driver } = preparedRuntime({
+      middleware: [{ name: 'observer', activityStarted }],
+    });
+    const statement = await runtime.prepare({ email: 'test/string@1' }, byEmail);
+    await expect(
+      statement.query(runtime, { email: undefined } as unknown as { email: string }).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.PREPARE_MISSING_PARAM',
+      message: "Prepared statement parameter 'email' is undefined",
+      meta: { name: 'email', problem: 'undefined-param-value' },
+    });
     expect(activityStarted).not.toHaveBeenCalled();
     expect(driver.execute).not.toHaveBeenCalled();
   });
@@ -443,7 +460,7 @@ describe('running a prepared statement', () => {
       await expect(update.execute(runtime, {} as { status: string })).rejects.toMatchObject({
         code: 'RUNTIME.PREPARE_MISSING_PARAM',
         message: "Prepared statement is missing parameter 'status'",
-        details: { name: 'status' },
+        meta: { name: 'status' },
       });
       expect(driver.execute).not.toHaveBeenCalled();
     });
