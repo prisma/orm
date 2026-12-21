@@ -244,46 +244,46 @@ export interface MongoCollection<
   createAndCount(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): Promise<number>;
-  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document, limited to the selected fields, or `null`. Requires `.where()`. */
+  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document, limited to the selected fields, or `null`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   updateFirst(
     data: UpdateInput<TContract, ModelName, TVariantValue>,
   ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
-  /** Updates one matching document using field operations from a callback. Returns it as `updateFirst(data)` does. Requires `.where()`. */
+  /** Updates one matching document using field operations from a callback. Returns it as `updateFirst(data)` does. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   updateFirst(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
-  /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires `.where()`. */
+  /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAll(
     data: UpdateInput<TContract, ModelName, TVariantValue>,
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Updates all matching documents using field operations from a callback. Requires `.where()`. */
+  /** Updates all matching documents using field operations from a callback. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAll(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Updates all matching documents and returns the number modified. Requires `.where()`. */
+  /** Updates all matching documents and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(data: UpdateInput<TContract, ModelName, TVariantValue>): Promise<number>;
-  /** Updates all matching documents using field operations and returns the number modified. Requires `.where()`. */
+  /** Updates all matching documents using field operations and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
-  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document, limited to the selected fields, or `null`. Requires `.where()`. */
+  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document, limited to the selected fields, or `null`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   deleteFirst(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
-  /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires `.where()`. */
+  /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   deleteAll(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Deletes all matching documents and returns the number deleted. Requires `.where()`. */
+  /** Deletes all matching documents and returns the number deleted. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   deleteAndCount(): Promise<number>;
   /**
    * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
    * This means `update` values take precedence over `create` for overlapping fields on insert.
    * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
    * Returns the inserted or updated document, limited to the selected fields.
-   * Requires `.where()`.
+   * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: UpdateInput<TContract, ModelName, TVariantValue>;
   }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Upsert using field operations callback for the update part. Requires `.where()`. */
+  /** Upsert using field operations callback for the update part. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[];
@@ -1763,7 +1763,7 @@ export class MongoCollectionImpl<
     throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
       why,
       fix: oneDocument
-        ? `Add a where with at least one condition that names the document, such as where({ id }), before ${method}().`
+        ? `Add a where with at least one condition that names the document before ${method}().`
         : `Add a where with at least one condition. To change every document on purpose, write where(all()) before ${method}().`,
       meta: { model, method },
     });

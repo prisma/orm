@@ -346,7 +346,7 @@ describe('a write whose filter has no condition', () => {
         why: expect.stringContaining(
           'where(all()) does not choose a document: MongoDB cannot order before this write, so it would pick any document.',
         ),
-        fix: `Add a where with at least one condition that names the document, such as where({ id }), before ${method}().`,
+        fix: `Add a where with at least one condition that names the document before ${method}().`,
       });
       expect(plans).toEqual([]);
     },
