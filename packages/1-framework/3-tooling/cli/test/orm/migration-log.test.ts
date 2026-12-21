@@ -198,6 +198,18 @@ describe('migration log', () => {
     expect(mocks.connect).toHaveBeenCalledWith('postgres://other/db');
   });
 
+  it('asks for a driver when a connection is set and the driver is not', async () => {
+    const run = await harness(ormConfig({ driver: undefined })).run(
+      ['migration', 'log', '--json'],
+      {
+        cwd: '/tmp',
+      },
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
+  });
+
   it('errors when no connection is configured', async () => {
     const run = await harness(ormConfig({ db: undefined })).run(['migration', 'log', '--json'], {
       cwd: '/tmp',

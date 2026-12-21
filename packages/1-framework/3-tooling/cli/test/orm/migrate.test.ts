@@ -1138,7 +1138,7 @@ describe('migrate', () => {
           {
             kind: 'edit-file',
             label:
-              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`',
+              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`. If another database has applied it, leave it as it is and write a new migration that resolves the issues listed, since running its migration.ts changes its hash and a database that applied the old operations keeps their schema',
           },
         ],
         meta: {

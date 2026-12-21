@@ -9,6 +9,12 @@ changes:
   - id: status-origin-given-unknown-removed
     summary: |
       In `prisma migration status --json`, `spaces[].origin` is never `given` or `unknown`, and `spaces[].state` is always present.
+  - id: missing-driver-is-driver-required
+    summary: |
+      `prisma migration status`, `prisma migration log` and `prisma db migrate --dry-run` refuse a config that sets a connection and no `driver` with `CONFIG.DRIVER_REQUIRED`, as `db migrate` does. They used to give `CONFIG.DB_CONNECTION_REQUIRED` with an empty `missingFlags`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs,md}"
+      matches: "DB_CONNECTION_REQUIRED[\\s\\S]{0,300}missingFlags|missingFlags[\\s\\S]{0,300}DB_CONNECTION_REQUIRED"
 ---
 
 # Previews read the database
@@ -28,3 +34,7 @@ A preview without any database has no replacement: nothing offline knows which c
 ## `status-origin-given-unknown-removed`
 
 Code that reads `migration status --json` and handles `origin: "given"` or `origin: "unknown"`, or a missing `state`, can drop those branches.
+
+## `missing-driver-is-driver-required`
+
+Code or scripts that handle `CONFIG.DB_CONNECTION_REQUIRED` with an empty `missingFlags` from `migration status`, `migration log` or `db migrate --dry-run`, to detect a config with a connection and no driver, handle `CONFIG.DRIVER_REQUIRED` instead. `CONFIG.DB_CONNECTION_REQUIRED` from these commands now always means no connection was given, and its `missingFlags` names `--db`.

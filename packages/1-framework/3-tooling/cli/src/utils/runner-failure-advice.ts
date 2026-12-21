@@ -860,6 +860,11 @@ function fieldList(reports: readonly RowsWithoutValueReport[]): string {
     .join(', ');
 }
 
+/** Running an edited migration.ts changes the migration's hash, which a database that applied it no longer matches. */
+const ONLY_IF_UNAPPLIED = 'if no other database has applied it';
+const IF_APPLIED_ELSEWHERE =
+  'If another database has applied it, leave it as it is and write a new migration that resolves the issues listed, since running its migration.ts changes its hash and a database that applied the old operations keeps their schema';
+
 function migrateSchemaCheckAdvice(
   failedMigration: FailedMigrationText | undefined,
   invocation: CliInvocation,
@@ -867,7 +872,7 @@ function migrateSchemaCheckAdvice(
   const emit = quoted(cliCommand(invocation, 'contract emit'));
   if (failedMigration === undefined) {
     const editedByHand = editFileAction(
-      `If a migration you edited by hand does not reach its destination contract, find it with ${quoted(cliCommand(invocation, 'migration list'))}; then change its operations to resolve the issues listed; then run its migration.ts with \`node\`; then run ${dbMigrateAgain(invocation)}`,
+      `If a migration you edited by hand does not reach its destination contract, find it with ${quoted(cliCommand(invocation, 'migration list'))}; then, ${ONLY_IF_UNAPPLIED}, change its operations to resolve the issues listed; then run its migration.ts with \`node\`; then run ${dbMigrateAgain(invocation)}. ${IF_APPLIED_ELSEWHERE}`,
     );
     if (invocation.rerunArgs?.includes('--to') === true) return [editedByHand];
     return [
@@ -879,7 +884,7 @@ function migrateSchemaCheckAdvice(
   }
   const { file, run } = failedMigrationFile(failedMigration);
   const fixMigration = editFileAction(
-    `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then ${run}; then run ${dbMigrateAgain(invocation)}`,
+    `If ${file} does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then ${run}; then run ${dbMigrateAgain(invocation)}. ${IF_APPLIED_ELSEWHERE}`,
   );
   const plan = replacingPlan(failedMigration, []);
   if (plan.kind === 'none')
