@@ -198,7 +198,7 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
     const reports = [report(mark, rows)];
     const rest = [...failed.slice(index + 1), ...others].filter(
       (other, position, all) =>
-        !sameRows(other.required, mark.required) &&
+        !(other.operation === mark.operation && sameRows(other.required, mark.required)) &&
         all.findIndex(
           (earlier) =>
             earlier.operation === other.operation && sameRows(earlier.required, other.required),

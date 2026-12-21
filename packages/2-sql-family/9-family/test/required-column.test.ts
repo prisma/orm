@@ -175,6 +175,21 @@ describe('rowsWithoutValueFailure', () => {
     expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1, 2]);
   });
 
+  it('reports another operation that marks the same table and column as the failed one', async () => {
+    const inSchema = (operation: string, operationIndex: number) => ({
+      operation,
+      operationIndex,
+      required: { table: 'Item', column: 'a', reason: 'nullValues' as const },
+    });
+    const failure = await rowsWithoutValueFailure({
+      failed: [inSchema('a', 0)],
+      others: [inSchema('a', 0), inSchema('b', 1)],
+      count: async () => 2,
+      contract,
+    });
+    expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1]);
+  });
+
   it('marks every report when the target says its data transforms take an invariant', async () => {
     const failure = await rowsWithoutValueFailure({
       failed: [mark('a', 'nullValues', 0)],
