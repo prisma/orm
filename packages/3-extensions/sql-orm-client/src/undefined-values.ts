@@ -1,6 +1,7 @@
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { type BuiltinFunctions, isExpressionNode } from '@internal/sql-relational-core/functions';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { ormError } from './orm-errors';
@@ -299,6 +300,21 @@ export function assertOperand(
     const item = Array.from<unknown>(operand).indexOf(undefined);
     if (item !== -1) throw undefinedOperand(operator, place, item);
   }
+}
+
+/** Wraps a field's comparison method so that it refuses an `undefined` operand; other methods, such as `asc` or `isNull`, are returned as they are. */
+export function operandChecked<Method extends (...args: never[]) => unknown>(
+  name: string,
+  method: Method,
+  place: ComparisonPlace,
+): Method {
+  if (!isComparison(name)) return method;
+  return blindCast<Method, 'the wrapper takes and returns what the method does'>(
+    (...args: Parameters<Method>) => {
+      assertOperand(args[0], name, place);
+      return method(...args);
+    },
+  );
 }
 
 /** Refuses an operation whose expression binds a parameter that is `undefined`: an operand that was `undefined`, as an option left out binds no parameter. */

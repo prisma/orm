@@ -69,6 +69,7 @@ import {
   assertReturnedCondition,
   type CallPlace,
   type ComparisonPlace,
+  operandChecked,
   type RelationFilterMethod,
 } from './undefined-values';
 
@@ -401,7 +402,7 @@ function createScalarFieldAccessor(
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
-    const method = meta.create(column, codec, place);
+    const method = operandChecked(name, meta.create(column, codec), place);
     const nullability = conditionNullability[name];
     comparisonEntries.push([
       name,
@@ -460,7 +461,11 @@ function createExtensionMethodFactory(
     const methods: Record<string, unknown> = {};
     for (const [resultMethodName, meta] of Object.entries(COMPARISON_METHODS_META)) {
       if (meta.traits.some((t) => !returnTraits.includes(t))) continue;
-      methods[resultMethodName] = meta.create(resultAst, returnCodec, place);
+      methods[resultMethodName] = operandChecked(
+        resultMethodName,
+        meta.create(resultAst, returnCodec),
+        place,
+      );
     }
     return methods;
   };
