@@ -10,6 +10,7 @@ import pgTrgm from '../../src/exports/pack';
 interface Options {
   readonly extension: boolean;
   readonly indexes: boolean;
+  readonly titleIndexName?: string;
 }
 
 export const postContract = (options: Options) =>
@@ -35,7 +36,7 @@ export const postContract = (options: Options) =>
                   expression: sql`"title" gin_trgm_ops`,
                   type: 'gin',
                   options: {},
-                  name: 'post_title_trgm',
+                  name: options.titleIndexName ?? 'post_title_trgm',
                 }),
                 constraints.index({
                   expression: sql`"body" gist_trgm_ops`,

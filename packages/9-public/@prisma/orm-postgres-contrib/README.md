@@ -240,13 +240,23 @@ What to know about this form:
 
 #### Adopting an existing trigram index
 
-A database that already has a trigram index, from Prisma 7 or a hand-written migration, reads back through `contract infer` without its operator class:
+`contract infer` writes an existing trigram index without its operator class. That line cannot create the index on a new database. Replace the line with the expression form above. What happens next depends on who created the index.
+
+An index Prisma 8 created has a name ending in an 8-character hash:
+
+```prisma
+@@index([title], map: "post_title_trgm_c034797f", type: "gin")
+```
+
+Write the expression form with `name:` set to the name without the hash (`post_title_trgm`). The hash comes from the expression, type and options, so the names match and nothing is rebuilt; the next plan is empty. With another `name:`, the plan renames the index and still does not rebuild it.
+
+An index created another way, by Prisma 7 or a hand-written migration, has a name without that hash:
 
 ```prisma
 @@index([title], map: "post_title_idx", type: "gin")
 ```
 
-That contract cannot create the index on a new database. Replace the line with the expression form above. The next `db update` or migration drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+After you replace the line, the next `db update` drops `post_title_idx` and creates `post_title_trgm_<hash>` once; later plans are empty. `db init` only adds, so it creates the new index and leaves the old one in place; drop the old one yourself, or use `db update`. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 
 ### Prisma 7 projects
 
@@ -264,7 +274,7 @@ The Prisma 7 contract source refuses `ops:`. Its message suggests removing `ops:
 @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
 ```
 
-It replaces the Prisma 7 index once, as described under "Adopting an existing trigram index".
+It replaces the Prisma 7 index once under `db update`, as described under "Adopting an existing trigram index".
 
 ### What the pg_trgm pack does not cover
 
