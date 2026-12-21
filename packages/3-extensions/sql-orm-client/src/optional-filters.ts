@@ -1,5 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
-import { columnOfCallerField, getModelFieldColumns } from './collection-contract';
+import { callerFieldUnknown, getModelFieldColumns } from './collection-contract';
 import { isModelCollection } from './fragments';
 import { ormError } from './orm-errors';
 import type { OptionalFiltersResult } from './types';
@@ -50,7 +50,13 @@ export function optionalFilters<const Given extends object>(values: Given): Opti
     const { namespaceId, modelName } = collection;
     const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
     for (const [fieldName] of entries) {
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+      if (Object.hasOwn(fieldColumns, fieldName)) continue;
+      const unknown = callerFieldUnknown(contract, namespaceId, fieldColumns, modelName, fieldName);
+      throw ormError('ORM.FIELD_UNKNOWN', unknown.message, {
+        why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${modelName}.`,
+        fix: 'Name the fields to filter on, one by one, as in const { status } = input; optionalFilters({ status }). An object taken whole from a request has the keys its caller chose.',
+        meta: { ...unknown.meta, method: 'optionalFilters' },
+      });
     }
     return Object.keys(set).length === 0 ? undefined : collection.where(set);
   });

@@ -43,7 +43,7 @@ The compiler reports a value that may be `undefined` in a `where` object with a 
 
 An `undefined` item of a list, such as `where({ tags: [tag, other] })` or `MongoFieldFilter.in('status', statuses)` with an `undefined` in `statuses`, is refused too: remove such items before the call, as in `statuses.filter((s) => s !== undefined)`.
 
-A type written as `Parameters<typeof collection.where>[0]` now names the parameter of `where`'s last overload, which reads as a hint, not a filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
+A type written as `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, because `where` checks an object against the argument it is given, so it does not name the object filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
 
 `where` given `undefined`, `null`, a number, a string, an array or a promise is refused with `ORM.ARGUMENT_INVALID`. A number or a promise used to add no condition; `undefined` and `null` threw a `TypeError`, and a string or an array filtered on fields named `0`, `1`, …
 
@@ -56,7 +56,7 @@ For each write of the MongoDB ORM matched by `detection`, follow its collection 
 
 Do not add `where(all())` only to make the error go away: check first that the code is meant to change every document. `where({ tenantId }).where({})` still runs, because the first `where` adds a condition.
 
-Code that matched the old message, `<method>() requires a .where() filter`, matches `error.code === 'ORM.WHERE_MISSING'` instead. The message is now `Cannot <method> <Model>: its filter has no condition`, and `meta` is `{ model, method }`.
+Code that matched the old message, `<method>() requires a .where() filter`, matches `error.code === 'ORM.WHERE_MISSING'` instead. The message is now `Cannot <method> <Model>: its filter has no condition`, or `Cannot <method> <Model>: where(all()) names no document` for `updateFirst`, `deleteFirst` and `upsert` after `where(all())`, and `meta` is `{ model, method }`.
 
 ## `mongo-prepared-parameter-undefined`
 

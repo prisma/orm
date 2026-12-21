@@ -276,7 +276,14 @@ type TypedComparisonMethodFns<
   lt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
   gte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
   lte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  like(pattern: PredicateOperand<string, CodecId>): FieldCondition<ConditionCodecId, FieldNullable>;
+  like(
+    pattern:
+      | PredicateOperand<string, CodecId>
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an operand that may be undefined.
+      | {
+          readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
+        },
+  ): FieldCondition<ConditionCodecId, FieldNullable>;
   in: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
   notIn: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
   isNull(): FieldCondition<ConditionCodecId, false>;
@@ -294,7 +301,13 @@ type EqualityCondition<
   method(value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
   method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
   method(
-    value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+    value:
+      | T
+      | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an operand that may be undefined.
+      | {
+          readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
+        },
   ): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
@@ -305,7 +318,15 @@ type OrderCondition<
   FieldNullable extends boolean,
 > = {
   method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
-  method(value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
+  method(
+    value:
+      | T
+      | NullableColumnOperand<CodecId>
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an operand that may be undefined.
+      | {
+          readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
+        },
+  ): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
 type MembershipCondition<
@@ -317,7 +338,15 @@ type MembershipCondition<
   method(
     values: readonly Exclude<T, null>[] | ListOperand,
   ): FieldCondition<ConditionCodecId, FieldNullable>;
-  method(values: readonly T[]): FieldCondition<ConditionCodecId, true>;
+  method(
+    values: readonly (
+      | T
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an item that may be undefined.
+      | {
+          readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
+        }
+    )[],
+  ): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
 export type ComparisonMethodFns<

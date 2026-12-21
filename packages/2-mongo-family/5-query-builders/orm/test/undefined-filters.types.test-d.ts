@@ -1,4 +1,4 @@
-import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import { MongoFieldFilter, type MongoFilterExpr } from '@internal/mongo-query-ast/execution';
 import { expectTypeOf, test } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
 import { all } from '../src/all';
@@ -34,6 +34,10 @@ test('where accepts values that are set, null, optional properties and filter ex
   users.where({});
   users.where(optionalFields);
   users.where(MongoFieldFilter.eq('name', 'Alice'));
+  function filterBy<Filter extends MongoFilterExpr>(filter: Filter) {
+    return users.where(filter);
+  }
+  filterBy(MongoFieldFilter.eq('name', 'Alice'));
   // A value object's fields are typed unknown, so an undefined inside one is refused at run time only.
   users.where({ homeAddress: { city } });
 });

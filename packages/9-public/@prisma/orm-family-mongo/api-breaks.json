@@ -3002,7 +3002,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "64b508814971aa08",
+    "fingerprint": "f9a7eb37450e1e11",
     "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3011,7 +3011,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "325d852e0e266d30",
+    "fingerprint": "881a9400d21ceb57",
     "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3020,7 +3020,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "325d852e0e266d30",
+    "fingerprint": "881a9400d21ceb57",
     "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3029,7 +3029,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3038,7 +3038,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3119,7 +3119,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3128,7 +3128,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3137,7 +3137,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3146,7 +3146,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5df16f5d041a3632",
+    "fingerprint": "287baec6872e58b7",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3227,7 +3227,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ea76d3b1e37f80a6",
+    "fingerprint": "6e18a0fbfa98704d",
     "reason": "Its `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. A list is refused as a filter, and `Parameters<typeof collection.where>[0]` now names a hint, not a filter type; name `MongoWhereFilter` instead. See upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
@@ -3236,7 +3236,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "793e9dffd1e70a42",
+    "fingerprint": "a3cc72834e3d4756",
     "reason": "Each of its collections is a `MongoCollection`, so it reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. See upgrade-instructions/pending/mongo-undefined-filters."
   }
 ]
