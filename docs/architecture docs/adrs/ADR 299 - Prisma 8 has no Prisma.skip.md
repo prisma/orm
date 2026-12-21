@@ -34,6 +34,6 @@ A value that means "leave this out" hides a decision inside the filter: whoever 
 
 ## Consequences
 
-- Both ORM clients refuse a filter value that is `undefined`, when the code compiles and when it runs ([ADR 351](ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md)). Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
+- Both ORM clients refuse a filter value that is `undefined` when the call runs, and when the code compiles wherever the types can see the value; a field of an embedded document in a MongoDB filter is refused only when the call runs ([ADR 351](ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md)). Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
 
 No revisit-if condition is recorded.
