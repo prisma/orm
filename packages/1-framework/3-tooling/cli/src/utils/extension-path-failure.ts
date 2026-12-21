@@ -52,6 +52,10 @@ function extensionAdvice(
   };
 }
 
+function quoted(ids: readonly string[]): string {
+  return ids.map((id) => JSON.stringify(id)).join(', ');
+}
+
 /** `MIGRATION.PATH_UNREACHABLE` for an extension space whose migrations do not lead from where the database is to the extension's head. */
 export function errorExtensionPathUnreachable(
   space: UnplannableExtensionSpace,
@@ -92,10 +96,15 @@ export function errorExtensionNeverPlanned(
 export function errorExtensionNoInvariantPath(
   space: UnplannableExtensionSpace & { readonly path: NoInvariantPath },
 ): MigrationToolsError {
-  const lacking = space.path.missing.length > 0 ? space.path.missing : space.path.required;
-  const ids = lacking.map((id) => JSON.stringify(id)).join(', ');
+  const { required, missing } = space.path;
+  const head = `The head of extension space "${space.spaceId}" requires data changes`;
+  const from = `of its migrations from ${startText(space.fromHash)}`;
+  const why =
+    missing.length > 0
+      ? `${head} that no route ${from} provides: ${quoted(missing)}.`
+      : `${head} ${quoted(required)}. Each is on some route ${from}, but no one route provides all of them.`;
   return errorNoInvariantPath(space.path, {
-    extensionWhy: `The head of extension space "${space.spaceId}" requires invariants that no path of its migrations from ${startText(space.fromHash)} provides: ${ids}.`,
+    extension: { why },
     ...extensionAdvice(space),
   });
 }

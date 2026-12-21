@@ -11,7 +11,7 @@ changes:
       `prisma migration status --to <ref>`, on a database at the ref's contract that has not had a data change the ref requires, prints `Data changes pending: <ids>` and `db migrate --to <ref>` instead of `Up to date`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
-      matches: "Up to date|MISSING_INVARIANTS"
+      matches: "MISSING_INVARIANTS|migration status[^\\n;&|`]*--to\\b"
 ---
 
 # Messages about missing data changes

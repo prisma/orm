@@ -553,16 +553,17 @@ export function errorNoInvariantPath(
   advice: {
     readonly fix: string;
     readonly nextActions?: readonly NextAction[];
-    readonly extensionWhy?: string;
+    /** An extension space, whose migrations come with the extension, so its caller writes the why. */
+    readonly extension?: { readonly why: string };
   },
 ): MigrationToolsError {
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    advice.extensionWhy === undefined
+    advice.extension === undefined
       ? 'No route to the target provides the data changes it requires'
-      : `No path covers the required invariants of extension space "${path.spaceId}"`,
+      : `No route of the migrations of extension space "${path.spaceId}" provides the data changes its head requires`,
     {
-      why: advice.extensionWhy ?? noInvariantPathWhy(path),
+      why: advice.extension?.why ?? noInvariantPathWhy(path),
       fix: advice.fix,
       ...ifDefined('nextActions', advice.nextActions),
       meta: {

@@ -144,7 +144,8 @@ describe('planSpacePath — empty-graph spaces', () => {
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: 'No path covers the required invariants of extension space "supabase"',
+      message:
+        'No route of the migrations of extension space "supabase" provides the data changes its head requires',
       fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations start from the contract the database is at, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
       meta: {
         spaceId: 'supabase',

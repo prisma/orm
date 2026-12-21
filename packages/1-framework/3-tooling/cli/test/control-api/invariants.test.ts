@@ -79,7 +79,7 @@ describe('refuseMissingInvariantPath', () => {
     ).toBeNull();
   });
 
-  it('refuses with the error db migrate reports when no route provides them', () => {
+  it('refuses with noInvariantPathError built from the same inputs when no route provides them', () => {
     const refusal = refuseMissingInvariantPath({
       ...advice,
       graph,
@@ -89,6 +89,10 @@ describe('refuseMissingInvariantPath', () => {
       refName: 'production',
     });
 
+    expect({ required: refusal?.meta?.['required'], missing: refusal?.meta?.['missing'] }).toEqual({
+      required: ['inv-x'],
+      missing: ['inv-x'],
+    });
     expect(refusal?.toEnvelope()).toEqual(
       noInvariantPathError({
         ...advice,

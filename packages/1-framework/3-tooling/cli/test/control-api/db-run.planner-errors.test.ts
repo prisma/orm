@@ -266,8 +266,8 @@ describe('db init, an extension space whose path from its signature misses a req
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: `No path covers the required invariants of extension space "${AUDIT_SPACE}"`,
-      why: `The head of extension space "${AUDIT_SPACE}" requires invariants that no path of its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
+      message: `No route of the migrations of extension space "${AUDIT_SPACE}" provides the data changes its head requires`,
+      why: `The head of extension space "${AUDIT_SPACE}" requires data changes that no route of its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
       fix: ADVICE,
       nextActions: ACTIONS,
       meta: {

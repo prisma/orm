@@ -106,7 +106,7 @@ describe('errorNoInvariantPath', () => {
     const nextActions = [{ kind: 'user-choice', label: 'Install another version' }] as const;
     const err = errorNoInvariantPath(
       { ...path, spaceId: 'audit' },
-      { extensionWhy: 'Why for audit', fix: 'Fix for audit', nextActions },
+      { extension: { why: 'Why for audit' }, fix: 'Fix for audit', nextActions },
     );
 
     expect({
@@ -116,7 +116,8 @@ describe('errorNoInvariantPath', () => {
       nextActions: err.nextActions,
       spaceId: err.meta?.['spaceId'],
     }).toEqual({
-      message: 'No path covers the required invariants of extension space "audit"',
+      message:
+        'No route of the migrations of extension space "audit" provides the data changes its head requires',
       why: 'Why for audit',
       fix: 'Fix for audit',
       nextActions,
