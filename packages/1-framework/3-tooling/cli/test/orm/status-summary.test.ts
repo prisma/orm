@@ -196,7 +196,7 @@ describe('buildStatusHeadline', () => {
     expect(
       buildStatusHeadline({
         pendingCount: 0,
-        missingInvariants: ['backfill-phone', 'normalize-email'],
+        requiredInvariants: ['backfill-phone', 'normalize-email'],
         targetHash: 'deadbeef',
         refName: 'production',
         signatureDiverged: false,

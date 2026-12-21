@@ -2,7 +2,8 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   errorNoInvariantPath,
   type MigrationToolsError,
-  type NoInvariantPath,
+  type NoInvariantPathInput,
+  noInvariantPathOf,
 } from '@internal/migration-tools/errors';
 import {
   type ActionableCliError,
@@ -10,7 +11,12 @@ import {
   type PathUnreachableAdvice,
 } from './cli-errors';
 import { chooseAction, runCommandAction } from './next-actions';
-import { type CliInvocation, cliCommand, dbMigrateRerun } from './printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  dbMigrateRerun,
+  quotedInvariants,
+} from './printed-command';
 
 /** An extension space a command could not bring to its head, and the command that tried. */
 export interface UnplannableExtensionSpace {
@@ -52,10 +58,6 @@ function extensionAdvice(
   };
 }
 
-function quoted(ids: readonly string[]): string {
-  return ids.map((id) => JSON.stringify(id)).join(', ');
-}
-
 /** `MIGRATION.PATH_UNREACHABLE` for an extension space whose migrations do not lead from where the database is to the extension's head. */
 export function errorExtensionPathUnreachable(
   space: UnplannableExtensionSpace,
@@ -94,16 +96,16 @@ export function errorExtensionNeverPlanned(
  * from where the database is, but not through the ones that provide the invariants its head requires.
  */
 export function errorExtensionNoInvariantPath(
-  space: UnplannableExtensionSpace & { readonly path: NoInvariantPath },
+  space: UnplannableExtensionSpace & Pick<NoInvariantPathInput, 'required' | 'unsatisfied'>,
 ): MigrationToolsError {
-  const { required, missing } = space.path;
+  const path = noInvariantPathOf(space);
   const head = `The head of extension space "${space.spaceId}" requires data changes`;
   const from = `of its migrations from ${startText(space.fromHash)}`;
   const why =
-    missing.length > 0
-      ? `${head} that no route ${from} provides: ${quoted(missing)}.`
-      : `${head} ${quoted(required)}. Each is on some route ${from}, but no one route provides all of them.`;
-  return errorNoInvariantPath(space.path, {
+    path.missing.length > 0
+      ? `${head} that no route ${from} provides: ${quotedInvariants(path.missing)}.`
+      : `${head} ${quotedInvariants(path.required)}. Each is on some route ${from}, but no one route provides all of them.`;
+  return errorNoInvariantPath(path, {
     extension: { why },
     ...extensionAdvice(space),
   });

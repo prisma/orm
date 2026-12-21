@@ -11,6 +11,7 @@ import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { statusHeadline } from '../helpers/status-headline';
 import {
   createOfflineProject,
+  dataOp,
   invariantOp,
   removeOfflineProjects,
   seedMigrationPackage,
@@ -498,6 +499,41 @@ describe('migration status', () => {
       kind: 'summary',
       status: 'warn',
       text: `1 pending — the database has no contract signature; if it is empty, run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+    });
+  });
+
+  it('warns that data changes are pending, not up to date, when the database is at the ref but lacks one it requires', async () => {
+    const project = await projectWithOneMigration();
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect({
+      exitCode: run.exitCode,
+      headline: run.presented?.presentation.human.at(-1),
+      codes: codesAndSeverities(run.presented?.diagnostics ?? []),
+    }).toEqual({
+      exitCode: 0,
+      headline: {
+        kind: 'summary',
+        status: 'warn',
+        text: 'Data changes pending: "backfill" — run `prisma-test db migrate --to prod`',
+      },
+      codes: [{ code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' }],
     });
   });
 

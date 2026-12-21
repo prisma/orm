@@ -18,13 +18,13 @@ changes:
 
 ## `no-invariant-path-payload`
 
-A ref names the contract a database must reach and the data changes (the `invariantId`s of `dataTransform`s) it must have had on the way. When no route from the database's contract to the ref's contract passes through the migrations that provide them, `db migrate`, its dry run and `migration status --to <ref>` now refuse with the same error. Its advice is to add a migration on the route that provides each missing data change; it no longer suggests changing the ref.
+A ref names the contract a database must reach and the data changes (the `invariantId`s of `dataTransform`s) it must have had on the way. When no route from the database's contract to the ref's contract passes through the migrations that provide them, `db migrate`, its dry run and `migration status --to <ref>` now refuse with the same error; only the last command of its fix differs, the `db migrate` that was run or, from `migration status`, `db migrate --to <ref>`. Its advice is to add a migration on the route that provides each missing data change; it no longer suggests changing the ref.
 
 For code that reads the error's `meta`:
 
 1. Read `missing` as the data changes no route provides. A data change a migration on the route provides is no longer listed there, so code that treated every id in `missing` as unreachable needs no change; code that compared `missing` with the ids the route lacks should compare with `required` minus the `invariants` of the edges in `structuralPath`.
 2. Read `required` as the data changes the database has not had, not every id the ref lists.
-3. Read `providedBy` (`[{ invariantId, migrations }]`, by migration directory name) to find the migrations that provide each id the error names. When `missing` is empty, each id is on some route but no one route provides them all, and `providedBy` names each one.
+3. Read `providedBy` (`[{ invariantId, migrations }]`, by migration directory name) for the ids a migration added on every route must provide, and the migrations that provide each. When `missing` is empty, each id is on some route but no one route provides them all, and `providedBy` names the ones the route `db migrate` takes lacks.
 4. If you read the dry run's error, it now has the same fields as the run's; `meta.spaceId` and `meta.missing` are still there.
 
 ## `status-data-changes-pending`

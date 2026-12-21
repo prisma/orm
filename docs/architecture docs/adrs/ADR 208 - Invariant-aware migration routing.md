@@ -82,9 +82,9 @@ The aggregate is part of the manifest's content-addressed hash ([ADR 169](./ADR%
 |---|---|
 | `ok` | Path exists covering `required`; the decision carries selection metadata. |
 | `unreachable` | No structural path `from → to` exists in the graph. |
-| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics) and `missing` (required ids not covered on that fallback). |
+| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics), `missing` (required ids no route provides) and `providedBy`. |
 
-The pathfinder owns the structural-fallback BFS for the unsatisfiable case. `outcome.missing` lists the required ids that fallback path does not cover, which includes ids a migration on another route provides. `MIGRATION.NO_INVARIANT_PATH` reports only the ids no route from the database's contract to the target provides, so the CLI builds it in one place ([`no-invariant-path.ts`](../../../packages/1-framework/3-tooling/cli/src/control-api/operations/no-invariant-path.ts)) from the graph, not from `outcome.missing`, for `db migrate`, its dry run and `migration status` alike.
+The pathfinder owns the structural-fallback BFS for the unsatisfiable case. The outcome carries `structuralPath`, `missing` (the required ids no route from `from` to `to` provides; empty when each is on some route but no one route provides them all) and `providedBy` (the ids a migration added on every route must provide, each with the migrations that provide it). Callers consume them directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second search.
 
 ### Contract signature: applied-at-least-once, not currently true
 

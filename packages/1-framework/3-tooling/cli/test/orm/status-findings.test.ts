@@ -43,7 +43,7 @@ describe('migration status findings', () => {
   it('names the database in the db migrate that provides missing invariants when db.connection in the config has no value', () => {
     expect(
       missingInvariantsFinding({
-        missing: ['backfill'],
+        required: ['backfill'],
         refName: undefined,
         invocation: noConnection,
       }).nextActions,
@@ -59,7 +59,7 @@ describe('migration status findings', () => {
   it('names the ref in the db migrate that provides missing invariants', () => {
     expect(
       missingInvariantsFinding({
-        missing: ['backfill'],
+        required: ['backfill'],
         refName: 'production',
         invocation: { ...noConnection, configLacksConnection: false },
       }).nextActions,

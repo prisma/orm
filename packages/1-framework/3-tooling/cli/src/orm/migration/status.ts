@@ -56,7 +56,6 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
-import { shellQuoted } from '../../control-api/statements/statement-flag';
 import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
@@ -85,6 +84,7 @@ import {
   noSignatureText,
   type PrintedPlan,
   printedPlan,
+  quotedInvariants,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -325,7 +325,7 @@ export function buildNoPathSummary(args: {
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
   /** The invariants the ref requires that the database does not record. */
-  readonly missingInvariants?: readonly string[];
+  readonly requiredInvariants?: readonly string[];
   readonly targetHash: string;
   /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
   readonly refName?: string | undefined;
@@ -339,12 +339,14 @@ export function buildStatusHeadline(args: {
   if (args.signatureDiverged && args.signatureHash !== undefined) {
     return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
   }
-  const to =
-    args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  const migrate = `run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
-  const missing = args.missingInvariants ?? [];
-  if (args.pendingCount === 0 && missing.length > 0) {
-    return `Data changes pending: ${missing.map((id) => JSON.stringify(id)).join(', ')} — ${migrate}`;
+  const command =
+    args.refName === undefined
+      ? cliCommand(args.invocation, 'db migrate', ['--to', shortDisplayHash(args.targetHash)])
+      : dbMigrateTo(args.invocation, args.refName);
+  const migrate = `run \`${command}\``;
+  const required = args.requiredInvariants ?? [];
+  if (args.pendingCount === 0 && required.length > 0) {
+    return `Data changes pending: ${quotedInvariants(required)} — ${migrate}`;
   }
   if (args.pendingCount === 0) {
     return 'Up to date';
@@ -802,13 +804,14 @@ export const migrationStatusCommand = defineOrmCommand({
         });
       }
 
-      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
       const held = new Set(appSignature?.invariants ?? []);
-      const missingInvariants = requiredInvariants.filter((id) => !held.has(id));
-      if (missingInvariants.length > 0) {
+      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])]
+        .sort()
+        .filter((id) => !held.has(id));
+      if (requiredInvariants.length > 0) {
         findings.push(
           missingInvariantsFinding({
-            missing: missingInvariants,
+            required: requiredInvariants,
             refName: activeRefName,
             invocation,
           }),
@@ -819,7 +822,7 @@ export const migrationStatusCommand = defineOrmCommand({
             graph: appGraph,
             originHash: contractHashAtSignature(appSignature),
             targetHash: activeRefHash,
-            missing: missingInvariants,
+            required: requiredInvariants,
             ...ifDefined('refName', activeRefName),
             emittedHash: contractHash,
             apply: dbMigrateTo(invocation, activeRefName),
@@ -865,7 +868,7 @@ export const migrationStatusCommand = defineOrmCommand({
           ? buildNoPathSummary(noPath)
           : buildStatusHeadline({
               pendingCount: totalPending,
-              missingInvariants,
+              requiredInvariants,
               targetHash: headlineTargetHash,
               refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,
@@ -908,7 +911,7 @@ export const migrationStatusCommand = defineOrmCommand({
       const alarming =
         divergedSignature !== undefined ||
         totalPending > 0 ||
-        missingInvariants.length > 0 ||
+        requiredInvariants.length > 0 ||
         noPath !== undefined ||
         (differences !== undefined && differences.length > 0);
 

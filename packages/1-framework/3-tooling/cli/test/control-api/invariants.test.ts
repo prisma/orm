@@ -1,11 +1,12 @@
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { errorUnknownInvariant } from '@internal/migration-tools/errors';
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
 import { describe, expect, it } from 'vitest';
 import {
   refuseMissingInvariantPath,
   refuseUnknownInvariants,
 } from '../../src/control-api/operations/invariants';
-import { noInvariantPathError } from '../../src/control-api/operations/no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from '../../src/control-api/operations/no-invariant-path';
 import { collectDeclaredInvariants } from '../../src/utils/command-helpers';
 import { buildGraph, entry } from '../utils/graph-helpers';
 
@@ -73,19 +74,19 @@ describe('refuseMissingInvariantPath', () => {
         graph,
         originHash: HASH_A,
         targetHash: HASH_B,
-        missing: ['inv-a'],
+        required: ['inv-a'],
         refName: 'production',
       }),
     ).toBeNull();
   });
 
-  it('refuses with noInvariantPathError built from the same inputs when no route provides them', () => {
+  it('refuses with errorAppSpaceNoInvariantPath built from the same inputs when no route provides them', () => {
     const refusal = refuseMissingInvariantPath({
       ...advice,
       graph,
       originHash: HASH_A,
       targetHash: HASH_B,
-      missing: ['inv-x'],
+      required: ['inv-x'],
       refName: 'production',
     });
 
@@ -94,13 +95,14 @@ describe('refuseMissingInvariantPath', () => {
       missing: ['inv-x'],
     });
     expect(refusal?.toEnvelope()).toEqual(
-      noInvariantPathError({
+      errorAppSpaceNoInvariantPath({
         ...advice,
         graph,
         fromHash: HASH_A,
         targetHash: HASH_B,
         required: ['inv-x'],
         refName: 'production',
+        unsatisfied: unsatisfiedInvariants(graph, HASH_A, HASH_B, new Set(['inv-x'])),
       }).toEnvelope(),
     );
   });

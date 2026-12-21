@@ -1,40 +1,51 @@
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
 import { describe, expect, it } from 'vitest';
 import { errorExtensionNoInvariantPath } from '../../src/utils/extension-path-failure';
+import { buildGraph, entry } from './graph-helpers';
 
 const FROM = `sha256:${'1'.repeat(64)}`;
 const HEAD = `sha256:${'2'.repeat(64)}`;
 
-function failure(missing: readonly string[]) {
+/** A space at FROM whose head requires `left-x` and `right-y`: `right-y` only off every route when `offRoute`, otherwise each on its own route. */
+function failure(offRoute: boolean) {
+  const LEFT = `sha256:${'3'.repeat(64)}`;
+  const graph = buildGraph([
+    { ...entry(FROM, LEFT, 'left'), invariants: ['left-x'] },
+    entry(LEFT, HEAD, 'left_close'),
+    {
+      ...entry(FROM, offRoute ? `sha256:${'4'.repeat(64)}` : HEAD, 'right'),
+      invariants: ['right-y'],
+    },
+    ...(offRoute ? [entry(FROM, HEAD, 'direct')] : []),
+  ]);
   return errorExtensionNoInvariantPath({
     spaceId: 'audit',
     fromHash: FROM,
     targetHash: HEAD,
     command: 'db migrate',
     invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
-    path: {
-      spaceId: 'audit',
-      fromHash: FROM,
-      targetHash: HEAD,
-      required: ['left-x', 'right-y'],
-      missing,
-      providedBy: [
-        { invariantId: 'left-x', migrations: ['left'] },
-        { invariantId: 'right-y', migrations: ['right'] },
-      ],
-      structuralPath: [],
-    },
+    required: ['left-x', 'right-y'],
+    unsatisfied: unsatisfiedInvariants(graph, FROM, HEAD, new Set(['left-x', 'right-y'])),
   });
 }
 
+const RETARGETING = /retarget|ref set|move the ref|change the ref|another ref|point the ref/i;
+
 describe('errorExtensionNoInvariantPath', () => {
+  it('never suggests retargeting or changing a ref', () => {
+    for (const offRoute of [true, false]) {
+      expect(JSON.stringify(failure(offRoute).toEnvelope())).not.toMatch(RETARGETING);
+    }
+  });
+
   it('names the data changes no route of the extension migrations provides', () => {
-    expect(failure(['right-y']).why).toBe(
+    expect(failure(true).why).toBe(
       `The head of extension space "audit" requires data changes that no route of its migrations from the contract its contract signature names ("${FROM}") provides: "right-y".`,
     );
   });
 
   it('says no one route provides them all when each is on some route', () => {
-    expect(failure([]).why).toBe(
+    expect(failure(false).why).toBe(
       `The head of extension space "audit" requires data changes "left-x", "right-y". Each is on some route of its migrations from the contract its contract signature names ("${FROM}"), but no one route provides all of them.`,
     );
   });

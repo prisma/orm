@@ -89,11 +89,12 @@ export function policiesUnreadableFinding(unreadable: CliStructuredError): Statu
 }
 
 export function missingInvariantsFinding(inputs: {
-  readonly missing: readonly string[];
+  /** The invariants the target requires that the signature does not record. */
+  readonly required: readonly string[];
   readonly refName: string | undefined;
   readonly invocation: CliInvocation | undefined;
 }): StatusFinding {
-  const message = `missing invariant(s): ${inputs.missing.join(', ')}`;
+  const message = `missing invariant(s): ${inputs.required.join(', ')}`;
   return {
     code: 'MIGRATION.MISSING_INVARIANTS',
     severity: 'warn',
@@ -109,7 +110,7 @@ export function missingInvariantsFinding(inputs: {
       ),
     ],
     meta: {
-      invariants: [...inputs.missing],
+      invariants: [...inputs.required],
       ...ifDefined('ref', inputs.refName === undefined ? undefined : { name: inputs.refName }),
     },
   };

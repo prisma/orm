@@ -16,6 +16,7 @@ import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgr
 import { basename, dirname, relative } from 'pathe';
 import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
+import type { UnsatisfiedInvariants } from './migration-graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
@@ -501,7 +502,8 @@ export interface NoInvariantPathProvider {
 /**
  * Why no route from `fromHash` to `targetHash` provides the invariants a target requires. `missing`
  * holds the ids no route provides; it is empty when each id is on some route but no one route
- * provides them all. `providedBy` names the migrations that provide each id the error is about.
+ * provides them all. `providedBy` names the migrations that provide each required id the
+ * structural path does not, which a migration added on every route must provide.
  */
 export interface NoInvariantPath {
   readonly spaceId: string;
@@ -516,16 +518,57 @@ export interface NoInvariantPath {
   readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
 }
 
+/** One space whose migrations reach `targetHash` from `fromHash`, but by no route that provides every one of `required`. */
+export interface NoInvariantPathInput {
+  readonly spaceId: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record. */
+  readonly required: readonly string[];
+  readonly refName?: string | undefined;
+  /** The pathfinder's account of why no route provides them. */
+  readonly unsatisfied: UnsatisfiedInvariants;
+}
+
+/** The payload of `MIGRATION.NO_INVARIANT_PATH`, from the pathfinder's unsatisfiable outcome. */
+export function noInvariantPathOf(input: NoInvariantPathInput): NoInvariantPath {
+  const { unsatisfied } = input;
+  return {
+    spaceId: input.spaceId,
+    ...ifDefined('refName', input.refName),
+    fromHash: input.fromHash,
+    targetHash: input.targetHash,
+    required: [...new Set(input.required)].sort(),
+    missing: unsatisfied.missing,
+    providedBy: unsatisfied.providedBy.map(({ invariantId, edges }) => ({
+      invariantId,
+      migrations: [...new Set(edges.map((edge) => edge.dirName))].sort(),
+    })),
+    structuralPath: unsatisfied.structuralPath.map(
+      ({ dirName, migrationHash, from, to, invariants }) => ({
+        dirName,
+        migrationHash,
+        from,
+        to,
+        invariants,
+      }),
+    ),
+  };
+}
+
 function providersText(path: NoInvariantPath): string {
+  const atTarget = path.fromHash === path.targetHash;
+  const missing = new Set(path.missing);
   return path.providedBy
     .map(({ invariantId, migrations }) => {
       const id = JSON.stringify(invariantId);
       if (migrations.length === 0) return `No migration provides ${id}.`;
       const one = migrations.length === 1;
       const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
-      return path.missing.length === 0
-        ? `${who}.`
-        : `${who} but ${one ? 'is' : 'are'} on no such route.`;
+      if (!missing.has(invariantId))
+        return `${who}, on a route other than the one \`db migrate\` takes.`;
+      if (atTarget) return `${who} but ${one ? 'does' : 'do'} not go from that contract to itself.`;
+      return `${who} but ${one ? 'is' : 'are'} on no route from the database's contract to the target.`;
     })
     .join(' ');
 }

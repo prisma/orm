@@ -40,7 +40,11 @@ import {
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import type { MigrationToolsError } from '@internal/migration-tools/errors';
-import { isGraphNode } from '@internal/migration-tools/migration-graph';
+import {
+  isGraphNode,
+  type UnsatisfiedInvariants,
+  unsatisfiedInvariants,
+} from '@internal/migration-tools/migration-graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -94,7 +98,7 @@ import {
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
-import { noInvariantPathError, noInvariantPathOf } from './no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
   type DatabasePosition,
@@ -736,6 +740,8 @@ export type SpacePathOutcome =
       readonly targetHash: string;
       /** The invariants the target requires that the database does not record. */
       readonly required: readonly string[];
+      /** The pathfinder's account of why no route provides them. */
+      readonly unsatisfied: UnsatisfiedInvariants;
       readonly targetSpace: AggregateContractSpace;
       readonly liveHash: string;
       readonly refName: string | undefined;
@@ -820,12 +826,19 @@ export function planSpacePath({
     // never-planned failure, like an app space with no authored graph.
     if (!isAppSpace && allStorageElementsExternal(space.contract())) {
       if (headRef.invariants.length > 0) {
+        const required = lackedInvariants(headRef.invariants, liveSignature);
         return {
           kind: 'unsatisfiable',
           spaceId: space.spaceId,
           isAppSpace,
           targetHash,
-          required: lackedInvariants(headRef.invariants, liveSignature),
+          required,
+          unsatisfied: unsatisfiedInvariants(
+            graph,
+            liveHash ?? EMPTY_CONTRACT_HASH,
+            targetHash,
+            new Set(required),
+          ),
           targetSpace: space,
           liveHash: liveHash ?? EMPTY_CONTRACT_HASH,
           refName: undefined,
@@ -892,21 +905,21 @@ export function unsatisfiableSpaceFailure(
 ): MigrationToolsError {
   const input = {
     spaceId: outcome.spaceId,
-    graph: outcome.targetSpace.graph(),
     fromHash: outcome.liveHash,
     targetHash: outcome.targetHash,
     required: outcome.required,
+    unsatisfied: outcome.unsatisfied,
   };
   if (!outcome.isAppSpace) {
     return errorExtensionNoInvariantPath({
       ...input,
-      path: noInvariantPathOf(input),
       command: 'db migrate',
       invocation: run.invocation,
     });
   }
-  return noInvariantPathError({
+  return errorAppSpaceNoInvariantPath({
     ...input,
+    graph: outcome.targetSpace.graph(),
     refName: outcome.refName,
     emittedHash: run.appSpace.emittedHash,
     apply: dbMigrateRerun(run.invocation),
@@ -939,6 +952,7 @@ export function spacePathOfRecordedPath(
       isAppSpace,
       targetHash,
       required: lackedInvariants(targetInvariants, liveSignature),
+      unsatisfied: walked,
       targetSpace,
       liveHash: liveSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,

@@ -9,7 +9,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { collectDeclaredInvariants } from '../../utils/command-helpers';
 import type { CliInvocation } from '../../utils/printed-command';
-import { noInvariantPathError } from './no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 
 /** Refuses ref invariants neither declared on any graph edge nor present on the live signature. */
 export function refuseUnknownInvariants(args: {
@@ -32,13 +32,13 @@ export function refuseUnknownInvariants(args: {
   });
 }
 
-/** Refuses a target whose missing invariants no route from originHash provides, as `db migrate` would. */
+/** Refuses a target whose `required` invariants, those the signature does not record, no route from originHash provides, as `db migrate` would. */
 export function refuseMissingInvariantPath(args: {
   readonly spaceId: string;
   readonly graph: MigrationGraph;
   readonly originHash: string;
   readonly targetHash: string;
-  readonly missing: readonly string[];
+  readonly required: readonly string[];
   readonly refName?: string;
   readonly emittedHash: string | undefined;
   /** The `db migrate` that runs a migration added on the route. */
@@ -47,18 +47,19 @@ export function refuseMissingInvariantPath(args: {
 }): CliStructuredError | null {
   const outcome = findPathWithDecision(args.graph, args.originHash, args.targetHash, {
     ...ifDefined('refName', args.refName),
-    required: new Set(args.missing),
+    required: new Set(args.required),
   });
   if (outcome.kind !== 'unsatisfiable') {
     return null;
   }
-  return noInvariantPathError({
+  return errorAppSpaceNoInvariantPath({
     spaceId: args.spaceId,
     graph: args.graph,
     fromHash: args.originHash,
     targetHash: args.targetHash,
-    required: args.missing,
+    required: args.required,
     refName: args.refName,
+    unsatisfied: outcome,
     emittedHash: args.emittedHash,
     apply: args.apply,
     invocation: args.invocation,

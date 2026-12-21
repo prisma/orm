@@ -596,7 +596,7 @@ function targetText(to: MigrationPlanTargetArgument): string {
   }
 }
 
-function quotedInvariants(invariants: readonly string[]): string {
+export function quotedInvariants(invariants: readonly string[]): string {
   return invariants.map((id) => JSON.stringify(id)).join(', ');
 }
 

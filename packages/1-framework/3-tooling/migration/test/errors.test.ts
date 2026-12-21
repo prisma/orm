@@ -84,7 +84,7 @@ describe('errorNoInvariantPath', () => {
       isToolsError: true,
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: 'No route to the target provides the data changes it requires',
-      why: 'Ref "production" requires data changes the database has not had: "backfill-user-phone", "normalize-email". No route from the database\'s contract "a94b" to the target "c3d0" provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone" but is on no such route.',
+      why: 'Ref "production" requires data changes the database has not had: "backfill-user-phone", "normalize-email". No route from the database\'s contract "a94b" to the target "c3d0" provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone" but is on no route from the database\'s contract to the target.',
       fix: 'Add a migration.',
       meta: { ...path, ref: { name: 'production' } },
     });

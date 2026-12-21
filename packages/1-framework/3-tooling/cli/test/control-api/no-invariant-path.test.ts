@@ -1,6 +1,7 @@
-import type { MigrationEdge } from '@internal/migration-tools/graph';
+import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
 import { describe, expect, it } from 'vitest';
-import { noInvariantPathError } from '../../src/control-api/operations/no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from '../../src/control-api/operations/no-invariant-path';
 import type { CliInvocation } from '../../src/utils/printed-command';
 import { buildGraph, entry } from '../utils/graph-helpers';
 
@@ -26,12 +27,34 @@ const merged = buildGraph([
   providing(entry(SIDE, SIDE, 'side_y'), 'side-y'),
 ]);
 
+/** The error for `required` on `graph`, from the pathfinder's account of it. */
+function appSpaceError(args: {
+  readonly graph: MigrationGraph;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  readonly required: readonly string[];
+  readonly refName?: string;
+  readonly emittedHash: string;
+  readonly apply: string;
+  readonly invocation: CliInvocation;
+}) {
+  return errorAppSpaceNoInvariantPath({
+    ...args,
+    spaceId: 'app',
+    unsatisfied: unsatisfiedInvariants(
+      args.graph,
+      args.fromHash,
+      args.targetHash,
+      new Set(args.required),
+    ),
+  });
+}
+
 const RETARGETING = /retarget|ref set|move the ref|change the ref|another ref|point the ref/i;
 
-describe('noInvariantPathError', () => {
+describe('errorAppSpaceNoInvariantPath', () => {
   it('lists as missing only the ids no route provides, naming the migrations that provide them', () => {
-    const error = noInvariantPathError({
-      spaceId: 'app',
+    const error = appSpaceError({
       graph: merged,
       fromHash: MAIN,
       targetHash: BRANCH,
@@ -45,7 +68,7 @@ describe('noInvariantPathError', () => {
     expect({ code: error.code, message: error.message, why: error.why, meta: error.meta }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: 'No route to the target provides the data changes it requires',
-      why: `Ref "production" requires data changes the database has not had: "branch-x", "side-y". No route from the database's contract "${MAIN}" to the target "${BRANCH}" provides "side-y". Migration side_y provides "side-y" but is on no such route.`,
+      why: `Ref "production" requires data changes the database has not had: "branch-x", "side-y". No route from the database's contract "${MAIN}" to the target "${BRANCH}" provides "side-y". Migration side_y provides "side-y" but is on no route from the database's contract to the target.`,
       meta: {
         spaceId: 'app',
         fromHash: MAIN,
@@ -68,8 +91,7 @@ describe('noInvariantPathError', () => {
   });
 
   it('says to add a migration on the route that provides each missing id', () => {
-    const error = noInvariantPathError({
-      spaceId: 'app',
+    const error = appSpaceError({
       graph: merged,
       fromHash: MAIN,
       targetHash: BRANCH,
@@ -86,8 +108,7 @@ describe('noInvariantPathError', () => {
   });
 
   it('gives a database already at the target the advice a policy refusal gives, emitting the target first when it is not the emitted contract', () => {
-    const error = noInvariantPathError({
-      spaceId: 'app',
+    const error = appSpaceError({
       graph: merged,
       fromHash: BRANCH,
       targetHash: BRANCH,
@@ -99,7 +120,7 @@ describe('noInvariantPathError', () => {
     });
 
     expect({ why: error.why, fix: error.fix }).toEqual({
-      why: `Ref "production" requires data changes the database has not had: "side-y". The database is at the target's contract "${BRANCH}", and no migration from that contract to itself provides "side-y". Migration side_y provides "side-y" but is on no such route.`,
+      why: `Ref "production" requires data changes the database has not had: "side-y". The database is at the target's contract "${BRANCH}", and no migration from that contract to itself provides "side-y". Migration side_y provides "side-y" but does not go from that contract to itself.`,
       fix: `The database is already at the target's contract, so the migration goes from that contract to itself. Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${BRANCH}\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts a \`dataTransform\` with \`invariantId\` "side-y"; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`${APPLY}\``,
     });
   });
@@ -112,8 +133,7 @@ describe('noInvariantPathError', () => {
       entry(SIDE, BRANCH, 'join'),
     ]);
 
-    const error = noInvariantPathError({
-      spaceId: 'app',
+    const error = appSpaceError({
       graph: forked,
       fromHash: MAIN,
       targetHash: BRANCH,
@@ -124,16 +144,45 @@ describe('noInvariantPathError', () => {
     });
 
     expect({ why: error.why, meta: error.meta }).toMatchObject({
-      why: `The target requires data changes the database has not had: "left-x", "right-y". Each is on some route from the database's contract "${MAIN}" to the target "${BRANCH}", but no one route provides all of them. Migration left provides "left-x". Migration right provides "right-y".`,
+      why: `The target requires data changes the database has not had: "left-x", "right-y". Each is on some route from the database's contract "${MAIN}" to the target "${BRANCH}", but no one route provides all of them. Migration left provides "left-x", on a route other than the one \`db migrate\` takes.`,
       meta: {
         missing: [],
-        providedBy: [
-          { invariantId: 'left-x', migrations: ['left'] },
-          { invariantId: 'right-y', migrations: ['right'] },
-        ],
+        providedBy: [{ invariantId: 'left-x', migrations: ['left'] }],
       },
     });
     expect(error.fix).toContain('a `dataTransform` with `invariantId` "left-x"');
+  });
+
+  it('asks for every id the route db migrate takes lacks when no one route provides the ids some route provides', () => {
+    const LEFT = `sha256:${'4'.repeat(64)}`;
+    const graph = buildGraph([
+      entry(EMPTY, MAIN, 'init'),
+      providing(entry(MAIN, BRANCH, 'direct'), 'c'),
+      providing(entry(MAIN, LEFT, 'left'), 'b'),
+      entry(LEFT, BRANCH, 'left_close'),
+      providing(entry(MAIN, SIDE, 'side'), 'a'),
+    ]);
+
+    const error = appSpaceError({
+      graph,
+      fromHash: MAIN,
+      targetHash: BRANCH,
+      required: ['a', 'b', 'c'],
+      refName: 'production',
+      emittedHash: BRANCH,
+      apply: APPLY,
+      invocation: INVOCATION,
+    });
+
+    expect({
+      missing: error.meta?.['missing'],
+      why: error.why,
+      fix: error.fix,
+    }).toEqual({
+      missing: ['a'],
+      why: `Ref "production" requires data changes the database has not had: "a", "b", "c". No route from the database's contract "${MAIN}" to the target "${BRANCH}" provides "a". Migration side provides "a" but is on no route from the database's contract to the target. Migration left provides "b", on a route other than the one \`db migrate\` takes.`,
+      fix: `Add a migration on a route from the database's contract to the target that runs a \`dataTransform\` for each of the invariants "a", "b", with that invariant as its \`invariantId\`. A migration from the target's contract to itself is on every such route. Write a migration from that contract to itself with \`{bin} migration new --from ${BRANCH}\`; then add to its migration.ts a \`dataTransform\` for each of the invariants "a", "b", with that invariant as its \`invariantId\`; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`${APPLY}\``,
+    });
   });
 
   it('never suggests retargeting or changing the ref', () => {
@@ -142,8 +191,7 @@ describe('noInvariantPathError', () => {
       { fromHash: BRANCH, emittedHash: BRANCH },
       { fromHash: BRANCH, emittedHash: SIDE },
     ].map(({ fromHash, emittedHash }) =>
-      noInvariantPathError({
-        spaceId: 'app',
+      appSpaceError({
         graph: merged,
         fromHash,
         targetHash: BRANCH,
