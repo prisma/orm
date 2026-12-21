@@ -18,4 +18,4 @@ This matters only on SQLite, and only for a `sql.Char(n)` field whose stored val
 `detection` matches each schema file that declares a `sql.Char(n)` field. For each such field on a SQLite contract, find the code that reads it and decide:
 
 - **Keep the value as stored.** Change nothing. Comparisons in your code now see the trailing spaces, as the database does.
-- **Keep the old value.** Trim it where you read it, for example `row.code.trimEnd()`. Filter with the value as stored, not the trimmed one, or the filter does not find the row.
+- **Keep the old value.** Remove the trailing spaces where you read it, for example `row.code.replace(/ +$/, '')`; `trimEnd()` would also remove tabs and newlines. Filter with the value as stored, not the trimmed one, or the filter does not find the row.
