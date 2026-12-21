@@ -891,6 +891,10 @@
 (not exported) type OperationRows<Operation> = Operation extends { readonly byCodec: infer Rows; } ? Rows : never
 (not exported) type OperationsOf<Descriptors> = Descriptors extends { readonly operation: infer Name extends string; } ? Name : never
 (not exported) type OptionalCreateFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = { [K in CreateFieldNames<TContract, ModelName, NsId>]-?: IsOptionalCreateField<TContract, ModelName, K, NsId> extends true ? K : never; }[CreateFieldNames<TContract, ModelName, NsId>]
+(not exported) type OptionalFiltersHasUnnamedKeys<Given> = Given extends unknown ? string extends keyof Given ? true : number extends keyof Given ? true : never : never
+(not exported) type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = Given extends unknown ? { [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter ? [Exclude<Filter[`${K}`], null | undefined>] extends [never] ? [Exclude<Given[K], null | undefined>] extends [never] ? never : `optionalFilters: ${ModelName}.${K} cannot be compared for equality; write the test inside with((q) => …)` : [Exclude<Given[K], undefined>] extends [Filter[`${K}`]] ? never : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}` : `optionalFilters: ${K} is not a field of ${ModelName}`; }[Exclude<keyof Given, symbol>] : never
+(not exported) type OptionalFiltersResult<C, Given> = 0 extends 1 & Given ? OptionalFiltersUnnamed : [OptionalFiltersHasUnnamedKeys<Given>] extends [never] ? C extends { readonly ctx: CollectionContext<infer TContract>; readonly modelName: infer ModelName extends string; readonly [TypeState]: { readonly nsId: infer NsId; }; } ? ResultOrMisfit<C, OptionalFiltersMisfit<Given, ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>, ModelName>> : C | undefined : OptionalFiltersUnnamed
+(not exported) type OptionalFiltersUnnamed = 'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model'
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
 (not exported) type OrderByDirection = 'asc' | 'desc'
 (not exported) type OrderByOptions = { direction?: OrderByDirection; nulls?: OrderByNulls; }
@@ -989,6 +993,7 @@
 (not exported) type ResolvedTypeMap<Map> = { readonly [Ns in keyof Map]: { readonly [Entity in keyof Map[Ns]]: string extends keyof Map[Ns][Entity] ? Map[Ns][Entity] : { readonly [Name in keyof Map[Ns][Entity]]: Map[Ns][Entity][Name]; }; }; }
 (not exported) type ResolvedUpdateExpressions<Table extends StorageTable> = { [K in keyof Table['columns']]?: Table['columns'][K] extends { readonly many: { readonly elementNullable: boolean; }; } ? Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many: true; }> : Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many?: never; }>; }
 (not exported) type ResolvedUpdateValues<C extends TableProxyContract, NsId extends string, Table extends StorageTable, TableName extends string, CT extends Record<string, { readonly input: unknown; }>> = StorageColumnMapAt<ExtractStorageColumnInputTypes<C>, NsId, TableName> extends (infer ColMap) ? [ColMap] extends [never] ? UpdateValues<Table, CT> : { [K in keyof ColMap]?: ColMap[K]; } : UpdateValues<Table, CT>
+(not exported) type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misfit
 (not exported) type ReturnedRow<RowType extends Record<string, ScopeField>> = [keyof RowType] extends [never] ? 'no RETURNING clause' : RowType
 (not exported) type ReturningCapability = 'db.returning'
 (not exported) type RootCollectionOnly<Self extends FragmentSource, NsId extends string> = Self extends HasOrderBy | HasWhere ? FragmentNeedsRootCollection : HasRowBeyondModel<Self, NsId> extends true ? FragmentNeedsRootCollection : unknown
@@ -2916,6 +2921,7 @@
 ./orm-client: function fragmentMember<TContract extends Contract<SqlStorage>>(): FragmentMember<TContract>
 ./orm-client: function not<C extends string, N extends boolean>(expr: Expression<{ codecId: C; nullable: N; many?: never; }>): Expression<{ codecId: C; nullable: N; }>
 ./orm-client: function not<T extends AnyCondition>(expr: T & AnyCondition): NodeOrCondition<[T], AnyExpression>
+./orm-client: function optionalFilters<const Given extends object>(values: Given): OptionalFilters<Given>
 ./orm-client: function or<T extends TypedOperands>(...exprs: T): Combined<T>
 ./orm-client: function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>
 ./orm-client: function orderByField<TContract extends Contract<SqlStorage>, ModelName extends string, const Allowed extends OrderableFieldNames<TContract, ModelName, NsId>, NsId extends string = never>(collection: ModelCollection<TContract, ModelName, NsId>, name: string, direction: string | undefined, allowed: readonly [Allowed, ...Allowed[]]): (row: { readonly [K in Allowed]: Orderable; }) => OrderByItem
@@ -3102,6 +3108,7 @@
 ./orm-client: type ModelIndexReferences<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = string extends NsId ? Readonly<Record<string, IndexReference>> : TableIndexReferences<NamespaceTableDef<TContract, ModelTableName_2<TContract, ModelName, NsId> & string, ResolvedNsId<TContract, ModelName, NsId>>>
 ./orm-client: type MutationUpdateInput<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ScalarUpdateValues<TContract, ModelName, NsId> & UpdateRelationFields<TContract, ModelName, NsId>
 ./orm-client: type NoCollectionClasses = Record<never, never>
+./orm-client: type OptionalFilters<Given extends object> = <C>(collection: C) => OptionalFiltersResult<C, Given>
 ./orm-client: type OrderOptions = { readonly nulls?: OrderByNulls; }
 ./orm-client: type Orderable = { asc(options?: OrderOptions): OrderByItem; desc(options?: OrderOptions): OrderByItem; }
 ./orm-client: type OrderableFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = keyof OrderableFields<TContract, ModelName, NsId> & string

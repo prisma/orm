@@ -9,6 +9,7 @@ import {
   fragmentMember,
   type ModelAccessor,
   type ModelCallbackTools,
+  optionalFilters,
   orderByField,
   orm,
 } from '@prisma/orm-postgres/orm-client';
@@ -38,6 +39,8 @@ export const titleSummary = client.public.Post.fragment((posts) =>
 export const firstPage = fragment({ title: field.column(type.String()) }, (rows) =>
   rows.limit(10).offset(0),
 );
+
+export const titledIfSet = (title: string | undefined) => optionalFilters({ title });
 
 export const unexpiredPosts = (now: Temporal.Instant) => client.public.Post.with(unexpired(now));
 
@@ -102,6 +105,10 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
 
   maybeTitled(title?: string) {
     return this.with((posts) => title && posts.where({ title }));
+  }
+
+  optionallyTitled(title?: string) {
+    return this.with(optionalFilters({ title }));
   }
 
   everyPost() {
