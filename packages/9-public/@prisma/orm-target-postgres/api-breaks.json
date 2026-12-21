@@ -4208,8 +4208,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3b773c0451ce9396",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "bfff3ac65a5a1d6f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. Its `addCheckConstraint` also takes an optional `requiredColumn`, the column a derived check requires in the rows of variants that share their base model's table, and it gains `fillVariantColumn`, which fills that column in one variant's rows."
   },
   {
     "path": "./target/migration",
@@ -4217,8 +4217,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3b773c0451ce9396",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "bfff3ac65a5a1d6f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. Its `addCheckConstraint` also takes an optional `requiredColumn`, the column a derived check requires in the rows of variants that share their base model's table, and it gains `fillVariantColumn`, which fills that column in one variant's rows."
   },
   {
     "path": "./target/migration",
@@ -4226,8 +4226,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3b773c0451ce9396",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "bfff3ac65a5a1d6f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. Its `addCheckConstraint` also takes an optional `requiredColumn`, the column a derived check requires in the rows of variants that share their base model's table, and it gains `fillVariantColumn`, which fills that column in one variant's rows."
   },
   {
     "path": "./adapter/adapter",
@@ -5164,5 +5164,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "8dee3061c99f9f15",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./target/types",
+    "export": "postgresRenderCheckExpressions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cd48ae9f46a3fb4e",
+    "reason": "Its input, `CheckExpressionInput`, gains the required key `requiredInVariants`, which may be `undefined`: the variants that store a required field in the column, for which it renders the check that requires the column in their rows. A caller passes `requiredInVariants: undefined` for any other column."
   }
 ]

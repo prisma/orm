@@ -244,6 +244,24 @@ describe('resolveStatements, backfill statements', () => {
     );
   });
 
+  it('resolves a variant field the origin already requires, whose shared column the database may not have enforced', () => {
+    const tasks = contractOf({
+      app: {
+        models: {
+          Task: { fields: ['id', 'type'] },
+          Bug: { fields: ['severity'], base: 'Task' },
+        },
+      },
+    });
+    expect(expectValue(resolve([backfill('Bug.severity')], tasks, tasks))).toEqual([
+      {
+        kind: 'backfill',
+        entity: 'field',
+        field: { namespaceId: 'app', model: 'Bug', field: 'severity' },
+      },
+    ]);
+  });
+
   it('refuses a field of a model the origin does not have, which has no existing rows', () => {
     expectFailure(
       resolve([backfill('Post.title')]),

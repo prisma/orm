@@ -8,6 +8,7 @@ const base: CheckExpressionInput = {
   many: false,
   memberValues: undefined,
   valueObject: undefined,
+  requiredInVariants: undefined,
 };
 
 describe('postgresRenderCheckExpressions', () => {
@@ -156,9 +157,26 @@ describe('postgresRenderCheckExpressions', () => {
         many: false,
         memberValues: ["o'brien"],
         valueObject: undefined,
+        requiredInVariants: undefined,
       }),
     ).toEqual([
       { kind: 'membership', columnName: 'sta"tus', expression: `"sta""tus" IN ('o''brien')` },
+    ]);
+  });
+
+  it('requires a column in the rows of the variants that name it, quoting each name and value', () => {
+    expect(
+      postgresRenderCheckExpressions({
+        ...base,
+        columnName: 'sever"ity',
+        requiredInVariants: { discriminatorColumn: 'type', values: ['bug', "o'brien"] },
+      }),
+    ).toEqual([
+      {
+        kind: 'variantRequired',
+        columnName: 'sever"ity',
+        expression: `"type" NOT IN ('bug', 'o''brien') OR "sever""ity" IS NOT NULL`,
+      },
     ]);
   });
 });

@@ -28,7 +28,10 @@ import type {
   DataTypeLookup,
   TypeLookups,
 } from '@internal/framework-components/codec';
-import { discriminatorValueSet } from '@internal/sql-contract/check-expressions';
+import {
+  discriminatorValueSet,
+  requiredInVariantsByColumn,
+} from '@internal/sql-contract/check-expressions';
 import { sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import {
   type CheckExpressionRenderer,
@@ -277,6 +280,7 @@ function writeDiscriminatorValueSets(
               many: false,
               memberValues: values,
               valueObject: undefined,
+              requiredInVariants: undefined,
             }),
           );
     const columns = { ...table.columns };
@@ -308,6 +312,85 @@ function writeDiscriminatorValueSets(
             }
           : {}),
         columns,
+      },
+      { kind: 'table', namespaceId },
+    );
+  }
+}
+
+/**
+ * A variant that shares its base's table stores its fields in columns the other variants leave NULL, so a required field's column is nullable. On a table whose target renders checks, this writes one check per such column that requires it in the rows of the variants whose field is required (amendment to ADR 309).
+ */
+function writeVariantRequiredChecks(
+  definition: ContractDefinition,
+  tablesByNamespace: Record<string, Record<string, StorageTableInput>>,
+  checkRendererFor: (table: StorageTableInput) => CheckExpressionRenderer | undefined,
+): void {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  const modelAt = (reference: CrossReference) =>
+    definition.models.find(
+      (model) =>
+        model.modelName === reference.model &&
+        modelNamespaceId(model, defaultNamespaceId) === reference.namespace,
+    );
+  for (const base of definition.models) {
+    const { discriminator, variants } = base;
+    if (discriminator === undefined || variants === undefined) continue;
+    const namespaceId = modelNamespaceId(base, defaultNamespaceId);
+    const namespaceTables = readNamedEntry(tablesByNamespace, namespaceId);
+    const table =
+      namespaceTables === undefined ? undefined : readNamedEntry(namespaceTables, base.tableName);
+    const discriminatorColumn = base.fields.find(
+      (field) => field.fieldName === discriminator.field,
+    )?.columnName;
+    const render = table === undefined ? undefined : checkRendererFor(table);
+    if (
+      namespaceTables === undefined ||
+      table === undefined ||
+      discriminatorColumn === undefined ||
+      render === undefined
+    ) {
+      continue;
+    }
+    const requiredInVariants = requiredInVariantsByColumn(
+      discriminatorColumn,
+      Object.entries(variants).flatMap(([value, reference]) => {
+        const variant = modelAt(reference);
+        return variant?.sharesBaseTable === true
+          ? [
+              {
+                value,
+                requiredColumns: variant.fields
+                  .filter((field) => !field.nullable)
+                  .map((field) => field.columnName),
+              },
+            ]
+          : [];
+      }),
+    );
+    if (requiredInVariants.size === 0) continue;
+    const derivedChecks = [...requiredInVariants].flatMap(([columnName, required]) =>
+      lowerRenderedChecks(
+        base.tableName,
+        render({
+          tableName: base.tableName,
+          columnName,
+          many: false,
+          memberValues: undefined,
+          valueObject: undefined,
+          requiredInVariants: required,
+        }),
+      ),
+    );
+    writeNamedEntry(
+      namespaceTables,
+      base.tableName,
+      {
+        ...table,
+        checks: inCanonicalOrder([
+          ...(table.checks ?? []).map((check) => CheckConstraint.from(check)),
+          ...derivedChecks,
+        ]),
       },
       { kind: 'table', namespaceId },
     );
@@ -413,12 +496,18 @@ export function buildSqlContractFromDefinition(
       { kind: 'table', namespaceId: table.namespaceId },
     );
   }
-  writeDiscriminatorValueSets(definition, tablesByNamespace, storageValueSetsByNs, (table) =>
+  const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
     effectiveControlPolicy(table.control, definition.defaultControlPolicy) === 'managed'
       ? renderCheckExpressions
-      : undefined,
+      : undefined;
+  writeDiscriminatorValueSets(
+    definition,
+    tablesByNamespace,
+    storageValueSetsByNs,
+    managedCheckRenderer,
   );
+  writeVariantRequiredChecks(definition, tablesByNamespace, managedCheckRenderer);
 
   const executionDefaults: ExecutionMutationDefault[] = components.flatMap(
     (c) => c.domain.executionDefaults,

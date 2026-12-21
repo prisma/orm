@@ -45,6 +45,26 @@ function loadContract(relativePath: string): Contract<SqlStorage> {
   return new PostgresContractSerializer().deserializeContract(json);
 }
 
+const SHARED_REQUIRED_FIELD = `model Task {
+  id   Int    @id
+  type String
+
+  @@discriminator(type)
+}
+
+model Bug {
+  severity String
+
+  @@base(Task, "bug")
+}
+
+model Chore {
+  severity String?
+
+  @@base(Task, "chore")
+}
+`;
+
 /**
  * Contracts authored in PSL, one per feature the emitted fixtures above do not
  * carry. Each is read, printed, read back, and compared.
@@ -86,6 +106,10 @@ model Square {
   @@base(Shape, "square")
 }
 `,
+  },
+  {
+    name: 'a required field of a variant that shares the base table, in a column another variant leaves optional',
+    schema: SHARED_REQUIRED_FIELD,
   },
   {
     name: 'a model control policy',
@@ -487,6 +511,31 @@ describe('a printed PSL contract reads back as the same contract', () => {
         serializedWithoutCapabilities(authored),
       );
       expect(printed.storage.storageHash).toBe(authored.storage.storageHash);
+    },
+    timeouts.pslRoundTrip,
+  );
+});
+
+describe('the check that requires a field of a variant that shares its base table', () => {
+  it(
+    'is derived on the base table and printed as no @@check',
+    async () => {
+      const authored = await readPsl(`// use prisma-8\n${SHARED_REQUIRED_FIELD}`);
+      expect({
+        checks: authored.storage.namespaces['public']?.entries.table?.['Task']?.checks?.map(
+          ({ prefix, expression }) => ({ prefix, expression }),
+        ),
+        printed: printContract(authored).text.includes('@@check'),
+      }).toEqual({
+        checks: [
+          {
+            prefix: 'Task_severity_required',
+            expression: `"type" NOT IN ('bug') OR "severity" IS NOT NULL`,
+          },
+          { prefix: 'Task_type_check', expression: `"type" IN ('bug', 'chore')` },
+        ],
+        printed: false,
+      });
     },
     timeouts.pslRoundTrip,
   );

@@ -2,12 +2,11 @@ import { int4Column } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
-import { createCollectionTables } from '../../src/collection-tables';
 import { parseMutationInput } from '../../src/relation-mutations';
 import {
   createAllGraph,
-  createAllVariantGraph,
   createGraph,
+  createVariantGraph,
   upsertGraph,
 } from '../../src/statement-graph/collection-graphs';
 import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
@@ -30,6 +29,10 @@ type Mutator = RelationMutator<Contract<SqlStorage>, string>;
 
 const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 const grace = { id: 2, name: 'Grace', email: 'grace@example.com' };
+
+function scalars(scalarData: Record<string, unknown>) {
+  return { scalarData, relationMutations: [] };
+}
 
 function lines(...printed: string[]): string {
   return printed.join('\n');
@@ -174,10 +177,13 @@ describe('a write through a filtered MTI variant', () => {
     const collection = featuresWhere(true);
     const mti = mtiCreateContextOf(collection);
     if (mti === undefined) throw new Error('feature is an MTI variant');
-    const variantTable = createCollectionTables(contract, 'public', 'Task').variants.get('feature');
-    if (variantTable === undefined) throw new Error('feature has a variant table');
     const printed = asRun(
-      createAllVariantGraph(collection, variantTable, mti, [{ title: 'Dark mode', priority: 2 }]),
+      createVariantGraph(
+        collection,
+        mti,
+        [scalars({ title: 'Dark mode', priority: 2 })],
+        'createAll',
+      ),
     );
     const checkLine = printed.split('\n').find((line) => line.includes('FilterCheck'));
     expect(checkLine).toMatch(
@@ -190,13 +196,13 @@ describe('a write through a filtered MTI variant', () => {
     const collection = featuresWhere(true);
     const mti = mtiCreateContextOf(collection);
     if (mti === undefined) throw new Error('feature is an MTI variant');
-    const variantTable = createCollectionTables(contract, 'public', 'Task').variants.get('feature');
-    if (variantTable === undefined) throw new Error('feature has a variant table');
     const printed = asRun(
-      createAllVariantGraph(collection, variantTable, mti, [
-        { title: 'Dark mode', priority: 2 },
-        { title: 'Export', priority: 2 },
-      ]),
+      createVariantGraph(
+        collection,
+        mti,
+        [scalars({ title: 'Dark mode', priority: 2 }), scalars({ title: 'Export', priority: 2 })],
+        'createAll',
+      ),
     ).split('\n');
     const lastInsert = printed.map((line) => line.includes(' Insert ')).lastIndexOf(true);
     const firstCheck = printed.findIndex((line) => line.includes('FilterCheck'));
@@ -210,11 +216,14 @@ describe('a write through a filtered MTI variant', () => {
     const collection = featuresWhere(false);
     const mti = mtiCreateContextOf(collection);
     if (mti === undefined) throw new Error('feature is an MTI variant');
-    const variantTable = createCollectionTables(contract, 'public', 'Task').variants.get('feature');
-    if (variantTable === undefined) throw new Error('feature has a variant table');
     expect(
       asRun(
-        createAllVariantGraph(collection, variantTable, mti, [{ title: 'Dark mode', priority: 2 }]),
+        createVariantGraph(
+          collection,
+          mti,
+          [scalars({ title: 'Dark mode', priority: 2 })],
+          'createAll',
+        ),
       ),
     ).not.toContain('FilterCheck');
   });

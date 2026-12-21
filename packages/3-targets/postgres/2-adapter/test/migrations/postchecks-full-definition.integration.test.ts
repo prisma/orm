@@ -240,7 +240,7 @@ const cases: readonly PostcheckCase[] = [
     before: [ITEM],
     conflicting: ['alter table public.item add constraint item_price_check unique (price)'],
     operation: () =>
-      new AddCheckConstraintCall('public', 'item', 'item_price_check', 'price > 0').toOp(
+      new AddCheckConstraintCall('public', 'item', 'item_price_check', 'price > 0', undefined).toOp(
         controlAdapter,
       ),
   },

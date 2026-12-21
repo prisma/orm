@@ -572,7 +572,7 @@ export function refuseUnderivedChecks(
     if (check?.prefix === expected.prefix && check.expression === expected.expression) continue;
     throw unsupported(
       `table "${entry.namespaceId}"."${entry.tableName}" ${check === undefined ? 'lacks' : 'changes'} the check "${name}" the PSL source derives, so it cannot be written in Prisma 8 PSL.`,
-      'The PSL source derives, on a managed table, a membership check for each column typed by an enum and for a discriminator column, an element-not-null check for each list column whose elements are not nullable, and a value object check for each column that holds a value object.',
+      'The PSL source derives, on a managed table, a membership check for each column typed by an enum and for a discriminator column, an element-not-null check for each list column whose elements are not nullable, a value object check for each column that holds a value object, and a check for each column that variants sharing the table store a required field in.',
       KEEP_SOURCE,
       { namespaceId: entry.namespaceId, table: entry.tableName, name },
     );

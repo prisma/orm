@@ -147,7 +147,7 @@ const db = postgres({ contract, extensions: [pgvector] });
 await db.orm.public.Post.using.embedding_nearest(queryVector, 0.5).limit(10).all();
 ```
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last.
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined` throws `ORM.ARGUMENT_INVALID`, so a missing limit is not dropped silently: pass it only when there is one.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.

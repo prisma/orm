@@ -17,6 +17,7 @@ describe('numeric membership checks in Postgres', () => {
               many: many ? { elementNullable: false } : false,
               memberValues,
               valueObject: undefined,
+              requiredInVariants: undefined,
             });
             await client.query(
               `CREATE TABLE members (value ${storageType}${many ? '[]' : ''}, ${checks.map(({ expression }) => `CHECK (${expression})`).join(', ')})`,
@@ -61,6 +62,7 @@ describe('list membership checks in Postgres', () => {
               many: { elementNullable: false },
               memberValues: members,
               valueObject: undefined,
+              requiredInVariants: undefined,
             }),
           );
           await client.query(
@@ -130,6 +132,7 @@ describe('list membership checks in Postgres', () => {
               many: many ? { elementNullable: false } : false,
               memberValues: members,
               valueObject: undefined,
+              requiredInVariants: undefined,
             }),
           );
           await client.query(
