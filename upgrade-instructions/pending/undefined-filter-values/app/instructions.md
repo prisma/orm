@@ -17,6 +17,7 @@ changes:
       matches:
         - '\.with\s*(?:\?\.)?\('
         - '\[[''"]with[''"]\]'
+        - '\[\s*[A-Za-z_$][\w$.]*\s*\]\s*(?:\?\.)?\('
 ---
 
 ## `undefined-in-filter-objects`
