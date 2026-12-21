@@ -32,6 +32,7 @@ const fixtureRoots = [
   'test/mongo/prisma6-source',
   'test/mongo/recursive-value-objects',
   'test/value-objects/fixtures',
+  'test/orm-known-failures/fixtures',
 ];
 
 function findConfigs(dir) {
