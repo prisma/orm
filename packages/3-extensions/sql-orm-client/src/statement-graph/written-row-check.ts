@@ -135,15 +135,15 @@ export function variantRefusals(
   };
 }
 
-/**
- * Reads the rows a write wrote back by their keys, with a condition the rows must meet, such as the collection's filter, and fails with `refusals.outside` when it finds fewer rows than keys. The write runs in a transaction with it, so the failure rolls the write back.
- */
 /** On a collection narrowed to a variant, reads the rows that failed the check with the variant's condition alone, so a row of another variant fails with `refusal` instead of the check's own refusal. */
 export interface OtherVariantRows {
   readonly ast: SelectAst;
   readonly refusal: () => Error;
 }
 
+/**
+ * Reads the rows a write wrote back by their keys, with a condition the rows must meet, such as the collection's filter, and fails with `refusals.outside` when it finds fewer rows than keys. The write runs in a transaction with it, so the failure rolls the write back.
+ */
 export class WrittenRowCheck extends StatementNode<Keyed> {
   readonly slots = { keys: 'one', state: 'list', requires: 'list' } as const;
   readonly ast: SelectAst;

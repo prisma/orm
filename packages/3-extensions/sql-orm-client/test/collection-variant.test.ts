@@ -909,6 +909,12 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
         code: 'ORM.ARGUMENT_INVALID',
         meta: { method: 'upsert()', model: 'Task', problem: 'row-outside-filter' },
       });
+      expect(runtime.executions.map(({ plan }) => plan.ast.kind)).toEqual([
+        'select',
+        'insert',
+        'select',
+        'select',
+      ]);
     });
 
     it('rejects as outside the filter when the row is of the variant and outside the filter', async () => {
