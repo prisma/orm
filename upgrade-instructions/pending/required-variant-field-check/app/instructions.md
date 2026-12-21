@@ -2,7 +2,7 @@
 changes:
   - id: required-variant-field-check
     summary: |
-      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
     detection:
       glob: "**/*.prisma"
       matches:
@@ -18,7 +18,7 @@ changes:
 
 ## `required-variant-field-check`
 
-Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, such as:
+Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (the base has no `@@control(external)`, and the project sets no other default control policy), such as:
 
 ```prisma
 model Bug {
@@ -38,7 +38,7 @@ model Bug {
 3. If there are none, apply as usual (`prisma db migrate` with migrations, `prisma db update` without) and stop here.
 4. Otherwise give those rows a value, one of two ways:
    - **With SQL**, limited to the variant's rows: `UPDATE "task" SET "severity" = 'low' WHERE "type" = 'bug' AND "severity" IS NULL;`. Updating without the `"type"` condition would also fill the rows of other variants. Then apply as usual.
-   - **With a migration**: when the apply failed, run the `prisma migration plan` command its advice prints, which names the backfill (`--backfill Bug.severity`) and, for a project that uses `db update`, the `--from` the plan starts at. Without a failed apply, run `prisma migration plan --backfill Bug.severity` in a project whose migrations end at the contract the database is at. Its `migration.ts` has a `this.fillVariantColumn({ ..., variants: { discriminatorColumn: 'type', values: ['bug'] }, value: placeholder('Bug.severity:value') })` call, which already limits the fill to the variant's rows. Replace `placeholder('Bug.severity:value')` with the value, run `node migration.ts` in the migration's directory to rewrite its `ops.json`, then apply it with `prisma db migrate`. A project that uses `db update` applies this migration with `db migrate` too.
+   - **With a migration**: when the apply failed, follow its advice in full. For a failed `db migrate`, that means copying any code you wrote in the failed migration's `migration.ts`, deleting that migration's directory (it was not applied), running the `prisma migration plan` command the advice prints, and adding the copied code to the migration it writes. The printed command names the backfill (`--backfill Bug.severity`) and, for a project that uses `db update`, the `--from` the plan starts at. Without a failed apply, run `prisma migration plan --backfill Bug.severity` in a project whose migrations end at the contract the database is at. Its `migration.ts` has a `this.fillVariantColumn({ ..., variants: { discriminatorColumn: 'type', values: ['bug'] }, value: placeholder('Bug.severity:value') })` call, which already limits the fill to the variant's rows. Replace `placeholder('Bug.severity:value')` with the value, run `node migration.ts` in the migration's directory to rewrite its `ops.json`, then apply it with `prisma db migrate`. A project that uses `db update` applies this migration with `db migrate` too.
 
 ## `required-check-name-reserved`
 
