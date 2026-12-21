@@ -10,7 +10,7 @@ changes:
         - '\bCollectionMethodBody\b'
   - id: operation-with-undefined-parameter
     summary: |
-      The SQL ORM client throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-comparison-value'`) when a field operation or a `fns` operation an extension registers builds an expression that binds a parameter to `undefined`. An option left out binds no parameter and is unaffected.
+      The SQL ORM client throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-comparison-value'`) when a field operation or a `fns` operation an extension registers builds an expression that binds a parameter to `undefined`. An argument left out is unaffected only where the operation's implementation skips binding it; an operation that binds every argument, such as pgvector's `cosineDistance`, still refuses one left out.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -42,4 +42,4 @@ return options.maxDistance === undefined ? ordered : ordered.where((model) => di
 
 ## `operation-with-undefined-parameter`
 
-No change is needed when the operation binds each argument it was given. An operation that binds a parameter for an option the caller left out, such as `toExpr(options.limit, codec)` with no `limit`, now throws through the ORM client; bind it only when it was given. If an operation's tests passed `undefined` for an argument and expected a result, they now get `ORM.ARGUMENT_INVALID` through the ORM client; leave the argument out instead.
+No change is needed when the operation binds only the arguments it was given. An operation that binds a parameter for an argument or option the caller left out, such as `toExpr(options.limit, codec)` with no `limit`, or pgvector's `cosineDistance()` with no vector, now throws through the ORM client: bind an optional argument only when it was given. If an operation's tests passed `undefined` for an argument and expected a result, they now get `ORM.ARGUMENT_INVALID` through the ORM client; pass a valid operand, and leave the argument out only where the operation skips binding it when it is missing.

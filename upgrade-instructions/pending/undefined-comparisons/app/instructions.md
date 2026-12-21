@@ -22,7 +22,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.using\s*(?:\?\.)?\.'
+        - '\.using\s*(?:\?\.|\.)'
   - id: undefined-prepared-parameter
     summary: |
       Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`meta.problem: 'undefined-param-value'`; the parameter's name moved from `details.name` to `meta.name`, also when it is missing), for statements from the ORM client and from the query builder alike. Such a parameter used to be sent as `NULL`, so a prepared insert or update with an optional value used to store `NULL`; pass `null` for that.

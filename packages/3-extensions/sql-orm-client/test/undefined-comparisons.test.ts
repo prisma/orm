@@ -121,7 +121,7 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       message: 'Cannot filter Post with fns.eq: an operand is undefined',
-      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => fns.eq(row.field, value))), which matches more rows when there is no value. To compare with no value, pass null to fns.eq or fns.ne.',
+      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row, { fns }) => fns.eq(row.field, value))), which matches more rows when there is no value. To compare with no value, pass null to fns.eq or fns.ne.',
     });
   });
 
@@ -209,6 +209,21 @@ describe('a comparison with an undefined operand', () => {
       });
     },
   );
+
+  it('inside a relation filter inside another, the fix keeps the whole path', async () => {
+    expect(
+      await refusal(({ User }) =>
+        User.where((user: Row) =>
+          user['posts']?.['some']?.((post: Row) =>
+            post['comments']?.['every']?.((comment: Row) => comment['body']?.['eq']?.(undefined)),
+          ),
+        ),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ field: 'body', method: 'every' }),
+      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.some((r1) => r1.comments.every((r) => r.body.eq(value))))). To compare with no value, pass null to eq or neq.',
+    });
+  });
 
   it('inside count, the fix puts the whole order inside with', async () => {
     expect(

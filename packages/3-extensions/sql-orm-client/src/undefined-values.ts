@@ -40,6 +40,27 @@ export interface CallPlace {
   readonly nestedWrite?: boolean | undefined;
   /** The relation a relation filter is written on. */
   readonly relation?: string | undefined;
+  /** Every relation filter from the outer filter's row to this one, outermost first. */
+  readonly relationPath?: readonly RelationStep[] | undefined;
+}
+
+export interface RelationStep {
+  readonly relation: string;
+  readonly method: RelationFilterMethod;
+}
+
+/** The relation condition at the outer filter's row, with `inner` as the innermost filter: `row.posts.some((r1) => r1.comments.some(inner))`. */
+function relationCondition(
+  root: RelationStep,
+  nested: readonly RelationStep[],
+  inner: string,
+): string {
+  const argument = nested.reduceRight(
+    (innerArgument, { relation, method }, index) =>
+      `(r${index + 1}) => r${index + 1}.${relation}.${method}(${innerArgument})`,
+    inner,
+  );
+  return `row.${root.relation}.${root.method}(${argument})`;
 }
 
 /** How a fix names the missing value in prose and in code, and a filter on it in each form. */
@@ -52,29 +73,30 @@ interface AdviceExample {
 
 /** The one text, for every kind of filter, of what to do when a value may be missing. */
 function missingValueAdvice(place: CallPlace, example: AdviceExample): string {
-  const { method, oneRow, nestedWrite, relation = 'relation' } = place;
+  const { method, oneRow, nestedWrite } = place;
   const { prose, code, filter, relationFilter } = example;
   if (oneRow !== undefined) {
     return `Check ${prose} before the query: without it, ${oneRow} could return any row.`;
   }
+  const [root, ...nested] =
+    place.relationPath ??
+    (method === 'some' || method === 'every' || method === 'none' || method === 'count'
+      ? [{ relation: place.relation ?? 'relation', method }]
+      : []);
   const required = `If ${prose} is required, check it before the query.`;
+  if (root === undefined) {
+    return nestedWrite === true
+      ? `${required} If the filter is optional, call where only when there is a value, as in ${code} !== undefined ? rows.where(${filter}).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.`
+      : `${required} If the filter is optional, write .with((q) => ${code} !== undefined && q.where(${filter})), which matches more rows when there is no value.`;
+  }
+  const condition = relationCondition(root, nested, relationFilter);
   if (nestedWrite === true) {
-    const where =
-      method === 'some' || method === 'every' || method === 'none'
-        ? `(row) => row.${relation}.${method}(${relationFilter})`
-        : filter;
-    return `${required} If the filter is optional, call where only when there is a value, as in ${code} !== undefined ? rows.where(${where}).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.`;
+    return `${required} If the filter is optional, call where only when there is a value, as in ${code} !== undefined ? rows.where((row) => ${condition}).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.`;
   }
-  switch (method) {
-    case 'some':
-    case 'every':
-    case 'none':
-      return `${required} If the filter is optional, put the whole relation condition inside with: .with((q) => ${code} !== undefined && q.where((row) => row.${relation}.${method}(${relationFilter}))).`;
-    case 'count':
-      return `${required} If the filter is optional, put the whole order inside with: .with((q) => ${code} !== undefined && q.orderBy((row) => row.${relation}.count(${relationFilter}).desc())).`;
-    default:
-      return `${required} If the filter is optional, write .with((q) => ${code} !== undefined && q.where(${filter})), which matches more rows when there is no value.`;
+  if (root.method === 'count') {
+    return `${required} If the filter is optional, put the whole order inside with: .with((q) => ${code} !== undefined && q.orderBy((row) => ${condition}.desc())).`;
   }
+  return `${required} If the filter is optional, put the whole relation condition inside with: .with((q) => ${code} !== undefined && q.where((row) => ${condition})).`;
 }
 
 const passNull = 'To match rows that have no value, pass null.';
@@ -269,17 +291,22 @@ function operandFix(operator: string, place: ComparisonPlace): string {
     field === undefined
       ? 'To compare with no value, pass null to fns.eq or fns.ne.'
       : 'To compare with no value, pass null to eq or neq.';
-  const comparison =
-    field === undefined ? `fns.${operator}(row.field, value)` : `row.${field}.${operator}(value)`;
   const oneRow = method === 'first' || method === 'firstOrThrow' ? method : place.oneRow;
   const advice = missingValueAdvice(
     { ...place, oneRow },
-    {
-      prose: 'the value',
-      code: 'value',
-      filter: `(row) => ${comparison}`,
-      relationFilter: `(r) => ${field === undefined ? comparison.replace('row.', 'r.') : `r.${field}.${operator}(value)`}`,
-    },
+    field === undefined
+      ? {
+          prose: 'the value',
+          code: 'value',
+          filter: `(row, { fns }) => fns.${operator}(row.field, value)`,
+          relationFilter: `(r, { fns }) => fns.${operator}(r.field, value)`,
+        }
+      : {
+          prose: 'the value',
+          code: 'value',
+          filter: `(row) => row.${field}.${operator}(value)`,
+          relationFilter: `(r) => r.${field}.${operator}(value)`,
+        },
   );
   return `${advice} ${passNullTo}`;
 }

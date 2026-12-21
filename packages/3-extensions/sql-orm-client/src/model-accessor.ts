@@ -504,6 +504,7 @@ function createRelationFilterAccessor<
     oneRow: outer.oneRow,
     nestedWrite: outer.nestedWrite,
     relation: relationName,
+    relationPath: [...(outer.relationPath ?? []), { relation: relationName, method }],
   });
   const relatedTableName = resolveModelTableName(
     context.contract,

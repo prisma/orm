@@ -71,6 +71,7 @@ import type {
   IncludeRefinementResult,
   IncludeRefinementValue,
   IsToManyRelation,
+  WhereInput,
   WithVariantState,
   WithWhereState,
 } from './collection-internal-types';
@@ -274,6 +275,9 @@ export interface CreateConflictOptions<
   readonly onConflict: 'skip';
   readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
+
+/** The filter `first` or `firstOrThrow` passes to `where`, which a custom collection class may override, so the filter's errors name the call that was made. */
+const oneRowFilters = new WeakMap<object, 'first' | 'firstOrThrow'>();
 
 function splitCreateArguments<
   TContract extends Contract<SqlStorage>,
@@ -500,7 +504,7 @@ export class CollectionBase<
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
-    return this.#filteredBy(filter, 'where');
+    return this.#filteredBy(filter, oneRowFilters.get(Object(filter)) ?? 'where');
   }
 
   #filteredBy(filter: unknown, method: 'where' | 'first' | 'firstOrThrow'): Filtered<this> {
@@ -1781,7 +1785,16 @@ export class CollectionBase<
     if (typeof filter !== 'function') {
       assertFilter(filter, { model: this.modelName, method });
     }
-    return this.#filteredBy(filter, method).limit(1);
+    const given = blindCast<
+      WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+      'an argument that was passed is a function or a filter object'
+    >(filter);
+    oneRowFilters.set(given, method);
+    try {
+      return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
+    } finally {
+      oneRowFilters.delete(given);
+    }
   }
 
   #readCall<Result>(
