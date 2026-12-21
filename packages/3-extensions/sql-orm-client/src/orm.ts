@@ -21,7 +21,7 @@ import type {
 
 export interface OrmOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly runtime: RuntimeQueryable;
   readonly collections?: TCollections;
@@ -33,14 +33,43 @@ type ModelNames<TContract extends Contract<SqlStorage>> = CollectionModelName<TC
 
 type AnyCollectionClass = new (...args: never[]) => object;
 
-/** Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. */
-export type CollectionClasses = Partial<Record<string, AnyCollectionClass>>;
+type ContractModels<
+  TContract extends Contract<SqlStorage>,
+  Ns extends keyof TContract['domain']['namespaces'],
+> = TContract['domain']['namespaces'][Ns]['models'];
+
+type VariantBaseNames<TContract extends Contract<SqlStorage>> = {
+  [Ns in keyof TContract['domain']['namespaces']]: {
+    [M in keyof ContractModels<TContract, Ns> & string]: ContractModels<TContract, Ns>[M] extends {
+      readonly base: { readonly model: infer Base extends string };
+    }
+      ? { readonly variant: M; readonly base: Base }
+      : never;
+  }[keyof ContractModels<TContract, Ns> & string];
+}[keyof TContract['domain']['namespaces']];
+
+type VariantCollectionClassRefused<
+  Variant extends string,
+  Base extends string,
+> = `'${Variant}' is a variant of '${Base}': register the collection class for '${Base}'`;
+
+/**
+ * Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. A variant model takes no class: its collection is its base's, narrowed to the variant.
+ */
+export type CollectionClasses<TContract extends Contract<SqlStorage>> = Partial<
+  Record<string, AnyCollectionClass>
+> & {
+  readonly [V in VariantBaseNames<TContract> as V['variant']]?: VariantCollectionClassRefused<
+    V['variant'],
+    V['base']
+  >;
+};
 
 /** No custom collection classes: the default of `orm()` and of every client type. */
 export type NoCollectionClasses = Record<never, never>;
 
 type CustomCollectionForKey<
-  TCollections extends CollectionClasses,
+  TCollections extends Partial<Record<string, AnyCollectionClass>>,
   Key extends string,
 > = Key extends keyof TCollections
   ? TCollections[Key] extends AnyCollectionClass
@@ -54,7 +83,7 @@ type CustomCollectionForKey<
 // `FieldOutputTypes[NsId]`).
 type ModelCollection<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   NsId extends string,
   ModelName extends ModelNames<TContract>,
 > = [CustomCollectionForKey<TCollections, ModelName>] extends [never]
@@ -77,7 +106,7 @@ type NamespaceModelNames<
 // the `db.enums` facade member, lane-agnostic contract metadata.
 export type OrmNamespace<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   NsId extends keyof TContract['domain']['namespaces'],
 > = {
   [K in NamespaceModelNames<TContract, NsId>]: ModelCollection<
@@ -90,14 +119,14 @@ export type OrmNamespace<
 
 type NamespacedClientMap<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = {
   [Ns in keyof TContract['domain']['namespaces']]: OrmNamespace<TContract, TCollections, Ns>;
 };
 
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = NamespacedClientMap<TContract, TCollections>;
 
 /**
@@ -122,7 +151,7 @@ function assertAggregateOperationsNotReserved(registry: SqlAggregateDescriptorRe
 
 export function orm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(options: OrmOptions<TContract, TCollections>): OrmClient<TContract, TCollections> {
   const { runtime, collections, context } = options;
   assertAggregateOperationsNotReserved(context.aggregateDescriptors);
@@ -211,7 +240,7 @@ export function orm<
  */
 export function checkCollectionClasses<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   contract: TContract,
   collections: TCollections | undefined,
@@ -238,6 +267,21 @@ export function checkCollectionClasses<
         'ORM.ARGUMENT_INVALID',
         `No model found for custom collection '${key}'. Available models: ${Object.keys(models).join(', ')}`,
         { meta: { method: 'orm', argument: 'collections', key } },
+      );
+    }
+    const base = models[key]?.base;
+    if (base !== undefined) {
+      const variantValue = Object.entries(models[base.model]?.variants ?? {}).find(
+        ([, variant]) => variant.model === key,
+      )?.[0];
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Custom collection '${key}' is for a variant of '${base.model}'`,
+        {
+          why: `A variant model's collection is its base model's collection narrowed to the variant, so it takes the class registered for '${base.model}'.`,
+          fix: `Register the class for the base model, as collections: { ${base.model}: ... }, and reach the variant with variant('${variantValue}').`,
+          meta: { method: 'orm', argument: 'collections', key, base: base.model },
+        },
       );
     }
     registry.set(key, collectionClass);

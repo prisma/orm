@@ -70,25 +70,26 @@ import { MysqlRuntimeImpl } from './mysql-runtime';
 export type MysqlTargetId = 'mysql';
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = ReturnType<typeof ormBuilder<TContract, TCollections>>;
 
 type UnboundSql<TContract extends Contract<SqlStorage>> =
   Db<TContract>[typeof UNBOUND_NAMESPACE_ID];
 type UnboundOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
 /** The models of MySQL's single namespace. */
 export type MysqlOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = UnboundOrm<TContract, TCollections>;
 
-function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
-  orm: OrmClient<TContract, TCollections>,
-): MysqlOrm<TContract, TCollections> {
+function mysqlOrm<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses<TContract>,
+>(orm: OrmClient<TContract, TCollections>): MysqlOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a mysql builder output');
   return blindCast<
@@ -100,7 +101,7 @@ function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends C
 /** The query members of a MySQL client, which its transactions offer with the same types. */
 export interface MysqlQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PrepareMember<TContract>,
     FragmentMember<TContract>,
     RuntimeScope,
@@ -112,7 +113,7 @@ export interface MysqlQueryMembers<
 
 export interface MysqlTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends TransactionContext,
     MysqlQueryMembers<TContract, TCollections> {
   readonly enums: MysqlStaticContext<TContract>['enums'];
@@ -124,7 +125,7 @@ export interface MysqlTransactionContext<
 /** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
 export type MysqlTransactionCallback<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   R,
 > = ((tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
   InteractiveTransactionsListed<TContract>;
@@ -138,7 +139,7 @@ export interface MysqlStaticMembers<
 
 export interface MysqlClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   TargetId extends string = MysqlTargetId,
 > extends MysqlQueryMembers<TContract, TCollections>,
     MysqlStaticMembers<TContract, TargetId> {
@@ -154,7 +155,7 @@ export interface MysqlClient<
 
 interface MysqlTransactionMembersOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly context: ExecutionContext<TContract>;
   readonly collections: TCollections | undefined;
@@ -169,7 +170,7 @@ interface MysqlTransactionMembersOptions<
  */
 function buildMysqlTransactionMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   options: MysqlTransactionMembersOptions<TContract, TCollections>,
   txCtx: TransactionContext,
@@ -219,7 +220,7 @@ export interface MysqlOptionsBase<TargetId extends string = MysqlTargetId>
 
 export type MysqlOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   TargetId extends string = MysqlTargetId,
 > = MysqlOptionsBase<TargetId> & {
   readonly contract: TContract;
@@ -267,7 +268,7 @@ export type MysqlClientFactory<
   Driver extends ProvidingDescriptor,
 > = <
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: MysqlOptions<TContract, TCollections, TargetId> &
     StackProvides<TContract, { readonly adapter: Adapter; readonly driver: Driver }>,
@@ -288,7 +289,7 @@ export function createMysqlClient<
   const { validateContract } = createMysqlContractValidation(target.targetId);
   return function createClient<
     TContract extends Contract<SqlStorage>,
-    TCollections extends CollectionClasses = NoCollectionClasses,
+    TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
   >(
     options: MysqlOptions<TContract, TCollections, TargetId>,
   ): MysqlClient<TContract, TCollections, TargetId> {

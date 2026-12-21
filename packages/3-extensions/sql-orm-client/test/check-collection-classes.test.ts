@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { checkCollectionClasses } from '../src/exports/index';
 import type { TestContract } from './helpers';
-import { getTestContext } from './helpers';
+import { buildMixedPolyContract, getTestContext } from './helpers';
 
 class PostCollection extends Collection<TestContract, 'Post'> {}
 
@@ -24,6 +24,18 @@ describe('checkCollectionClasses', () => {
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         message: expect.stringContaining("No model found for custom collection 'NotAModel'"),
+      }),
+    );
+  });
+
+  it('rejects a class for a variant model, naming its base', () => {
+    const poly = buildMixedPolyContract();
+    expect(() => checkCollectionClasses(poly, { Bug: PostCollection })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: "Custom collection 'Bug' is for a variant of 'Task'",
+        fix: "Register the class for the base model, as collections: { Task: ... }, and reach the variant with variant('bug').",
+        meta: { method: 'orm', argument: 'collections', key: 'Bug', base: 'Task' },
       }),
     );
   });
