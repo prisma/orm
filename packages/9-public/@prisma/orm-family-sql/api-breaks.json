@@ -14090,8 +14090,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "aa7ff34a72efa8cc",
-    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "320bafcd85d79db2",
+    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./runtime",
@@ -14387,8 +14387,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ed4d5a8527d886aa",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -14432,8 +14432,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ed4d5a8527d886aa",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -14441,8 +14441,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ed4d5a8527d886aa",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "58ecb0829baf1660",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
   },
   {
     "path": "./orm-client",
@@ -14450,8 +14450,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "fe9161ea66e70e28",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "f4cc1af67fc6459f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./orm-client",
@@ -18329,8 +18329,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ffe018cf6783608b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "1e0410c50e4897c6",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./builder/types",
@@ -18347,8 +18347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "aa7ff34a72efa8cc",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "320bafcd85d79db2",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./orm-client",
@@ -18356,8 +18356,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "dacd7f101ca4cc89",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "9dbbe8e8d6c0544c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./orm-client",
@@ -18365,8 +18365,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7290a69813b04494",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "865649017d35cdcd",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./orm-client",
@@ -18374,7 +18374,79 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7290a69813b04494",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "865649017d35cdcd",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "IndexConstraint",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7d661728f51fcbfa",
+    "reason": "An index constraint's `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }` with only the keys written, beside a field name, and its first type parameter is that tuple of fields (`readonly IndexField[]`) rather than a tuple of field names. Code that reads `fields` as names reads each with `typeof field === 'string' ? field : field.field`; `IndexConstraint<readonly ['a', 'b']>` still names an index on two plain fields."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelLike",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "70c6868bed383a6c",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2b71407eba8a47d3",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractModelBuilder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2b71407eba8a47d3",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "model",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "bd6d04a4a226f816",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "extensionModel",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "91f50d01df4ba1de",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildBoundContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "76023a12804ac592",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "createComposedAuthoringHelpers",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a2276efe9cce0699",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
   }
 ]

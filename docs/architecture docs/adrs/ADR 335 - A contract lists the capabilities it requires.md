@@ -200,15 +200,21 @@ The client does not read the database's capabilities at connect time. A database
 
 ### A feature the contract declares no dependency on is unavailable
 
-A method or a schema feature that needs a capability the contract does not require is refused, on every SQL database. Where the type system can see the need, as with `transaction()` on the PostgreSQL, MySQL, MariaDB and SQLite clients, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
+A method or a schema feature that needs a capability the contract does not require is refused, on every SQL database. Where the type system can see the need, as with `transaction()` on the PostgreSQL, MySQL, MariaDB and SQLite clients, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal but one has this form, which says the feature is unavailable and how to enable it:
 
 ```text
 `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 ```
 
+One refusal has its own form. A nulls placement on an index column needs `db.indexNullsOrder`, which no MySQL, MariaDB or SQLite version provides, so a contract that reaches this refusal is usually on a database that cannot hold a nulls placement in an index, where adding the key is the wrong fix. Its message names the field and the key, says why, says to remove the nulls placement and keep the direction, and says to add the key only where the database provides it:
+
+```text
+The nulls placement of index field "Post.title" needs the capability `db.indexNullsOrder`, which the contract does not require. A database that does not provide it cannot store a nulls placement in an index. Remove `nulls` from the field and keep its direction, or write the plain field if no direction is left. If your database provides `db.indexNullsOrder`, add it to the contract's required capabilities instead.
+```
+
 ### A contract that leaves out the connection's capabilities is told where the feature is used
 
-An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable. Nothing warns when the contract is emitted or the client is created. The author is told where they use the feature: calling `transaction()` is a type error when the contract's type is known, and is otherwise refused with the message above, which names the key to add. `prisma orm init` writes the driver's list into every new project, so a project starts with it.
+An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable. Nothing warns when the contract is emitted or the client is created. The author is told where they use the feature: calling `transaction()` is a type error when the contract's type is known, and is otherwise refused with the `transaction()` message above, which names the key to add. `prisma orm init` writes the driver's list into every new project, so a project starts with it.
 
 ### Projects on a release candidate keep working
 

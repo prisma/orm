@@ -28,8 +28,10 @@ const forTenant = (tenantId: string) =>
 
 const summary = Post.fragment((posts) => posts.select('id', 'title').include('user'));
 
+const { search } = input;
+
 const posts = await Post
-  .with((posts) => (input.search ? posts.where((p) => p.title.ilike(`%${input.search}%`)) : posts))
+  .with((posts) => search && posts.where((p) => p.title.ilike(`%${search}%`)))
   .with(notDeleted)
   .with(forTenant(ctx.tenantId))
   .orderBy(orderByField(Post, input.sort, input.direction, ['title', 'createdAt']))
@@ -44,12 +46,23 @@ Tag.with(notDeleted);       // error: Tag has no deletedAt
 - A **row fragment** is a function of the model accessor, and `where` and `orderBy` take it. A **query fragment**, or **fragment** for short, is a function from a collection to a collection (ADR 265), and `with` runs it. A **scope** is a fragment that only imposes conditions on the query, and is also run with `with`; this ADR uses the word only in that sense. A class method such as `published()` is a named fragment.
 - A condition on one row that needs no declared fields is `where(rowFragment)`, as the search filter inside the first `with` is. A condition that should apply to every model with some fields is a scope: `notDeleted` and `forTenant` declare the fields they need, check them at run time, and return the receiver with the `Filtered` fact. `with` also runs what `where` cannot express, such as a shared `select` and `include`, an order, a limit or offset, or a variant. The declaration uses the same field builders as the schema.
 - `summary` is a fragment for one model. It changes the row, so it is typed once against a plain `Post` collection.
-- The conditional inside `with` is an ordinary function. Its result is typed as not known to be filtered, so `deleteAll` directly after it would be refused; after `notDeleted` the chain is filtered.
+- The conditional inside `with` is an ordinary function. When it returns `undefined`, `null`, `false` or `''`, as `search && …` does without a search term, `with` leaves the collection unchanged. Its result is typed as not known to be filtered, so `deleteAll` directly after it would be refused; after `notDeleted` the chain is filtered.
 - `orderByField` turns a request string into an order and rejects a field outside the allowed list at run time.
 
 ## Decision
 
 A piece of a query shared between places is a function: a row fragment, a query fragment or a scope, as At a glance defines them. The query API gains no methods for control flow: whatever the application would write in a function body, it writes inside the fragment, and the result is sound because a filtered collection is a subtype of an unfiltered one (ADR 265). The same holds inside the body of a fragment for any model, whose collection carries what it has established in a declared property.
+
+**A fragment run by `with` may return nothing to apply.** `with` returns the collection it was called on, unchanged, when the function returns `undefined`, `null`, `false` or `''`. That makes `value && posts.where(...)` a whole optional filter. The rest of the rule keeps a filter from being dropped by mistake:
+
+- `0`, `0n` and `NaN` are refused, in the types and at run time with `ORM.ARGUMENT_INVALID`. `stock && posts.where({ stock })` with a `stock` of 0 would drop the filter. Any other result that is not an object is refused too.
+- A result type that has `false` next to `undefined` or `null` is refused in the types. `published && posts.where({ published })` has that type for an optional boolean, and would drop the filter for `false`; `published !== undefined && …` does not. This also refuses some correct code, such as `onlyMine && posts.where({ authorId: me })` with an optional `onlyMine`; write `onlyMine === true && …`. The compiler prints what to write. The rule can be relaxed in a later 8.x release, and could not be added in one.
+- A function that returns nothing is refused in the types, because a forgotten `return` would drop the filter.
+- The result is typed as the receiver when what the function returns is assignable to it, so a filter that may have been skipped is not recorded, and as a union of the two when it is not, as for a conditional `select`. A function that returns `any` gives the receiver's type.
+
+A fragment that may return nothing to apply is run through `with`; calling it directly may give `undefined`.
+
+This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet.
 
 Three helpers cover the fragments applications share most. This ADR names the first two "a fragment for any model with given fields" and "a fragment for one model"; in the code they are the declared-fields fragment (`DeclaredFieldsFragment`, `declared-fields-fragment` tests) and the model fragment (`model-fragment` tests). A model fragment is a plain `QueryFragment<In, Out>`; a declared-fields fragment needs its own type only because it is generic over the collection it receives.
 
@@ -196,7 +209,7 @@ Each use checks the declared fields against the receiver's model only, and compu
 
 ## Alternatives considered
 
-- **A `when(value, fn)` combinator** whose result keeps the caller's type, as the way to write conditional fragments. It moves control flow into the query API, and every construct would need its own combinator. The subtyping rule of ADR 265 makes the plain conditional sound.
+- **A `when(value, fn)` combinator** whose result keeps the caller's type, as the way to write conditional fragments. It moves control flow into the query API, and every construct would need its own combinator. The subtyping rule of ADR 265 makes the plain conditional sound, and `with` accepts a skipped result, so `value && posts.where(...)` needs no method of its own.
 - **`where(undefined)` and `orderBy(undefined)` as no-ops**, so that a conditional filter is `posts.where(search ? (p) => ... : undefined)`. It adds an overload to every `where` and `orderBy`, costs about 7.5% more type checking in the client package when unused, and covers only those two methods.
 - **Declaring a fragment's fields by pointing at an existing model's field**, `{ deletedAt: Post.fields.deletedAt }`. It ties a reusable fragment to one model's field, so renaming that field breaks every fragment that named it.
 - **A fragment for one model written with type arguments**, `fragment<Contract, 'Post'>()(body)`. The empty call exists only because TypeScript cannot take two type arguments explicitly and infer the body's type in the same call. Taking the model from the collection removes it.

@@ -25,6 +25,8 @@ import { createMigrationPlanCommand } from './migration/plan';
 import { migrationShowCommand } from './migration/show';
 import { migrationStatusCommand } from './migration/status';
 import { refDeleteCommand } from './ref/delete';
+import { refInvariantAddCommand } from './ref/invariant/add';
+import { refInvariantDeleteCommand } from './ref/invariant/delete';
 import { refListCommand } from './ref/list';
 import { refPolicyDeleteCommand } from './ref/policy/delete';
 import { refPolicySetCommand } from './ref/policy/set';
@@ -57,6 +59,8 @@ export function createOrmCommands(
     'migration new': createMigrationNewCommand(createClient),
     'migration plan': createMigrationPlanCommand(createClient),
     'migration ref delete': refDeleteCommand,
+    'migration ref invariant add': refInvariantAddCommand,
+    'migration ref invariant delete': refInvariantDeleteCommand,
     'migration ref list': refListCommand,
     'migration ref policy delete': refPolicyDeleteCommand,
     'migration ref policy set': refPolicySetCommand,

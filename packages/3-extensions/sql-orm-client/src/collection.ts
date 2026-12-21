@@ -18,13 +18,10 @@ import {
   lockOptionCapabilities,
   lockStrengthCapabilities,
   type OrderByItem,
-  type ToWhereExpr,
-  type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodReceiver } from '@internal/sql-relational-core/collection-methods';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
 import {
-  isWhereExpr,
   type LockWaitRequest,
   lockIncompatible,
   lockWaitPolicyOf,
@@ -92,6 +89,7 @@ import {
   withScopeCopy,
 } from './collection-tables';
 import type {
+  CallWhereFirstOrPassAllToWhereForEveryRow,
   CollectionRowOf,
   CollectionTypeStateOf,
   Filtered,
@@ -111,7 +109,7 @@ import type {
   UniquelyFiltered,
   WithoutUniqueFilter,
 } from './collection-types';
-import { shorthandToWhereExpr, whereArgOf } from './filters';
+import { isAll, shorthandToWhereExpr, whereArgOf } from './filters';
 import {
   assertFragmentBody,
   assertModelFragmentReceiver,
@@ -170,10 +168,12 @@ import {
   type AggregateResult,
   type AggregateSpec,
   type CallContext,
+  type CheckedFilter,
   type CollectionContext,
   type CollectionQueryable,
   type CollectionState,
   type CollectionTypeState,
+  type CursorValues,
   type DefaultCollectionTypeState,
   type DefaultModelRow,
   type DiscriminatorValues,
@@ -207,8 +207,9 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
+import { assertFilter, describeGiven } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
-import { normalizeWhereArg } from './where-interop';
+import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
   assertBulkWriteIgnoresNothing,
   assertCreateIgnoresNothing,
@@ -216,8 +217,6 @@ import {
 } from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
-
-type WhereDirectInput = WhereArg;
 
 type OrderBySelector<
   TContract extends Contract<SqlStorage>,
@@ -237,25 +236,7 @@ type LockMethodArgs<Capabilities, Strength extends LockStrength> =
     ? [options?: LockWaitOptions<Capabilities>]
     : never;
 
-function isToWhereExprInput(value: unknown): value is ToWhereExpr {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'toWhereExpr' in value &&
-    typeof value.toWhereExpr === 'function'
-  );
-}
-
-function isWhereDirectInput(value: unknown): value is WhereDirectInput {
-  return (
-    (isWhereExpr(value) &&
-      typeof value === 'object' &&
-      value !== null &&
-      'accept' in value &&
-      typeof value.accept === 'function') ||
-    isToWhereExprInput(value)
-  );
-}
+type FirstArguments = [filter?: unknown, configure?: (meta: MetaBuilder<'read'>) => void];
 
 type WriteConfigure = (meta: MetaBuilder<'write'>) => void;
 
@@ -491,12 +472,29 @@ export class CollectionBase<
     ) => WhereCallbackResult<TContract>,
   ): Filtered<Self>;
   where<Self>(this: Self, input: WhereDirectInput): Filtered<Self>;
-  where<Self>(
+  where<Self, Given extends object>(
     this: Self,
-    filters: ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+    filters: CheckedFilter<Given, ShorthandWhereFilter<TContract, State['nsId'], ModelName>>,
   ): Filtered<Self>;
-  where(
-    input:
+  where<Given>(
+    filters: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null',
+      'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows',
+      (
+        model: VariantAwareModelAccessor<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      ) => WhereCallbackResult<TContract>
+    >,
+  ): Filtered<this>;
+  where(filter: unknown): Filtered<this> {
+    const input = blindCast<
       | WhereDirectInput
       | ((
           model: VariantAwareModelAccessor<
@@ -508,7 +506,8 @@ export class CollectionBase<
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
         ) => WhereCallbackResult<TContract>)
       | ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
-  ): Filtered<this> {
+      'the overloads take these forms, and shorthandToWhereExpr refuses anything else'
+    >(filter);
     const tables = withScopeCopy(this.state.tables);
     const whereArg =
       typeof input === 'function'
@@ -532,13 +531,17 @@ export class CollectionBase<
               this.modelName,
               input,
               tables.root,
+              'where',
             );
-    const filter = normalizeWhereArg(whereArg, {
+    if (isAll(whereArg)) {
+      return this.#cloneSelf<HasWhere>({ whereAll: true });
+    }
+    const condition = normalizeWhereArg(whereArg, {
       contract: this.contract,
       tables: tableAliases(tables),
     });
 
-    if (!filter) {
+    if (!condition) {
       return blindCast<
         Filtered<this>,
         'where() records its static state even when normalization produces no filter'
@@ -547,7 +550,7 @@ export class CollectionBase<
 
     return this.#cloneSelf<HasWhere>({
       tables,
-      filters: [...this.state.filters, filter],
+      filters: [...this.state.filters, condition],
     });
   }
 
@@ -594,6 +597,7 @@ export class CollectionBase<
         this.modelName,
         criterion,
         tables.root,
+        'whereUnique',
       ),
       { contract: this.contract, tables: tableAliases(tables) },
     );
@@ -614,15 +618,62 @@ export class CollectionBase<
   }
 
   /**
-   * Call `fn`, a query fragment, with this collection and return its result. `fn` may be a scope, which only imposes conditions and declares the fields it needs, or a fragment for what `where` cannot express, such as a shared `select` and `include`, an order or a limit. A condition on one row that needs no declared fields is `where(rowFragment)`. For a fragment made by the client's `fragment` method, the result is this collection's own type plus the filter and order the fragment's body established.
+   * Call `fn`, a query fragment, with this collection and return its result. When `fn` returns `undefined`, `null`, `false` or `''`, as `(posts) => title && posts.where({ title })` does without a title, the result is this collection, unchanged. `fn` may be a scope, which only imposes conditions and declares the fields it needs, or a fragment for what `where` cannot express, such as a shared `select` and `include`, an order or a limit. A condition on one row that needs no declared fields is `where(rowFragment)`. For a fragment made by the client's `fragment` method, the result is this collection's own type plus the filter and order the fragment's body established.
    */
   with<Self, Facts extends FragmentFacts>(
     this: Self,
     fragment: ((collection: NoInfer<Self>) => unknown) & { readonly [FragmentFactsType]: Facts },
   ): WithFacts<Self, Facts>;
-  with<Self, Out>(this: Self, fn: (collection: Self) => Out): Out;
+  with<Self>(this: Self, fn: (collection: Self) => { readonly any: never }): Self;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((collection: Self) => Out) & { readonly 'not a function'?: never },
+  ): Out;
+  with<Self>(
+    this: Self,
+    fn:
+      | (((collection: Self) => NoInfer<Self> | false | '') & { readonly 'not a function'?: never })
+      | (((collection: Self) => NoInfer<Self> | undefined | null | '') & {
+          readonly 'not a function'?: never;
+        }),
+  ): Self;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((collection: Self) => Out | false | '') & { readonly 'not a function'?: never },
+  ): Self | Out;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((
+      collection: Self,
+    ) =>
+      | Out
+      | undefined
+      | null
+      | ''
+      | 'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …') & {
+      readonly 'not a function'?: never;
+    },
+  ): Self | Out;
   with(fn: (collection: unknown) => unknown): unknown {
-    return fn(this);
+    const result = fn(this);
+    if (result === undefined || result === null || result === false || result === '') {
+      return this;
+    }
+    if (typeof result !== 'object' && typeof result !== 'function') {
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Cannot apply with to ${this.modelName}: its function returned ${describeGiven(result)}`,
+        {
+          why:
+            typeof result === 'number' || typeof result === 'bigint'
+              ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
+              : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
+          fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+          meta: { method: 'with', model: this.modelName, problem: 'with-result-invalid' },
+        },
+      );
+    }
+    return result;
   }
 
   /**
@@ -1319,16 +1370,20 @@ export class CollectionBase<
    *   .all();
    * ```
    */
-  cursor<Self extends HasOrderBy & WithoutUniqueFilter<Self>>(
+  cursor<Self extends HasOrderBy & WithoutUniqueFilter<Self>, Given extends object>(
     this: Self,
-    cursorValues: Partial<
-      Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
+    cursorValues: CheckedFilter<
+      Given,
+      CursorValues<TContract, ModelName, State['nsId']>,
+      'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
   ): Self;
-  cursor<Self extends HasOrderBy & HasNoUniqueFilter>(
+  cursor<Self extends HasOrderBy & HasNoUniqueFilter, Given extends object>(
     this: Self,
-    cursorValues: Partial<
-      Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
+    cursorValues: CheckedFilter<
+      Given,
+      CursorValues<TContract, ModelName, State['nsId']>,
+      'this value may be undefined; if it is required, check it before the query; for the first page, which has no cursor, use with()'
     >,
   ): Self;
   cursor(
@@ -1618,7 +1673,13 @@ export class CollectionBase<
     CollectionRowOf<this>,
     CollectionTypeStateOf<this>
   > {
-    const prepared: Omit<PreparedCollection<TContract, ModelName, Row, State>, typeof TypeState> = {
+    const prepared: Pick<
+      PreparedCollection<TContract, ModelName, Row, State>,
+      'aggregate' | 'all'
+    > & {
+      first(...args: FirstArguments): Preparable<Record<string, unknown>, Promise<Row | null>>;
+      firstOrThrow(...args: FirstArguments): Preparable<Record<string, unknown>, Promise<Row>>;
+    } = {
       aggregate: (fn, configure) => this.#preparedAggregate(fn, configure),
       all: (configure) => {
         assertPreparableIncludes(this.contract, this.state, 'all');
@@ -1629,9 +1690,10 @@ export class CollectionBase<
           preparedRowsCall('all', annotations, description.consume),
         );
       },
-      first: (filter, configure) => {
+      first: (...args) => {
         assertPreparableIncludes(this.contract, this.state, 'first');
-        const scoped = this.#forFirst(filter);
+        const [, configure] = args;
+        const scoped = this.#forFirst('first', args);
         const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'first');
         const description = describeCollectionFirst<Row>(scoped.#descriptionOptions());
         return asPreparedOrmCall(
@@ -1639,9 +1701,10 @@ export class CollectionBase<
           preparedValueCall('first', annotations, description.consume, ormResults.rowOrNull<Row>),
         );
       },
-      firstOrThrow: (filter, configure) => {
+      firstOrThrow: (...args) => {
         assertPreparableIncludes(this.contract, this.state, 'firstOrThrow');
-        const scoped = this.#forFirst(filter);
+        const [, configure] = args;
+        const scoped = this.#forFirst('firstOrThrow', args);
         const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'firstOrThrow');
         const description = describeCollectionFirstOrThrow<Row>(scoped.#descriptionOptions());
         return asPreparedOrmCall(
@@ -1652,7 +1715,7 @@ export class CollectionBase<
     };
     return blindCast<
       PreparedCollection<TContract, ModelName, CollectionRowOf<this>, CollectionTypeStateOf<this>>,
-      'the row this collection reads is the row its type carries'
+      'the row this collection reads is the row its type carries; first and firstOrThrow have one implementation for all their overloads; the row and type-state members exist only in the type'
     >(prepared);
   }
 
@@ -1682,16 +1745,17 @@ export class CollectionBase<
     };
   }
 
-  #forFirst(
-    filter: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']> | undefined,
-  ) {
-    const scoped =
-      filter === undefined
-        ? this
-        : typeof filter === 'function'
-          ? this.where(filter)
-          : this.where(filter);
-    return scoped.limit(1);
+  #forFirst(method: 'first' | 'firstOrThrow', args: FirstArguments) {
+    const [filter] = args;
+    if (filter === undefined && args.length !== 1) return this.limit(1);
+    if (typeof filter !== 'function') {
+      assertFilter(filter, { model: this.modelName, method });
+    }
+    const given = blindCast<
+      WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+      'an argument that was passed is a function or a filter object'
+    >(filter);
+    return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
   }
 
   #readCall<Result>(
@@ -1744,20 +1808,68 @@ export class CollectionBase<
    * );
    * ```
    */
+  async first<Self extends HasRow, Given extends object>(
+    this: Self,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
+    >,
+  ): Promise<CollectionRowOf<Self> | null>;
   async first<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
   async first(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this> | null>;
-  async first(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+  async first<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow>(
+    this: Self,
+    filter: undefined,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Self extends HasRow, Given extends object>(
+    this: Self,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
+    >,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self> | null>;
+  async first<Given>(
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null',
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+      (
+        model: VariantAwareModelAccessor<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      ) => WhereCallbackResult<TContract>
+    >,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<unknown> {
-    const scoped = this.#forFirst(filter);
+  ): Promise<CollectionRowOf<this> | null>;
+  async first(): Promise<CollectionRowOf<this> | null>;
+  async first(...args: FirstArguments): Promise<unknown> {
+    const [, configure] = args;
+    const scoped = this.#forFirst('first', args);
     const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'first');
     const query = describeCollectionRead<Row>(scoped.#descriptionOptions());
     return runOrmCall(
@@ -1767,20 +1879,68 @@ export class CollectionBase<
     );
   }
 
+  async firstOrThrow<Self extends HasRow, Given extends object>(
+    this: Self,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
+    >,
+  ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this>>;
-  async firstOrThrow(
-    filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
+    this: Self,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow>(
+    this: Self,
+    filter: undefined,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Self extends HasRow, Given extends object>(
+    this: Self,
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null'
+    >,
+    configure: (meta: MetaBuilder<'read'>) => void,
+  ): Promise<CollectionRowOf<Self>>;
+  async firstOrThrow<Given>(
+    filter: CheckedFilter<
+      Given,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      'this value may be undefined; check it before the query; to match rows that have no value, pass null',
+      'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+      (
+        model: VariantAwareModelAccessor<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      ) => WhereCallbackResult<TContract>
+    >,
     configure?: (meta: MetaBuilder<'read'>) => void,
-  ): Promise<unknown> {
-    const scoped = this.#forFirst(filter);
+  ): Promise<CollectionRowOf<this>>;
+  async firstOrThrow(): Promise<CollectionRowOf<this>>;
+  async firstOrThrow(...args: FirstArguments): Promise<unknown> {
+    const [, configure] = args;
+    const scoped = this.#forFirst('firstOrThrow', args);
     const annotations = this.#collectAnnotationsFromMeta(configure, 'read', 'firstOrThrow');
     const query = describeCollectionRead<Row>(scoped.#descriptionOptions());
     return runOrmCall(
@@ -2302,7 +2462,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants. Refused after `where()`, which upsert() would ignore.
+   * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2410,7 +2570,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends HasWhere, Values>(
+  async updateFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow, Values>(
     this: Self,
     data:
       | MutationUpdateInput<TContract, ModelName, State['nsId']>
@@ -2494,7 +2654,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends HasWhere & HasNoUniqueFilter, Values>(
+  updateAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter, Values>(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
@@ -2578,7 +2738,10 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends HasWhere & HasNoUniqueFilter, Values>(
+  async updateAndCount<
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter,
+    Values,
+  >(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
@@ -2624,7 +2787,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async deleteFirst<Self extends HasWhere>(
+  async deleteFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
@@ -2658,7 +2821,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends HasWhere & HasNoUniqueFilter>(
+  deleteAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
@@ -2682,7 +2845,7 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends HasWhere & HasNoUniqueFilter>(
+  async deleteAndCount<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;

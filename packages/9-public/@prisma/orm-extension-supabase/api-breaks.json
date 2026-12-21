@@ -365,8 +365,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "85cded0733027dba",
-    "reason": "The Supabase contract is built from the PostgreSQL list, which gains `db.fullJoin` and `db.rightJoin`, so its capability list and profile hash change."
+    "fingerprint": "a0164d3706707bbc",
+    "reason": "The Supabase contract is built from the PostgreSQL list, which gains `db.fullJoin` and `db.rightJoin`, so its capability list and profile hash change. The PostgreSQL list also gains `db.indexNullsOrder`, which changes them again."
   },
   {
     "path": "./runtime",
@@ -428,8 +428,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "81fe7bd69127b608",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "e3c848659e36be2c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the Supabase contract, whose capability list and profile hash change because the PostgreSQL list gains `db.indexNullsOrder`."
   },
   {
     "path": "./runtime",
@@ -437,7 +437,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "6c95a47b303da6fa",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "686a5bc5b3fbcfd1",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the Supabase contract, whose capability list and profile hash change because the PostgreSQL list gains `db.indexNullsOrder`."
   }
 ]

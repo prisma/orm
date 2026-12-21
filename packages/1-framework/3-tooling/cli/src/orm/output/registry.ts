@@ -20,6 +20,8 @@ import {
 } from './migration';
 import {
   migrationRefDeleteOutput,
+  migrationRefInvariantAddOutput,
+  migrationRefInvariantDeleteOutput,
   migrationRefListOutput,
   migrationRefPolicyEditOutput,
   migrationRefPolicyShowOutput,
@@ -45,6 +47,8 @@ export const ormOutputTypes: Readonly<Record<string, Type>> = {
   'migration new': migrationNewOutput,
   'migration plan': migrationPlanOutput,
   'migration ref delete': migrationRefDeleteOutput,
+  'migration ref invariant add': migrationRefInvariantAddOutput,
+  'migration ref invariant delete': migrationRefInvariantDeleteOutput,
   'migration ref list': migrationRefListOutput,
   'migration ref policy delete': migrationRefPolicyEditOutput,
   'migration ref policy set': migrationRefPolicyEditOutput,

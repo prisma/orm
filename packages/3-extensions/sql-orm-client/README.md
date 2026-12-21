@@ -255,17 +255,58 @@ db.Post.include('user').withTitle('orm');
 
 Every SQL client takes the option: `postgres()`, `postgresServerless()` (every connection), `sqlite()` and `supabase()` (every role-bound client). The classes reach every ORM the client offers, including `tx.orm` inside `client.transaction(...)`, where `tx` offers the client's query members (`sql`, `orm`, `raw`, `prepare`, `query`, `execute`) with the same types, and the client's type carries them as its second type parameter, such as `PostgresClient<Contract, { Post: typeof PostCollection }>`. The clients are built on `orm({ runtime, context, collections })`, which takes the same classes; an application has no reason to call it.
 
-`where`, `orderBy`, `limit`, `offset`, `distinct`, `distinctOn`, `cursor` and `include` return the collection they were called on, so the class's methods stay available. What a chain has established is added to the type as a fact: `where` gives `Filtered<Self>`, `orderBy` gives `Ordered<Self>`, and `include` gives `Including<Self, ...>`, whose rows also have the included relation. Write a filtered collection's type as `Filtered<C>`; it is `C & HasWhere`, and `HasWhere` is the name error messages print. `select` changes the row and `variant` changes the collection's type argument, so both return the base `Collection` type and the class's methods are gone after them.
+`where`, `orderBy`, `limit`, `offset`, `distinct`, `distinctOn`, `cursor` and `include` return the collection they were called on, so the class's methods stay available. What a chain has established is added to the type as a fact: `where` gives `Filtered<Self>`, `orderBy` gives `Ordered<Self>`, and `include` gives `Including<Self, ...>`, whose rows also have the included relation. Write a filtered collection's type as `Filtered<C>`; it is `C & HasWhere`. `select` changes the row and `variant` changes the collection's type argument, so both return the base `Collection` type and the class's methods are gone after them.
 
 Inside an include refinement, the related collection is typed as the base `Collection`, so the registered class's methods are not available there in the types ([ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md), "Later decisions"). Write the shared part as a fragment for the model and apply it with `with`: `db.User.include('posts', (posts) => posts.with(search).limit(3))`.
 
 Inside a class body, a class method called on the result of another call loses what that call established, and so does `.prepared` after `.include(...)`: in `latest() { return this.withTitle('orm').newestFirst(); }` the result is known to be ordered but not filtered, for every caller of `latest()` (TML-3434). Inside the class, follow a class method with built-in methods (`this.withTitle('orm').orderBy(...)`), or chain the class methods from outside the class, where they keep every fact.
 
-`with(fn)` calls `fn` with the collection and returns its result. `fn` is a query fragment, described in [Query fragments](#query-fragments) below, of type `QueryFragment<In, Out>`: `db.Post.with((posts) => posts.withTitle('orm'))` has the same type as `db.Post.withTitle('orm')`.
+`with(fn)` calls `fn` with the collection and returns its result. `fn` is a query fragment, described in [Query fragments](#query-fragments) below, of type `QueryFragment<In, Out>`: `db.Post.with((posts) => posts.withTitle('orm'))` has the same type as `db.Post.withTitle('orm')`. When `fn` returns `undefined`, `null`, `false` or `''`, `with` returns the collection unchanged: see [Optional filters](#optional-filters).
 
-The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds and what error messages print; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
+The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`, which a filter sets, also `where(all())`; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. A write on a collection that may have no filter is refused with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
 
 `examples/prisma-8-demo/test/declaration-emit.test.ts` checks that a library exporting collection classes emits declarations with these names and that a consumer can use them. It runs in the demo's `pnpm test`, not in `pnpm test:packages`.
+
+## Optional filters
+
+A filter that applies only when there is a value is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
+
+```ts
+const { status, stock, since, search } = input; // each may be undefined
+
+await db.Article
+  .where({ tenantId })
+  .with((q) => status !== undefined && q.where({ status }))
+  .with((q) => stock !== undefined && q.where({ stock }))
+  .with((q) => since && q.where((a) => a.createdAt.gte(since)))
+  .with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))
+  .all();
+```
+
+- `value !== undefined && …` is always right. It keeps `null`, `''`, `0` and `false` as values to filter by.
+- `value && …` is the short form for text, dates and objects where a blank means "no filter", such as a search box. Use the long form for identifiers: an empty `id` would drop the filter.
+- The compiler refuses the short form for a number, whose `0` would drop the filter, and for an optional boolean, whose `false` would. An optional flag that decides whether to add some other filter is refused too; write `onlyMine === true && q.where({ authorId: me })`. At run time `with` throws `ORM.ARGUMENT_INVALID` for a function that returns `0`, `NaN`, `true`, or any other value that is not an object and not one of the four.
+- A skipped filter is not recorded in the type, so `db.Article.with((q) => status && q.where({ status })).deleteAll()` does not compile.
+- Destructure the input first. TypeScript forgets a check on a property, also a `readonly` one, inside a nested function, so `input.since && q.where((a) => a.createdAt.gte(input.since))` does not compile. `input.status && q.where({ status: input.status })` does.
+
+**A filter object may not have a field whose value is `undefined`.** Leaving the field out would match rows the filter does not name. A value that may be `undefined` is a compile error in `where`, `first`, `firstOrThrow` and their `prepared` forms, `whereUnique`, the relation filters (`some`, `every`, `none`, `count`), `cursor`, the relation mutator's `where`, and the criteria of `connect` and `disconnect`. An optional property is accepted by the types, because the key may be missing, and the value is checked when the call runs: it throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-filter-value'`, or `ORM.CURSOR_VALUE_MISSING` for `cursor`, before any statement is sent. The fix depends on what was meant:
+
+- The value is required: check it before the query. `where({ tenantId, id }).deleteAll()` with an optional `id` needs a check, not `with`, which would delete everything the tenant has.
+- The filter is optional: use `with`.
+- Rows that have no value are meant: pass `null`.
+
+`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.
+
+**A write to every row** says so with `where(all())`, using `all` from the ORM client, which a later filter narrows:
+
+```ts
+await db.Session.where(all()).deleteAll();
+await db.Article.where(all())
+  .with((q) => status !== undefined && q.where({ status }))
+  .updateAll({ archived: true });
+```
+
+After a filter or `variant()`, `where(all())` narrows nothing further. An empty `and()` and `where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `with`.
 
 ## Query fragments
 
@@ -347,7 +388,7 @@ The argument is checked at compile time. These are refused:
 - `null`, or a value whose type includes `null`, for a nullable unique column, because any number of rows can have no value there; use `where({ handle: null })` for those rows;
 - a callback. Only the object form exists.
 
-The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` or `null` counts as not given, so `whereUnique({ id: undefined })` throws instead of reading or writing some other row. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
+The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` is refused, in the key or beside it (`problem: 'undefined-filter-value'`). A field whose value is `null` counts as not given. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
 
 On a polymorphic model, the accepted keys are those of the model's own table. The criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
 
@@ -499,7 +540,7 @@ An operation used where the table does not list it is refused with `ORM.OPERATIO
 
 `r.disconnect()` sets the foreign key of the relation to null: on a relation the record holds the key for, the record's key; on a relation the related rows hold the key for, theirs. When that key is required, `disconnect` is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`, with the model and fields of the key in `model` and `fields`) before any statement runs, and is a type error, also when it would have changed no row. When `model` is the model being updated, the record holds the key (a many-to-one relation, such as `Post.author`): link it to another row with `connect`, or delete the record. Otherwise the related rows hold the key (one-to-many, or one-to-one from the side without the key): connect them to another record, or delete them. Or make the key optional.
 
-On a relation the record holds the key for, `r.disconnect(criteria)` unlinks the record only when the row it is linked to matches one of the criteria; otherwise it changes nothing and raises no error. `r.disconnect()` without criteria unlinks it whatever row it is linked to.
+On a relation the record holds the key for, `r.disconnect(criteria)` unlinks the record only when the row it is linked to matches one of the criteria; otherwise it changes nothing and raises no error. `r.disconnect()` without criteria unlinks it whatever row it is linked to. An argument that is `undefined` or not a list is refused with `ORM.ARGUMENT_INVALID`, because it would unlink as no argument does.
 
 On a many-to-many relation, `r.disconnect()` without criteria is refused with `ORM.ARGUMENT_INVALID` and is a type error; pass the criteria of the rows to unlink. `r.create` and `r.connect` are refused with `ORM.OPERATION_UNSUPPORTED`, and are type errors, when the junction table has a column other than its link columns that is not nullable and has no default; `r.disconnect(criteria)` stays available.
 
@@ -622,7 +663,7 @@ await db.User.where({ id: 1 }).updateFirst({
 ```
 
 - When no related row matches, or a to-one relation links no row, nothing changes and no error is raised.
-- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, such as `where({})` or a filter whose fields are all `undefined`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).updateFirst()` is not refused.
+- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, `where({})`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).updateFirst()` is not refused.
 - `updateFirst` data is the related model's own fields, each a plain value or an expression, with its update defaults, and on a one-to-many and one-to-one relation the same `parent-link-column` refusal as `updateAll`. `updateFirst` also takes a callback that returns the data, as `updateAll` does (see [Updating with expressions](#updating-with-expressions)).
 - `updateFirst()` data that sets a field of the foreign key the record holds for a relation and also has a callback on that relation, such as `{ authorId: 2, author: (author) => author.updateFirst({ name: 'Ada' }) }`, is refused with `ORM.ARGUMENT_INVALID` (`problem: 'foreign-key-with-relation-mutation'`, with the relation in `relation` and the fields in `fields`) before any statement runs, whatever operation the callback returns. The key and the callback name different rows; set the key or use the callback. It is not a type error.
 - On a relation the record holds the key for, `deleteFirst` sets the record's foreign key to null and then deletes the row it pointed at; when that key is required, `deleteFirst` is a type error and is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`).
@@ -735,7 +776,7 @@ SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "
 
 The reach is one hop: the related model's own relations are not exposed. A to-one relation has no `count`, and a to-many relation exposes no fields. If a related field is named `some`, `every`, `none` or `count`, the relation method wins and that field cannot be ordered through the relation.
 
-`cursor()` builds its keyset from plain columns only. It throws `ORM.ARGUMENT_INVALID`, naming the `orderBy` position, when an active order is a relation column, a relation count, an extension-operation result, or sets `nulls`. `distinctOn()` throws the same error when one of its leading orders (as many as there are `distinctOn` columns) is not a plain column, because Postgres needs those orders to match the `DISTINCT ON` columns; a relation order after them is accepted. Paginate such orders with `.limit(...)` / `.offset(...)`.
+`cursor()` builds its keyset from plain columns only. It throws `ORM.ARGUMENT_INVALID`, naming the `orderBy` position, when an active order is a relation column, a relation count, an extension-operation result, or sets `nulls`. `distinctOn()` throws the same error when one of its leading orders (as many as there are `distinctOn` columns) is not a plain column, because Postgres needs those orders to match the `DISTINCT ON` columns; a relation order after them is accepted. Paginate such orders with `.limit(...)` / `.offset(...)`. `cursor({})` changes nothing. A field whose value is `undefined` throws `ORM.CURSOR_VALUE_MISSING`: without it a pagination loop would return the first page forever.
 
 ## Tables in collection state
 

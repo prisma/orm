@@ -89,6 +89,7 @@ Two commands print a document instead of data lines: `contract print` prints the
 | `migration new`, `migration plan` | the directories written, each once, the baseline first |
 | `migration ref list` | `name`, `hash`, `invariants` (comma-separated) per ref |
 | `migration ref set` | the contract hash the ref now points at |
+| `migration ref invariant add`, `delete` | the invariants the ref requires afterwards, one per line |
 | `migration ref policy show`, `set`, `delete` | `setting<TAB>value` per setting the ref declares afterwards (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`), `change` comma-separated; a setting not declared is left out |
 | `db migrate` | `space`, `name`, `from`, `to`, `operations` per applied migration |
 | `db migrate --dry-run` | `space`, `name`, `from`, `to` per migration that will run; there is no operation count before the run |
@@ -1381,13 +1382,17 @@ Manage named refs, one file per ref at `migrations/<space>/refs/<name>.json`. Re
 prisma migration ref set <name> <contract>          # Set a ref to a contract (hash, ref, dir, ...)
 prisma migration ref list                           # List all refs (use `migration ref list` and filter for one ref)
 prisma migration ref delete <name>                  # Delete a ref
+prisma migration ref invariant add <ref> <id>...    # Require data changes: each id an invariantId a migration provides
+prisma migration ref invariant delete <ref> <id>... # Stop requiring them
 prisma migration ref policy show <ref>              # Print the policies a ref declares
 prisma migration ref policy set <ref> --change migrate --data-loss forbidden
                                                     # Declare settings; --change repeats and replaces the list
 prisma migration ref policy delete <ref> <setting>  # Remove settings, so the ref declares nothing about them
 ```
 
-`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`.
+`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`. Given another ref, it promotes: the ref takes that ref's contract and the invariants of both refs, keeps its own policies, and names the invariants it added (`addedInvariants` in `--json`). Given any other form, it keeps the ref's invariants.
+
+The `migration ref invariant` commands rewrite only the ref file, keep its hash and policies, and never connect to a database. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` whose `dataTransform` has that `invariantId` with `node` first. `add` with an id the ref already requires, or `delete` with one it does not, changes nothing. Every ref writer writes the invariants sorted. A refused deploy is not a reason to delete an id.
 
 The `migration ref policy` commands rewrite only the ref file and never connect to a database. `set` and `delete` label each change `tightens`, `loosens` or `unchanged`. A refused deploy or plan is not a reason to change a ref's policies.
 

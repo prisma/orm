@@ -466,7 +466,7 @@ export function interpretSqlContract(
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, options.requiredCapabilities ?? []),
+      ...sqlContextInput(bound.context, options.requiredCapabilities),
       target: options.target,
       createNamespace: options.createNamespace,
       ...(options.composedExtensionPackRefs?.length
