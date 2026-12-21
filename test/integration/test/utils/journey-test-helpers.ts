@@ -824,7 +824,7 @@ export interface MigrationStatusMigrationJson {
   readonly status?: 'applied' | 'pending';
 }
 
-export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
+export type MigrationStatusState = 'up-to-date' | 'pending' | 'data-changes-pending' | 'no-path';
 
 export type MigrationStatusOrigin = 'signed' | 'unsigned' | 'signature-not-in-graph';
 

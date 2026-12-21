@@ -455,7 +455,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
 
   it('names migration new from the ref contract when that contract is the emitted one', async () => {
     expect(await refused(DESTINATION_HASH)).toContain(
-      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded";`,
+      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH} --name seeded\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded";`,
     );
   });
 
@@ -466,7 +466,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
     'says to emit the ref contract before migration new when the emitted contract is %s',
     async (_, emittedContractHash) => {
       expect(await refused(emittedContractHash)).toContain(
-        `Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
+        `Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH} --name seeded\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
       );
     },
   );

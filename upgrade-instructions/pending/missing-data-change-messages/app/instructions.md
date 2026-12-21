@@ -8,10 +8,10 @@ changes:
       matches: "NO_INVARIANT_PATH"
   - id: status-data-changes-pending
     summary: |
-      `prisma migration status --to <ref>`, on a database at the ref's contract that has not had a data change the ref requires, prints `Data changes pending: <ids>` and `db migrate --to <ref>` instead of `Up to date`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
+      `prisma migration status --to <ref>`, on a database at the ref's contract that has not had a data change the ref requires, prints `Data changes pending: <ids>` and `db migrate --to <ref>` instead of `Up to date`, and its `--json` gives that space the new `state` `data-changes-pending` instead of `up-to-date`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
-      matches: "MISSING_INVARIANTS|migration status[^\\n;&|`]*--to\\b"
+      matches: "MISSING_INVARIANTS|[\"']up-to-date[\"']|migration status[^\\n;&|`]*--to\\b"
 ---
 
 # Messages about missing data changes
@@ -29,4 +29,6 @@ For code that reads the error's `meta`:
 
 ## `status-data-changes-pending`
 
-Scripts that read `migration status` output and treat `Up to date` as "nothing to deploy" keep working: a database that still needs a data change no longer prints it. To act on it, run the command the status prints, `prisma db migrate --to <ref>`. In `--json`, read the `MIGRATION.MISSING_INVARIANTS` diagnostic, whose next action is that command.
+Scripts that read `migration status` output and treat `Up to date` as "nothing to deploy" keep working: a database that still needs a data change no longer prints it. To act on it, run the command the status prints, `prisma db migrate --to <ref>`.
+
+Code that reads `migration status --json` and switches on `spaces[].state` must handle the new value `data-changes-pending`: the database is at the target ref's contract but has not had a data change the ref requires. Treat it as work to deploy, like `pending`; the `MIGRATION.MISSING_INVARIANTS` diagnostic names the data changes and gives `db migrate --to <ref>`. A schema that rejects unknown `state` values must accept it.

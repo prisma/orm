@@ -840,6 +840,10 @@ MigrationCLI.run(import.meta.url, M);
           (d) => d.code === 'MIGRATION.MISSING_INVARIANTS',
         );
         expect(missingDiagnostic, 'T.05: MISSING_INVARIANTS diagnostic present').toBeDefined();
+        expect(
+          migrationStatusAppSpace(parseMigrationStatusJson(statusResult)).state,
+          'T.05: the space says data changes are pending',
+        ).toBe('data-changes-pending');
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
         );

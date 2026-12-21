@@ -237,9 +237,12 @@ function spaceStateOf(inputs: {
   readonly signatureDiverged: boolean;
   readonly hasNoPath: boolean;
   readonly atTarget: boolean;
+  /** The target requires data changes the space's signature does not record. */
+  readonly lacksDataChanges: boolean;
 }): SpaceState {
   if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
-  return inputs.atTarget ? 'up-to-date' : 'pending';
+  if (!inputs.atTarget) return 'pending';
+  return inputs.lacksDataChanges ? 'data-changes-pending' : 'up-to-date';
 }
 
 function describeDatabaseState(signature: ContractSignatureRecordLike | undefined): string {
@@ -667,6 +670,10 @@ export const migrationStatusCommand = defineOrmCommand({
         }
         return undefined;
       };
+      const held = new Set(appSignature?.invariants ?? []);
+      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])]
+        .sort()
+        .filter((id) => !held.has(id));
       for (const entry of scopedSpaces) {
         const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
         if (space === undefined) {
@@ -778,6 +785,7 @@ export const migrationStatusCommand = defineOrmCommand({
             signatureDiverged,
             hasNoPath,
             atTarget: originHash === targetHash,
+            lacksDataChanges: isAppSpace && requiredInvariants.length > 0,
           }),
           ...ifDefined('currentContract', signature?.storageHash),
           targetContract: targetHash,
@@ -804,10 +812,6 @@ export const migrationStatusCommand = defineOrmCommand({
         });
       }
 
-      const held = new Set(appSignature?.invariants ?? []);
-      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])]
-        .sort()
-        .filter((id) => !held.has(id));
       if (requiredInvariants.length > 0) {
         findings.push(
           missingInvariantsFinding({

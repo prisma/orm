@@ -67,8 +67,8 @@
             "type": "string"
           },
           "state": {
-            "enum": ["no-path", "pending", "up-to-date"],
-            "description": "Where the space stands against `targetContract`. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`"
+            "enum": ["data-changes-pending", "no-path", "pending", "up-to-date"],
+            "description": "Where the space stands against `targetContract`. `data-changes-pending`: the database is at `targetContract`, but has not had data changes (invariants) the target ref requires, which `db migrate --to <ref>` runs. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`"
           },
           "targetContract": {
             "type": "string"

@@ -539,29 +539,22 @@ function applyUnappliedFirst(
 }
 
 /**
- * How to write a migration from `target`, the contract the database is at, to itself, then
- * `finish` it, given the words that name its migration.ts.
+ * A `--name` for a migration that provides `invariants`: the ids, with every character a migration's
+ * directory name drops replaced by `_`, so it needs no shell quoting.
  */
-function selfMigrationText(
-  invocation: CliInvocation | undefined,
-  target: string,
-  newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined,
-  finish: (migrationTs: string) => string,
-): string {
-  if (newMigration === undefined) {
-    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
-  }
-  const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from])}\``;
-  if (!newMigration.emitFirst) {
-    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
-  }
-  const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
+function dataMigrationName(invariants: readonly string[]): string {
+  const name = invariants
+    .join('_')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return name.length > 0 ? name : 'data_changes';
 }
 
 /**
  * How to write a migration from `target`, the contract the database is at, to itself that runs a
- * `dataTransform` for each of `invariants`, then apply it with `apply`.
+ * `dataTransform` for each of `invariants`, then apply it with `apply`. `migration new` names the
+ * migration after the invariants.
  */
 export function selfDataMigrationText(
   invocation: CliInvocation | undefined,
@@ -572,13 +565,18 @@ export function selfDataMigrationText(
     readonly apply: string;
   },
 ): string {
-  return selfMigrationText(
-    invocation,
-    migration.target,
-    migration.newMigration,
-    (migrationTs) =>
-      `add to ${migrationTs} ${transformsText(migration.invariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${migration.apply}\``,
-  );
+  const { target, invariants, newMigration, apply } = migration;
+  const finish = (migrationTs: string) =>
+    `add to ${migrationTs} ${transformsText(invariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
+  if (newMigration === undefined) {
+    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
+  }
+  const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from, '--name', dataMigrationName(invariants)])}\``;
+  if (!newMigration.emitFirst) {
+    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
+  }
+  const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
+  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {

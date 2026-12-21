@@ -537,6 +537,31 @@ describe('migration status', () => {
     });
   });
 
+  it('reports the space as data-changes-pending in --json when the database is at the ref but lacks a data change it requires', async () => {
+    const project = await projectWithOneMigration();
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod', '--json'],
+      { cwd: project.dir },
+    );
+
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
+      spaces: [{ spaceId: 'app', state: 'data-changes-pending' }],
+    });
+  });
+
   it('repeats a given --db in the db migrate the run summary line names', async () => {
     const project = await projectWithOneMigration();
 
