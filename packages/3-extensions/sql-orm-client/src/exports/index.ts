@@ -25,7 +25,7 @@ export type {
   TypeState,
   UniquelyFiltered,
 } from '../collection-types';
-export { all, and, not, or } from '../filters';
+export { all, and, not, type OptionalFilters, optionalFilters, or } from '../filters';
 export {
   type DeclaredField,
   type DeclaredFieldsFragment,
@@ -74,6 +74,7 @@ export type {
   ModelCallbackTools,
   ModelIndexReferences,
   MutationUpdateInput,
+  OptionalFiltersResult,
   Orderable,
   OrderableFieldNames,
   OrderOptions,

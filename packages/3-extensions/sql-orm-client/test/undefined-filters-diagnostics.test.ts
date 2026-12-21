@@ -29,9 +29,13 @@ const calls = [
   'Post.where(count)',
   'Post.where((post) => title && post.title.eq(title))',
   'Post.first((post) => title && post.title.eq(title))',
+  'Post.with(optionalFilters({ title, bogus: 1 }))',
+  'Post.with(optionalFilters({ views: title }))',
+  'Post.with(optionalFilters({ title })).deleteAll()',
 ] as const;
 
 const fixture = `
+import { optionalFilters } from '../src/filters';
 import { createChainingOrm } from './collection-chaining-fixture';
 
 const { Post, User } = createChainingOrm().plain;
@@ -126,6 +130,12 @@ describe('the compile errors for a filter that may be lost', () => {
           "is not assignable to type 'WhereCallbackResult<",
         'Post.first((post) => title && post.title.eq(title))':
           "is not assignable to type 'WhereCallbackResult<",
+        'Post.with(optionalFilters({ title, bogus: 1 }))':
+          'optionalFilters: bogus is not a field of Post',
+        'Post.with(optionalFilters({ views: title }))':
+          'optionalFilters: the value of views has the wrong type for Post.views',
+        'Post.with(optionalFilters({ title })).deleteAll()':
+          "'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
       };
       for (const call of calls) {
         for (const message of printed.get(call) ?? []) {

@@ -891,6 +891,7 @@
 (not exported) type OperationRows<Operation> = Operation extends { readonly byCodec: infer Rows; } ? Rows : never
 (not exported) type OperationsOf<Descriptors> = Descriptors extends { readonly operation: infer Name extends string; } ? Name : never
 (not exported) type OptionalCreateFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = { [K in CreateFieldNames<TContract, ModelName, NsId>]-?: IsOptionalCreateField<TContract, ModelName, K, NsId> extends true ? K : never; }[CreateFieldNames<TContract, ModelName, NsId>]
+(not exported) type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = { [K in keyof Given & string]-?: K extends keyof Filter ? [Exclude<Given[K], undefined>] extends [Filter[K]] ? never : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}` : `optionalFilters: ${K} is not a field of ${ModelName}`; }[keyof Given & string]
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
 (not exported) type OrderByDirection = 'asc' | 'desc'
 (not exported) type OrderByOptions = { direction?: OrderByDirection; nulls?: OrderByNulls; }
@@ -2901,6 +2902,7 @@
 ./orm-client: function fragmentMember<TContract extends Contract<SqlStorage>>(): FragmentMember<TContract>
 ./orm-client: function not<C extends string, N extends boolean>(expr: Expression<{ codecId: C; nullable: N; many?: never; }>): Expression<{ codecId: C; nullable: N; }>
 ./orm-client: function not<T extends AnyCondition>(expr: T & AnyCondition): NodeOrCondition<[T], AnyExpression>
+./orm-client: function optionalFilters<const Given extends object>(values: Given): OptionalFilters<Given>
 ./orm-client: function or<T extends TypedOperands>(...exprs: T): Combined<T>
 ./orm-client: function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>
 ./orm-client: function orderByField<TContract extends Contract<SqlStorage>, ModelName extends string, const Allowed extends OrderableFieldNames<TContract, ModelName, NsId>, NsId extends string = never>(collection: ModelCollection<TContract, ModelName, NsId>, name: string, direction: string | undefined, allowed: readonly [Allowed, ...Allowed[]]): (row: { readonly [K in Allowed]: Orderable; }) => OrderByItem
@@ -3086,6 +3088,8 @@
 ./orm-client: type ModelIndexReferences<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = string extends NsId ? Readonly<Record<string, IndexReference>> : TableIndexReferences<NamespaceTableDef<TContract, ModelTableName_2<TContract, ModelName, NsId> & string, ResolvedNsId<TContract, ModelName, NsId>>>
 ./orm-client: type MutationUpdateInput<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ScalarUpdateValues<TContract, ModelName, NsId> & UpdateRelationFields<TContract, ModelName, NsId>
 ./orm-client: type NoCollectionClasses = Record<never, never>
+./orm-client: type OptionalFilters<Given extends object> = <C>(collection: C) => OptionalFiltersResult<C, Given>
+./orm-client: type OptionalFiltersResult<C, Given> = string extends keyof Given ? C | undefined : C extends { readonly ctx: CollectionContext<infer TContract>; readonly modelName: infer ModelName extends string; readonly [TypeState]: { readonly nsId: infer NsId; }; } ? [OptionalFiltersMisfit<Given, ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>, ModelName>] extends [never] ? C | undefined : OptionalFiltersMisfit<Given, ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>, ModelName> : C | undefined
 ./orm-client: type OrderOptions = { readonly nulls?: OrderByNulls; }
 ./orm-client: type Orderable = { asc(options?: OrderOptions): OrderByItem; desc(options?: OrderOptions): OrderByItem; }
 ./orm-client: type OrderableFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = keyof OrderableFields<TContract, ModelName, NsId> & string

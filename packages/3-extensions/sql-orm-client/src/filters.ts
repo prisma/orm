@@ -10,14 +10,15 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { type Expression, isExpression } from '@internal/sql-relational-core/expression';
 import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
+import { blindCast } from '@internal/utils/casts';
 import { columnOfCallerField, getModelFieldColumns, modelOf } from './collection-contract';
 import { hasTrait } from './column-codec';
 import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import type { AliasedTable } from './table-scope';
-import type { Condition, ShorthandWhereFilter } from './types';
-import { assertFilter, type FilterPlace } from './undefined-values';
+import type { Condition, OptionalFiltersResult, ShorthandWhereFilter } from './types';
+import { assertFilter, describeGiven, type FilterPlace, isFilterObject } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 
 type AnyCondition = Condition<Contract<SqlStorage>>;
@@ -113,6 +114,35 @@ export function all(): AnyExpression {
 /** Whether a filter is the result of `all()`, from this copy of the package or another. */
 export function isAll(filter: unknown): boolean {
   return typeof filter === 'object' && filter !== null && allMark in filter;
+}
+
+/** What `optionalFilters` returns: a function for `with` that filters the collection on each value that is set, or returns `undefined` when none is. */
+export type OptionalFilters<Given extends object> = <C>(
+  collection: C,
+) => OptionalFiltersResult<C, Given>;
+
+/**
+ * Equality filters to apply only when their value is set, for `with`: `.with(optionalFilters({ status, published }))` adds `where({ status })` when `status` is not `undefined`, and the same for each other value. `null`, `0`, `false` and `''` are values to filter by. When every value is `undefined`, the collection is unchanged, so a bulk write still needs another filter. Keep a required filter in `where`, which refuses it when it is missing.
+ */
+export function optionalFilters<const Given extends object>(values: Given): OptionalFilters<Given> {
+  if (!isFilterObject(values) || Array.isArray(values)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `Cannot build optionalFilters: it was given ${describeGiven(values)}, not an object of filter values`,
+      {
+        why: 'optionalFilters filters on each field of one object, so anything else names no fields to filter on.',
+        fix: 'Pass one object whose fields are the optional values, as in optionalFilters({ status, published }).',
+        meta: { method: 'optionalFilters', problem: 'not-a-filter' },
+      },
+    );
+  }
+  const set = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+  return blindCast<
+    OptionalFilters<Given>,
+    'the type checks each field against the model of the collection with passes; where checks them again at run time'
+  >((collection: { where(filters: object): unknown }) =>
+    Object.keys(set).length === 0 ? undefined : collection.where(set),
+  );
 }
 
 export function shorthandToWhereExpr<

@@ -271,15 +271,16 @@ The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not 
 
 ## Optional filters
 
-A filter that applies only when there is a value is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
+Equality filters that apply only when there is a value go to `optionalFilters`, inside `with`. It adds `where({ field: value })` for each value that is not `undefined`, and nothing for those that are; `null`, `0`, `false` and `''` are values to filter by. When every value is `undefined`, the function returns `undefined`, so `with` returns the collection unchanged. Its types refuse a field the model does not have and a value of the wrong type, as `where` does; a value typed `any`, or an object with an index signature, is checked only by `where` at run time. At run time it throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-filter'`) for anything but one object. Keep a required filter in `where`, which refuses it when it is missing: `optionalFilters({ tenantId })` would drop it.
+
+Any other optional filter is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
 
 ```ts
 const { status, stock, since, search } = input; // each may be undefined
 
 await db.Article
   .where({ tenantId })
-  .with((q) => status !== undefined && q.where({ status }))
-  .with((q) => stock !== undefined && q.where({ stock }))
+  .with(optionalFilters({ status, stock }))
   .with((q) => since && q.where((a) => a.createdAt.gte(since)))
   .with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))
   .all();
@@ -288,13 +289,13 @@ await db.Article
 - `value !== undefined && …` is always right. It keeps `null`, `''`, `0` and `false` as values to filter by.
 - `value && …` is the short form for text, dates and objects where a blank means "no filter", such as a search box. Use the long form for identifiers: an empty `id` would drop the filter.
 - The compiler refuses the short form for a number, whose `0` would drop the filter, and for an optional boolean, whose `false` would. An optional flag that decides whether to add some other filter is refused too; write `onlyMine === true && q.where({ authorId: me })`. At run time `with` throws `ORM.ARGUMENT_INVALID` for a function that returns `0`, `NaN`, `true`, or any other value that is not an object and not one of the four.
-- A skipped filter is not recorded in the type, so `db.Article.with((q) => status && q.where({ status })).deleteAll()` does not compile.
+- A skipped filter is not recorded in the type, so `db.Article.with((q) => status && q.where({ status })).deleteAll()` does not compile, and neither does `db.Article.with(optionalFilters({ status })).deleteAll()`.
 - Destructure the input first. TypeScript forgets a check on a property, also a `readonly` one, inside a nested function, so `input.since && q.where((a) => a.createdAt.gte(input.since))` does not compile. `input.status && q.where({ status: input.status })` does.
 
 **A filter object may not have a field whose value is `undefined`.** Leaving the field out would match rows the filter does not name. A value that may be `undefined` is a compile error in `where`, `first`, `firstOrThrow` and their `prepared` forms, `whereUnique`, the relation filters (`some`, `every`, `none`, `count`), `cursor`, the relation mutator's `where`, and the criteria of `connect` and `disconnect`. An optional property is accepted by the types, because the key may be missing, and the value is checked when the call runs: it throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-filter-value'`, or `ORM.CURSOR_VALUE_MISSING` for `cursor`, before any statement is sent. The fix depends on what was meant:
 
 - The value is required: check it before the query. `where({ tenantId, id }).deleteAll()` with an optional `id` needs a check, not `with`, which would delete everything the tenant has.
-- The filter is optional: use `with`.
+- The filter is optional: use `with`, with `optionalFilters` for equality.
 - Rows that have no value are meant: pass `null`.
 
 `first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.

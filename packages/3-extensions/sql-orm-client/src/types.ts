@@ -54,7 +54,7 @@ import { listParameterElementsMayBeNull } from '@internal/sql-runtime/family-wir
 import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';
-import type { HasRow } from './collection-types';
+import type { HasRow, TypeState } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
@@ -1619,6 +1619,40 @@ export type CheckedFilter<
           }
       : Filter
   : Given;
+
+type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = {
+  [K in keyof Given & string]-?: K extends keyof Filter
+    ? [Exclude<Given[K], undefined>] extends [Filter[K]]
+      ? never
+      : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}`
+    : `optionalFilters: ${K} is not a field of ${ModelName}`;
+}[keyof Given & string];
+
+/**
+ * What the function `optionalFilters` returns gives `with` for the collection `C`: `C`, or `undefined` when every value is `undefined`. When a field of `Given` is not a field of the model, or its value does not fit the field, it is a message that names the field, which `with` refuses. `Given` with an index signature, such as `any`, is not checked.
+ */
+// The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 60,000 instantiations that grow with the schema.
+export type OptionalFiltersResult<C, Given> = string extends keyof Given
+  ? C | undefined
+  : C extends {
+        readonly ctx: CollectionContext<infer TContract>;
+        readonly modelName: infer ModelName extends string;
+        readonly [TypeState]: { readonly nsId: infer NsId };
+      }
+    ? [
+        OptionalFiltersMisfit<
+          Given,
+          ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+          ModelName
+        >,
+      ] extends [never]
+      ? C | undefined
+      : OptionalFiltersMisfit<
+          Given,
+          ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+          ModelName
+        >
+    : C | undefined;
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
 export type CursorValues<

@@ -1,0 +1,77 @@
+import { expectTypeOf, test } from 'vitest';
+import type { Collection } from '../src/collection';
+import { optionalFilters } from '../src/filters';
+import type { orm } from '../src/orm';
+import { createChainingOrm } from './collection-chaining-fixture';
+import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
+import type { Contract as ScopeNamespaceContract } from './fixtures/scope-namespace/generated/contract';
+
+const { db, plain } = createChainingOrm();
+const { Post } = plain;
+
+declare const title: string | undefined;
+declare const views: number | undefined;
+declare const userId: number | null | undefined;
+declare const message: string | undefined;
+declare const anything: ReturnType<typeof JSON.parse>;
+declare const tasks: Collection<PolyContract, 'Task'>;
+declare const scopeNamespaceClient: ReturnType<typeof orm<ScopeNamespaceContract>>;
+
+test('accepts values that may be undefined and keeps the type of the receiver', () => {
+  expectTypeOf(Post.with(optionalFilters({ title, views }))).toEqualTypeOf<typeof Post>();
+  expectTypeOf(Post.with(optionalFilters({ title: 'a', userId }))).toEqualTypeOf<typeof Post>();
+  expectTypeOf(Post.with(optionalFilters({}))).toEqualTypeOf<typeof Post>();
+});
+
+test('refuses a field the model does not have', () => {
+  // @ts-expect-error bogus is not a field of Post
+  Post.with(optionalFilters({ title, bogus: 1 }));
+  // @ts-expect-error name is a field of User, not of Post
+  Post.with(optionalFilters({ name: title }));
+});
+
+test('refuses a value of the wrong type', () => {
+  // @ts-expect-error views is a number
+  Post.with(optionalFilters({ views: title }));
+  // @ts-expect-error title is a string
+  Post.with(optionalFilters({ title: views }));
+});
+
+test('a value typed any does not turn the result into any', () => {
+  expectTypeOf(Post.with(optionalFilters({ title: anything }))).toEqualTypeOf<typeof Post>();
+  expectTypeOf(Post.with(optionalFilters(anything))).toEqualTypeOf<typeof Post>();
+});
+
+test('a bulk write after only optionalFilters is refused', () => {
+  // @ts-expect-error the filter may have been skipped
+  Post.with(optionalFilters({ title })).deleteAll();
+  // @ts-expect-error the filter may have been skipped
+  Post.with(optionalFilters({ title })).updateAll({ views: 1 });
+  Post.where({ userId: 1 }).with(optionalFilters({ title })).deleteAll();
+});
+
+test('works on a custom collection class', () => {
+  const posts = db.Post.with(optionalFilters({ title, views }));
+  expectTypeOf(posts).toEqualTypeOf<typeof db.Post>();
+  expectTypeOf(posts.published).toBeFunction();
+  // @ts-expect-error bogus is not a field of Post
+  db.Post.with(optionalFilters({ bogus: title }));
+});
+
+test('works after include, select and variant', () => {
+  const included = Post.include('author');
+  expectTypeOf(included.with(optionalFilters({ title }))).toEqualTypeOf<typeof included>();
+  const selected = Post.select('id', 'title');
+  expectTypeOf(selected.with(optionalFilters({ views }))).toEqualTypeOf<typeof selected>();
+  const bugs = tasks.variant('bug');
+  expectTypeOf(bugs.with(optionalFilters({ title }))).toEqualTypeOf<typeof bugs>();
+  // @ts-expect-error bogus is not a field of Task
+  bugs.with(optionalFilters({ bogus: title }));
+});
+
+test('works in a named namespace', () => {
+  const audits = scopeNamespaceClient.scope.Audit;
+  expectTypeOf(audits.with(optionalFilters({ message }))).toEqualTypeOf<typeof audits>();
+  // @ts-expect-error title is a field of public.Post, not of scope.Audit
+  audits.with(optionalFilters({ title }));
+});
