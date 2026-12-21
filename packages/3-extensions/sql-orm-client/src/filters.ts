@@ -116,6 +116,13 @@ export function isAll(filter: unknown): boolean {
   return typeof filter === 'object' && filter !== null && allMark in filter;
 }
 
+interface OptionalFiltersTarget {
+  readonly ctx: { readonly context: { readonly contract: Contract<SqlStorage> } };
+  readonly namespaceId: string;
+  readonly modelName: string;
+  where(filters: object): unknown;
+}
+
 /** What `optionalFilters` returns: a function for `with` that filters the collection on each value that is set, or returns `undefined` when none is. */
 export type OptionalFilters<Given extends object> = <C>(
   collection: C,
@@ -139,10 +146,15 @@ export function optionalFilters<const Given extends object>(values: Given): Opti
   const set = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
   return blindCast<
     OptionalFilters<Given>,
-    'the type checks each field against the model of the collection with passes; where checks them again at run time'
-  >((collection: { where(filters: object): unknown }) =>
-    Object.keys(set).length === 0 ? undefined : collection.where(set),
-  );
+    'the type checks each field against the model of the collection with passes when it can; the function checks every field at run time'
+  >((collection: OptionalFiltersTarget) => {
+    const { ctx, namespaceId, modelName } = collection;
+    const fieldColumns = getModelFieldColumns(ctx.context.contract, namespaceId, modelName);
+    for (const fieldName of Object.keys(values)) {
+      columnOfCallerField(ctx.context.contract, namespaceId, fieldColumns, modelName, fieldName);
+    }
+    return Object.keys(set).length === 0 ? undefined : collection.where(set);
+  });
 }
 
 export function shorthandToWhereExpr<

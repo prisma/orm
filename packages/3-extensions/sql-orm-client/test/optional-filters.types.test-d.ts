@@ -1,10 +1,11 @@
 import { expectTypeOf, test } from 'vitest';
-import type { Collection } from '../src/collection';
+import { Collection } from '../src/collection';
 import { optionalFilters } from '../src/filters';
 import type { orm } from '../src/orm';
 import { createChainingOrm } from './collection-chaining-fixture';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 import type { Contract as ScopeNamespaceContract } from './fixtures/scope-namespace/generated/contract';
+import type { TestContract } from './helpers';
 
 const { db, plain } = createChainingOrm();
 const { Post } = plain;
@@ -28,6 +29,8 @@ test('refuses a field the model does not have', () => {
   Post.with(optionalFilters({ title, bogus: 1 }));
   // @ts-expect-error name is a field of User, not of Post
   Post.with(optionalFilters({ name: title }));
+  // @ts-expect-error 1 is not a field of Post
+  Post.with(optionalFilters({ 1: title }));
 });
 
 test('refuses a value of the wrong type', () => {
@@ -61,6 +64,9 @@ test('works on a custom collection class', () => {
 test('works after include, select and variant', () => {
   const included = Post.include('author');
   expectTypeOf(included.with(optionalFilters({ title }))).toEqualTypeOf<typeof included>();
+  Post.include('comments', (comments) => comments.with(optionalFilters({ body: title })));
+  // @ts-expect-error title is a field of Post, not of Comment
+  Post.include('comments', (comments) => comments.with(optionalFilters({ title })));
   const selected = Post.select('id', 'title');
   expectTypeOf(selected.with(optionalFilters({ views }))).toEqualTypeOf<typeof selected>();
   const bugs = tasks.variant('bug');
@@ -74,4 +80,22 @@ test('works in a named namespace', () => {
   expectTypeOf(audits.with(optionalFilters({ message }))).toEqualTypeOf<typeof audits>();
   // @ts-expect-error title is a field of public.Post, not of scope.Audit
   audits.with(optionalFilters({ title }));
+});
+
+class SearchablePostCollection extends Collection<TestContract, 'Post'> {
+  titled(title: string | undefined) {
+    return this.with(optionalFilters({ title }));
+  }
+
+  misspelled(title: string | undefined) {
+    return this.with(optionalFilters({ titel: title }));
+  }
+}
+
+declare const posts: SearchablePostCollection;
+
+test('inside a method of a custom collection class, fields are checked at run time only', () => {
+  // TypeScript cannot resolve the check for `this`, a type parameter, so `misspelled` compiles; the function optionalFilters returns refuses `titel` when it runs.
+  expectTypeOf(posts.titled(title)).toEqualTypeOf<SearchablePostCollection>();
+  expectTypeOf(posts.misspelled(title)).toEqualTypeOf<SearchablePostCollection>();
 });

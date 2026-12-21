@@ -123,7 +123,7 @@ Coming from Prisma 7:
 | `tags: tag ? { some: { name: tag } } : undefined` | `.with((q) => tag && q.where((a) => a.tags.some({ name: tag })))` |
 | `published` (boolean or `undefined`) | `.with(optionalFilters({ published }))` |
 | `cursor: { id: lastId }, skip: 1`, `lastId` optional | `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`, with no `skip`: the page starts after the cursor's row |
-| `include: { comments: { where: { approved } } }` | `.include('comments', (c) => c.with((q) => approved !== undefined && q.where({ approved })))` |
+| `include: { comments: { where: { approved } } }` | `.include('comments', (c) => c.with(optionalFilters({ approved })))` |
 
 `.with(...)` applies or skips a whole condition. Optional parts inside `or(...)` or a relation filter are plain JavaScript, which the compiler does not check for a lost `0` or `false`, so write `!== undefined`:
 

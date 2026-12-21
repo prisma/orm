@@ -1621,17 +1621,17 @@ export type CheckedFilter<
   : Given;
 
 type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = {
-  [K in keyof Given & string]-?: K extends keyof Filter
-    ? [Exclude<Given[K], undefined>] extends [Filter[K]]
+  [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter
+    ? [Exclude<Given[K], undefined>] extends [Filter[`${K}`]]
       ? never
       : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}`
     : `optionalFilters: ${K} is not a field of ${ModelName}`;
-}[keyof Given & string];
+}[Exclude<keyof Given, symbol>];
 
 /**
  * What the function `optionalFilters` returns gives `with` for the collection `C`: `C`, or `undefined` when every value is `undefined`. When a field of `Given` is not a field of the model, or its value does not fit the field, it is a message that names the field, which `with` refuses. `Given` with an index signature, such as `any`, is not checked.
  */
-// The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 60,000 instantiations that grow with the schema.
+// The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 67,000 instantiations on 10 models and 74,000 on 500.
 export type OptionalFiltersResult<C, Given> = string extends keyof Given
   ? C | undefined
   : C extends {

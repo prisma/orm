@@ -19,17 +19,33 @@ describe('optionalFilters', () => {
     expect(db.Post.with(optionalFilters(values)).state).toEqual(db.Post.where(values).state);
   });
 
-  it('passes every value that is not undefined to where', () => {
-    const values = { a: null, b: 0, c: false, d: '', e: 0n, f: Number.NaN, g: undefined };
+  it.each([
+    [{ id: false, title: '', userId: null, views: 0, embedding: undefined }],
+    [{ id: 0n, views: Number.NaN, title: undefined }],
+  ])('passes every value that is not undefined to where: %o', (values) => {
+    const { db } = createChainingOrm();
+    const { ctx, namespaceId, modelName } = db.Post;
     const where = (filters: object) => filters;
-    expect(Reflect.apply(optionalFilters(values), undefined, [{ where }])).toEqual({
-      a: null,
-      b: 0,
-      c: false,
-      d: '',
-      e: 0n,
-      f: Number.NaN,
-    });
+    const received = Reflect.apply(optionalFilters(values), undefined, [
+      { ctx, namespaceId, modelName, where },
+    ]);
+    expect(received).toEqual(
+      Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
+    );
+  });
+
+  it.each([
+    ['whose value is set', { title: 'a', bogus: 1 }],
+    ['whose value is undefined', { title: 'a', bogus: undefined }],
+    ['when every value is undefined', { bogus: undefined }],
+  ])('refuses a field the model does not have %s', (_, values) => {
+    const { db } = createChainingOrm();
+    expect(() => Reflect.apply(db.Post.with, db.Post, [optionalFilters(values)])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.FIELD_UNKNOWN',
+        message: 'Model "Post" has no field "bogus"',
+      }),
+    );
   });
 
   it.each([
