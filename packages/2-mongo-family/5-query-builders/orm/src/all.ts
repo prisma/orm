@@ -26,7 +26,7 @@ export function isAll(filter: unknown): boolean {
   return typeof filter === 'object' && filter !== null && allMark in filter;
 }
 
-/** Whether a filter matches every document: `all()`, or an `$and` whose parts all do. Such a filter says every document, as `where(all())` does, and is not a condition. */
+/** Whether a filter matches every document: `all()`, or an `$and` whose parts all do. Only `all()` itself says every document on purpose; an `$and` of it is no condition, as in SQL. */
 export function isTriviallyTrue(filter: MongoFilterExpr): boolean {
   if (isAll(filter)) return true;
   return filter.kind === 'and' && filter.exprs.every(isTriviallyTrue);

@@ -37,7 +37,6 @@ export {
   MongoFieldFilter,
   MongoNotExpr,
   MongoOrExpr,
-  matchAllFilter,
 } from '../filter-expressions';
 export type { MongoQueryExecutor } from '../query-executor';
 export type { MongoPreparable, MongoQueryPlan } from '../query-plan';

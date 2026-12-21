@@ -227,7 +227,7 @@ What the types cannot see, and the run-time check covers: an optional property, 
 
 - A condition is trivially true if it is an `AND` whose parts are all trivially true. That covers `and()`, `all()` and the nothing that `where({})` leaves behind, so a callback that returns `and(...conditions)` with an empty list is refused.
 - `where({ tenantId }).where({}).deleteAll()` runs: the collection holds a real condition, and deletes what that condition names.
-- On MongoDB, `where(all())` does not satisfy `updateFirst` and `deleteFirst`: MongoDB refuses an `orderBy` before them, so they could only pick an arbitrary document.
+- On MongoDB, `where(all())` does not satisfy `updateFirst` and `deleteFirst`: the MongoDB ORM takes no `orderBy` before them (`#rejectWindowing`), so they could only pick an arbitrary document; this can be relaxed if the ORM gains a sort for them.
 - A `variant(...)` condition does not count. A variant names a kind of row, not a filter the caller wrote, so `db.Task.variant('bug').deleteAll()` is refused like `db.Task.deleteAll()`, and deleting every bug is `db.Task.variant('bug').where(all()).deleteAll()`. `variant()` sets no `hasWhere` in the types either, so `variant(...).deleteAll()` is a compile error as well. This change was planned in the polymorphism project; this project makes it, because it must land before the release candidate.
 - The SQL types already refuse a write on a collection that is not known to be filtered. That stays, and this check covers what the types cannot see.
 - The check is one function per collection class, called first by each method. `deleteAll` and `updateAll` throw when called; the others, being async, reject before the ORM call is set up.
@@ -260,7 +260,7 @@ await db.Article.where(all()).updateAll({ archived: true });
 - It is allowed after another `where` or `variant(...)`, where it narrows nothing further: `db.Task.variant('bug').where(all()).deleteAll()` deletes every bug.
 - In SQL it satisfies `updateFirst` and `deleteFirst`, choosing from every row: `Job.where(all()).orderBy((j) => j.createdAt.asc()).deleteFirst()` removes the oldest job.
 - `all()` keeps working inside `or(...)`, as a condition that is always true.
-- On MongoDB, `where(all())` sends the match-all filter the query builder already has (`matchAllFilter`), moved to where both can import it. It does not satisfy `updateFirst` and `deleteFirst` there, because MongoDB refuses an `orderBy` before them, so they could only pick an arbitrary document.
+- On MongoDB, `where(all())` sends `all()`'s own node, `_id $exists: true`, the same filter the query builder's unqualified writes send. It does not satisfy `updateFirst` and `deleteFirst` there, because the MongoDB ORM takes no `orderBy` before them (`#rejectWindowing`), so they could only pick an arbitrary document; this can be relaxed if the ORM gains a sort for them.
 
 **Why not plain `Article.deleteAll()`?** It is the most natural way to write it, and Active Record's way. But a collection whose optional filter was skipped *is* the plain collection, in its type and at run time. Each of these is a compile error today, looks filtered, and would delete every article:
 

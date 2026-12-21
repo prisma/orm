@@ -12,6 +12,7 @@ interface Input {
   readonly authorId?: number | undefined;
   readonly published?: boolean | undefined;
   readonly since?: Date | undefined;
+  readonly until?: Date | undefined;
   readonly statuses?: string[] | undefined;
   readonly tag?: string | undefined;
   readonly title?: string | undefined;
@@ -67,15 +68,16 @@ const documents = [
   },
 ];
 
-/** The skill's table, with each value destructured first. */
+/** The skill page's forms, with each value destructured first. */
 function destructured(articles: Articles, input: Input): Articles {
-  const { status, authorId, published, since, statuses, tag, title, slug } = input;
+  const { status, authorId, published, since, until, statuses, tag, title, slug } = input;
   return articles
     .where({ tenantId: 1 })
-    .with((q) => status && q.where({ status }))
+    .with((q) => status !== undefined && q.where({ status }))
     .with((q) => authorId !== undefined && q.where({ authorId }))
     .with((q) => published !== undefined && q.where({ published }))
     .with((q) => since && q.where(MongoFieldFilter.gte('createdAt', since)))
+    .with((q) => until && q.where(MongoFieldFilter.lte('createdAt', until)))
     .with((q) => statuses && q.where(MongoFieldFilter.in('status', statuses)))
     .with((q) => tag && q.where({ tags: tag }))
     .with(
@@ -94,23 +96,44 @@ function destructured(articles: Articles, input: Input): Articles {
 function fromInput(articles: Articles, input: Input): Articles {
   return articles
     .where({ tenantId: 1 })
-    .with((q) => input.status && q.where({ status: input.status }))
+    .with((q) => input.status !== undefined && q.where({ status: input.status }))
     .with((q) => input.authorId !== undefined && q.where({ authorId: input.authorId }))
     .with((q) => input.published !== undefined && q.where({ published: input.published }))
     .with((q) => input.since && q.where(MongoFieldFilter.gte('createdAt', input.since)))
+    .with((q) => input.until && q.where(MongoFieldFilter.lte('createdAt', input.until)))
     .with((q) => input.statuses && q.where(MongoFieldFilter.in('status', input.statuses)))
-    .with((q) => input.tag && q.where({ tags: input.tag }));
+    .with((q) => input.tag && q.where({ tags: input.tag }))
+    .with(
+      (q) =>
+        (input.title !== undefined || input.slug !== undefined) &&
+        q.where(
+          MongoOrExpr.of([
+            ...(input.title !== undefined ? [MongoFieldFilter.eq('title', input.title)] : []),
+            ...(input.slug !== undefined ? [MongoFieldFilter.eq('slug', input.slug)] : []),
+          ]),
+        ),
+    );
+}
+
+/** The short form the skill page gives for text where a blank means no filter. */
+function shortForm(articles: Articles, input: Input): Articles {
+  const { status } = input;
+  return articles.where({ tenantId: 1 }).with((q) => status && q.where({ status }));
 }
 
 const cases: ReadonlyArray<{ readonly input: Input; readonly titles: readonly string[] }> = [
   { input: {}, titles: ['a', 'b', 'c'] },
   { input: { status: 'live' }, titles: ['b', 'c'] },
-  { input: { status: '' }, titles: ['a', 'b', 'c'] },
+  { input: { status: '' }, titles: [] },
   { input: { authorId: 0 }, titles: ['a'] },
   { input: { authorId: 7 }, titles: ['b'] },
   { input: { published: false }, titles: ['a'] },
   { input: { published: true }, titles: ['b', 'c'] },
   { input: { since: march }, titles: ['b', 'c'] },
+  { input: { until: january }, titles: ['a'] },
+  { input: { since: january, until: january }, titles: ['a'] },
+  { input: { title: 'a', slug: 'sc' }, titles: ['a', 'c'] },
+  { input: { slug: 'sb' }, titles: ['b'] },
   { input: { statuses: ['draft'] }, titles: ['a'] },
   { input: { tag: 'x' }, titles: ['a'] },
   { input: { status: 'live', published: true, authorId: 7 }, titles: ['b'] },
@@ -136,10 +159,8 @@ describe('optional filters on the MongoDB ORM', () => {
             titles,
           });
         }
-        expect(await titlesOf(destructured(db.articles, { title: 'a', slug: 'sc' }))).toEqual([
-          'a',
-          'c',
-        ]);
+        expect(await titlesOf(shortForm(db.articles, { status: '' }))).toEqual(['a', 'b', 'c']);
+        expect(await titlesOf(shortForm(db.articles, { status: 'draft' }))).toEqual(['a']);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

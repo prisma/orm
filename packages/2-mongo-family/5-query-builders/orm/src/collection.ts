@@ -55,7 +55,6 @@ import {
   MongoExistsExpr,
   MongoExprFilter,
   MongoFieldFilter,
-  matchAllFilter,
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import {
@@ -73,7 +72,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
-import { isAll, isTriviallyTrue } from './all';
+import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
@@ -513,7 +512,9 @@ export class MongoCollectionImpl<
     filter: unknown,
   ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
     if (isMongoFilterExpr(filter)) {
-      if (isTriviallyTrue(filter)) return this.#clone({ whereAll: true });
+      if (isAll(filter)) return this.#clone({ whereAll: true });
+      if (isTriviallyTrue(filter))
+        return this.#clone({ filters: [...this.#state.filters, filter] });
       this.#assertNoUndefinedOperand(filter);
       const encoded = filter.rewrite({
         field: (fieldFilter) => this.#encodeFieldFilter(fieldFilter),
@@ -1317,8 +1318,9 @@ export class MongoCollectionImpl<
       expr: (exprFilter) => {
         exprFilter.aggExpr.rewrite({
           literal: (literal) => {
-            if (literal.value === undefined) {
-              throw undefinedComparisonValue({ model, operator: '$expr' }, { path: '' });
+            const found = undefinedInside(literal.value, '');
+            if (found !== undefined) {
+              throw undefinedComparisonValue({ model, operator: '$expr' }, found);
             }
             return literal;
           },
@@ -1736,7 +1738,7 @@ export class MongoCollectionImpl<
   }
 
   #mergeFilters(): MongoFilterExpr {
-    if (this.#state.filters.length === 0) return matchAllFilter();
+    if (this.#state.filters.length === 0) return all();
     const [single] = this.#state.filters;
     if (this.#state.filters.length === 1 && single) {
       return single;
@@ -1749,17 +1751,27 @@ export class MongoCollectionImpl<
    */
   #requireFilters(method: FilteredWriteMethod): void {
     const { filters, variantFilter, whereAll } = this.#state;
-    const hasCondition = filters.some((filter) => filter !== variantFilter);
+    const hasCondition = filters.some(
+      (filter) => filter !== variantFilter && !isTriviallyTrue(filter),
+    );
     const oneDocument = method === 'updateFirst' || method === 'deleteFirst' || method === 'upsert';
     if (hasCondition || (whereAll && !oneDocument)) return;
     const model = this.#modelName;
-    const variant =
+    const changes = oneDocument
+      ? method === 'upsert'
+        ? 'upsert finds the document it updates by the filter'
+        : `${method} chooses the document it changes by the filter`
+      : `${method} changes every document that matches the filter`;
+    const variantNote =
       variantFilter === undefined
         ? ''
         : ' A variant names a kind of document, and does not count as a condition.';
-    const why = oneDocument
-      ? `${method} ${method === 'upsert' ? 'finds the document it updates' : 'chooses the document it changes'} by the filter, and this filter has no conditions.${variant}${whereAll ? (method === 'upsert' ? ' where(all()) does not name a document: upsert would update any one document.' : ` where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`) : ''}`
-      : `${method} changes every document that matches the filter, and this filter has no conditions.${variant}`;
+    const allNote = !(whereAll && oneDocument)
+      ? ''
+      : method === 'upsert'
+        ? ' where(all()) does not name a document: upsert would update any one document.'
+        : ` where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`;
+    const why = `${changes}, and this filter has no conditions.${variantNote}${allNote}`;
     throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
       why,
       fix: oneDocument

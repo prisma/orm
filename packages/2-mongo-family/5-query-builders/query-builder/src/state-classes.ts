@@ -29,8 +29,8 @@ import {
   InsertManyCommand,
   InsertOneCommand,
   MongoAndExpr,
+  MongoExistsExpr,
   MongoMatchStage,
-  matchAllFilter,
   UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
@@ -44,6 +44,19 @@ import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
+
+/**
+ * "Match-all" filter used by the unqualified-write terminals
+ * (`updateAll`/`deleteAll`). The canonical representation is still
+ * undecided — `MongoAndExpr` with an empty conjunction and a dedicated
+ * `MongoMatchAllExpr` node are both candidates. For now we use
+ * `_id $exists: true`, which is trivially true on every document and
+ * avoids introducing a new AST node before the wider question is
+ * resolved. Centralised so the eventual switch is a one-line change.
+ */
+function matchAllFilter(): MongoFilterExpr {
+  return MongoExistsExpr.exists('_id');
+}
 
 /**
  * Resolve an updater callback into a `MongoUpdateSpec` (either the folded

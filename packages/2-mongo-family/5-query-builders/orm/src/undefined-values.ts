@@ -1,4 +1,5 @@
 import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { MongoParamRef } from '@internal/mongo-value';
 import { ifDefined } from '@internal/utils/defined';
 import { ormError } from './orm-errors';
 
@@ -8,13 +9,23 @@ export interface UndefinedAt {
   readonly item?: number;
 }
 
-/** The first `undefined` inside `value`, looking through plain objects and arrays, or `undefined` when there is none. */
-export function undefinedInside(value: unknown, path: string): UndefinedAt | undefined {
+/** A value as it will be sent: the value a `MongoParamRef` wraps, or the value itself. */
+function sentValue(value: unknown): unknown {
+  return value instanceof MongoParamRef ? value.value : value;
+}
+
+function childPath(path: string, key: string | number): string {
+  return path === '' ? String(key) : `${path}.${key}`;
+}
+
+/** The first `undefined` inside `value`, looking through plain objects, arrays and parameters, or `undefined` when there is none. */
+export function undefinedInside(given: unknown, path: string): UndefinedAt | undefined {
+  const value = sentValue(given);
   if (value === undefined) return { path };
   if (Array.isArray(value)) return undefinedItem(value, path, undefinedInside);
   if (!isPlainRecord(value)) return undefined;
   for (const key of Object.keys(value)) {
-    const found = undefinedInside(value[key], `${path}.${key}`);
+    const found = undefinedInside(value[key], childPath(path, key));
     if (found !== undefined) return found;
   }
   return undefined;
@@ -27,8 +38,8 @@ export function undefinedItem(
   inside: (item: unknown, path: string) => UndefinedAt | undefined,
 ): UndefinedAt | undefined {
   for (const [index, item] of list.entries()) {
-    if (item === undefined) return { path, item: index };
-    const found = inside(item, `${path}.${index}`);
+    if (sentValue(item) === undefined) return { path, item: index };
+    const found = inside(item, childPath(path, index));
     if (found !== undefined) return found;
   }
   return undefined;

@@ -15,14 +15,6 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\.(?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst|upsert)\s*(?:\?\.)?\('
-  - id: mongo-collection-state-fields
-    summary: |
-      The MongoDB ORM's `MongoCollectionState` has the required properties `variantFilter` and `whereAll`.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
-      matches:
-        - '\bMongoCollectionState\b'
-        - '\bemptyCollectionState\b'
   - id: mongo-prepared-parameter-undefined
     summary: |
       Running a MongoDB prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta.problem: 'undefined-param-value'`; the parameter's name moved from `details.name` to `meta.name`.
@@ -39,10 +31,6 @@ In every file matched by `detection` in an extension, its example projects or it
 ## `mongo-write-with-an-empty-filter-is-refused`
 
 For each write, make sure the collection has a condition beyond `variant(...)`. Where every document is meant, write `where(all())`, with `all` from `@prisma/orm-mongo/orm`, before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document. Check first that the code is meant to change every document.
-
-## `mongo-collection-state-fields`
-
-Code that builds a `MongoCollectionState` itself, in place of spreading `emptyCollectionState()`, sets `variantFilter` (the condition `variant()` added, or `undefined`) and `whereAll` (`true` after `where(all())`, otherwise `false`). Code that only reads the state is unchanged.
 
 ## `mongo-prepared-parameter-undefined`
 

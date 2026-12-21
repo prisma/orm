@@ -51,9 +51,13 @@ const recent = await db.orm.posts
 
 **`.where(...)`** accepts a plain object whose keys are model field names and values are compared with equality (codec-aware — `ObjectId` fields accept string ids from the contract). Chain multiple `.where({ ... })` calls to AND-compose filters.
 
-For operators the object form doesn't cover (`.in([...])`, range comparisons, nested logic), pass a `MongoFilterExpr` — today that means importing filter helpers from `@prisma/orm-mongo/query-ast/execution` (a gap in the database package; see *What Prisma 8 doesn't do yet* in [`queries.md`](./queries.md)). Prefer the object form whenever equality suffices.
+For operators the object form doesn't cover (`.in([...])`, range comparisons, nested logic), pass a `MongoFilterExpr` — today that means importing filter helpers such as `MongoFieldFilter` and `MongoOrExpr` from `@prisma/orm-mongo/query-ast/execution` (a gap in the database package; see *What Prisma 8 doesn't do yet* in [`queries.md`](./queries.md)). Prefer the object form whenever equality suffices.
 
-**Optional filters.** A filter that applies only when there is a value is a test inside `.with(...)`, which leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`. MongoDB filters are objects and filter expressions, not callbacks, so a check on `input.status` holds inside `q.where(...)` as well as a destructured `status`:
+**Embedded documents.** In the object form, an embedded document is compared whole: `.where({ address: { city: 'Paris' } })` matches only an address that is exactly `{ city: 'Paris' }`. To filter on one field of it, pass a dot path in a filter expression: `.where(MongoFieldFilter.eq('address.city', 'Paris'))`.
+
+**`.with(fn)`.** `collection.with((q) => …)` calls the function with the collection and returns what it returns. When the function returns `undefined`, `null`, `false` or `''`, `.with` returns the collection unchanged. Any other result must be a collection or another object; a number or `true` throws `ORM.ARGUMENT_INVALID`. The compiler refuses a function that may return `0` or `true`, and one that returns nothing (a forgotten `return`). This is how an optional filter is written.
+
+**Optional filters.** Put each filter that applies only when there is a value in `.with(...)`, described just above:
 
 ```typescript
 import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
@@ -69,23 +73,25 @@ const articles = await db.orm.articles
   .all();
 ```
 
-Which test to write:
+You may also write `input.status` in place of a destructured `status`: TypeScript keeps the check on `input.status` inside `q.where(...)`, because MongoDB filters are objects, not callbacks.
+
+Which test to write (the value the test lets through is the one the filter uses, so `''` is a value under the first test and no filter under the second):
 
 - **`value !== undefined && …` is always right.** It keeps `null`, `''`, `0` and `false` as values to filter by, as Prisma 7 did. Use it for identifiers, numbers and booleans.
-- **`value && …`** is the short form for text and dates where a blank means "no filter".
+- **`value && …`** is the short form for text and dates where a blank means "no filter". The compiler refuses it for a number and for an optional boolean.
 - **`flag === true && …`** is for an optional boolean that decides whether to add another filter.
 
-The compiler refuses the short form for a number and for an optional boolean, and a function that returns nothing.
-
-**A filter may not hold `undefined`.** Prisma 7 left such a field out. Here `.where({ status })` with `status` undefined throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it: "this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more documents; to match documents that have no value, pass null". The same holds for a key of an embedded document, an item of a list, and the value of a filter expression such as `MongoFieldFilter.eq('status', status)`: the driver would send `undefined` as `null`, which also matches documents that do not have the field. Choose by what the value means:
+**A filter may not hold `undefined`.** Prisma 7 left such a field out. Here `.where({ status })` with `status` undefined throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it. The same holds for a key of an embedded document, an item of a list, and the value of a filter expression, because the driver would send `undefined` as `null`, which also matches documents that do not have the field. Choose by what the value means:
 
 - **Required:** check it before the query, and stop when it is missing.
 - **Optional filter:** `.with(...)`. There is no `Prisma.skip`.
 - **Documents that have no value:** pass `null`, which matches a `null` or missing field.
 
-**Never put a required value in `.with(...)`.** `.where({ tenantId }).with((q) => id !== undefined && q.where({ id })).deleteAll()` deletes everything the tenant has when `id` is missing.
+The compile error reads: "this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more documents; to match documents that have no value, pass null".
 
-Coming from Prisma 7:
+**Never put a required value in `.with(...)`.** Prisma 7's `deleteMany({ where: { tenantId, id } })` deleted every document the tenant had when `id` was `undefined`, and so would `.where({ tenantId }).with((q) => id !== undefined && q.where({ id })).deleteAll()`. That is why an `undefined` value is now refused: check `id` before the query.
+
+Coming from Prisma 7, with each optional filter in `.with(...)` as described above:
 
 | Prisma 7 | Prisma 8 (MongoDB) |
 | --- | --- |
@@ -97,7 +103,18 @@ Coming from Prisma 7:
 | `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where(MongoFieldFilter.gte('createdAt', since)))`<br>`.with((q) => until && q.where(MongoFieldFilter.lte('createdAt', until)))` |
 | `status: { in: statuses }` | `.with((q) => statuses && q.where(MongoFieldFilter.in('status', statuses)))` |
 | `tags: { has: tag }` | `.with((q) => tag && q.where({ tags: tag }))` (one item matches a list that holds it) |
-| `OR: [{ title }, { slug }]`, each optional | `.with((q) => (title !== undefined \|\| slug !== undefined) && q.where(MongoOrExpr.of([...(title !== undefined ? [MongoFieldFilter.eq('title', title)] : []), ...(slug !== undefined ? [MongoFieldFilter.eq('slug', slug)] : [])])))` |
+| `address: { is: { city } }`, `city` optional | `.with((q) => city !== undefined && q.where(MongoFieldFilter.eq('address.city', city)))`; Prisma 7 then also required an address, which `.where(MongoFieldFilter.neq('address', null))` keeps |
+| `OR: [{ title }, { slug }]`, each optional | the code below |
+
+```typescript
+import { MongoFieldFilter, MongoOrExpr } from '@prisma/orm-mongo/query-ast/execution';
+
+const conditions = [
+  ...(title !== undefined ? [MongoFieldFilter.eq('title', title)] : []),
+  ...(slug !== undefined ? [MongoFieldFilter.eq('slug', slug)] : []),
+];
+const articles = await db.orm.articles.with((q) => conditions.length > 0 && q.where(MongoOrExpr.of(conditions))).all();
+```
 
 **Polymorphic roots.** When the contract declares variants on a model, narrow before querying. `.variant()` takes the discriminator value a variant declares (`"article"` from `@@base(Post, "article")`), not the variant's model name. Call it once, on the base collection; a second `.variant()` on a variant collection is refused:
 
@@ -128,7 +145,7 @@ Relation names match the contract's `@relation` field names. `.include(...)` tak
 
 ## Workflow — ORM writes
 
-Mongo mutations require a preceding `.where(...)` filter with at least one condition (except `.create` / `.createAll`). Updates accept either a partial document or a field-accessor callback for Mongo operators:
+The six writes, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount`, and `upsert` require a preceding `.where(...)` with at least one condition, or [`.where(all())`](#workflow--orm-writes) to change every document with the four bulk ones; `.create` and `.createAll` need none. Updates accept either a partial document or a field-accessor callback for Mongo operators:
 
 ```typescript
 // Create — returns the row with the server-assigned `id` (stored as `_id`).
@@ -305,7 +322,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 
 1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.query` only for shapes the ORM can't express.
 2. **Using `.all()` when you wanted one row.** Use `.where({ ... }).first()` — not `.all()`.
-3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll` or `deleteAll`.
+3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
 4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.users`, not `db.orm.User`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.

@@ -81,6 +81,14 @@ function untypedWhere(collection: MongoCollection<Contract, 'User'>, filter: unk
   return (collection.where as (filter: unknown) => unknown)(filter);
 }
 
+/** The filter of the `$match` stage a read sent. */
+function matchOf(plan: MongoQueryPlan | undefined): unknown {
+  const command = commandOf(plan);
+  if (command.kind !== 'aggregate') throw new Error(`expected a read, got ${command.kind}`);
+  const [match] = command.pipeline;
+  return match !== undefined && 'filter' in match ? match.filter : undefined;
+}
+
 function commandOf(plan: MongoQueryPlan | undefined): AnyMongoCommand {
   if (plan === undefined) throw new Error('no plan was sent');
   return plan.command as AnyMongoCommand;
@@ -165,7 +173,7 @@ describe('the object form of where', () => {
   it('keeps null as a value to compare with', async () => {
     const { collection, plans } = setup();
     await (collection as MongoCollection<Contract, 'User'>).where({ homeAddress: null }).first();
-    expect(plans).toHaveLength(1);
+    expect(matchOf(plans[0])).toEqual(MongoFieldFilter.eq('homeAddress', null));
   });
 });
 
@@ -246,6 +254,29 @@ describe('a filter expression given to where', () => {
     expect(refusal(MongoExprFilter.of(MongoAggLiteral.of(missing)))).toMatchObject({
       message: 'Cannot filter User with $expr: the value is undefined',
       meta: { model: 'User', method: 'where', operator: '$expr' },
+    });
+  });
+
+  it('refuses an undefined inside an object or list literal in $expr', () => {
+    expect(
+      refusal(MongoExprFilter.of(MongoAggLiteral.of({ a: missing } as unknown as MongoValue))),
+    ).toMatchObject({ message: 'Cannot filter User with $expr: the value at a is undefined' });
+    expect(refusal(MongoExprFilter.of(MongoAggLiteral.of([1, missing])))).toMatchObject({
+      message: 'Cannot filter User with $expr: item 1 of the list is undefined',
+      meta: { model: 'User', method: 'where', operator: '$expr', item: 1 },
+    });
+  });
+
+  it('refuses an undefined wrapped as a parameter inside a list or an operator document', () => {
+    expect(refusal(MongoFieldFilter.in('name', ['a', new MongoParamRef(undefined)]))).toMatchObject(
+      {
+        message: 'Cannot compare User.name with $in: item 1 of the list is undefined',
+      },
+    );
+    expect(
+      refusal(MongoFieldFilter.of('tags', '$elemMatch', { $eq: new MongoParamRef(undefined) })),
+    ).toMatchObject({
+      message: 'Cannot compare User.tags with $elemMatch: the value at $eq is undefined',
     });
   });
 
@@ -404,26 +435,47 @@ describe('a write whose filter has no condition', () => {
     });
   });
 
-  it('treats an $and of all() as where(all())', async () => {
+  it('does not count an $and of all() as a condition, nor as where(all())', async () => {
     const { collection, plans } = setup();
-    const everyUser = (collection as MongoCollection<Contract, 'User'>).where(
+    const andOfAll = (collection as MongoCollection<Contract, 'User'>).where(
       MongoAndExpr.of([all(), MongoAndExpr.of([all()])]),
     );
-    await expect(everyUser.deleteFirst()).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    await expect(andOfAll.deleteFirst()).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    await expect(andOfAll.deleteAndCount()).rejects.toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+      fix: 'Add a where with at least one condition. To change every document on purpose, write where(all()) before deleteAndCount().',
+    });
+    expect(() => andOfAll.deleteAll()).toThrow(
+      expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
+    );
     expect(plans).toEqual([]);
-    await everyUser.deleteAndCount();
-    expect(commandOf(plans[0])).toMatchObject({ filter: MongoExistsExpr.exists('_id') });
   });
 
-  it('treats an $and of all() from another copy of the package as where(all())', async () => {
+  it('does not count an $and of all() from another copy of the package as a condition', async () => {
     const { collection, plans } = setup();
     const foreignAnd = { __prismaMongoFilter__: true, kind: 'and', exprs: [all()] };
     expect(foreignAnd).not.toBeInstanceOf(MongoAndExpr);
+    const andOfAll = (collection as MongoCollection<Contract, 'User'>).where(
+      foreignAnd as unknown as MongoFilterExpr,
+    );
+    await expect(andOfAll.deleteFirst()).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    await expect(andOfAll.updateAndCount({ name: 'b' })).rejects.toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+    });
+    expect(plans).toEqual([]);
+  });
+
+  it('says why a variant and where(all()) do not choose a document for updateFirst', async () => {
+    const { collection, plans } = setup('Task');
     await expect(
-      (collection as MongoCollection<Contract, 'User'>)
-        .where(foreignAnd as unknown as MongoFilterExpr)
-        .deleteFirst(),
-    ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+      (collection as MongoCollection<Contract, 'Task'>)
+        .variant('bug')
+        .where(all())
+        .updateFirst({ title: 'u' }),
+    ).rejects.toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+      why: 'updateFirst chooses the document it changes by the filter, and this filter has no conditions. A variant names a kind of document, and does not count as a condition. where(all()) does not choose a document: the MongoDB ORM takes no orderBy before updateFirst, so it would change any document.',
+    });
     expect(plans).toEqual([]);
   });
 
@@ -442,9 +494,18 @@ describe('a write whose filter has no condition', () => {
 
   it('keeps all() a condition that is always true inside or', async () => {
     const { collection, plans } = setup();
-    await (collection as MongoCollection<Contract, 'User'>)
-      .where(MongoOrExpr.of([all(), MongoFieldFilter.eq('name', 'a')]))
-      .first();
-    expect(plans).toHaveLength(1);
+    const either = (collection as MongoCollection<Contract, 'User'>).where(
+      MongoOrExpr.of([all(), MongoFieldFilter.eq('name', 'a')]),
+    );
+    await either.first();
+    expect(matchOf(plans[0])).toMatchObject({
+      kind: 'or',
+      exprs: [
+        { kind: 'exists', field: '_id', exists: true },
+        { kind: 'field', field: 'name', op: '$eq' },
+      ],
+    });
+    await either.deleteFirst();
+    expect(commandOf(plans[1])).toMatchObject({ kind: 'findOneAndDelete', filter: { kind: 'or' } });
   });
 });
