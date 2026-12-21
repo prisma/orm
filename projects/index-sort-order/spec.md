@@ -100,7 +100,7 @@ Each decision was reached in design discussion with the operator.
 
 ## Cross-cutting requirements
 
-- An index without `sort(...)` emits byte-identical `contract.json`, the same storage hash and the same wire name as before the project. `pnpm fixtures:check` shows no change to an existing fixture that has no sorted index.
+- An index without `sort(...)` emits the same index in `contract.json`, the same storage hash and the same wire name as before the project. Amended in slice `authoring`, with the operator: `db.indexNullsOrder` joins the Postgres version lists, so every Postgres contract built from them lists one more required capability and has a new profile hash, as `db.fullJoin` did in #31496; that slice regenerates the repository's contracts and records the upgrade fragment for signing databases again.
 - Each target either supports what the contract states or refuses it when the contract is written: `nulls` without `db.indexNullsOrder`, `sort(...)` on an unordered index type, and `sort(...)` on a constraint attribute each produce a diagnostic in PSL and the equivalent error in TS, never a failure at `migration apply`.
 - PSL and TS produce the same contract for the same index.
 - Every diagnostic says what the user wrote, why it is refused, and what to write instead.
@@ -116,10 +116,10 @@ Each decision was reached in design discussion with the operator.
 ## Project Definition of Done
 
 - [ ] Team-DoD floor items (inherited; see [`drive/calibration/dod.md`](../../drive/calibration/dod.md)).
-- [ ] The At-a-glance PSL schema, and the TS equivalent, run through `contract emit`, `migration plan`, `migration apply` and `db verify` with no drift on Postgres, MySQL, MariaDB and SQLite (with `nulls` removed for the last three).
-- [ ] On MySQL, MariaDB and SQLite, `nulls:` in a contract without `db.indexNullsOrder` is refused at `contract emit` with a diagnostic naming the capability.
-- [ ] `@@index([sort(a, Desc)], type: Gin)` is refused at `contract emit`.
-- [ ] `@@unique([sort(a, Desc)])` and `@@id([sort(a, Desc)])` in Prisma 8 PSL, and the TS equivalents, are refused with a pointer to `@@index(..., unique: true)`.
+- [x] The At-a-glance PSL schema, and the TS equivalent, run through `contract emit`, `migration plan`, `migration apply` and `db verify` with no drift on Postgres, MySQL, MariaDB and SQLite (with `nulls` removed for the last three).
+- [x] On MySQL, MariaDB and SQLite, `nulls:` in a contract without `db.indexNullsOrder` is refused at `contract emit` with a diagnostic naming the capability.
+- [x] `@@index([sort(a, Desc)], type: Gin)` is refused at `contract emit`.
+- [x] `@@unique([sort(a, Desc)])` and `@@id([sort(a, Desc)])` in Prisma 8 PSL, and the TS equivalents, are refused with a pointer to `@@index(..., unique: true)`.
 - [ ] A `DESC` index created by hand in each database is reported by `db verify` as different from an `ASC` index in the contract, and `contract infer` prints it with `sort(...)`.
 - [ ] An existing expression index such as `"price" DESC` introspects, compares and verifies exactly as before, shown by a regression test written before introspection changes.
 - [ ] `@@index([sort(userId, Desc)])` next to a foreign key on `userId` produces one index, not two; `@@index([userId, sort(createdAt, Desc)])` backs the foreign key when named with `index: "<name>"`.
