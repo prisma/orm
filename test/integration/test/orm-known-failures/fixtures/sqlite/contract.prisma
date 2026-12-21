@@ -1,10 +1,5 @@
 // use prisma-8
 
-model Counter {
-  id  Int    @id
-  big BigInt
-}
-
 model Person {
   id        Int  @id
   managerId Int?
@@ -45,9 +40,4 @@ model Feature {
 
   @@base(Task, "feature")
   @@map("features")
-}
-
-model Label {
-  id   Int         @id
-  code sql.Char(5)
 }

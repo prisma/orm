@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'bbae2bc2a6243943e909c35c77b512b6a47359e50e2d457818f961248b117ba6'>;
+  StorageHashBase<'ecd4a2f05d46deb5284630ebaa85214ac23bb7632230390b32453ffe98cf4626'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -251,11 +251,6 @@ export namespace Models {
     project: Project | null;
     readonly [RelationKeys]?: 'project';
   };
-  export type Counter = {
-    big: FieldOutputTypes['unbound']['Counter']['big'];
-    id: FieldOutputTypes['unbound']['Counter']['id'];
-    readonly [RelationKeys]?: never;
-  };
   export type Feature = {
     id: FieldOutputTypes['unbound']['Task']['id'];
     kind: 'feature';
@@ -264,11 +259,6 @@ export namespace Models {
     priority: FieldOutputTypes['unbound']['Feature']['priority'];
     project: Project | null;
     readonly [RelationKeys]?: 'project';
-  };
-  export type Label = {
-    code: FieldOutputTypes['unbound']['Label']['code'];
-    id: FieldOutputTypes['unbound']['Label']['id'];
-    readonly [RelationKeys]?: never;
   };
   export type Person = {
     id: FieldOutputTypes['unbound']['Person']['id'];
@@ -296,9 +286,7 @@ export namespace Models {
 export declare const models: {
   Bug: Models.Bug;
   Chore: Models.Chore;
-  Counter: Models.Counter;
   Feature: Models.Feature;
-  Label: Models.Label;
   Person: Models.Person;
   Project: Models.Project;
   Task: Models.Task;
@@ -323,47 +311,6 @@ type ContractBase = Omit<
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
-            readonly Counter: {
-              columns: {
-                readonly big: {
-                  readonly dataType: 'sqlite/integer';
-                  readonly codecId: 'sqlite/bigint@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'sqlite/integer';
-                  readonly codecId: 'sqlite/integer@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
-            };
-            readonly Label: {
-              columns: {
-                readonly code: {
-                  readonly dataType: 'sqlite/character';
-                  readonly codecId: 'sql/char@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 5 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'sqlite/integer';
-                  readonly codecId: 'sqlite/integer@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
-            };
             readonly Person: {
               columns: {
                 readonly id: {
@@ -532,8 +479,6 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly Counter: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
-    readonly Label: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Label' };
     readonly Person: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Person' };
     readonly Project: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Project' };
     readonly Task: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
@@ -572,27 +517,6 @@ type ContractBase = Omit<
             };
             readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
-          readonly Counter: {
-            readonly fields: {
-              readonly big: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/bigint@1' };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly table: 'Counter';
-              readonly namespaceId: 'unbound';
-              readonly fields: {
-                readonly big: { readonly column: 'big' };
-                readonly id: { readonly column: 'id' };
-              };
-            };
-          };
           readonly Feature: {
             readonly fields: {
               readonly priority: {
@@ -607,31 +531,6 @@ type ContractBase = Omit<
               readonly fields: { readonly priority: { readonly column: 'priority' } };
             };
             readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
-          };
-          readonly Label: {
-            readonly fields: {
-              readonly code: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/char@1';
-                  readonly typeParams: { readonly length: 5 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly table: 'Label';
-              readonly namespaceId: 'unbound';
-              readonly fields: {
-                readonly code: { readonly column: 'code' };
-                readonly id: { readonly column: 'id' };
-              };
-            };
           };
           readonly Person: {
             readonly fields: {

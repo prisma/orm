@@ -4,14 +4,6 @@
   "target": "sqlite",
   "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
-    "Counter": {
-      "model": "Counter",
-      "namespace": "unbound"
-    },
-    "Label": {
-      "model": "Label",
-      "namespace": "unbound"
-    },
     "Person": {
       "model": "Person",
       "namespace": "unbound"
@@ -79,37 +71,6 @@
               "table": "Task"
             }
           },
-          "Counter": {
-            "fields": {
-              "big": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sqlite/bigint@1",
-                  "kind": "scalar"
-                }
-              },
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sqlite/integer@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "fields": {
-                "big": {
-                  "column": "big"
-                },
-                "id": {
-                  "column": "id"
-                }
-              },
-              "namespaceId": "unbound",
-              "table": "Counter"
-            }
-          },
           "Feature": {
             "base": {
               "model": "Task",
@@ -133,40 +94,6 @@
               },
               "namespaceId": "unbound",
               "table": "features"
-            }
-          },
-          "Label": {
-            "fields": {
-              "code": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sql/char@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 5
-                  }
-                }
-              },
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sqlite/integer@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "fields": {
-                "code": {
-                  "column": "code"
-                },
-                "id": {
-                  "column": "id"
-                }
-              },
-              "namespaceId": "unbound",
-              "table": "Label"
             }
           },
           "Person": {
@@ -363,53 +290,6 @@
       "unbound": {
         "entries": {
           "table": {
-            "Counter": {
-              "columns": {
-                "big": {
-                  "codecId": "sqlite/bigint@1",
-                  "dataType": "sqlite/integer",
-                  "nullable": false
-                },
-                "id": {
-                  "codecId": "sqlite/integer@1",
-                  "dataType": "sqlite/integer",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [],
-              "indexes": [],
-              "primaryKey": {
-                "columns": [
-                  "id"
-                ]
-              },
-              "uniques": []
-            },
-            "Label": {
-              "columns": {
-                "code": {
-                  "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 5
-                  }
-                },
-                "id": {
-                  "codecId": "sqlite/integer@1",
-                  "dataType": "sqlite/integer",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [],
-              "indexes": [],
-              "primaryKey": {
-                "columns": [
-                  "id"
-                ]
-              },
-              "uniques": []
-            },
             "Person": {
               "columns": {
                 "id": {
@@ -615,7 +495,7 @@
         "id": "unbound"
       }
     },
-    "storageHash": "bbae2bc2a6243943e909c35c77b512b6a47359e50e2d457818f961248b117ba6"
+    "storageHash": "ecd4a2f05d46deb5284630ebaa85214ac23bb7632230390b32453ffe98cf4626"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
