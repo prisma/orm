@@ -107,6 +107,7 @@ export function createModelAccessor<
   modelName: ModelName,
   tables: CollectionTables,
   variantValue?: VariantValue,
+  method?: string,
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   return createModelAccessorInScope(
     context,
@@ -116,6 +117,7 @@ export function createModelAccessor<
     tables.scope,
     tables.root,
     variantValue === undefined ? undefined : tables.variants.get(variantValue),
+    method,
   );
 }
 
@@ -130,8 +132,9 @@ export function createModelCallbackTools<
   context: ExecutionContext<TContract>,
   modelName: ModelName,
   tables: CollectionTables,
+  method?: string,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
-  return callbackToolsFor(context, modelName, tables.root);
+  return callbackToolsFor(context, modelName, tables.root, method);
 }
 
 function callbackToolsFor<
@@ -142,11 +145,12 @@ function callbackToolsFor<
   context: ExecutionContext<TContract>,
   modelName: ModelName,
   aliasedTable: AliasedTable,
+  method?: string,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   return createCallbackTools<TContract, ModelName, NsId>(
     context,
     () => indexReferencesOf(context, modelName, aliasedTable),
-    modelName,
+    { model: modelName, method },
   );
 }
 
@@ -203,6 +207,7 @@ function createModelAccessorInScope<
   scope: TableScope,
   table: AliasedTable,
   variantTable: AliasedTable | undefined,
+  method?: string,
 ): VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId> {
   const contract = context.contract;
   const fieldColumns = getModelAndVariantFieldColumns(
@@ -320,7 +325,7 @@ function createModelAccessorInScope<
           traits,
           operations,
           context,
-          { model: modelName, field: prop },
+          { model: modelName, field: prop, method },
         );
       },
     },

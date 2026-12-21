@@ -303,7 +303,7 @@ await db.Article
 - A callback given to `where`, `first`, `firstOrThrow`, `having`, a relation filter or a nested write's `where` that returns no condition, as `(a) => status && a.status.eq(status)` does when `status` is `undefined` (`problem: 'not-a-condition'`). So does a part of `and`, `or` or `not` that is not a condition. Put an optional filter inside `with` and return a condition from the callback.
 - A contributed method given `undefined` for an argument it uses as a condition: pgvector's `using.<field>_nearest(vector, undefined)`, and PostgreSQL's full-text `using.<index>(undefined)`. Leaving `maxDistance` out stays allowed and orders without a limit.
 
-A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too.
+A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too. It used to be sent as `NULL`: for a value to write, pass `null`.
 
 **A write to every row** says so with `where(all())`, using `all` from the ORM client, which a later filter narrows:
 

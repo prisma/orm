@@ -141,28 +141,70 @@ export function assertFilter(
 export interface ComparisonPlace {
   readonly model?: string | undefined;
   readonly field?: string | undefined;
-  readonly method?: string;
+  readonly method?: string | undefined;
 }
 
-function undefinedOperand(operator: string, { model, field, method }: ComparisonPlace): Error {
-  const left =
-    model !== undefined && field !== undefined ? `${model}.${field}` : (field ?? 'the operands');
+const COMPARISON_OPERATORS: ReadonlySet<string> = new Set([
+  'eq',
+  'neq',
+  'ne',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'like',
+  'ilike',
+  'in',
+  'notIn',
+]);
+
+function operandSubject({ model, field }: ComparisonPlace, operator: string): string {
+  if (field !== undefined) {
+    return `Cannot compare ${model === undefined ? field : `${model}.${field}`} with ${operator}`;
+  }
+  return model === undefined
+    ? `Cannot call fns.${operator}`
+    : `Cannot filter ${model} with fns.${operator}`;
+}
+
+function operandFix(operator: string, { field, method }: ComparisonPlace): string {
+  if (method === 'having') {
+    return 'Check the value before the query, and call having only when there is one.';
+  }
+  if (!COMPARISON_OPERATORS.has(operator)) {
+    return 'Check the value before the query, or leave the call out when there is no value.';
+  }
+  const passNull =
+    field === undefined
+      ? 'To compare with no value, pass null to fns.eq or fns.ne.'
+      : 'To compare with no value, pass null to eq or neq.';
+  if (method === 'first' || method === 'firstOrThrow') {
+    return `Check the value before the query: without the condition, ${method} could return any row. ${passNull}`;
+  }
   const comparison =
-    field === undefined ? `${operator}(…, value)` : `row.${field}.${operator}(value)`;
+    field === undefined ? `fns.${operator}(row.field, value)` : `row.${field}.${operator}(value)`;
+  return `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => ${comparison})), which matches more rows when there is no value. ${passNull}`;
+}
+
+function undefinedOperand(operator: string, place: ComparisonPlace, item?: number): Error {
+  const { model, field, method } = place;
+  const listItem = item !== undefined;
   return ormError(
     'ORM.ARGUMENT_INVALID',
-    `Cannot compare ${left} with ${operator}: the value is undefined`,
+    `${operandSubject(place, operator)}: ${listItem ? `item ${item} of the list is undefined` : field === undefined ? 'an operand is undefined' : 'the value is undefined'}`,
     {
-      why: 'A comparison with undefined would match no row, or rows the filter does not name.',
-      fix:
-        method === 'having'
-          ? 'Check the value before the query, and call having only when there is one.'
-          : `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => ${comparison})), which matches more rows when there is no value. To compare with no value, pass null to eq or neq.`,
+      why: listItem
+        ? 'An undefined item has no value to compare with, so the list would not say which rows were meant.'
+        : 'A comparison with undefined would match no row, or rows the filter does not name.',
+      fix: listItem
+        ? 'Remove undefined items before the call, as in values.filter((v) => v !== undefined).'
+        : operandFix(operator, place),
       meta: {
         ...ifDefined('model', model),
         ...ifDefined('field', field),
         ...ifDefined('method', method),
         operator,
+        ...ifDefined('item', item),
         problem: 'undefined-comparison-value',
       },
     },
@@ -175,12 +217,11 @@ export function assertOperand(
   operator: string,
   place: ComparisonPlace = {},
 ): void {
-  const isUndefined =
-    operand === undefined ||
-    ((operator === 'in' || operator === 'notIn') &&
-      Array.isArray(operand) &&
-      Array.from<unknown>(operand).includes(undefined));
-  if (isUndefined) throw undefinedOperand(operator, place);
+  if (operand === undefined) throw undefinedOperand(operator, place);
+  if ((operator === 'in' || operator === 'notIn') && Array.isArray(operand)) {
+    const item = Array.from<unknown>(operand).indexOf(undefined);
+    if (item !== -1) throw undefinedOperand(operator, place, item);
+  }
 }
 
 /** Refuses an operation whose expression binds a parameter that is `undefined`: an operand that was `undefined`, as an option left out binds no parameter. */

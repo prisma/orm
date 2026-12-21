@@ -562,8 +562,9 @@ export class CollectionBase<
         this.modelName,
         tables,
         this.state.variantValue,
+        method,
       ),
-      this.#callbackTools(tables),
+      this.#callbackTools(tables, method),
     );
     assertReturnedCondition(condition, { model: this.modelName, method });
     return whereArgOf(condition);
@@ -624,11 +625,13 @@ export class CollectionBase<
 
   #callbackTools(
     tables: CollectionTables,
+    method?: string,
   ): ModelCallbackTools<TContract, ModelName, State['nsId']> {
     return createModelCallbackTools<TContract, ModelName, State['nsId']>(
       this.ctx.context,
       this.modelName,
       tables,
+      method,
     );
   }
 

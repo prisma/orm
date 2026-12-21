@@ -25,7 +25,7 @@ changes:
         - '\.using\s*(?:\?\.)?\.'
   - id: undefined-prepared-parameter
     summary: |
-      Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`details.problem: 'undefined-param-value'`), for statements from the ORM client and from the query builder alike.
+      Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`details.problem: 'undefined-param-value'`), for statements from the ORM client and from the query builder alike. Such a parameter used to be sent as `NULL`, so a prepared insert or update with an optional value used to store `NULL`; pass `null` for that.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -84,4 +84,16 @@ For a full-text search whose query may be missing, check it before the call, or 
 
 ## `undefined-prepared-parameter`
 
-Find where a prepared statement runs (`ps.query(target, params)` and its other run methods) with a parameter that may be `undefined`. Pass a value. If the value is optional, prepare a second statement without that parameter, and run it when there is no value.
+Find where a prepared statement runs (`ps.query(target, params)` and its other run methods) with a parameter that may be `undefined`.
+
+- **A value to write**, in a prepared insert or update. It used to be sent as `NULL`. Pass `null` to keep storing no value:
+
+  ```ts
+  // Before
+  await insertUser.execute(db.runtime(), { email, bio });
+
+  // After
+  await insertUser.execute(db.runtime(), { email, bio: bio ?? null });
+  ```
+
+- **A value in a filter.** Pass a value. `null` compares with `NULL` and matches no row, so if the filter is optional, prepare a second statement without that parameter, and run it when there is no value.

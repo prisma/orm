@@ -128,4 +128,23 @@ describe('a nearest-neighbour method given maxDistance', () => {
     );
     expect(steps).toEqual([]);
   });
+
+  it('refuses an undefined vector', () => {
+    const { receiver, steps } = distanceRecorder();
+    const nearest = pgvectorNearestMethods.methodsFor(post)['embedding_nearest'];
+
+    expect(() => nearest?.(receiver, ...([undefined] as never[]))).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot order Post with embedding_nearest: the vector is undefined',
+        meta: {
+          model: 'Post',
+          method: 'embedding_nearest',
+          argument: 'vector',
+          problem: 'undefined-comparison-value',
+        },
+      }),
+    );
+    expect(steps).toEqual([]);
+  });
 });

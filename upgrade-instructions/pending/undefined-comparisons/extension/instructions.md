@@ -20,24 +20,37 @@ changes:
 
 ## `contributed-method-keeps-its-condition`
 
-In each contribution's method body, find an argument that decides whether the method adds a `where`. Read whether it was given from the argument count, not from its value, and refuse an `undefined` that was passed:
+In each contribution's method body, find an argument that decides whether the method adds a `where`. Read whether it was given from the argument count, not from its value, and refuse an `undefined` that was passed. `methodsFor(model)` receives the model, so pass `model.name` into the function that builds the method body:
 
 ```ts
 // Before
-return maxDistance === undefined ? ordered : ordered.where((model) => distance(model).lt(maxDistance));
+function nearestMethod(field: string): CollectionMethodBody {
+  return (collection, ...args) => {
+    const [vector, maxDistance] = args;
+    const ordered = collection.orderBy((model) => distance(model, vector).asc());
+    return maxDistance === undefined ? ordered : ordered.where((model) => distance(model, vector).lt(maxDistance));
+  };
+}
 
 // After
-if (args.length > 1 && maxDistance === undefined) {
-  throw structuredError('ORM.ARGUMENT_INVALID', `Cannot filter ${model.name} with ${method}: maxDistance was passed as undefined`, {
-    fix: `Leave maxDistance out to order without a limit, or pass a number.`,
-    meta: { model: model.name, method, argument: 'maxDistance', problem: 'undefined-comparison-value' },
-  });
+function nearestMethod(modelName: string, field: string): CollectionMethodBody {
+  const method = `${field}_nearest`;
+  return (collection, ...args) => {
+    const [vector, maxDistance] = args;
+    if (args.length > 1 && maxDistance === undefined) {
+      throw structuredError('ORM.ARGUMENT_INVALID', `Cannot filter ${modelName} with ${method}: maxDistance was passed as undefined`, {
+        fix: 'Leave maxDistance out to order without a limit, or pass a number.',
+        meta: { model: modelName, method, argument: 'maxDistance', problem: 'undefined-comparison-value' },
+      });
+    }
+    const ordered = collection.orderBy((model) => distance(model, vector).asc());
+    return maxDistance === undefined ? ordered : ordered.where((model) => distance(model, vector).lt(maxDistance));
+  };
 }
-return maxDistance === undefined ? ordered : ordered.where((model) => distance(model).lt(maxDistance));
 ```
 
-A required argument that is `undefined` is refused the same way. `methodsFor(model)` receives the model, so pass `model.name` into the method for the message.
+`methodsFor` then calls `nearestMethod(model.name, name)`. A required argument that is `undefined`, such as the vector here, is refused the same way.
 
 ## `operation-with-undefined-parameter`
 
-No change is needed when the operation binds each argument it was given. If an operation's tests passed `undefined` for an argument and expected a result, they now get `ORM.ARGUMENT_INVALID` through the ORM client; leave the argument out instead.
+No change is needed when the operation binds each argument it was given. An operation that binds a parameter for an option the caller left out, such as `toExpr(options.limit, codec)` with no `limit`, now throws through the ORM client; bind it only when it was given. If an operation's tests passed `undefined` for an argument and expected a result, they now get `ORM.ARGUMENT_INVALID` through the ORM client; leave the argument out instead.

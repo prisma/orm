@@ -1,7 +1,9 @@
+import { NullCheckExpr } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { and, not, or } from '../src/filters';
 import { createChainingOrm } from './collection-chaining-fixture';
+import { isSelectAst } from './helpers';
 
 type Filter = Record<string, unknown>;
 type FieldConditions = Record<string, (...operands: unknown[]) => unknown>;
@@ -24,6 +26,7 @@ interface LooseCollection {
   };
   updateFirst(data: Record<string, unknown>): Promise<unknown>;
   deleteAll(): unknown;
+  all(): Promise<unknown>;
 }
 
 /** The client as a JavaScript caller sees it: no argument is checked. */
@@ -74,7 +77,16 @@ describe('a comparison with an undefined operand', () => {
       await refusal(({ Post }) =>
         Post.where((post: Row) => post['id']?.[operator]?.([1, undefined])),
       ),
-    ).toEqual(undefinedComparison({ model: 'Post', field: 'id', operator }));
+    ).toEqual(undefinedComparison({ model: 'Post', field: 'id', operator, item: 1 }));
+  });
+
+  it('names the undefined item of a list, and says to remove it', async () => {
+    expect(
+      await refusal(({ Post }) => Post.where((post: Row) => post['id']?.['in']?.([1, undefined]))),
+    ).toMatchObject({
+      message: 'Cannot compare Post.id with in: item 1 of the list is undefined',
+      fix: 'Remove undefined items before the call, as in values.filter((v) => v !== undefined).',
+    });
   });
 
   it.each(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'ilike'])(
@@ -93,12 +105,50 @@ describe('a comparison with an undefined operand', () => {
       await refusal(({ Post }) =>
         Post.where((post: Row, { fns }: Tools) => fns['eq']?.(undefined, post['title'])),
       ),
-    ).toEqual(undefinedComparison({ operator: 'eq' }));
+    ).toEqual(undefinedComparison({ model: 'Post', operator: 'eq' }));
     expect(
       await refusal(({ Post }) =>
         Post.where((post: Row, { fns }: Tools) => fns['in']?.(post['id'], [1, undefined])),
       ),
-    ).toEqual(undefinedComparison({ operator: 'in' }));
+    ).toEqual(undefinedComparison({ model: 'Post', operator: 'in', item: 1 }));
+  });
+
+  it('fns names the model and the fns call in its fix', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row, { fns }: Tools) => fns['eq']?.(post['title'], undefined)),
+      ),
+    ).toMatchObject({
+      message: 'Cannot filter Post with fns.eq: an operand is undefined',
+      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => fns.eq(row.field, value))), which matches more rows when there is no value. To compare with no value, pass null to fns.eq or fns.ne.',
+    });
+  });
+
+  it('an operation that is not a comparison does not suggest a where', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.orderBy((post: Row) =>
+          blindCast<{ asc(): unknown }, 'a field operation returns an orderable value'>(
+            post['title']?.['fullTextRank']?.(undefined),
+          ).asc(),
+        ),
+      ),
+    ).toMatchObject({
+      meta: expect.objectContaining({ operator: 'fullTextRank' }),
+      fix: 'Check the value before the query, or leave the call out when there is no value.',
+    });
+  });
+
+  it.each(['first', 'firstOrThrow'])('inside %s does not suggest with', async (method) => {
+    const error = await refusal(({ Post }) =>
+      blindCast<(filter: unknown) => Promise<unknown>, 'first and firstOrThrow take a callback'>(
+        Post[method === 'first' ? 'first' : 'firstOrThrow'],
+      ).call(Post, (post: Row) => post['title']?.['eq']?.(undefined)),
+    );
+    expect(error).toMatchObject({
+      meta: expect.objectContaining({ method }),
+      fix: `Check the value before the query: without the condition, ${method} could return any row. To compare with no value, pass null to eq or neq.`,
+    });
   });
 
   it('having refuses it', async () => {
@@ -123,9 +173,11 @@ describe('a comparison with an undefined operand', () => {
     });
   });
 
-  it('a nullish value is still a comparison with null', () => {
-    const { Post } = untyped();
-    expect(() => Post.where((post: Row) => post['title']?.['eq']?.(null))).not.toThrow();
+  it('null is still a comparison with null', async () => {
+    const { Post, runtime } = untyped();
+    await Post.where((post: Row) => post['title']?.['eq']?.(null)).all();
+    const ast = runtime.executions[0]?.plan.ast;
+    expect(isSelectAst(ast) && ast.where).toBeInstanceOf(NullCheckExpr);
   });
 });
 

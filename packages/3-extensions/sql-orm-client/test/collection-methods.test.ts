@@ -6,13 +6,14 @@ import { field } from '@internal/sql-contract-ts/contract-builder';
 import type {
   CollectionMethodBody,
   CollectionMethodContribution,
+  CollectionMethodReceiver,
 } from '@internal/sql-relational-core/collection-methods';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
-import { collectionMethodTable } from '../src/collection-methods';
+import { collectionMethodTable, createCollectionMethods } from '../src/collection-methods';
 import { orm } from '../src/orm';
 import { compileSelect, compileSelectWithIncludes } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
@@ -349,5 +350,46 @@ describe('the ORM client', () => {
   it('accepts a context with no contributions', () => {
     const client = orm({ runtime, context: { ...context, collectionMethods: [] } });
     expect(Object.keys(client.public.User.using)).toEqual([]);
+  });
+});
+
+describe('a contributed method given undefined', () => {
+  it('a full-text search with an undefined query is refused through the collection, and nothing runs', () => {
+    const { plain, runtime } = createCollectionMethodsOrm();
+    const searchUsers = blindCast<
+      (query: unknown) => unknown,
+      'a JavaScript caller can pass undefined'
+    >(plain.User.using.users_search);
+
+    expect(() => searchUsers(undefined)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: {
+          model: 'User',
+          method: 'users_search',
+          argument: 'query',
+          problem: 'undefined-comparison-value',
+        },
+      }),
+    );
+    expect(runtime.executions).toHaveLength(0);
+  });
+
+  it('reaches the method body with the arguments the caller passed, so a body can tell an argument left out from one passed as undefined', () => {
+    const counts: number[] = [];
+    const receiver: CollectionMethodReceiver = { where: () => receiver, orderBy: () => receiver };
+    const body: CollectionMethodBody = (collection, ...args) => {
+      counts.push(args.length);
+      return collection;
+    };
+    const methods = blindCast<
+      Record<string, (...args: unknown[]) => unknown>,
+      'the test calls the method with the arguments a JavaScript caller can pass'
+    >(createCollectionMethods(receiver, { m: body }));
+
+    methods['m']?.(1);
+    methods['m']?.(1, undefined);
+
+    expect(counts).toEqual([1, 2]);
   });
 });

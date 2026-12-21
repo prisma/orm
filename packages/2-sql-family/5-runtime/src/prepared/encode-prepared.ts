@@ -22,8 +22,8 @@ function undefinedParam(name: string) {
       { name, problem: 'undefined-param-value' },
     ),
     {
-      why: 'A parameter bound to undefined has no value to send: in a filter it would match no row, or rows the statement does not name.',
-      fix: `Pass a value for '${name}'. If the value is optional, prepare a second statement without the parameter, and run that one when there is no value.`,
+      why: 'A parameter bound to undefined has no value to send: a write would store NULL without being asked to, and a filter would match no row, or rows the statement does not name.',
+      fix: `Pass a value for '${name}'. If it is a value to write, pass null to store no value. If it is a value in a filter, null compares with NULL and matches no row: prepare a second statement without the parameter, and run that one when there is no value.`,
     },
   );
 }

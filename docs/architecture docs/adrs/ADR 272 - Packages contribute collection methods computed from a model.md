@@ -85,8 +85,9 @@ export const pgvectorNearestMethods: CollectionMethodContribution = {
 function nearestMethod(modelName: string, field: string): CollectionMethodBody {
   return (collection, ...args) => {
     const [vector, maxDistance] = blindCast<readonly [readonly number[], number | undefined], '…'>(args);
+    if (vector === undefined) throw undefinedArgument(modelName, `${field}_nearest`, 'vector');
     if (args.length > 1 && maxDistance === undefined) {
-      throw undefinedMaxDistance(modelName, `${field}_nearest`);
+      throw undefinedArgument(modelName, `${field}_nearest`, 'maxDistance');
     }
     let shared: Distance | undefined;
     const distance = (model: unknown): Distance => {
@@ -219,7 +220,7 @@ db.orm.public.Post.using.post_search(q).orderBy((p) => p.id.asc());       // by 
 A method must not drop a condition because an argument is `undefined`. The SQL ORM client refuses an `undefined` filter value and an `undefined` comparison value, because leaving the condition out makes a query read or change rows the caller did not name. A contributed method builds its own condition, so it must keep the same promise:
 
 - **An argument that may be left out** is checked by how many arguments were passed, not by its value. pgvector's `embedding_nearest(v)` orders by distance; `embedding_nearest(v, undefined)` throws `ORM.ARGUMENT_INVALID`, so a caller whose distance came out `undefined` learns that, and does not get rows at any distance. TypeScript lets an optional parameter be passed `undefined`, so only the run-time check catches it.
-- **A required argument** that is `undefined` is refused too, as `using.post_search(undefined)` is.
+- **A required argument** that is `undefined` is refused too, as `using.post_search(undefined)` and `using.embedding_nearest(undefined)` are.
 - **The error** is `ORM.ARGUMENT_INVALID` with `problem: 'undefined-comparison-value'`, `model`, `method` (the contributed method's name) and `argument`. Its fix says to check a required value before the call, and to put an optional search inside `with`, or to leave the argument out.
 
 The ORM client also refuses, for every method, a field operation (such as `cosineDistance`) or a `fns` operation whose expression binds a parameter to `undefined`, so a method that passes an `undefined` argument straight to one is caught without a check of its own. That check cannot see an argument the method tests and skips, which is why the rule above is the method's to keep.

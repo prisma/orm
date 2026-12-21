@@ -28,7 +28,12 @@ import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import type { ModelCallbackTools, ModelIndexReferences, OrderOptions, OrmFunctions } from './types';
-import { assertBoundOperands, assertConditionPart, assertOperand } from './undefined-values';
+import {
+  assertBoundOperands,
+  assertConditionPart,
+  assertOperand,
+  type ComparisonPlace,
+} from './undefined-values';
 
 /**
  * Refuses a bare value in `fns.raw` when the execution context has no raw codec inferer, as a hand-built context may not.
@@ -126,7 +131,7 @@ const comparisonNames: ReadonlySet<string> = new Set([
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
-  modelName: string | undefined,
+  place: ComparisonPlace,
 ): OrmFunctions<TContract> {
   type CT = ExtractCodecTypes<TContract>;
   const operations = context.queryOperations;
@@ -149,15 +154,15 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
           return (...args: unknown[]) => {
             const result: unknown = Reflect.apply(fn, undefined, args);
             if (isExpression(result)) {
-              assertBoundOperands(result.buildAst(), prop, { model: modelName });
+              assertBoundOperands(result.buildAst(), prop, place);
             }
             return orderableValue(context, result);
           };
         }
         if (!comparisonNames.has(prop)) return fn;
         return (left: unknown, right: unknown) => {
-          assertOperand(left, prop, { model: modelName });
-          assertOperand(right, prop, { model: modelName });
+          assertOperand(left, prop, place);
+          assertOperand(right, prop, place);
           return Reflect.apply(fn, undefined, [left, right]);
         };
       },
@@ -175,11 +180,11 @@ export function createCallbackTools<
 >(
   context: ExecutionContext<TContract>,
   indexes: () => Readonly<Record<string, IndexReference>>,
-  modelName?: string,
+  place: ComparisonPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   let resolved: Readonly<Record<string, IndexReference>> | undefined;
   return Object.freeze({
-    fns: createOrmFunctions(context, modelName),
+    fns: createOrmFunctions(context, place),
     get indexes() {
       resolved ??= indexes();
       return blindCast<
