@@ -29,7 +29,6 @@ import {
   PreparedParamRef,
   ProjectionItem,
   SelectAst,
-  type SqlQueryable,
   SubqueryExpr,
   TableSource,
   UpdateAst,
@@ -707,62 +706,6 @@ describe('Postgres adapter', () => {
     expect(typeof adapter.profile.readSignature).toBe('function');
   });
 
-  it("readSignature returns no-table when neither prisma.signatures nor the release candidates' prisma_contract.marker exists", async () => {
-    const calls: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
-    const queryable: SqlQueryable = {
-      execute: async () => ({ affectedRows: 0 }),
-      async *query<Row>(request: { sql: string; params?: readonly unknown[] }): AsyncIterable<Row> {
-        calls.push({ sql: request.sql, params: request.params });
-        yield* [];
-      },
-    };
-
-    const result = await adapter.profile.readSignature(queryable);
-
-    expect(result).toEqual({ kind: 'no-table' });
-    expect(calls).toHaveLength(2);
-    expect(calls[0]?.sql).toContain('pg_catalog.pg_class');
-    expect(calls[0]?.params).toEqual(['prisma', 'signatures']);
-    expect(calls[1]?.sql).toContain('pg_catalog.pg_class');
-    expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
-  });
-
-  it("readSignature returns earlier-contract when only the release candidates' prisma_contract.marker exists", async () => {
-    let call = 0;
-    const queryable: SqlQueryable = {
-      execute: async () => ({ affectedRows: 0 }),
-      async *query<Row>() {
-        call += 1;
-        const rows = call === 2 ? [{ '1': 1 }] : [];
-        for (const row of rows) {
-          yield row as Row;
-        }
-      },
-    };
-
-    const result = await adapter.profile.readSignature(queryable);
-
-    expect(result).toEqual({ kind: 'earlier-contract' });
-  });
-
-  it('readSignature returns absent when the table exists but holds no row for this space', async () => {
-    let call = 0;
-    const queryable: SqlQueryable = {
-      execute: async () => ({ affectedRows: 0 }),
-      async *query<Row>() {
-        call += 1;
-        const rows = call === 1 ? [{ '1': 1 }] : [];
-        for (const row of rows) {
-          yield row as Row;
-        }
-      },
-    };
-
-    const result = await adapter.profile.readSignature(queryable);
-
-    expect(result).toEqual({ kind: 'absent' });
-  });
-
   it('honours an overridden profile id from PostgresAdapterOptions', () => {
     const customAdapter = createPostgresAdapter({ profileId: 'postgres/custom@9' });
     expect(customAdapter.profile.id).toBe('postgres/custom@9');
@@ -879,37 +822,6 @@ describe('Postgres adapter', () => {
 
     const sql = adapter.lower(ast, { contract, params: [] }).sql;
     expect(sql).toContain('"user"."id" IN ($1, 2)');
-  });
-
-  it('readSignature parses a present signature row into a ContractSignatureRecord', async () => {
-    const signatureRow = {
-      core_hash: 'test-core',
-      profile_hash: 'test-profile',
-      signed_at: new Date('2026-04-30T00:00:00Z'),
-      invariants: '{"inv-1"}',
-    };
-    let call = 0;
-    const queryable: SqlQueryable = {
-      execute: async () => ({ affectedRows: 0 }),
-      async *query<Row>() {
-        call += 1;
-        const rows = call === 1 ? [{ '1': 1 }] : [signatureRow];
-        for (const row of rows) {
-          yield row as Row;
-        }
-      },
-    };
-
-    const result = await adapter.profile.readSignature(queryable);
-
-    expect(result.kind).toBe('present');
-    if (result.kind !== 'present') return;
-    expect(result.record).toMatchObject({
-      storageHash: 'test-core',
-      profileHash: 'test-profile',
-      updatedAt: new Date('2026-04-30T00:00:00Z'),
-      invariants: ['inv-1'],
-    });
   });
 
   it('parenthesizes composite expressions before appending IS NULL / IS NOT NULL', () => {

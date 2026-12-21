@@ -89,6 +89,7 @@
     "./family/ir": "./dist/family__ir.mjs",
     "./family/migration": "./dist/family__migration.mjs",
     "./family/pack": "./dist/family__pack.mjs",
+    "./family/prisma-tables": "./dist/family__prisma-tables.mjs",
     "./family/psl-build": "./dist/family__psl-build.mjs",
     "./family/psl-infer": "./dist/family__psl-infer.mjs",
     "./family/runtime": "./dist/family__runtime.mjs",
