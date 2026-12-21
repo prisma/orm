@@ -113,16 +113,16 @@ describe('a SQLite sql/char@1 value, which SQLite stores unpadded, read through 
     const namespace = { namespaceId: soleDomainNamespaceId(contract.domain) };
     const points = () => new Collection({ runtime: runtime!, context }, 'Point', namespace);
     await points().createAndCount([{ id: 10, seriesId: 1, code: 'b ' }]);
-    const read = await points().where({ id: 10 }).select('code').all();
+    const read = await points().where({ id: 10 }).select('code').firstOrThrow();
 
     expect({
       stored: { ...database!.prepare('select code from char_points where id = 10').get() },
       read,
-      foundByValueRead: await points().where({ code: read[0]?.['code'] }).select('id').all(),
+      foundByValueRead: await points().where({ code: read.code }).select('id').all(),
       foundWithoutTheSpace: await points().where({ code: 'b' }).select('id').all(),
     }).toEqual({
       stored: { code: 'b ' },
-      read: [{ code: 'b ' }],
+      read: { code: 'b ' },
       foundByValueRead: [{ id: 10 }],
       foundWithoutTheSpace: [],
     });

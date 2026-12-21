@@ -4136,8 +4136,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "0a8e5db6e95153e2",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "4b3165c3be852dc7",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./config",
@@ -4145,8 +4145,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ffae305f67fad871",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "0842aa92a67d32fb",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./config",
@@ -4154,8 +4154,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "597aaf2b6fc43b9c",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "e7142a12107b596d",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./config",
@@ -4163,8 +4163,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ea8723d71ad57275",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "6a9621b97325927d",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./contract-builder",
@@ -4172,8 +4172,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "0a8e5db6e95153e2",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "4b3165c3be852dc7",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./contract-builder",
@@ -4181,8 +4181,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ffae305f67fad871",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "0842aa92a67d32fb",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./contract-builder",
@@ -4190,8 +4190,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "597aaf2b6fc43b9c",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "e7142a12107b596d",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./contract-builder",
@@ -4199,8 +4199,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ea8723d71ad57275",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "6a9621b97325927d",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./config",

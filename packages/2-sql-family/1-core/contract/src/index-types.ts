@@ -18,12 +18,14 @@ export interface IndexTypeEntry<TOptions = unknown> {
    * checks them through the contract's codec lookup.
    */
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 }
 
 type IndexTypeDeclaration<TOpts> = {
   readonly options: StandardSchemaV1<TOpts, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 };
 
 export type IndexTypeMap = { readonly [K in string]: { readonly options: unknown } };
@@ -68,6 +70,7 @@ class IndexTypeBuilderImpl<TMap extends IndexTypeMap> implements IndexTypeBuilde
         options: entry.options,
         ...ifDefined('accessMethod', entry.accessMethod),
         ...ifDefined('columnTraits', entry.columnTraits),
+        ...ifDefined('ordered', entry.ordered),
       },
     ]);
   }

@@ -3,7 +3,7 @@ import type { Contract } from '@internal/contract/types';
 import { contributedSchemaIssues } from '@internal/framework-components/codec';
 import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
-import type { IndexTypeEntry, IndexTypeRegistry } from './index-types';
+import { accessMethodOf, type IndexTypeEntry, type IndexTypeRegistry } from './index-types';
 import type { SqlStorage } from './types';
 
 /**
@@ -39,10 +39,30 @@ export function validateIndexTypes(
             'storage',
           );
         }
+        assertColumnOrder(entry, index);
         assertColumnTraits(entry, index, table.columns, codecTraits);
       }
     }
   }
+}
+
+function assertColumnOrder(
+  entry: IndexTypeEntry,
+  index: { readonly name: string; readonly columns?: readonly IndexColumn[] | undefined },
+): void {
+  if (entry.ordered === true) return;
+  const ordered = (index.columns ?? []).find((column) => typeof column !== 'string');
+  if (ordered === undefined) return;
+  const column = indexColumnName(ordered);
+  throw contractError(
+    'CONTRACT.INDEX_INVALID',
+    `Index "${index.name}" of type "${entry.type}" orders the column "${column}", but an index of this type has no column order.`,
+    {
+      why: `An index of type "${entry.type}" is created with the access method "${accessMethodOf(entry)}", which has no column order, so the database would refuse the index.`,
+      fix: `Remove the ordering from the column "${column}", use an ordered index type such as "btree", or leave out \`type\`.`,
+      meta: { indexType: entry.type, index: index.name, column },
+    },
+  );
 }
 
 function assertColumnTraits(

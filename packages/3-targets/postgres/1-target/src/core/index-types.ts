@@ -8,7 +8,7 @@ import { FULL_TEXT_INDEX_TYPE, fullTextIndexType } from './full-text-index-defin
 // `fullText` is not an access method: its access method is `gin`, and the
 // target turns its options into the expression the `gin` index is built over.
 export const postgresIndexTypes = defineIndexTypes()
-  .add('btree', { options: type('object') })
+  .add('btree', { options: type('object'), ordered: true })
   .add('hash', { options: type('object') })
   .add('gin', { options: type('object') })
   .add('gist', { options: type('object') })
