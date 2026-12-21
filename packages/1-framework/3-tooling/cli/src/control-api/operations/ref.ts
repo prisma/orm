@@ -14,6 +14,7 @@ import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import {
   advanceRef,
   deleteRef,
+  readExistingRef,
   readRefs,
   validateRefValue,
 } from '@internal/migration-tools/ref-files';
@@ -22,12 +23,7 @@ import {
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
-import {
-  type RefEntry,
-  readExistingRef,
-  validateRefName,
-  writeRef,
-} from '@internal/migration-tools/refs';
+import { type RefEntry, validateRefName, writeRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';

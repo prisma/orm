@@ -3,6 +3,7 @@ export {
   advanceRef,
   deleteRef,
   HEAD_REF_NAME,
+  readExistingRef,
   readRefs,
   refsByContractHash,
   validateRefValue,
