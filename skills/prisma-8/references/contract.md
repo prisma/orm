@@ -382,7 +382,7 @@ model Post {
 }
 ```
 
-Use `name:`, not `map:`; the name gains a hash suffix. `gin_trgm_ops` serves the predicates and `ilike`; only a GiST index with `gist_trgm_ops` serves ordering by a distance. Without `extension pg_trgm {}`, the migration fails at the index with `operator class "gin_trgm_ops" does not exist`, and a query fails with `operator does not exist: text % unknown`. `contract infer` writes an existing trigram index without its operator class (`@@index([title], type: "gin")`); replace it with the expression form, which rebuilds the index once. The module's README in the package has the details, including the similarity thresholds.
+Use `name:`, not `map:`; the name gains a hash suffix. `gin_trgm_ops` serves the predicates and `ilike`; only a GiST index with `gist_trgm_ops` serves ordering by a distance. Without `extension pg_trgm {}`, the migration fails at the index with `operator class "gin_trgm_ops" does not exist`, and a query fails with `operator does not exist: text % unknown`. `contract infer` writes an existing trigram index without its operator class (`@@index([title], map: "post_title_idx", type: "gin")`); replace it with the expression form, which rebuilds the index once. The module's README in the package has the details, including the similarity thresholds.
 
 ## Workflow — Raw columns (a type no column type covers)
 

@@ -3,6 +3,7 @@ import postgres from '@internal/postgres/runtime';
 import { describe, expectTypeOf, test } from 'vitest';
 import pgTrgm from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
+import { varcharContract } from './fixtures/varchar-contract';
 
 const db = postgres({ contract, extensions: [pgTrgm] });
 
@@ -63,5 +64,18 @@ describe('pg_trgm operation types', () => {
       // @ts-expect-error pg_trgm compares text
       p.title.trgmSimilar(42),
     );
+  });
+
+  test('varchar and char fields have the pg_trgm methods, typed as on text', () => {
+    const tags = postgres({ contract: varcharContract, extensions: [pgTrgm] });
+    tags.orm.public.Tag.where((p) => {
+      expectTypeOf(p.name).toHaveProperty('trgmSimilar');
+      expectTypeOf(p.code).toHaveProperty('trgmSimilar');
+      return p.name.trgmSimilar(p.code);
+    });
+    const plan = tags.sql.public.tag
+      .select((f, fns) => ({ score: fns.trgmSimilarity(f.name, f.code) }))
+      .build();
+    expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{ score: number }>();
   });
 });

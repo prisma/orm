@@ -2,14 +2,16 @@ import type {
   QueryOperationTypesFunction,
   SqlQueryOperationTypes,
 } from '@internal/sql-contract/types';
-import type { Expression, TraitExpression } from '@internal/sql-relational-core/expression';
-
-type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
+import type {
+  CodecTypesBase,
+  Expression,
+  TraitExpression,
+} from '@internal/sql-relational-core/expression';
 
 type TextualSelfSpec = { readonly traits: readonly ['textual'] };
 
 /** A text expression of any nullability, such as a column, or a text value that is not `null`. */
-export type TextualOperand<CT extends CodecTypesBase> =
+type TextualOperand<CT extends CodecTypesBase> =
   | Extract<TraitExpression<readonly ['textual'], boolean, CT>, { buildAst(): unknown }>
   | TraitExpression<readonly ['textual'], false, CT>;
 

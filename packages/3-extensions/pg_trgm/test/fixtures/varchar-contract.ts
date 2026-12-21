@@ -1,0 +1,20 @@
+import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
+import pgTrgm from '../../src/exports/pack';
+
+export const varcharContract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pg_trgm: pgTrgm },
+  },
+  ({ field, model, type }) => ({
+    models: {
+      Tag: model('Tag', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          name: field.column(type.Varchar(64)),
+          code: field.column(type.Char(8)),
+        },
+      }).sql({ table: 'tag' }),
+    },
+  }),
+);
