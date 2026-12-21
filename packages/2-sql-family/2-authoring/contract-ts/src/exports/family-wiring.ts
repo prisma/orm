@@ -13,4 +13,4 @@ export {
   mergeSharedTable,
   sameForeignKeyNode,
 } from '../shared-table-constraints';
-export { modelFieldType } from '../variant-refusals';
+export { modelFieldType, sameStoredType } from '../variant-refusals';

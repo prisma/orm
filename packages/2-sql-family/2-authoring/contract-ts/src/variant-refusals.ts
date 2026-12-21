@@ -135,7 +135,8 @@ function storedType(field: ModelField): SqlFieldType {
   };
 }
 
-function sameStoredType(a: ModelField, b: ModelField): boolean {
+/** Whether two model fields' columns store the same type: the same codec, type parameters and native list shape. */
+export function sameStoredType(a: ModelField, b: ModelField): boolean {
   return sameSqlFieldType(storedType(a), storedType(b));
 }
 

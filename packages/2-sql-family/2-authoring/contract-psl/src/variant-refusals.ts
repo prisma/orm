@@ -10,7 +10,11 @@ import type { PslSources } from '@internal/psl-parser/syntax';
 import { indexColumnName } from '@internal/sql-contract/index-naming';
 import { sameSqlFieldElementType, sameSqlFieldType } from '@internal/sql-contract/validators';
 import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
-import { modelFieldType, sameForeignKeyNode } from '@internal/sql-contract-ts/family-wiring';
+import {
+  modelFieldType,
+  sameForeignKeyNode,
+  sameStoredType,
+} from '@internal/sql-contract-ts/family-wiring';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { getAttribute } from './psl-attribute-parsing';
 
@@ -105,7 +109,7 @@ export function variantRefusals(
         const keyField = baseNode.fields.find(
           (candidate) => candidate.columnName === field.columnName,
         );
-        if (keyField === undefined || storedTypeKey(keyField) === storedTypeKey(field)) continue;
+        if (keyField === undefined || sameStoredType(keyField, field)) continue;
         refuse(variant, {
           code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
           message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}", which holds the key of base model "${base.name}" that its table joins on, but with a different type than "${base.name}.${keyField.fieldName}". Give "${field.fieldName}" the type of "${base.name}.${keyField.fieldName}", or remove it from the variant.`,
@@ -256,16 +260,6 @@ function relationsRestatingBaseForeignKeys(
       (base.foreignKeys ?? []).some((baseKey) => sameForeignKeyNode(baseKey, foreignKey))
       ? [{ fieldName, what: 'relation', node: foreignKey }]
       : [];
-  });
-}
-
-/** The type a field's column stores: its codec, type parameters and whether it is a native list. A value object field's column holds the target's storage type for value objects. */
-function storedTypeKey(field: ModelField): string {
-  const { typeParams } = field.descriptor;
-  return canonicalStringify({
-    codecId: field.descriptor.codecId,
-    typeParams: typeParams !== undefined && Object.keys(typeParams).length > 0 ? typeParams : null,
-    many: field.many === true && !('valueObjectName' in field),
   });
 }
 
