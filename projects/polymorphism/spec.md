@@ -135,6 +135,7 @@ Each has upgrade instructions and a release-note entry.
 | --- | --- | --- |
 | `db.Bug` reads, updates, deletes and groups every row of `tasks`; `db.Feature` acts on `features` alone | Only bug rows; `db.Feature` joins and writes both tables | Remove manual `type` filters; review bulk writes that relied on the old scope |
 | `db.Bug`'s row, filters and update data are own fields only; create input is own fields | Base and own fields; create requires the base's required fields | Add base fields to `db.Bug.create` calls |
+| An authored `@@check` named `<table>_<column>_required` (or with that prefix) | Refused: the name is reserved for the derived check of a required variant field | Rename the check |
 | `db.Task.variant('bug').updateAll(...)` / `deleteAll()` compile without `where` | They need a `where` | Add a `where`; to change every bug on purpose, write `db.Bug.where(all()).deleteAll()` |
 | A custom class registered for a variant model | Refused when the client is created | Register the class for the base; call `variant()` |
 | `db.Task.create({ type, ... })`, base create with a discriminator default, base `createAll`, nested `r.create(...)` on a polymorphic target | Type error and `ORM.VARIANT_REQUIRED` | Use `variant('bug').create(...)` |

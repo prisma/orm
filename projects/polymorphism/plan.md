@@ -13,7 +13,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | Slice | State |
 | --- | --- |
 | Step 0 | Waiting on the author of #31105, #31117 and #31118 |
-| 1 | Building |
+| 1 | In review |
 | 2, 2b, 4, 3 | Not started (after step 0) |
 | 3a | Merged |
 | 5 | Building |
@@ -48,7 +48,7 @@ Will approves each slice pull request when its four checks hold on the latest co
 
 ### 2. `variant-own-fields` — a variant's own fields work after `variant()`, a variant is not a filter, and fragments apply to variants
 
-- **Outcome:** after `variant()`, own fields are accepted by update data (both tables of an own-table variant in one transaction; nested `r.variant(v).updateAll`/`updateFirst`; `upsert`'s update data), object-form `where`, `select`, `groupBy`, `distinct`, `distinctOn`, `cursor` and aggregates; `select` and `include` before `variant()` stay in the type; `variant()` no longer records `hasWhere`; fragments are keyed by model, namespace and variant value, and `db.Task.variant('bug').fragment(...)` works.
+- **Outcome:** after `variant()`, own fields are accepted by update data (both tables of an own-table variant in one transaction; nested `r.variant(v).updateAll`/`updateFirst`; `upsert`'s update data), object-form `where`, `select`, `groupBy`, `distinct`, `distinctOn`, `cursor` and aggregates; `select` and `include` before `variant()` stay in the type; `variant()` no longer records `hasWhere` (made by prisma/orm#31517 from the undefined-filters work; this slice only tests it); fragments are keyed by model, namespace and variant value, and `db.Task.variant('bug').fragment(...)` works.
 - **Depends on:** step 0.
 - **Acceptance criteria:** spec 9 (after `variant()`, without own-table upsert), 12's shared-table half, 14; spec 5's `db.Task.variant('bug').deleteAll()` part; spec 8's `variant()` part; ADR 265 amendment; the ADR 259 change for fragments.
 - **Validation:** integration tests per method on a shared-table and an own-table variant; a PostgreSQL test for spec 12; type tests, including that nested `r.variant('bug').deleteAll()` still compiles; type cost on `examples/prisma-8-demo` and on `test/sql-orm-client/fixtures/polymorphism` before the first edit and at the end.
