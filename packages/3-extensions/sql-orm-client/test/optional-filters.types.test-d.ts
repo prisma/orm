@@ -1,8 +1,10 @@
+import type { ContractWithTypeMaps } from '@internal/sql-contract/types';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
-import { optionalFilters } from '../src/filters';
+import { optionalFilters } from '../src/optional-filters';
 import type { orm } from '../src/orm';
 import { createChainingOrm } from './collection-chaining-fixture';
+import type { Contract, TypeMaps } from './fixtures/generated/contract';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 import type { Contract as ScopeNamespaceContract } from './fixtures/scope-namespace/generated/contract';
 import type { TestContract } from './helpers';
@@ -15,6 +17,13 @@ declare const views: number | undefined;
 declare const userId: number | null | undefined;
 declare const message: string | undefined;
 declare const anything: ReturnType<typeof JSON.parse>;
+declare const query: Record<string, string | undefined>;
+declare const byNumber: Record<number, string | undefined>;
+type JsonbWithoutEquality = ContractWithTypeMaps<
+  Contract,
+  TypeMaps & { readonly codecTypes: { readonly 'pg/jsonb@1': { readonly traits: never } } }
+>;
+declare const usersWithoutJsonbEquality: Collection<JsonbWithoutEquality, 'User'>;
 declare const tasks: Collection<PolyContract, 'Task'>;
 declare const scopeNamespaceClient: ReturnType<typeof orm<ScopeNamespaceContract>>;
 
@@ -42,7 +51,28 @@ test('refuses a value of the wrong type', () => {
 
 test('a value typed any does not turn the result into any', () => {
   expectTypeOf(Post.with(optionalFilters({ title: anything }))).toEqualTypeOf<typeof Post>();
-  expectTypeOf(Post.with(optionalFilters(anything))).toEqualTypeOf<typeof Post>();
+});
+
+test('refuses an object whose keys are not named, which would let the caller pick the fields', () => {
+  // @ts-expect-error an object typed any
+  Post.with(optionalFilters(anything));
+  // @ts-expect-error a string index signature, as a request's query has
+  Post.with(optionalFilters(query));
+  // @ts-expect-error a number index signature
+  Post.with(optionalFilters(byNumber));
+});
+
+test('refuses a field that cannot be compared for equality', () => {
+  usersWithoutJsonbEquality.with(optionalFilters({ name: title }));
+  // @ts-expect-error the codec of address has no equality
+  usersWithoutJsonbEquality.with(optionalFilters({ address: { city: title } }));
+});
+
+test('refuses the result outside with', () => {
+  // @ts-expect-error where passes a model accessor, not a collection
+  Post.where(optionalFilters({ title }));
+  // @ts-expect-error first passes a model accessor, not a collection
+  Post.first(optionalFilters({ title }));
 });
 
 test('a bulk write after only optionalFilters is refused', () => {
@@ -95,7 +125,7 @@ class SearchablePostCollection extends Collection<TestContract, 'Post'> {
 declare const posts: SearchablePostCollection;
 
 test('inside a method of a custom collection class, fields are checked at run time only', () => {
-  // TypeScript cannot resolve the check for `this`, a type parameter, so `misspelled` compiles; the function optionalFilters returns refuses `titel` when it runs.
+  // TypeScript cannot resolve the check for `this`, a type parameter, so `misspelled` compiles; the function optionalFilters returns refuses `titel` when it runs. A check that refuses it also widened the result of `titled` to `object | SearchablePostCollection`.
   expectTypeOf(posts.titled(title)).toEqualTypeOf<SearchablePostCollection>();
   expectTypeOf(posts.misspelled(title)).toEqualTypeOf<SearchablePostCollection>();
 });

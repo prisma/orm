@@ -74,7 +74,9 @@ const articles = await db.orm.public.Article
   .all();
 ```
 
-Its types refuse a field the model does not have and a value of the wrong type, as `where` does. When every value is `undefined`, the collection is unchanged.
+Its types refuse a field the model does not have and a value of the wrong type, as `where` does. When every value is `undefined`, the collection is unchanged. Inside a method of a collection class, where the collection is `this`, the fields are checked only when the query runs, with `ORM.FIELD_UNKNOWN`.
+
+**Name the fields you allow; never pass a request object.** `optionalFilters(req.query)` would let the caller filter on any field of the model, including ones the endpoint does not expose, so the types refuse an object typed `any` or with an index signature. Destructure the fields first, as above.
 
 **Keep a required filter in `.where(...)`, never in `optionalFilters`.** `.where` refuses `tenantId` when it is missing; `optionalFilters({ tenantId, status })` would drop it and return every tenant's rows.
 

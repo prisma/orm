@@ -32,10 +32,12 @@ const calls = [
   'Post.with(optionalFilters({ title, bogus: 1 }))',
   'Post.with(optionalFilters({ views: title }))',
   'Post.with(optionalFilters({ title })).deleteAll()',
+  'Post.with(optionalFilters(query))',
+  'Post.where(optionalFilters({ title }))',
 ] as const;
 
 const fixture = `
-import { optionalFilters } from '../src/filters';
+import { optionalFilters } from '../src/optional-filters';
 import { createChainingOrm } from './collection-chaining-fixture';
 
 const { Post, User } = createChainingOrm().plain;
@@ -44,6 +46,7 @@ declare const views: number | undefined;
 declare const onlyMine: boolean | undefined;
 declare const count: number;
 declare const maybeFilter: { title: string } | undefined;
+declare const query: Record<string, string | undefined>;
 ${calls.map((call) => `${call};`).join('\n')}
 `;
 
@@ -136,6 +139,9 @@ describe('the compile errors for a filter that may be lost', () => {
           'optionalFilters: the value of views has the wrong type for Post.views',
         'Post.with(optionalFilters({ title })).deleteAll()':
           "'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter'",
+        'Post.with(optionalFilters(query))':
+          'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model',
+        'Post.where(optionalFilters({ title }))': "is not assignable to type 'WhereCallbackResult<",
       };
       for (const call of calls) {
         for (const message of printed.get(call) ?? []) {

@@ -271,11 +271,17 @@ The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not 
 
 ## Optional filters
 
-Equality filters that apply only when there is a value go to `optionalFilters`, inside `with`. It adds `where({ field: value })` for each value that is not `undefined`, and nothing for those that are; `null`, `0`, `false` and `''` are values to filter by. When every value is `undefined`, the function returns `undefined`, so `with` returns the collection unchanged. Its types refuse a field the model does not have and a value of the wrong type, as `where` does. They cannot check values typed `any`, an object with an index signature, or a call inside a method of a custom collection class, where the collection is `this`. At run time, before it filters, the function `optionalFilters` returns checks every key of the object against the model, set or `undefined`, and throws `ORM.FIELD_UNKNOWN` for one the model does not have. `optionalFilters` throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-filter'`) for anything but one object. Keep a required filter in `where`, which refuses it when it is missing: `optionalFilters({ tenantId })` would drop it.
+Equality filters that apply only when there is a value go to `optionalFilters`, inside `with`. It adds `where({ field: value })` for each value that is not `undefined`, and nothing for those that are; `null`, `0`, `false` and `''` are values to filter by.
+
+Keep a required filter in `where`, which refuses it when it is missing: `optionalFilters({ tenantId })` would drop it. Name the fields you allow, as in `const { status, published } = input; optionalFilters({ status, published })`. Never pass a request object such as `req.query`: the caller would choose the keys, and so could filter on any field of the model, including ones the endpoint does not expose. The types refuse an object typed `any` or with an index signature for this reason.
+
+When every value is `undefined`, the function returns `undefined`, so `with` returns the collection unchanged. The types refuse a field the model does not have, a value of the wrong type, and a field that cannot be compared for equality. Inside a method of a custom collection class, where the collection is `this`, they cannot check the fields. At run time, before it filters, the function `optionalFilters` returns checks every key against the model, set or `undefined`, and throws `ORM.FIELD_UNKNOWN` for one the model does not have. Passed to `where`, `first` or a relation filter in place of `with`, it throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-collection'`). `optionalFilters` itself throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-filter'`) for anything but one object.
 
 Any other optional filter is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
 
 ```ts
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+
 const { status, stock, since, search } = input; // each may be undefined
 
 await db.Article

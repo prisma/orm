@@ -1,0 +1,53 @@
+import { blindCast } from '@internal/utils/casts';
+import { CollectionBase } from './collection';
+import { columnOfCallerField, getModelFieldColumns } from './collection-contract';
+import { ormError } from './orm-errors';
+import type { OptionalFiltersResult } from './types';
+import { describeGiven, isFilterObject } from './undefined-values';
+
+/** What `optionalFilters` returns: a function for `with` that filters the collection on each value that is set, or returns `undefined` when none is. */
+export type OptionalFilters<Given extends object> = <C>(
+  collection: C,
+) => OptionalFiltersResult<C, Given>;
+
+/**
+ * Equality filters to apply only when their value is set, for `with`: `.with(optionalFilters({ status, published }))` adds `where({ status })` when `status` is not `undefined`, and the same for each other value. `null`, `0`, `false` and `''` are values to filter by. When every value is `undefined`, the collection is unchanged, so a bulk write still needs another filter. Keep a required filter in `where`, which refuses it when it is missing, and name the fields you allow: never pass a request object, whose keys the caller chooses.
+ */
+export function optionalFilters<const Given extends object>(values: Given): OptionalFilters<Given> {
+  if (!isFilterObject(values) || Array.isArray(values)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `Cannot build optionalFilters: it was given ${describeGiven(values)}, not an object of filter values`,
+      {
+        why: 'optionalFilters filters on each field of one object, so anything else names no fields to filter on.',
+        fix: 'Pass one object whose fields are the optional values, as in optionalFilters({ status, published }).',
+        meta: { method: 'optionalFilters', problem: 'not-a-filter' },
+      },
+    );
+  }
+  const entries = Object.entries(values);
+  const set = Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+  return blindCast<
+    OptionalFilters<Given>,
+    'the type checks each field against the model of the collection with passes when it can; the function checks every field at run time'
+  >((collection: unknown) => {
+    if (!(collection instanceof CollectionBase)) {
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        'optionalFilters returns a function for with(), not a condition',
+        {
+          why: 'The function adds where() to the collection with() passes it. where(), first() and a relation filter pass it something else.',
+          fix: 'Write .with(optionalFilters({ … })) on the collection.',
+          meta: { method: 'optionalFilters', problem: 'not-a-collection' },
+        },
+      );
+    }
+    const contract = collection.ctx.context.contract;
+    const { namespaceId, modelName } = collection;
+    const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
+    for (const [fieldName] of entries) {
+      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+    }
+    return Object.keys(set).length === 0 ? undefined : collection.where(set);
+  });
+}

@@ -1,6 +1,27 @@
-import { describe, expect, it } from 'vitest';
-import { optionalFilters } from '../src/filters';
+import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { describe, expect, it, vi } from 'vitest';
+import { Collection } from '../src/collection';
+import { all } from '../src/filters';
+import { optionalFilters } from '../src/optional-filters';
+import { orm } from '../src/orm';
 import { createChainingOrm, PostCollection } from './collection-chaining-fixture';
+import type { Contract as ScopeNamespaceContract } from './fixtures/scope-namespace/generated/contract';
+import scopeNamespaceJson from './fixtures/scope-namespace/generated/contract.json' with {
+  type: 'json',
+};
+import {
+  buildStiPolyContract,
+  buildTestContextFromContract,
+  createMockRuntime,
+  getTestContext,
+} from './helpers';
+
+const notACollection = expect.objectContaining({
+  code: 'ORM.ARGUMENT_INVALID',
+  message: 'optionalFilters returns a function for with(), not a condition',
+  fix: 'Write .with(optionalFilters({ … })) on the collection.',
+  meta: expect.objectContaining({ problem: 'not-a-collection' }),
+});
 
 describe('optionalFilters', () => {
   it('filters on each value that is set and skips each that is undefined', () => {
@@ -24,14 +45,13 @@ describe('optionalFilters', () => {
     [{ id: 0n, views: Number.NaN, title: undefined }],
   ])('passes every value that is not undefined to where: %o', (values) => {
     const { db } = createChainingOrm();
-    const { ctx, namespaceId, modelName } = db.Post;
-    const where = (filters: object) => filters;
-    const received = Reflect.apply(optionalFilters(values), undefined, [
-      { ctx, namespaceId, modelName, where },
+    const posts = db.Post.recent();
+    const filtered = posts.where(all());
+    const where = vi.spyOn(posts, 'where').mockImplementation(() => filtered);
+    Reflect.apply(posts.with, posts, [optionalFilters(values)]);
+    expect(where.mock.calls).toEqual([
+      [Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))],
     ]);
-    expect(received).toEqual(
-      Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
-    );
   });
 
   it.each([
@@ -63,12 +83,72 @@ describe('optionalFilters', () => {
     expect(filtered.state).toEqual(db.Post.where({ userId: 1 }).where({ title: 'a' }).state);
   });
 
-  it('reads the values when it is called', () => {
+  it('reads the keys and values when optionalFilters is called, not when with runs', () => {
     const { db } = createChainingOrm();
-    const values: { title: string | undefined } = { title: undefined };
+    const values: { title?: string | undefined; bogus?: string } = { title: undefined };
     const titled = optionalFilters(values);
     values.title = 'a';
-    expect(db.Post.with(titled)).toBe(db.Post);
+    values.bogus = 'b';
+    expect(Reflect.apply(db.Post.with, db.Post, [titled])).toBe(db.Post);
+  });
+
+  it('filters the related rows inside an include refinement', async () => {
+    const { db, runtime } = createChainingOrm();
+    await db.Post.include('comments', (comments) => comments.with(optionalFilters({ body: 'x' })))
+      .all()
+      .toArray();
+    await db.Post.include('comments', (comments) => comments.where({ body: 'x' }))
+      .all()
+      .toArray();
+    const [applied, direct] = runtime.executions;
+    expect(applied?.plan.ast).toBeDefined();
+    expect(applied?.plan.ast).toEqual(direct?.plan.ast);
+  });
+
+  it('filters a collection in a named namespace', () => {
+    const contract = new PostgresContractSerializer().deserializeContract<ScopeNamespaceContract>(
+      scopeNamespaceJson,
+    );
+    const client = orm({
+      runtime: createMockRuntime(),
+      context: buildTestContextFromContract(contract),
+    });
+    const audits = client.scope.Audit;
+    expect(audits.with(optionalFilters({ message: 'x', id: undefined })).state).toEqual(
+      audits.where({ message: 'x' }).state,
+    );
+    expect(() =>
+      Reflect.apply(audits.with, audits, [optionalFilters({ title: undefined })]),
+    ).toThrow(expect.objectContaining({ code: 'ORM.FIELD_UNKNOWN' }));
+  });
+
+  it('filters a variant on the fields of its base model', () => {
+    const users = new Collection(
+      {
+        runtime: createMockRuntime(),
+        context: { ...getTestContext(), contract: buildStiPolyContract() },
+      },
+      'User',
+      { namespaceId: 'public' },
+    );
+    const admins = users.variant('admin' as never);
+    expect(Reflect.apply(admins.with, admins, [optionalFilters({ name: 'a' })]).state).toEqual(
+      Reflect.apply(admins.where, admins, [{ name: 'a' }]).state,
+    );
+  });
+
+  it('refuses to be used in where, and points to with', () => {
+    const { db } = createChainingOrm();
+    expect(() => Reflect.apply(db.Post.where, db.Post, [optionalFilters({ title: 'a' })])).toThrow(
+      notACollection,
+    );
+  });
+
+  it('refuses to be used in first, and points to with', async () => {
+    const { db } = createChainingOrm();
+    await expect(
+      Reflect.apply(db.Post.first, db.Post, [optionalFilters({ title: 'a' })]),
+    ).rejects.toThrow(notACollection);
   });
 
   it.each([
