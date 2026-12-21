@@ -100,7 +100,11 @@ export {
   prismaTablesMissingFailure,
   unlessPrismaContractSpace,
 } from '../core/migrations/prisma-tables';
-export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
+export type {
+  RequiredColumn,
+  RequiredColumnMark,
+  VariantRows,
+} from '../core/migrations/required-column';
 export {
   requiredColumnMeta,
   requiredColumnOf,
@@ -232,6 +236,10 @@ export { probeUnknownKeys } from '../core/migrations/unknown-key-probe';
 export type { StoredKeyFill } from '../core/migrations/value-object-field-fills';
 export type { StoredKeyRewrite } from '../core/migrations/value-object-field-planning';
 export type { VariantRowRewrite } from '../core/migrations/variant-planning';
+export {
+  type VariantRequiredColumn,
+  variantRequiredColumn,
+} from '../core/migrations/variant-required-column';
 export {
   contractTableNames,
   contractTableNamesByNamespace,

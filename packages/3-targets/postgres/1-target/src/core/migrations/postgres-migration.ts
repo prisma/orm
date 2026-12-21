@@ -77,7 +77,7 @@ import {
   SetTableSchemaCall,
 } from './op-factory-call';
 import type { AlterColumnTypeClass } from './operations/columns';
-import type { RenamableConstraintKind } from './operations/constraints';
+import type { CheckRequiredColumn, RenamableConstraintKind } from './operations/constraints';
 import { type DataTransformOptions, dataTransform } from './operations/data-transform';
 import { installExtension } from './operations/dependencies';
 import type { CreateIndexExtras } from './operations/indexes';
@@ -599,6 +599,8 @@ export abstract class PostgresMigration<
     readonly table: string;
     readonly constraint: string;
     readonly expression: SqlTextInput;
+    /** The column the check requires in the rows of variants that share their base's table. */
+    readonly requiredColumn?: CheckRequiredColumn;
   }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
     return new AddCheckConstraintCall(
       options.schema,
@@ -608,6 +610,7 @@ export abstract class PostgresMigration<
         options.expression,
         `addCheckConstraint ${JSON.stringify(options.constraint)} expression`,
       ),
+      options.requiredColumn,
     ).toOp(this.controlAdapterFor('addCheckConstraint'));
   }
 

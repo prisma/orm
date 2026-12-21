@@ -1,3 +1,4 @@
+import { requiredColumnMeta, type VariantRows } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
@@ -13,7 +14,7 @@ import {
 import * as contractFreeDdl from '../../../contract-free/ddl';
 import { quoteIdentifier } from '../../sql-utils';
 import { boundSchema } from '../bound-schema';
-import { qualifyTableName } from '../planner-sql-checks';
+import { qualifyTableName, variantRowsCondition } from '../planner-sql-checks';
 import { type ForeignKeySpec, type Op, step, targetDetails } from './shared';
 
 async function constraintCheckSteps(
@@ -209,12 +210,23 @@ export async function addForeignKey(
   };
 }
 
+/**
+ * A column that a check makes required in the rows of variants that share their base's table, as
+ * the precheck of the check's operation finds it.
+ */
+export interface CheckRequiredColumn {
+  readonly column: string;
+  readonly reason: 'nullValues' | 'newField';
+  readonly variant: VariantRows;
+}
+
 export async function addCheckConstraint(
   schemaName: string,
   tableName: string,
   constraintName: string,
   expression: string,
   lowerer: ExecuteRequestLowerer,
+  requiredColumn?: CheckRequiredColumn,
 ): Promise<Op> {
   const absent = await constraintAbsent(lowerer, {
     constraintName,
@@ -245,9 +257,25 @@ export async function addCheckConstraint(
         absent.params,
         expectAbsent(`constraint "${constraintName}" on "${tableName}"`),
       ),
+      ...(requiredColumn === undefined
+        ? []
+        : [requiredColumnStep(schemaName, tableName, requiredColumn)]),
     ],
     execute: [step(`add check constraint "${constraintName}"`, addCheck.sql)],
     postcheck: [defined],
+  };
+}
+
+/** The precheck that the rows a check requires a column in all hold a value in it. */
+function requiredColumnStep(schemaName: string, tableName: string, required: CheckRequiredColumn) {
+  const { column, reason, variant } = required;
+  const missing = `${quoteIdentifier(column)} IS NULL AND ${variantRowsCondition(variant)}`;
+  return {
+    ...step(
+      `ensure no row of "${tableName}" whose "${variant.discriminator}" is ${variant.values.map((value) => `'${value}'`).join(' or ')} holds NULL in "${column}"`,
+      `SELECT NOT EXISTS (SELECT 1 FROM ${qualifyTableName(schemaName, tableName)} WHERE ${missing}) AS result`,
+    ),
+    meta: requiredColumnMeta(tableName, column, reason, variant),
   };
 }
 

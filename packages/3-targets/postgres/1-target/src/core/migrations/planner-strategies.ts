@@ -34,6 +34,8 @@ import {
   type SqlMigrationPlanOperation,
   type SqlPlannerConflict,
   type StatementColumn,
+  type VariantRequiredColumn,
+  variantRequiredColumn,
 } from '@internal/family-sql/control';
 import type { DataType, TypeLookups } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -44,8 +46,10 @@ import {
 } from '@internal/framework-components/control';
 import type { SqlStorage, StorageTable, StorageTypeInstance } from '@internal/sql-contract/types';
 import * as contractFree from '@internal/sql-relational-core/contract-free';
+import { composeCheckWirePrefix } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
+  type SqlCheckConstraintIR,
   type SqlColumnIR,
   type SqlForeignKeyIR,
   type SqlSchemaIR,
@@ -61,8 +65,15 @@ import {
   resolveColumnTemporaryDefault,
 } from './column-ddl-rendering';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
-import { emissionSchemaName, issueNode, issueSchemaName, issueTableName } from './issue-planner';
 import {
+  emissionSchemaName,
+  issueColumnName,
+  issueNode,
+  issueSchemaName,
+  issueTableName,
+} from './issue-planner';
+import {
+  AddCheckConstraintCall,
   AddColumnCall,
   AddColumnWithTemporaryDefaultCall,
   AddRequiredColumnToEmptyTableCall,
@@ -73,6 +84,7 @@ import {
   RawSqlCall,
   SetNotNullCall,
 } from './op-factory-call';
+import type { CheckRequiredColumn } from './operations/constraints';
 import { buildTargetDetails, type PostgresPlanTargetDetails } from './planner-target-details';
 import { primaryKeyChangeStrategy } from './primary-key-change';
 import { isSafeTypeWidening } from './safe-widenings';
@@ -417,6 +429,160 @@ export const nullableTighteningCallStrategy: CallMigrationStrategy = (issues, ct
   };
 };
 
+/** A derived check that requires a column in the rows of variants, with what its precheck reads. */
+interface VariantRequiredCheck {
+  readonly issue: SchemaDiffIssue;
+  readonly schemaName: string;
+  readonly namespaceId: string;
+  readonly tableName: string;
+  readonly check: SqlCheckConstraintIR;
+  readonly required: VariantRequiredColumn;
+  readonly requiredColumn: CheckRequiredColumn;
+}
+
+/**
+ * The check a `not-found` issue adds, when it is the derived check that requires a column in the
+ * rows of variants sharing their base's table (ADR 309): its prefix is that of the column's
+ * `variantRequired` check, and the destination contract has variants whose required field the
+ * column stores. The column is new when the plan also adds it.
+ */
+function variantRequiredCheckOf(
+  issue: SchemaDiffIssue,
+  ctx: StrategyContext,
+): VariantRequiredCheck | undefined {
+  if (issueOutcome(issue) !== 'not-found') return undefined;
+  const node = issueNode(issue);
+  if (node === undefined || node.nodeKind !== RelationalSchemaNodeKind.check) return undefined;
+  const check = blindCast<
+    SqlCheckConstraintIR,
+    'a not-found check issue always carries the expected check node'
+  >(issue.expected);
+  const ddlSchemaName = issueSchemaName(issue);
+  const tableName = issueTableName(issue);
+  if (check.prefix === undefined || ddlSchemaName === undefined || tableName === undefined) {
+    return undefined;
+  }
+  const namespaceId = namespaceIdForDdlSchema(ctx, ddlSchemaName);
+  const table = tableAt(ctx.toContract.storage, namespaceId, tableName);
+  const column = Object.keys(table?.columns ?? {}).find(
+    (name) => composeCheckWirePrefix(tableName, name, 'variantRequired') === check.prefix,
+  );
+  if (column === undefined) return undefined;
+  const required = variantRequiredColumn(ctx.toContract, namespaceId, tableName, column);
+  if (required === undefined) return undefined;
+  const columnIsNew = ctx.allIssues.some(
+    (other) =>
+      issueOutcome(other) === 'not-found' &&
+      issueSchemaName(other) === ddlSchemaName &&
+      issueTableName(other) === tableName &&
+      issueColumnName(other) === column &&
+      issueNode(other)?.nodeKind === RelationalSchemaNodeKind.column,
+  );
+  return {
+    issue,
+    schemaName: emissionSchemaName(ctx, ddlSchemaName),
+    namespaceId,
+    tableName,
+    check,
+    required,
+    requiredColumn: {
+      column,
+      reason: columnIsNew ? 'newField' : 'nullValues',
+      variant: required.rows,
+    },
+  };
+}
+
+/** The `--backfill` statement that names a field of the variants a check requires its column for. */
+function backfilledVariantField(
+  ctx: StrategyContext,
+  check: VariantRequiredCheck,
+): StatementColumn | undefined {
+  return ctx.statementColumns.backfill.find(
+    (named) =>
+      named.namespaceId === check.namespaceId &&
+      named.table === check.tableName &&
+      named.column === check.requiredColumn.column &&
+      check.required.fields.some(
+        (field) =>
+          field.namespaceId === named.field.namespaceId &&
+          field.model === named.field.model &&
+          field.field === named.field.field,
+      ),
+  );
+}
+
+function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstraintCall {
+  return new AddCheckConstraintCall(
+    check.schemaName,
+    check.tableName,
+    check.check.name,
+    check.check.expression,
+    check.requiredColumn,
+  );
+}
+
+/**
+ * Handles the derived check that requires a column in the rows of variants, for a field a
+ * `--backfill` statement names, in a plan that may include `data` operations: a data transform whose
+ * slots the user fills, limited to those variants' rows, then the check. Every other such check is
+ * left to `variantRequiredCheckCallStrategy`.
+ */
+export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issues, ctx) => {
+  if (!ctx.policy.allowedOperationClasses.includes('data')) return { kind: 'no_match' };
+
+  const matched: SchemaDiffIssue[] = [];
+  const calls: PostgresOpFactoryCall[] = [];
+
+  for (const issue of issues) {
+    const check = variantRequiredCheckOf(issue, ctx);
+    if (check === undefined) continue;
+    const named = backfilledVariantField(ctx, check);
+    if (named === undefined) continue;
+    const { column, reason, variant } = check.requiredColumn;
+    matched.push(issue);
+    calls.push(
+      new DataTransformCall(
+        `${reason === 'newField' ? 'backfill' : 'handle-nulls'}-${check.tableName}-${column}`,
+        `${named.text}:check`,
+        `${named.text}:run`,
+        'data',
+        { schema: check.schemaName, table: check.tableName, column, variant },
+      ),
+      addVariantRequiredCheck(check),
+    );
+  }
+
+  if (matched.length === 0) return { kind: 'no_match' };
+  return {
+    kind: 'match',
+    issues: issues.filter((i) => !matched.includes(i)),
+    calls,
+    recipe: true,
+  };
+};
+
+/**
+ * Handles the derived check that requires a column in the rows of variants sharing their base's
+ * table (ADR 309) as `SET NOT NULL` is handled: its precheck finds the rows of those variants that
+ * hold NULL in the column, and when there are any the apply stops before changing anything, counts
+ * them and names the variant's field.
+ */
+export const variantRequiredCheckCallStrategy: CallMigrationStrategy = (issues, ctx) => {
+  const matched: SchemaDiffIssue[] = [];
+  const calls: PostgresOpFactoryCall[] = [];
+
+  for (const issue of issues) {
+    const check = variantRequiredCheckOf(issue, ctx);
+    if (check === undefined) continue;
+    matched.push(issue);
+    calls.push(addVariantRequiredCheck(check));
+  }
+
+  if (matched.length === 0) return { kind: 'no_match' };
+  return { kind: 'match', issues: issues.filter((i) => !matched.includes(i)), calls };
+};
+
 /**
  * Dispatches codec-typed storage types through their codec's
  * `planTypeOperations` hook (the authoritative source for codec-driven DDL
@@ -570,6 +736,8 @@ export const postgresPlannerStrategies: readonly CallMigrationStrategy[] = [
   notNullBackfillCallStrategy,
   typeChangeCallStrategy,
   nullableTighteningCallStrategy,
+  variantRequiredBackfillCallStrategy,
+  variantRequiredCheckCallStrategy,
   storageTypePlanCallStrategy,
   notNullAddColumnCallStrategy,
   primaryKeyChangeStrategy,

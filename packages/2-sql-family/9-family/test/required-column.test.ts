@@ -1,4 +1,4 @@
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   requiredColumnMeta,
@@ -21,12 +21,26 @@ describe('requiredColumnOf', () => {
       requiredColumnOf(step(requiredColumnMeta('Item', 'note', 'nullValues'))),
       requiredColumnOf(step(requiredColumnMeta('User', 'code', 'newField'))),
       requiredColumnOf(step(requiredColumnMeta('User', 'email', 'backfillMissedRows'))),
+      requiredColumnOf(
+        step(
+          requiredColumnMeta('task', 'severity', 'nullValues', {
+            discriminator: 'type',
+            values: ['bug'],
+          }),
+        ),
+      ),
       requiredColumnOf(step({ convertedColumn: { table: 'Item', column: 'note', by: 'cast' } })),
       requiredColumnOf(step()),
     ]).toEqual([
       { table: 'Item', column: 'note', reason: 'nullValues' },
       { table: 'User', column: 'code', reason: 'newField' },
       { table: 'User', column: 'email', reason: 'backfillMissedRows' },
+      {
+        table: 'task',
+        column: 'severity',
+        reason: 'nullValues',
+        variant: { discriminator: 'type', values: ['bug'] },
+      },
       undefined,
       undefined,
     ]);
@@ -45,6 +59,25 @@ describe('rowsWithoutValueSummary', () => {
       '1 row of "Item" holds NULL in "note", so it cannot become required.',
       '"User" has 2 rows, so the new required column "code" cannot be added: it can be added to an empty table only.',
       '1 row of "User" still holds NULL in "email" after its backfill step, so it cannot become required.',
+    ]);
+  });
+
+  it('counts only the rows of the variants a column is required in', () => {
+    const variant = { discriminator: 'type', values: ['bug', 'epic'] };
+    expect([
+      rowsWithoutValueSummary(
+        { table: 'task', column: 'severity', reason: 'nullValues', variant },
+        2,
+      ),
+      rowsWithoutValueSummary({ table: 'task', column: 'rank', reason: 'newField', variant }, 1),
+      rowsWithoutValueSummary(
+        { table: 'task', column: 'rank', reason: 'backfillMissedRows', variant },
+        3,
+      ),
+    ]).toEqual([
+      `2 rows of "task" whose "type" is 'bug' or 'epic' hold NULL in "severity", so it cannot become required.`,
+      `"task" has 1 row whose "type" is 'bug' or 'epic', so the new column "rank" cannot be required in them: it can be required only while there are none.`,
+      `3 rows of "task" whose "type" is 'bug' or 'epic' still hold NULL in "rank" after its backfill step, so it cannot become required.`,
     ]);
   });
 });
@@ -149,5 +182,71 @@ describe('rowsWithoutValueFailure', () => {
         contract,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('rowsWithoutValueFailure for a column variants share', () => {
+  const tables = contractOf({
+    Task: { table: 'task', fields: { type: 'type' } },
+    Bug: { table: 'task', base: 'Task', fields: { severity: 'severity' } },
+    Epic: { table: 'task', base: 'Task', fields: { severity: 'severity' } },
+  });
+  const app = tables.domain.namespaces['app'];
+  const task = app?.models['Task'];
+  if (app === undefined || task === undefined) throw new Error('fixture has no Task');
+  const contract = {
+    ...tables,
+    domain: {
+      namespaces: {
+        app: {
+          ...app,
+          models: {
+            ...app.models,
+            Task: {
+              ...task,
+              discriminator: { field: 'type' },
+              variants: { bug: crossRef('Bug', 'app'), epic: crossRef('Epic', 'app') },
+            },
+          },
+        },
+      },
+    },
+  };
+  const field = (model: string) => ({
+    kind: 'field',
+    namespaceId: asNamespaceId('app'),
+    model,
+    field: 'severity',
+  });
+
+  it('counts and names the field of each variant whose rows lack a value', async () => {
+    const counted: string[][] = [];
+    const failure = await rowsWithoutValueFailure({
+      failed: [
+        {
+          operation: undefined,
+          operationIndex: 0,
+          required: {
+            table: 'task',
+            column: 'severity',
+            reason: 'nullValues',
+            variant: { discriminator: 'type', values: ['bug', 'epic'] },
+          },
+        },
+      ],
+      others: [],
+      count: async ({ required }) => {
+        counted.push([...(required.variant?.values ?? [])]);
+        return required.variant?.values[0] === 'bug' ? 0 : 2;
+      },
+      contract,
+    });
+    expect({ counted, failure }).toEqual({
+      counted: [['bug'], ['epic']],
+      failure: {
+        summary: `2 rows of "task" whose "type" is 'epic' hold NULL in "severity", so it cannot become required.`,
+        reports: [{ field: field('Epic'), reason: 'nullValues', rows: 2, operationIndex: 0 }],
+      },
+    });
   });
 });

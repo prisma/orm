@@ -120,6 +120,7 @@ import {
   addForeignKey,
   addPrimaryKey,
   addUnique,
+  type CheckRequiredColumn,
   dropCheckConstraint,
   dropConstraint,
   type RenamableConstraintKind,
@@ -1533,14 +1534,23 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
   readonly constraintName: string;
   /** Opaque SQL: the predicate body, rendered verbatim inside `CHECK (…)`. */
   readonly expression: string;
+  /** The column the check requires in the rows of variants, whose precheck counts the rows without a value. */
+  readonly requiredColumn: CheckRequiredColumn | undefined;
   readonly label: string;
 
-  constructor(schemaName: string, tableName: string, constraintName: string, expression: string) {
+  constructor(
+    schemaName: string,
+    tableName: string,
+    constraintName: string,
+    expression: string,
+    requiredColumn?: CheckRequiredColumn,
+  ) {
     super();
     this.schemaName = schemaName;
     this.tableName = tableName;
     this.constraintName = constraintName;
     this.expression = expression;
+    this.requiredColumn = requiredColumn;
     this.label = `Add check constraint "${constraintName}" on "${tableName}"`;
     this.freeze();
   }
@@ -1559,6 +1569,7 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
       this.constraintName,
       this.expression,
       lowerer,
+      this.requiredColumn,
     );
   }
 
@@ -1572,7 +1583,11 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
 
   #written(): WrittenCall {
     const sql = createSqlTextSources(MIGRATION_MODULE);
-    const source = `this.addCheckConstraint({ ${constraintCallOptions(this.schemaName, this.tableName, this.constraintName)}, expression: ${sql.source(this.expression)} })`;
+    const requiredColumn =
+      this.requiredColumn === undefined
+        ? ''
+        : `, requiredColumn: ${jsonToTsSource(this.requiredColumn)}`;
+    const source = `this.addCheckConstraint({ ${constraintCallOptions(this.schemaName, this.tableName, this.constraintName)}, expression: ${sql.source(this.expression)}${requiredColumn} })`;
     return { source, imports: sql.imports() };
   }
 }

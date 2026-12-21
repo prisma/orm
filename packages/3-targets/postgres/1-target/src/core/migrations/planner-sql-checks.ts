@@ -1,3 +1,4 @@
+import type { VariantRows } from '@internal/family-sql/control';
 import { assembleDataTypes, type DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
@@ -14,6 +15,7 @@ import {
 import type { SqlColumnType } from '@internal/sql-schema-ir/types';
 import { postgresError } from '../errors';
 import { postgresCreateNamespace } from '../postgres-schema';
+import { escapeLiteral, quoteIdentifier } from '../sql-utils';
 import { autoincrementWidthOfPseudoType } from './autoincrement-widths';
 
 /**
@@ -29,6 +31,11 @@ import { autoincrementWidthOfPseudoType } from './autoincrement-widths';
  */
 export function qualifyTableName(schema: string, table: string): string {
   return postgresCreateNamespace({ id: schema, entries: { table: {} } }).qualifyTable(table);
+}
+
+/** The SQL condition that holds for the rows of `variant`: `"type" IN ('bug')`. */
+export function variantRowsCondition(variant: VariantRows): string {
+  return `${quoteIdentifier(variant.discriminator)} IN (${variant.values.map((value) => `'${escapeLiteral(value)}'`).join(', ')})`;
 }
 
 /** The data types the components of a stack register. */

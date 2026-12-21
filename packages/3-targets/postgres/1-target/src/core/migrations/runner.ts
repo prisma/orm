@@ -73,7 +73,7 @@ import {
   tableDependentsOf,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
-import { qualifyTableName } from './planner-sql-checks';
+import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
@@ -688,8 +688,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       count: async ({ operation: marked, required: column }) => {
         const schema = marked.target.details?.schema;
         if (schema === undefined) return 0;
-        const where =
-          column.reason !== 'newField' ? ` WHERE ${quoteIdentifier(column.column)} IS NULL` : '';
+        const conditions = [
+          ...(column.reason !== 'newField' || column.variant !== undefined
+            ? [`${quoteIdentifier(column.column)} IS NULL`]
+            : []),
+          ...(column.variant === undefined ? [] : [variantRowsCondition(column.variant)]),
+        ];
+        const where = conditions.length === 0 ? '' : ` WHERE ${conditions.join(' AND ')}`;
         const counted = await driver.query<{ rows: number }>(
           `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, column.table)}${where}`,
         );

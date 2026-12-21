@@ -11,15 +11,29 @@ export const RequiredColumnJson = type({
   table: 'string',
   column: 'string',
   reason: "'nullValues' | 'newField' | 'backfillMissedRows'",
+  'variant?': type({ '+': 'reject', discriminator: 'string', values: 'string[] > 0' }),
 });
 
 const RequiredColumnMeta = type({ requiredColumn: RequiredColumnJson });
 
-/** Where a column that is to become required finds no value. */
+/**
+ * The rows of variants that share their base's table: those whose discriminator column holds one of
+ * `values`, as the column stores them.
+ */
+export interface VariantRows {
+  readonly discriminator: string;
+  readonly values: readonly string[];
+}
+
+/**
+ * Where a column that is to become required finds no value. A column that stores a field of
+ * variants sharing their base's table is required in those variants' rows only.
+ */
 export interface RequiredColumn {
   readonly table: string;
   readonly column: string;
   readonly reason: RowsWithoutValue['reason'];
+  readonly variant?: VariantRows;
 }
 
 /**
@@ -31,8 +45,14 @@ export function requiredColumnMeta(
   table: string,
   column: string,
   reason: RowsWithoutValue['reason'],
+  variant?: VariantRows,
 ): { readonly requiredColumn: RequiredColumn } {
-  return { requiredColumn: { table, column, reason } };
+  return { requiredColumn: { table, column, reason, ...ifDefined('variant', variant) } };
+}
+
+/** The condition, in words, that limits rows to those of `variant`: `whose "type" is 'bug'`. */
+function variantRowsText(variant: VariantRows): string {
+  return `whose "${variant.discriminator}" is ${variant.values.map((value) => `'${value}'`).join(' or ')}`;
 }
 
 /** The column a step checks before it becomes required, as {@link requiredColumnMeta} marks it. */
@@ -43,11 +63,14 @@ export function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredC
 
 /** What a runner failure says of the rows a column that is to become required has no value in. */
 export function rowsWithoutValueSummary(required: RequiredColumn, rows: number): string {
-  const { table, column } = required;
+  const { table, column, variant } = required;
+  const ofVariant = variant === undefined ? '' : ` ${variantRowsText(variant)}`;
   if (required.reason === 'newField') {
-    return `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}, so the new required column "${column}" cannot be added: it can be added to an empty table only.`;
+    return variant === undefined
+      ? `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}, so the new required column "${column}" cannot be added: it can be added to an empty table only.`
+      : `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}${ofVariant}, so the new column "${column}" cannot be required in them: it can be required only while there are none.`;
   }
-  const counted = `${rows} ${rows === 1 ? 'row' : 'rows'} of "${table}"`;
+  const counted = `${rows} ${rows === 1 ? 'row' : 'rows'} of "${table}"${ofVariant}`;
   if (required.reason === 'backfillMissedRows') {
     return `${counted} still ${rows === 1 ? 'holds' : 'hold'} NULL in "${column}" after its backfill step, so it cannot become required.`;
   }
@@ -132,11 +155,35 @@ export function requiredColumnsOfMigration<
 }
 
 /**
+ * The mark of a column required in the rows of several variants, as one mark per variant, so that
+ * each is counted and named on its own.
+ */
+function perVariant<TOperation>(
+  mark: RequiredColumnMark<TOperation>,
+): readonly RequiredColumnMark<TOperation>[] {
+  const { variant } = mark.required;
+  if (variant === undefined || variant.values.length < 2) return [mark];
+  return variant.values.map((value) => ({
+    ...mark,
+    required: { ...mark.required, variant: { ...variant, values: [value] } },
+  }));
+}
+
+function sameRows(a: RequiredColumn, b: RequiredColumn): boolean {
+  return (
+    a.table === b.table &&
+    a.column === b.column &&
+    JSON.stringify(a.variant?.values) === JSON.stringify(b.variant?.values)
+  );
+}
+
+/**
  * A runner failure's summary and reports for the rows that columns becoming required have no value
  * in. The failed operation's marks are counted first, and the first of them with such rows is the
  * one the summary names; undefined when none has any. The other marks of the same migration are
  * counted after it, until a count fails, such as for a column an earlier operation adds, so that
- * the advice can name every field that needs a value.
+ * the advice can name every field that needs a value. A column required in the rows of several
+ * variants is counted and named for each variant.
  */
 export async function rowsWithoutValueFailure<TOperation>(input: {
   readonly failed: readonly RequiredColumnMark<TOperation>[];
@@ -149,23 +196,29 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
   { readonly summary: string; readonly reports: readonly RowsWithoutValue[] } | undefined
 > {
   const report = (mark: RequiredColumnMark<TOperation>, rows: number): RowsWithoutValue => ({
-    field: fieldOfColumn(input.contract, mark.required.table, mark.required.column),
+    field: fieldOfColumn(
+      input.contract,
+      mark.required.table,
+      mark.required.column,
+      mark.required.variant?.values[0],
+    ),
     reason: mark.required.reason,
     rows,
     operationIndex: mark.operationIndex,
     ...ifDefined('dataTransformTakesInvariant', input.dataTransformTakesInvariant),
   });
-  for (const mark of input.failed) {
+  const failed = input.failed.flatMap(perVariant);
+  const others = input.others.flatMap(perVariant);
+  for (const [index, mark] of failed.entries()) {
     const rows = await input.count(mark);
     if (rows === 0) continue;
     const reports = [report(mark, rows)];
-    for (const other of input.others) {
-      if (
-        other.required.table === mark.required.table &&
-        other.required.column === mark.required.column
-      ) {
-        continue;
-      }
+    const rest = [...failed.slice(index + 1), ...others].filter(
+      (other, position, all) =>
+        !sameRows(other.required, mark.required) &&
+        all.findIndex((earlier) => sameRows(earlier.required, other.required)) === position,
+    );
+    for (const other of rest) {
       let otherRows: number;
       try {
         otherRows = await input.count(other);
