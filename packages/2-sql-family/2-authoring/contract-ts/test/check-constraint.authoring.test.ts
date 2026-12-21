@@ -1198,6 +1198,36 @@ describe('check() — Validation table', () => {
       }),
     );
   });
+
+  it('rejects an authored name in the shape of the check a variant field derives, <table>_<column>_required', () => {
+    expect(() =>
+      defineContract(
+        {
+          ...testTypeLookups,
+          family: sqlFamilyPack,
+          target: postgresTargetPack,
+          createNamespace: createTestSqlNamespace,
+        },
+        ({ field: f, model: m }) =>
+          ({
+            models: {
+              User: m('User', {
+                fields: { id: f.column(pgText).id(), email: f.column(pgText) },
+              }).sql({
+                checks: [
+                  check({ expression: sql`email IS NOT NULL`, name: 'User_email_required' }),
+                ],
+              }),
+            },
+          }) as const,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.CHECK_NAME_RESERVED',
+        meta: expect.objectContaining({ collidingColumns: ['email'] }),
+      }),
+    );
+  });
 });
 
 // An authored check must reach `table.checks` whatever the table's control

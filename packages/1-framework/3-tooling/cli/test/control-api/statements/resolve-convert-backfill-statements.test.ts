@@ -244,7 +244,7 @@ describe('resolveStatements, backfill statements', () => {
     );
   });
 
-  it('resolves a variant field already required in the origin, upgrading from a release candidate that did not enforce it', () => {
+  it('resolves a variant field the origin already requires, whose shared column the database may not have enforced', () => {
     const tasks = contractOf({
       app: {
         models: {

@@ -23,9 +23,7 @@ import { escapeLiteral, quoteIdentifier } from './sql-utils';
  * column (or element) type. A cast to `text` would compare the type's text
  * output instead, which for `inet` always carries the prefix length.
  *
- * A column that stores a required field of variants sharing their base's
- * table is nullable for the other variants, so a check requires it in those
- * variants' rows only.
+ * A column that stores a required field of variants sharing their base's table is nullable for the other variants, so a check requires it in those variants' rows only.
  */
 export function postgresRenderCheckExpressions(
   input: CheckExpressionInput,

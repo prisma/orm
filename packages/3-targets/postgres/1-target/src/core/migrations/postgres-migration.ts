@@ -12,6 +12,7 @@ import {
   type TableRenameRequest,
   unmatchedColumnRename,
   unmatchedTableRename,
+  type VariantRows,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { Migration as SqlMigration } from '@internal/family-sql/migration';
@@ -63,6 +64,7 @@ import {
   DropTableCall,
   EnableRowLevelSecurityCall,
   FillStoredKeyCall,
+  FillVariantColumnCall,
   RemoveStoredKeyCall,
   RemoveStoredValueCall,
   RenameConstraintCall,
@@ -434,6 +436,28 @@ export abstract class PostgresMigration<
         options.path,
         options.value,
         this.storedKeyFillField('fillStoredKey', options.field),
+      ).toOp(),
+    );
+  }
+
+  /**
+   * Emit an `UPDATE` that sets `column` to `value` in the rows of variants that share their base's table and hold NULL in it, as a `--backfill` of a variant's field does before the check that requires the column in those rows. Rows of other variants are left as they are. The value is passed as a parameter, so the database reads it as the column's type.
+   */
+  protected fillVariantColumn(options: {
+    readonly schema?: string;
+    readonly table: string;
+    readonly column: string;
+    /** The rows to fill: those whose discriminator column holds one of `values`, as the column stores them. */
+    readonly variant: VariantRows;
+    readonly value: JsonValue;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new FillVariantColumnCall(
+        options.schema ?? UNBOUND_NAMESPACE_ID,
+        options.table,
+        options.column,
+        options.variant,
+        options.value,
       ).toOp(),
     );
   }

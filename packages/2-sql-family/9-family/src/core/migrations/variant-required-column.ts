@@ -4,8 +4,7 @@ import { isSqlModelStorage } from './model-storage';
 import type { VariantRows } from './required-column';
 
 /**
- * A column of a base table that variants sharing the table store a required field in: the rows it
- * is required in, and the fields that require it.
+ * A column of a base table that variants sharing the table store a required field in: the rows it is required in, and the fields that require it.
  */
 export interface VariantRequiredColumn {
   readonly rows: VariantRows;
@@ -13,8 +12,7 @@ export interface VariantRequiredColumn {
 }
 
 /**
- * The variants of a base stored in `table` of storage namespace `namespaceId` that share the table
- * and store a required field in `column`, or undefined when none does.
+ * The variants of a base stored in `table` of storage namespace `namespaceId` that share the table and store a required field in `column`, or undefined when none does.
  */
 export function variantRequiredColumn(
   contract: ContractWithDomain,

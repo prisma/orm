@@ -1,3 +1,4 @@
+import { UnfilledValue } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { checkExpression, col, fn } from '@internal/sql-relational-core/contract-free';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ import {
   CreateTableCall,
   DropCheckConstraintCall,
   DropConstraintCall,
+  FillVariantColumnCall,
   MIGRATION_MODULE,
 } from '../../src/core/migrations/op-factory-call';
 
@@ -232,6 +234,7 @@ describe('AddCheckConstraintCall', () => {
       'post',
       'post_priority_check',
       `"priority" IN ('low', 'high')`,
+      undefined,
     );
     const op = await call.toOp(lowerer);
     const checks = () =>
@@ -302,6 +305,60 @@ describe('AddCheckConstraintCall for a column required in the rows of variants',
         '} })',
       ].join('\n'),
     );
+  });
+});
+
+describe('FillVariantColumnCall', () => {
+  const variant = { discriminator: 'type', values: ['bug'] };
+
+  it('renders a value placeholder, so the user supplies only the value, and plans no operation until then', async () => {
+    const call = new FillVariantColumnCall(
+      'public',
+      'task',
+      'severity',
+      variant,
+      new UnfilledValue('Bug.severity:value'),
+    );
+    expect(call.renderTypeScript()).toBe(
+      'this.fillVariantColumn({ schema: "public", table: "task", column: "severity", variant: { discriminator: "type", values: ["bug"] }, value: placeholder("Bug.severity:value") })',
+    );
+    expect(call.importRequirements()).toEqual([
+      { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
+    ]);
+    await expect(call.toOp()).rejects.toMatchObject({ code: 'MIGRATION.UNFILLED_PLACEHOLDER' });
+  });
+
+  it('fills the column only in the variant rows that hold NULL, and checks after that none is left', async () => {
+    const op = await new FillVariantColumnCall(
+      'public',
+      'task',
+      'severity',
+      variant,
+      'medium',
+    ).toOp();
+    expect({ execute: op.execute, postcheck: op.postcheck }).toEqual({
+      execute: [
+        {
+          description: `fill "severity" in the rows of "task" whose "type" is 'bug' that hold NULL in it`,
+          sql: `UPDATE "public"."task" SET "severity" = $1 WHERE "severity" IS NULL AND "type" IN ('bug')`,
+          params: ['medium'],
+        },
+      ],
+      postcheck: [
+        {
+          description: `verify no row of "task" whose "type" is 'bug' holds NULL in "severity"`,
+          sql: `SELECT NOT EXISTS (SELECT 1 FROM "public"."task" WHERE "severity" IS NULL AND "type" IN ('bug')) AS result`,
+          meta: {
+            requiredColumn: {
+              table: 'task',
+              column: 'severity',
+              reason: 'backfillMissedRows',
+              variant,
+            },
+          },
+        },
+      ],
+    });
   });
 });
 

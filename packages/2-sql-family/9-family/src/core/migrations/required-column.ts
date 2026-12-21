@@ -17,8 +17,7 @@ export const RequiredColumnJson = type({
 const RequiredColumnMeta = type({ requiredColumn: RequiredColumnJson });
 
 /**
- * The rows of variants that share their base's table: those whose discriminator column holds one of
- * `values`, as the column stores them.
+ * The rows of variants that share their base's table: those whose discriminator column holds one of `values`, as the column stores them.
  */
 export interface VariantRows {
   readonly discriminator: string;
@@ -26,8 +25,7 @@ export interface VariantRows {
 }
 
 /**
- * Where a column that is to become required finds no value. A column that stores a field of
- * variants sharing their base's table is required in those variants' rows only.
+ * Where a column that is to become required finds no value. A column that stores a field of variants sharing their base's table is required in those variants' rows only.
  */
 export interface RequiredColumn {
   readonly table: string;
@@ -51,7 +49,7 @@ export function requiredColumnMeta(
 }
 
 /** The condition, in words, that limits rows to those of `variant`: `whose "type" is 'bug'`. */
-function variantRowsText(variant: VariantRows): string {
+export function variantRowsText(variant: VariantRows): string {
   return `whose "${variant.discriminator}" is ${variant.values.map((value) => `'${value}'`).join(' or ')}`;
 }
 
@@ -155,8 +153,7 @@ export function requiredColumnsOfMigration<
 }
 
 /**
- * The mark of a column required in the rows of several variants, as one mark per variant, so that
- * each is counted and named on its own.
+ * The mark of a column required in the rows of several variants, as one mark per variant, so that each is counted and named on its own.
  */
 function perVariant<TOperation>(
   mark: RequiredColumnMark<TOperation>,

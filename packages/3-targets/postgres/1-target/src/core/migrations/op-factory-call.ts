@@ -49,6 +49,8 @@ import {
   slotSource,
   sqlOfSlot,
   UnfilledValue,
+  type VariantRows,
+  variantRowsText,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer, Lowerer } from '@internal/family-sql/control-adapter';
 import type { DataType } from '@internal/framework-components/codec';
@@ -162,6 +164,7 @@ import {
   storedValueText,
 } from './operations/stored-values';
 import { dropTable, renameTable } from './operations/tables';
+import { fillVariantColumn } from './operations/variant-fills';
 import { buildAddNotNullColumnWithTemporaryDefaultOperation } from './planner-recipes';
 import {
   alterTypeCheck,
@@ -1543,7 +1546,7 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
     tableName: string,
     constraintName: string,
     expression: string,
-    requiredColumn?: CheckRequiredColumn,
+    requiredColumn: CheckRequiredColumn | undefined,
   ) {
     super();
     this.schemaName = schemaName;
@@ -2920,6 +2923,71 @@ export class FillStoredKeyCall extends PostgresOpFactoryCallNode {
   }
 }
 
+/**
+ * Sets a column in the rows of variants that share their base's table, where it holds NULL, before a check requires it there. The planner writes it for a `--backfill` of a variant's field, with the value unfilled: `migration.ts` writes `placeholder(slot)` where the value goes, and the user supplies only the value. Until then the call lowers to no operation.
+ */
+export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
+  readonly factoryName = 'fillVariantColumn' as const;
+  readonly operationClass = 'data' as const;
+  readonly schemaName: string;
+  readonly tableName: string;
+  readonly columnName: string;
+  readonly variant: VariantRows;
+  readonly value: JsonValue | UnfilledValue;
+  readonly label: string;
+
+  constructor(
+    schemaName: string,
+    tableName: string,
+    columnName: string,
+    variant: VariantRows,
+    value: JsonValue | UnfilledValue,
+  ) {
+    super();
+    this.schemaName = schemaName;
+    this.tableName = tableName;
+    this.columnName = columnName;
+    this.variant = variant;
+    this.value =
+      value instanceof UnfilledValue
+        ? value
+        : requireJsonValue(
+            value,
+            this.factoryName,
+            columnCallLocation(schemaName, tableName, columnName),
+          );
+    this.label = `Fill "${columnName}" in the rows of "${tableName}" ${variantRowsText(variant)}`;
+    this.freeze();
+  }
+
+  toOp(): Op | Promise<Op> {
+    const fill = (value: unknown) =>
+      fillVariantColumn(this.schemaName, this.tableName, this.columnName, this.variant, value);
+    return this.value instanceof UnfilledValue
+      ? unfilledFillOperation(this.value.slot, fill(null))
+      : fill(this.value);
+  }
+
+  renderTypeScript(): string {
+    const value =
+      this.value instanceof UnfilledValue
+        ? `placeholder(${jsonToTsSource(this.value.slot)})`
+        : jsonToTsSource(this.value);
+    const opts = [
+      ...columnCallLocation(this.schemaName, this.tableName, this.columnName),
+      `variant: ${jsonToTsSource(this.variant)}`,
+      `value: ${value}`,
+    ];
+    return `this.fillVariantColumn({ ${opts.join(', ')} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return this.value instanceof UnfilledValue
+      ? [{ moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' }]
+      : [];
+  }
+}
+
 // ============================================================================
 // Data transform
 // ============================================================================
@@ -3269,6 +3337,7 @@ export type PostgresOpFactoryCall =
   | RenameStoredKeyCall
   | RemoveStoredKeyCall
   | FillStoredKeyCall
+  | FillVariantColumnCall
   | DeleteRowsCall
   | CreatePostgresRlsPolicyCall
   | DropPostgresRlsPolicyCall

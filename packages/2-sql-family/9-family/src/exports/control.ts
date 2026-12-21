@@ -110,6 +110,7 @@ export {
   requiredColumnOf,
   requiredColumnsOfMigration,
   rowsWithoutValueFailure,
+  variantRowsText,
 } from '../core/migrations/required-column';
 export {
   ensureNoSpaceDeclaresReservedName,

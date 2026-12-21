@@ -1828,7 +1828,7 @@ function resolveFieldStatement(
   } else if (
     originField !== undefined &&
     !originField.nullable &&
-    // Until 8.0: a release candidate stored a variant's required field in a nullable column with no check, so its rows may lack a value.
+    // A variant's field may share a column the database did not enforce, so rows may lack a value the origin contract requires.
     counterpart.model.base === undefined
   ) {
     return refuse(

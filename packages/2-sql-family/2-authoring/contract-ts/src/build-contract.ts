@@ -280,6 +280,7 @@ function writeDiscriminatorValueSets(
               many: false,
               memberValues: values,
               valueObject: undefined,
+              requiredInVariants: undefined,
             }),
           );
     const columns = { ...table.columns };
@@ -318,10 +319,7 @@ function writeDiscriminatorValueSets(
 }
 
 /**
- * A variant that shares its base's table stores its fields in columns the other variants leave
- * NULL, so a required field's column is nullable. On a table whose target renders checks, this
- * writes one check per such column that requires it in the rows of the variants whose field is
- * required (amendment to ADR 309).
+ * A variant that shares its base's table stores its fields in columns the other variants leave NULL, so a required field's column is nullable. On a table whose target renders checks, this writes one check per such column that requires it in the rows of the variants whose field is required (amendment to ADR 309).
  */
 function writeVariantRequiredChecks(
   definition: ContractDefinition,

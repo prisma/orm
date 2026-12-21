@@ -2,11 +2,18 @@
 changes:
   - id: required-variant-field-check
     summary: |
-      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; the apply then stops, names the field and gives the `--backfill` route.
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
     detection:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: required-check-name-reserved
+    summary: |
+      A check name ending in `_required` that has the shape `<table>_<column>_required` is now reserved for the check above, on every SQL database. `prisma contract emit` refuses an `@@check` (or `check()`) whose `name:` has that shape with `CONTRACT.CHECK_NAME_RESERVED`. Rename it.
+    detection:
+      glob: "**/*.{prisma,ts,mts}"
+      matches:
+        - '(?:@@check|\bcheck)\s*\([\s\S]{0,400}?name:\s*["''][^"'']*_required["'']'
 ---
 
 ## `required-variant-field-check`
@@ -21,12 +28,18 @@ model Bug {
 ```
 
 1. Run `prisma contract emit`. The contract gains a check per such column, named `<table>_<column>_required_<hash>`, and its storage hash changes.
-2. Before applying it, find the rows the check would refuse. For each such field, with the base table, the discriminator column, the variant's value and the field's column filled in:
+2. Find the rows the check would refuse. For each such field, with the base table, the discriminator column, the variant's value and the field's column filled in:
 
    ```sql
    SELECT * FROM "task" WHERE "type" = 'bug' AND "severity" IS NULL;
    ```
 
-   Rows of other variants that map the same column as optional are not checked and may keep NULL.
-3. Give each such row a value: set it with SQL, or plan the change with `prisma migration plan --backfill Bug.severity` and fill the backfill steps in the `migration.ts` it writes, limited to the variant's rows (`type = 'bug'`).
-4. Apply as usual: `prisma db migrate` for a project with migrations, `prisma db update` for one without. When rows still lack a value, the command stops before changing anything, counts the rows of that variant and names `--backfill` with the field.
+   Rows of other variants that map the same column as optional are not checked and keep their NULLs.
+3. If there are none, apply as usual (`prisma db migrate` with migrations, `prisma db update` without) and stop here.
+4. Otherwise give those rows a value, one of two ways:
+   - **With SQL**, limited to the variant's rows: `UPDATE "task" SET "severity" = 'low' WHERE "type" = 'bug' AND "severity" IS NULL;`. Updating without the `"type"` condition would also fill the rows of other variants. Then apply as usual.
+   - **With a migration**: run `prisma migration plan --backfill Bug.severity` (the advice of a failed apply prints the exact command). Its `migration.ts` has a `this.fillVariantColumn({ ..., variant: { discriminator: 'type', values: ['bug'] }, value: placeholder('Bug.severity:value') })` call, which already limits the fill to the variant's rows. Replace `placeholder('Bug.severity:value')` with the value, run `node migration.ts` in the migration's directory to rewrite its `ops.json`, then apply it with `prisma db migrate`. A project that used `db update` applies this migration with `db migrate` too.
+
+## `required-check-name-reserved`
+
+For every file matched by `detection`, find an `@@check` or `check()` whose `name:` is `<table>_<column>_required` for a column of that model's table. Give it another name that does not end in `_required`, such as `<table>_<column>_present`, and run `prisma contract emit`. The rename changes the check's name, so the next `db update` or `migration plan` renames or replaces it in the database.

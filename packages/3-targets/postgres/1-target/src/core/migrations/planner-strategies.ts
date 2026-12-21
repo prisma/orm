@@ -34,6 +34,7 @@ import {
   type SqlMigrationPlanOperation,
   type SqlPlannerConflict,
   type StatementColumn,
+  UnfilledValue,
   type VariantRequiredColumn,
   variantRequiredColumn,
 } from '@internal/family-sql/control';
@@ -80,6 +81,7 @@ import {
   AlterColumnTypeCall,
   DataTransformCall,
   DropNotNullCall,
+  FillVariantColumnCall,
   type PostgresOpFactoryCall,
   RawSqlCall,
   SetNotNullCall,
@@ -441,10 +443,7 @@ interface VariantRequiredCheck {
 }
 
 /**
- * The check a `not-found` issue adds, when it is the derived check that requires a column in the
- * rows of variants sharing their base's table (ADR 309): its prefix is that of the column's
- * `variantRequired` check, and the destination contract has variants whose required field the
- * column stores. The column is new when the plan also adds it.
+ * The check a `not-found` issue adds, when it is the derived check that requires a column in the rows of variants sharing their base's table (ADR 309): its prefix is that of the column's `variantRequired` check, and the destination contract has variants whose required field the column stores. The column is new when the plan also adds it.
  */
 function variantRequiredCheckOf(
   issue: SchemaDiffIssue,
@@ -523,10 +522,7 @@ function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstrain
 }
 
 /**
- * Handles the derived check that requires a column in the rows of variants, for a field a
- * `--backfill` statement names, in a plan that may include `data` operations: a data transform whose
- * slots the user fills, limited to those variants' rows, then the check. Every other such check is
- * left to `variantRequiredCheckCallStrategy`.
+ * Handles the derived check that requires a column in the rows of variants, for a field a `--backfill` statement names, in a plan that may include `data` operations: a fill of the column in those variants' rows only, whose value the user supplies, then the check. Every other such check is left to `variantRequiredCheckCallStrategy`.
  */
 export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issues, ctx) => {
   if (!ctx.policy.allowedOperationClasses.includes('data')) return { kind: 'no_match' };
@@ -539,15 +535,15 @@ export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issue
     if (check === undefined) continue;
     const named = backfilledVariantField(ctx, check);
     if (named === undefined) continue;
-    const { column, reason, variant } = check.requiredColumn;
+    const { column, variant } = check.requiredColumn;
     matched.push(issue);
     calls.push(
-      new DataTransformCall(
-        `${reason === 'newField' ? 'backfill' : 'handle-nulls'}-${check.tableName}-${column}`,
-        `${named.text}:check`,
-        `${named.text}:run`,
-        'data',
-        { schema: check.schemaName, table: check.tableName, column, variant },
+      new FillVariantColumnCall(
+        check.schemaName,
+        check.tableName,
+        column,
+        variant,
+        new UnfilledValue(`${named.text}:value`),
       ),
       addVariantRequiredCheck(check),
     );
@@ -563,10 +559,7 @@ export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issue
 };
 
 /**
- * Handles the derived check that requires a column in the rows of variants sharing their base's
- * table (ADR 309) as `SET NOT NULL` is handled: its precheck finds the rows of those variants that
- * hold NULL in the column, and when there are any the apply stops before changing anything, counts
- * them and names the variant's field.
+ * Handles the derived check that requires a column in the rows of variants sharing their base's table (ADR 309) as `SET NOT NULL` is handled: its precheck finds the rows of those variants that hold NULL in the column, and when there are any the apply stops before changing anything, counts them and names the variant's field.
  */
 export const variantRequiredCheckCallStrategy: CallMigrationStrategy = (issues, ctx) => {
   const matched: SchemaDiffIssue[] = [];

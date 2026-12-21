@@ -3,7 +3,7 @@
  *
  * `Task` is stored in table `task` and discriminated by `type`. `Bug` and `Chore` share the table, and both map their field `severity` to the column `task.severity`, which is nullable because a row of either variant may be stored there. When `Bug.severity` is required, the build derives a check on `task` that requires the column in bug rows only.
  *
- * - U1: a database built by `8.0.0-rc.29`, from the contract that release emitted for this schema (`required-variant-field-rc29-stored`), holds a bug with no severity. The schema does not change. After `contract emit`, applying the new contract stops before changing anything, names `Bug.severity` and `--backfill`, and counts only the bug row; the `--backfill Bug.severity` route the advice prints fills the bug and leaves the chores' nulls. The CLI accepts `--backfill` of a field the origin contract already requires only for a variant's field, for this upgrade, until 8.0.
+ * - U1: a database built by `8.0.0-rc.29`, from the contract that release emitted for this schema (`required-variant-field-rc29-stored`), holds a bug with no severity. The schema does not change. After `contract emit`, applying the new contract stops before changing anything, names `Bug.severity` and `--backfill`, and counts only the bug row; the `--backfill Bug.severity` route the advice prints fills the bug and leaves the chores' nulls. The CLI accepts `--backfill` of a variant's field even when the origin contract already requires it, since the column it shares may not have been enforced.
  * - U2: `Bug.severity` changes from optional to required while a bug holds NULL, and stops in the same way; then a new required field `Bug.rank` is added while bugs exist, and stops naming `Bug.rank`. Each is resolved through the route the advice prints.
  *
  * Every journey runs twice: through `migration plan` and `db migrate`, and through `db update`. Each ends with the check refusing a bug with no severity, accepting a chore with none, and `db verify --schema-only` clean.
@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
   engineError,
-  injectMigrationSqlDbSetup,
   type JourneyContext,
   latestMigrationDirName,
   planMigrationAndSelfEmit,
@@ -129,8 +128,7 @@ async function applyAndFail(ctx: JourneyContext, via: Via, name: string) {
 }
 
 /**
- * Follows the advice of a failure to the `migration plan` it prints, named after the fields when it
- * names none, fills the backfill of each field in bug rows only, and applies it.
+ * Follows the advice of a failure to the `migration plan` it prints, named after the fields when it names none, writes each field's value where the planned fill of bug rows has a placeholder, as a user does, and applies it.
  */
 async function backfillBugs(
   ctx: JourneyContext,
@@ -153,18 +151,10 @@ async function backfillBugs(
   expect(replanned.exitCode, `plan as printed: ${replanned.stderr}`).toBe(0);
   const migrationDir = join(ctx.testDir, 'migrations', 'app', latestMigrationDirName(ctx));
   const migrationTs = join(migrationDir, 'migration.ts');
-  let filled = injectMigrationSqlDbSetup(readFileSync(migrationTs, 'utf-8'));
+  let filled = readFileSync(migrationTs, 'utf-8');
   for (const [field, value] of Object.entries(values)) {
-    const bugsWithout = `.where((f, fns) => fns.and(fns.eq(f.type, 'bug'), fns.eq(f.${field}, null)))`;
-    filled = filled
-      .replace(
-        `() => placeholder('Bug.${field}:check')`,
-        `() => db.public.task.select('id')${bugsWithout}.limit(1)`,
-      )
-      .replace(
-        `() => placeholder('Bug.${field}:run')`,
-        `() => db.public.task.update({ ${field}: ${value} })${bugsWithout}`,
-      );
+    expect(filled).toContain(`variant: { discriminator: 'type', values: ['bug'] }`);
+    filled = filled.replace(`placeholder('Bug.${field}:value')`, value);
   }
   expect(filled).not.toContain('placeholder(');
   writeFileSync(migrationTs, filled);

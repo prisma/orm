@@ -8,6 +8,7 @@ const base: CheckExpressionInput = {
   many: false,
   memberValues: undefined,
   valueObject: undefined,
+  requiredInVariants: undefined,
 };
 
 describe('postgresRenderCheckExpressions', () => {
@@ -156,6 +157,7 @@ describe('postgresRenderCheckExpressions', () => {
         many: false,
         memberValues: ["o'brien"],
         valueObject: undefined,
+        requiredInVariants: undefined,
       }),
     ).toEqual([
       { kind: 'membership', columnName: 'sta"tus', expression: `"sta""tus" IN ('o''brien')` },

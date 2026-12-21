@@ -104,6 +104,7 @@ describe('migration operations that write opaque SQL into ALTER TABLE', () => {
       'post',
       'post_priority_check',
       `"priority" IN ('low', 'high')`,
+      undefined,
     ).toOp(adapter);
     expect(op.execute).toEqual([
       {
@@ -153,6 +154,7 @@ describe('migration operations that write opaque SQL into ALTER TABLE', () => {
       'post',
       'post_priority_check',
       '"priority" > 0',
+      undefined,
     );
     await expect(alterType.toOp(adapter)).rejects.toMatchObject({
       code: 'CONTRACT.IDENTIFIER_INVALID',

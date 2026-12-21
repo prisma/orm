@@ -98,6 +98,7 @@ describe('opaque SQL ending in a line comment', { concurrent: false }, () => {
         'item',
         'item_price_positive',
         `price > 0${TRAILING_COMMENT}`,
+        undefined,
       ),
     );
 

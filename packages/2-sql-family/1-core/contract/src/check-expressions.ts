@@ -47,7 +47,7 @@ export interface CheckExpressionInput {
   /** The value object the column holds, or `undefined` when it holds none. */
   readonly valueObject: ResolvedColumnValueObject | undefined;
   /** The variants that store a required field in the column, when the column is on the table they share with their base. */
-  readonly requiredInVariants?: RequiredInVariants;
+  readonly requiredInVariants: RequiredInVariants | undefined;
 }
 
 /** The rows a column is required in: those whose discriminator column holds one of `values`. */

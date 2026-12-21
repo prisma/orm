@@ -100,6 +100,7 @@ function checksForColumn(
     many: options.many,
     memberValues: options.memberValues,
     valueObject: undefined,
+    requiredInVariants: undefined,
   }).map(
     (candidate) =>
       new CheckConstraint({

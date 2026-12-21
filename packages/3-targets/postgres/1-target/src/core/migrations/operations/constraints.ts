@@ -1,4 +1,8 @@
-import { requiredColumnMeta, type VariantRows } from '@internal/family-sql/control';
+import {
+  requiredColumnMeta,
+  type VariantRows,
+  variantRowsText,
+} from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
@@ -211,8 +215,7 @@ export async function addForeignKey(
 }
 
 /**
- * A column that a check makes required in the rows of variants that share their base's table, as
- * the precheck of the check's operation finds it.
+ * A column that a check makes required in the rows of variants that share their base's table, as the precheck of the check's operation finds it.
  */
 export interface CheckRequiredColumn {
   readonly column: string;
@@ -226,7 +229,7 @@ export async function addCheckConstraint(
   constraintName: string,
   expression: string,
   lowerer: ExecuteRequestLowerer,
-  requiredColumn?: CheckRequiredColumn,
+  requiredColumn: CheckRequiredColumn | undefined,
 ): Promise<Op> {
   const absent = await constraintAbsent(lowerer, {
     constraintName,
@@ -272,7 +275,7 @@ function requiredColumnStep(schemaName: string, tableName: string, required: Che
   const missing = `${quoteIdentifier(column)} IS NULL AND ${variantRowsCondition(variant)}`;
   return {
     ...step(
-      `ensure no row of "${tableName}" whose "${variant.discriminator}" is ${variant.values.map((value) => `'${value}'`).join(' or ')} holds NULL in "${column}"`,
+      `ensure no row of "${tableName}" ${variantRowsText(variant)} holds NULL in "${column}"`,
       `SELECT NOT EXISTS (SELECT 1 FROM ${qualifyTableName(schemaName, tableName)} WHERE ${missing}) AS result`,
     ),
     meta: requiredColumnMeta(tableName, column, reason, variant),

@@ -62,7 +62,6 @@ import {
   requiredColumnMeta,
   type SqlMigrationPlanOperation,
   type SqlMigrationPlanOperationStep,
-  type VariantRows,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -81,15 +80,11 @@ interface Buildable<R = unknown> {
  */
 export type DataTransformClosure = () => SqlQueryPlan | Buildable;
 
-/**
- * The column a backfill fills before it becomes required: in every row, or, for a field of variants
- * that share their base's table, in those variants' rows only.
- */
+/** The column a backfill fills before it becomes required. */
 export interface DataTransformColumn {
   readonly schema: string;
   readonly table: string;
   readonly column: string;
-  readonly variant?: VariantRows;
 }
 
 export interface DataTransformOptions {
@@ -169,7 +164,6 @@ export async function dataTransform<TContract extends Contract<SqlStorage>>(
                 backfillsColumn.table,
                 backfillsColumn.column,
                 'backfillMissedRows',
-                backfillsColumn.variant,
               ),
           ),
         },

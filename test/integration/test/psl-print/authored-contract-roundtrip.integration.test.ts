@@ -45,10 +45,6 @@ function loadContract(relativePath: string): Contract<SqlStorage> {
   return new PostgresContractSerializer().deserializeContract(json);
 }
 
-/**
- * Contracts authored in PSL, one per feature the emitted fixtures above do not
- * carry. Each is read, printed, read back, and compared.
- */
 const SHARED_REQUIRED_FIELD = `model Task {
   id   Int    @id
   type String
@@ -69,6 +65,10 @@ model Chore {
 }
 `;
 
+/**
+ * Contracts authored in PSL, one per feature the emitted fixtures above do not
+ * carry. Each is read, printed, read back, and compared.
+ */
 const pslCases: ReadonlyArray<{ readonly name: string; readonly schema: string }> = [
   {
     name: 'value objects with nested, list, enum and self-referring members, and a discriminator, each with its derived check',
