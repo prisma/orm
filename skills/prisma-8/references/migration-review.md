@@ -49,7 +49,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 `migration status` queries the graph for the route `db migrate --to <destination>` takes from the origin and reports per-edge status:
 
 - **applied** — the database's ledger records the migration as applied, and that route does not run it.
-- **pending** — on that route: what `db migrate` will run. A migration the ledger records as applied is pending when the route runs it again, as for a data-only migration that provides a data change the target ref requires and the signature does not record; the tree marks it `pending, runs again`, and `--json` gives it `pending`.
+- **pending** — on that route: what `db migrate` will run. A migration the ledger records as applied is pending when the route runs it again: one the database was rolled back past, or a data-only migration that provides a data change the target ref (or an extension's head) requires and the signature does not record; the tree marks it `pending, runs again`, and `--json` gives it `pending`.
 - **`null`** — neither: the migration is off the path to the destination. In data lines this is an empty field.
 
 ### Diagnostic codes

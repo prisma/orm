@@ -78,16 +78,42 @@ describe('deriveStatusEdgeAnnotations', () => {
     expect([...annotations.values()].some((a) => a.status === 'pending')).toBe(false);
   });
 
-  it('lets applied win over pending on the same edge', () => {
-    const graph = buildGraph([entry(ROOT, 'A', 'm1'), entry('A', 'B', 'm2')]);
-    const m2Hash = graph.migrationByHash.get('mid_m2')!.migrationHash;
+  it('marks pending, running again, a migration on the route the ledger records, as after a rollback', () => {
+    const graph = buildGraph([
+      entry(ROOT, 'A', 'm1'),
+      entry('A', 'B', 'm2'),
+      entry('B', 'A', 'rollback'),
+    ]);
     const annotations = deriveStatusEdgeAnnotations({
       graph,
       targetHash: 'B',
-      originHash: ROOT,
-      appliedMigrationHashes: new Set([m2Hash]),
+      originHash: 'A',
+      appliedMigrationHashes: new Set(['mid_m1', 'mid_m2', 'mid_rollback']),
     });
-    expect(statusForMigrationHash(m2Hash, annotations)).toBe('applied');
+    expect(Object.fromEntries(annotations)).toEqual({
+      mid_m1: { status: 'applied' },
+      mid_m2: { status: 'pending', runsAgain: true },
+      mid_rollback: { status: 'applied' },
+    });
+  });
+
+  it('takes the route the deploy takes through a data-only migration at the target that provides a required invariant', () => {
+    // An extension at its head whose signature lacks an invariant its head ref requires.
+    const graph = buildGraph([
+      entry(ROOT, 'H', 'init'),
+      { ...entry('H', 'H', 'backfill'), invariants: ['ext-backfill'] },
+    ]);
+    const annotations = deriveStatusEdgeAnnotations({
+      graph,
+      targetHash: 'H',
+      originHash: 'H',
+      appliedMigrationHashes: new Set(['mid_init']),
+      requiredInvariants: new Set(['ext-backfill']),
+    });
+    expect(Object.fromEntries(annotations)).toEqual({
+      mid_init: { status: 'applied' },
+      mid_backfill: { status: 'pending' },
+    });
   });
 
   it('marks every edge on the path when the signature is undefined', () => {

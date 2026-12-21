@@ -13,6 +13,7 @@ import type { AggregateContractSpace } from '@internal/migration-tools/aggregate
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  lackedInvariants,
 } from '@internal/migration-tools/aggregate-verification';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import { type ContractRef, isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
@@ -761,15 +762,16 @@ export const migrationStatusCommand = defineOrmCommand({
         }
 
         const ledger = database.ledgersBySpace.get(entry.space) ?? [];
+        const targetInvariants =
+          isAppSpace && activeRefEntry !== undefined
+            ? activeRefEntry.invariants
+            : (space.headRef?.invariants ?? []);
         const annotations = deriveStatusEdgeAnnotations({
           graph,
           targetHash,
           originHash,
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
-          ...ifDefined(
-            'requiredInvariants',
-            isAppSpace && requiredInvariants.length > 0 ? new Set(requiredInvariants) : undefined,
-          ),
+          requiredInvariants: new Set(lackedInvariants(targetInvariants, signature)),
         });
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
