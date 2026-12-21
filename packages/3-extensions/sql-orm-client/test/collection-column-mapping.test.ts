@@ -63,17 +63,25 @@ describe('collection-column-mapping', () => {
     ).toThrow(columnPassedForField('Post', 'user_id', 'userId'));
   });
 
-  it('mapCursorValuesToColumns() skips undefined values and maps field names to columns', () => {
-    expect(
-      mapCursorValuesToColumns(contract, 'public', 'Post', {
-        id: 1,
-        userId: 2,
-        views: undefined,
-      }),
-    ).toEqual({
+  it('mapCursorValuesToColumns() maps field names to columns', () => {
+    expect(mapCursorValuesToColumns(contract, 'public', 'Post', { id: 1, userId: 2 })).toEqual({
       id: 1,
       user_id: 2,
     });
+  });
+
+  it('mapCursorValuesToColumns() refuses an undefined value, and its fix keeps the other fields', () => {
+    expect(() =>
+      mapCursorValuesToColumns(contract, 'public', 'Post', { userId: 2, id: undefined }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ORM.CURSOR_VALUE_MISSING',
+        message: 'Cannot page Post from a cursor whose id is undefined',
+        why: 'Leaving the field out would return the first page again.',
+        fix: 'If the cursor is required, check id before the query. If it is optional, write .with((q) => id !== undefined && q.cursor({ userId, id })), which returns the first page when there is no value.',
+        meta: { model: 'Post', field: 'id', column: 'id', method: 'cursor' },
+      }),
+    );
   });
 
   it('mapCursorValuesToColumns() refuses a name that is not a field', () => {

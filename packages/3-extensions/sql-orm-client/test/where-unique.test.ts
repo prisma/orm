@@ -11,6 +11,12 @@ import {
   getTestContext,
 } from './helpers';
 
+const undefinedField = (model: string, field: string) =>
+  expect.objectContaining({
+    code: 'ORM.ARGUMENT_INVALID',
+    meta: { model, method: 'whereUnique', field, problem: 'undefined-filter-value' },
+  });
+
 describe('whereUnique', () => {
   it('records the same filter as where with the same object', () => {
     const { db } = createChainingOrm();
@@ -105,14 +111,14 @@ describe('whereUnique with a criterion that does not hold a complete key', () =>
   it('throws when every value is undefined', () => {
     const { db, runtime } = createChainingOrm();
     const criterion = { id: undefined } as unknown as { id: number };
-    expect(() => db.Post.whereUnique(criterion)).toThrow(expect.objectContaining(incompleteKey));
+    expect(() => db.Post.whereUnique(criterion)).toThrow(undefinedField('Post', 'id'));
     expect(runtime.executions).toHaveLength(0);
   });
 
   it('throws when one field of a compound key is undefined', () => {
     const { plain, runtime } = createChainingOrm();
     const criterion = { tenantId: 1, id: undefined } as unknown as { tenantId: number; id: number };
-    expect(() => plain.Project.whereUnique(criterion)).toThrow(projectError('Project'));
+    expect(() => plain.Project.whereUnique(criterion)).toThrow(undefinedField('Project', 'id'));
     expect(runtime.executions).toHaveLength(0);
   });
 
@@ -160,10 +166,10 @@ describe('whereUnique with a criterion that does not hold a complete key', () =>
     expect(() => db.Post.whereUnique(withUnknown)).toThrow(fieldUnknown);
   });
 
-  it('does not count a key given by its column name with an undefined value', () => {
+  it('refuses the undefined value of a key given by its column name', () => {
     const { plain } = createChainingOrm();
     const byColumn = { user_id: undefined } as unknown as { userId: number };
-    expect(() => plain.Profile.whereUnique(byColumn)).toThrow(projectError('Profile'));
+    expect(() => plain.Profile.whereUnique(byColumn)).toThrow(undefinedField('Profile', 'user_id'));
   });
 
   it('does not put the values of the criterion in the message', () => {
@@ -334,10 +340,10 @@ describe('whereUnique with a complete key', () => {
     );
   });
 
-  it('drops a field outside the key whose value is undefined', () => {
+  it('refuses a field outside the key whose value is undefined', () => {
     const { db } = createChainingOrm();
     const criterion = { id: 1, title: undefined } as unknown as { id: number };
-    expect(db.Post.whereUnique(criterion).state).toEqual(db.Post.where({ id: 1 }).state);
+    expect(() => db.Post.whereUnique(criterion)).toThrow(undefinedField('Post', 'title'));
   });
 
   it('compiles a defined field outside the key as a further filter', () => {
@@ -348,10 +354,10 @@ describe('whereUnique with a complete key', () => {
     );
   });
 
-  it('accepts a complete key next to another key whose value is undefined', () => {
+  it('refuses a complete key next to another key whose value is undefined', () => {
     const { plain } = createChainingOrm();
     const criterion = { id: 1, email: undefined } as unknown as { id: number };
-    expect(plain.User.whereUnique(criterion).state).toEqual(plain.User.where({ id: 1 }).state);
+    expect(() => plain.User.whereUnique(criterion)).toThrow(undefinedField('User', 'email'));
   });
 });
 
@@ -397,12 +403,7 @@ describe('whereUnique on a contract written with defineContract, whose argument 
   it('throws when one field of the compound key is undefined', () => {
     const { collection, runtime } = customers();
     const criterion = { tenantId: 1, id: undefined } as unknown as { tenantId: number; id: number };
-    expect(() => collection.whereUnique(criterion)).toThrow(
-      expect.objectContaining({
-        code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'whereUnique', argument: 'criterion', model: 'Customer' },
-      }),
-    );
+    expect(() => collection.whereUnique(criterion)).toThrow(undefinedField('Customer', 'id'));
     expect(runtime.executions).toHaveLength(0);
   });
 });
