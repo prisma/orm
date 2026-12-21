@@ -71,7 +71,6 @@ import type {
   IsToManyRelation,
   WhereInput,
   WithVariantState,
-  WithWhereState,
 } from './collection-internal-types';
 import {
   type ContributedCollectionMethods,
@@ -212,6 +211,7 @@ import {
   assertBulkWriteIgnoresNothing,
   assertCreateIgnoresNothing,
   assertRelationUpdateIgnoresNothing,
+  assertWriteHasCondition,
 } from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
@@ -532,7 +532,7 @@ export class CollectionBase<
               'where',
             );
     if (isAll(whereArg)) {
-      return this.#cloneSelf<HasWhere>({ whereAll: true });
+      return this.#cloneSelf<HasWhere>({ whereAll: true, whereCalled: true });
     }
     const condition = normalizeWhereArg(whereArg, {
       contract: this.contract,
@@ -540,15 +540,13 @@ export class CollectionBase<
     });
 
     if (!condition) {
-      return blindCast<
-        Filtered<this>,
-        'where() records its static state even when normalization produces no filter'
-      >(this);
+      return this.#cloneSelf<HasWhere>({ whereCalled: true });
     }
 
     return this.#cloneSelf<HasWhere>({
       tables,
       filters: [...this.state.filters, condition],
+      whereCalled: true,
     });
   }
 
@@ -601,7 +599,9 @@ export class CollectionBase<
     );
 
     return this.#cloneSelf<HasWhere & HasUniqueFilter>(
-      filter ? { tables, filters: [...this.state.filters, filter] } : {},
+      filter
+        ? { tables, filters: [...this.state.filters, filter], whereCalled: true }
+        : { whereCalled: true },
     );
   }
 
@@ -733,7 +733,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, S['nsId']>,
-    WithVariantState<WithWhereState<S>, V>
+    WithVariantState<S, V>
   >;
   variant<V extends DiscriminatorValues<TContract, ModelName, State['nsId']>>(
     this: HasNoVariant,
@@ -742,7 +742,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, State['nsId']>,
-    WithVariantState<WithWhereState<State>, V>
+    WithVariantState<State, V>
   >;
   variant<V extends DiscriminatorValues<TContract, ModelName, State['nsId']>>(
     value: V,
@@ -750,7 +750,7 @@ export class CollectionBase<
     TContract,
     ModelName,
     VariantModelRow<TContract, ModelName, V, State['nsId']>,
-    WithVariantState<WithWhereState<State>, V>
+    WithVariantState<State, V>
   > {
     const polyInfo = resolvePolymorphismInfo(this.contract, this.namespaceId, this.modelName);
     const selectedVariantValue = this.state.variantValue;
@@ -805,7 +805,7 @@ export class CollectionBase<
 
     return this.#cloneWithRow<
       VariantModelRow<TContract, ModelName, V, State['nsId']>,
-      WithVariantState<WithWhereState<State>, V>
+      WithVariantState<State, V>
     >({
       filters: [...this.state.filters, filter],
       variantValue: variantInfo.value,
@@ -2518,7 +2518,8 @@ export class CollectionBase<
    * Write terminal: update a single matching row — the first one the
    * filter matches — and return it (or `null` when no row matched).
    * Requires a prior `.where(...)` — calling `updateFirst(...)` on an
-   * unfiltered collection is a type error.
+   * unfiltered collection is a type error, and on one whose filter has no
+   * condition throws `ORM.WHERE_MISSING`. `where(all())` chooses from every row.
    *
    * The row is the one `first()` returns, so an order, an offset, a cursor, `distinct` and `distinctOn` choose it; after `limit(0)` no row changes and the result is `null`. An update with a relation callback finds its row by the filter alone, so it throws `ORM.ARGUMENT_INVALID` on a collection with an order, a limit, an offset, a cursor, `distinct` or `distinctOn`.
    *
@@ -2569,6 +2570,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
+    assertWriteHasCondition(this.state, this.modelName, 'updateFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateFirst');
     return runOrmCall(
@@ -2609,7 +2611,7 @@ export class CollectionBase<
 
   /**
    * Write terminal: update every matching row and stream the updated
-   * rows. Requires a prior `.where(...)` filter. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
+   * rows. Requires a prior `.where(...)` filter with a condition, or `where(all())`; throws `ORM.WHERE_MISSING` otherwise. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
    *
    * The returned `AsyncIterableResult<Row>` is BOTH a thenable that
    * resolves to `Row[]` AND an async iterable that streams updated
@@ -2653,6 +2655,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
+    assertWriteHasCondition(this.state, this.modelName, 'updateAll');
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAll');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
@@ -2705,7 +2708,7 @@ export class CollectionBase<
   /**
    * Write terminal: update every matching row without returning them,
    * resolving to the count of rows that were updated. Requires a prior
-   * `.where(...)` filter. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
+   * `.where(...)` filter with a condition, or `where(all())`; rejects with `ORM.WHERE_MISSING` otherwise. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
    *
    * Prefer `updateAll(...)` when you need the updated rows; prefer
    * this when you only need the affected-row count.
@@ -2740,6 +2743,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
+    assertWriteHasCondition(this.state, this.modelName, 'updateAndCount');
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
     const values = updateValuesOf(this.#descriptionOptions(), this.#updateData(data));
@@ -2755,7 +2759,8 @@ export class CollectionBase<
    * Write terminal: delete a single matching row — the first one the
    * filter matches — and return it (or `null` when no row matched).
    * Requires a prior `.where(...)` — calling `deleteFirst()` on an
-   * unfiltered collection is a type error. The row is the one `first()` returns, so an order, an offset, a cursor, `distinct` and `distinctOn` choose it; after `limit(0)` no row is deleted and the result is `null`.
+   * unfiltered collection is a type error, and on one whose filter has no
+   * condition throws `ORM.WHERE_MISSING`. `where(all())` chooses from every row. The row is the one `first()` returns, so an order, an offset, a cursor, `distinct` and `distinctOn` choose it; after `limit(0)` no row is deleted and the result is `null`.
    *
    * ```typescript
    * const deleted = await db.orm.User.where({ id: 1 }).deleteFirst();
@@ -2770,6 +2775,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
   async deleteFirst(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
+    assertWriteHasCondition(this.state, this.modelName, 'deleteFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteFirst');
     const graph = deleteFirstGraph(this.#descriptionOptions());
@@ -2778,7 +2784,7 @@ export class CollectionBase<
 
   /**
    * Write terminal: delete every matching row and stream the deleted
-   * rows. Requires a prior `.where(...)` filter. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
+   * rows. Requires a prior `.where(...)` filter with a condition, or `where(all())`; throws `ORM.WHERE_MISSING` otherwise. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
    *
    * The returned `AsyncIterableResult<Row>` is BOTH a thenable that
    * resolves to `Row[]` AND an async iterable that streams deleted
@@ -2804,6 +2810,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   deleteAll(configure?: (meta: MetaBuilder<'write'>) => void): AsyncIterableResult<unknown> {
+    assertWriteHasCondition(this.state, this.modelName, 'deleteAll');
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'deleteAll');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAll');
@@ -2814,7 +2821,7 @@ export class CollectionBase<
   /**
    * Write terminal: delete every matching row without returning them,
    * resolving to the count of rows that were deleted. Requires a prior
-   * `.where(...)` filter. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
+   * `.where(...)` filter with a condition, or `where(all())`; rejects with `ORM.WHERE_MISSING` otherwise. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
    *
    * Prefer `deleteAll(...)` when you need the deleted rows; prefer
    * this when you only need the affected-row count.
@@ -2828,6 +2835,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
+    assertWriteHasCondition(this.state, this.modelName, 'deleteAndCount');
     assertBulkWriteIgnoresNothing(this.state, this.modelName, 'deleteAndCount');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAndCount');

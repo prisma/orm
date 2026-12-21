@@ -1,4 +1,5 @@
-import { Collection } from '@internal/sql-orm-client';
+import { all, Collection } from '@internal/sql-orm-client';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { getPolyTestContext, type IncludeStrategy, includeStrategies } from './helpers';
 import {
@@ -143,3 +144,30 @@ describe.each(includeStrategies)(
     );
   },
 );
+
+describe('integration/polymorphism-variant-delete-all-include: a variant is not a filter', () => {
+  it(
+    'deleteAll after variant() alone is refused and deletes nothing; after where(all()) it deletes every row of the variant',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupVariantAssigneeSchema(runtime);
+        const bugs = tasksOf(runtime, 'join').variant('bug');
+
+        runtime.resetExecutions();
+        const unfiltered = blindCast<
+          { deleteAll(): unknown },
+          'variant() is not a filter, so the types refuse deleteAll() on it; the cast stands for a JavaScript caller, whom the run-time check stops'
+        >(bugs);
+        expect(() => unfiltered.deleteAll()).toThrow(
+          expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
+        );
+        expect(runtime.executions).toHaveLength(0);
+        expect(await remainingTaskIds(runtime)).toEqual([1, 2, 3, 4]);
+
+        expect(await bugs.where(all()).deleteAndCount()).toBe(2);
+        expect(await remainingTaskIds(runtime)).toEqual([3, 4]);
+      }, getPolyTestContext().contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+});

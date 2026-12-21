@@ -1,3 +1,4 @@
+import { all } from '@internal/sql-orm-client';
 import type { SqlQueryable, SqlTransaction } from '@internal/sql-relational-core/ast';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it, type TestContext, vi } from 'vitest';
@@ -358,10 +359,12 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
           first: await outcome(
             sent,
             db.orm.Task.variant('feature')
+              .where(all())
               .orderBy((task) => task.id.asc())
               .deleteFirst(),
           ),
           second: await db.orm.Task.variant('feature')
+            .where(all())
             .orderBy((task) => task.id.asc())
             .deleteFirst(),
           remaining: await db.orm.Task.orderBy((task) => task.id.asc()).all(),

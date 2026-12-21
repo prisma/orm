@@ -1,3 +1,4 @@
+import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import { ormError } from './orm-errors';
 import type { CollectionState } from './types';
 
@@ -35,6 +36,56 @@ function listed(items: readonly string[], conjunction: 'and' | 'or'): string {
 
 const HIDDEN_BY_A_FRAGMENT =
   'A fragment passed to with can add one without showing it at the call site.';
+
+function isTriviallyTrue(condition: AnyExpression): boolean {
+  return condition.kind === 'and' && condition.exprs.every(isTriviallyTrue);
+}
+
+/** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
+export function hasCallerCondition(state: CollectionState): boolean {
+  return state.filters.some(
+    (condition) => condition !== state.variantFilter && !isTriviallyTrue(condition),
+  );
+}
+
+/** Whether a write may run on the collection: it holds a condition the caller wrote, or `where(all())` said that every row is meant. */
+export function hasWriteCondition(state: CollectionState): boolean {
+  return state.whereAll || hasCallerCondition(state);
+}
+
+/** The collection methods that change the rows a filter matches. */
+export type FilteredWriteMethod =
+  | 'updateAll'
+  | 'updateAndCount'
+  | 'updateFirst'
+  | 'deleteAll'
+  | 'deleteAndCount'
+  | 'deleteFirst';
+
+/** Throws `ORM.WHERE_MISSING` when `method` would run on a collection whose filter has no condition, such as after `where({})` or a filter that came out empty. */
+export function assertWriteHasCondition(
+  state: CollectionState,
+  modelName: string,
+  method: FilteredWriteMethod,
+): void {
+  if (hasWriteCondition(state)) {
+    return;
+  }
+  const firstRow = method === 'updateFirst' || method === 'deleteFirst';
+  const variant =
+    state.variantFilter === undefined
+      ? ''
+      : ' A variant names a kind of row, and does not count as a condition.';
+  throw ormError(
+    'ORM.WHERE_MISSING',
+    `Cannot ${method} ${modelName}: its filter has no condition`,
+    {
+      why: `${method} changes ${firstRow ? 'the first row' : 'every row'} that matches the filter, and this filter has no conditions.${variant}`,
+      fix: `Add a where with at least one condition. To ${firstRow ? 'choose from' : 'change'} every row on purpose, write where(all()) before ${method}().`,
+      meta: { model: modelName, method },
+    },
+  );
+}
 
 /** Throws `ORM.ARGUMENT_INVALID` when the collection has a limit, an offset, a cursor or a distinct selection, which `method`, a write of every matching row, would ignore. */
 export function assertBulkWriteIgnoresNothing(
