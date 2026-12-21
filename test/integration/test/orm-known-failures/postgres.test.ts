@@ -4,7 +4,7 @@ import type { Contract } from './fixtures/postgres/generated/contract';
 import contractJson from './fixtures/postgres/generated/contract.json' with { type: 'json' };
 import { expectKnownOutcome, type Outcome, outcomeOf } from './known-failure';
 
-describe('Postgres ORM calls known to fail', { timeout: timeouts.spinUpPpgDev }, () => {
+describe('Postgres ORM calls known to fail', { timeout: timeouts.spinUpPpgDev, retry: 0 }, () => {
   describe('a TimeTemporal value the database rounds up to 24:00:00', () => {
     let created: Outcome;
     let read: Outcome;

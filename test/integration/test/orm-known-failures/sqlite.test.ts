@@ -54,7 +54,8 @@ function useDatabase(): void {
   });
 }
 
-describe('SQLite ORM calls known to fail', () => {
+// Vitest retries an `it.fails` test whose body throws, before it inverts the result. A retry would run the call again on the rows the first attempt changed, and get another outcome.
+describe('SQLite ORM calls known to fail', { retry: 0 }, () => {
   describe('select before create on a variant', () => {
     useDatabase();
 
