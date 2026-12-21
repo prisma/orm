@@ -48,8 +48,8 @@ It changes:
   - the Prisma 7 extension map in `packages/3-targets/postgres/1-target/src/core/prisma7-binding.ts`;
   - `ourExtensionOperationNames` in `packages/2-sql-family/1-core/operations/src/sql-operations.ts`, for operations merged before 8.0 (see "Before or after 8.0");
 - repository tests under `test/integration/` and the examples that use these packages;
-- one CI job for PostGIS (raised with Will in this spec);
-- docs: package READMEs, the `prisma-8` skill, ADRs 105, 116 and 313, and in `prisma/web` the extension directory entries and the pgvector and PostGIS docs pages;
+- the Postgres service image of the shared `test-packages` CI job, switched to `postgis/postgis:15-3.5` so PostGIS tests run in the job that blocks merges (raised with Will in this spec; chosen over a separate job in S3);
+- docs: package READMEs, the `prisma-8` skill, ADRs 105, 116, 222, 248 and 313, documentation files inside shared packages where they describe behaviour this project relies on (the CLI README's `db verify` section, the Postgres facade README's Prisma 7 error row), and in `prisma/web` the extension directory entries and the pgvector and PostGIS docs pages;
 - a new repository for the starter template.
 
 ## Design
@@ -135,7 +135,7 @@ Two related gaps are follow-up work in the Postgres target, reported to the GA c
 - **Functions on `geometry`:** constructors and conversions (`makePoint`, `setSrid`, `transform`), measures (`area`, `length`, `perimeter`), distance in metres on `geometry` (`distanceMeters`, `dwithinMeters`, which cast both sides to `geography` inside the SQL, with the README showing the matching index on `("location"::geography)`), predicates (`covers`, `coveredBy`, `touches`, `crosses`, `overlaps`, `disjoint`, `equals`), processing (`buffer`, `centroid`), and aggregates (`extent`, lowered as `ST_Extent(...)::geometry` because no codec reads `box2d`, `union`, `collect`). The plan lists the final set, favouring what application queries use.
 - **Nearest:** `<field>_nearest(point, { maxDistance })`, ordered by the KNN operator `<->`, as pgvector's is.
 - **Indexes:** GiST, SP-GiST and BRIN with their default operator classes already work through the Postgres target's index types; the README shows them.
-- **Tests:** PGlite has no PostGIS, so the package gains integration tests against a `postgis/postgis` Postgres 15 container in one CI job, which fail rather than skip when the database is missing in CI.
+- **Tests:** PGlite has no PostGIS, so the package gains integration tests against a `postgis/postgis` Postgres 15 server, run by the shared `test-packages` CI job with its image switched to `postgis/postgis:15-3.5`, which fail rather than skip when the database is missing in CI.
 - **`geography` columns are follow-up work.** A `geography` column's value is its operations, and they need the same names as the geometry ones on a second codec. `distanceMeters` and `dwithinMeters` cover the main need, distance in metres, on `geometry` columns meanwhile.
 - **3D coordinates and GeometryCollection are follow-up work.** They widen the published value types (`Position` is `readonly [number, number]`), which breaks users' code after 8.0, and a three-number position cannot tell XYZ from XYM. The codec keeps refusing them with a clear error.
 
@@ -239,7 +239,7 @@ The template is for extensions that live outside this repository: third-party Po
 10. Every package's README has the sections listed under Documentation, and each code example in it is copied from a test that runs.
 11. After the npm release, and when Will decides: each package is listed at prisma.io/extensions and in the docs catalog, and the pgvector and PostGIS docs pages show the new surface.
 12. The starter template's CI passes on its example extension using published Prisma packages only, and a fresh agent given only the template builds, tests and prepares for publishing an extension for a contrib module this project did not build; every place it got stuck is fixed.
-13. No file under `packages/1-framework`, `packages/2-sql-family` or `packages/3-targets` changes, except the list entries the Boundary section names. `pnpm lint:deps` passes.
+13. No source file under `packages/1-framework`, `packages/2-sql-family` or `packages/3-targets` changes, except the list entries the Boundary section names; documentation files there change only as the Boundary section names. `pnpm lint:deps` passes.
 
 ## Constraints
 
