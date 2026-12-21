@@ -409,12 +409,18 @@ importers:
       '@prisma/orm-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/9-public/@prisma/orm-postgres
+      '@prisma/orm-sqlite':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../packages/9-public/@prisma/orm-sqlite
       '@prisma/orm-target-mongo':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/9-public/@prisma/orm-target-mongo
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/9-public/@prisma/orm-target-postgres
+      '@prisma/orm-target-sqlite':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../packages/9-public/@prisma/orm-target-sqlite
       '@prisma/orm-toolchain':
         specifier: workspace:8.0.0-rc.29
         version: link:../../packages/9-public/@prisma/orm-toolchain

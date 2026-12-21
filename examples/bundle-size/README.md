@@ -1,6 +1,6 @@
 # bundle-size
 
-Bundle-size fixture for `@internal/postgres` and `@internal/mongo`,
+Bundle-size fixture for `@internal/postgres`, `@internal/mongo` and `@internal/sqlite`,
 plus a Cloudflare Workers variant for `@internal/postgres/serverless`.
 
 For each shape there is a **no-emit** entry that builds the contract at
@@ -8,7 +8,7 @@ runtime from a TypeScript-authored DSL and an **emit** entry that consumes
 the canonical `contract.json` + `contract.d.ts` produced by
 `prisma contract emit`. All entries do the same thing: connect to a
 real database, run a single `SELECT id FROM "Note" LIMIT 10` (Postgres /
-cf-worker) or `db.notes.find().limit(10)` (Mongo) equivalent, and print or
+cf-worker, SQLite) or `db.notes.find().limit(10)` (Mongo) equivalent, and print or
 return the rows.
 
 No extensions, no ORM client surface, no middleware — just the runtime
@@ -34,17 +34,27 @@ src/
 │       ├── contract.json            # written by `pnpm emit:mongo`
 │       ├── contract.d.ts            # written by `pnpm emit:mongo`
 │       └── db.ts                    # checked in, not generated: mongo({ contract: contractFromJson<Contract>(contractJson) })
+├── sqlite/                          # Node target, @internal/sqlite/runtime
+│   ├── contract.ts                  # single Note model with a single id column
+│   ├── main.ts                      # no-emit:  sqlite({ contract })
+│   ├── main-emit.ts                 # emit:     wraps src/sqlite/generated/db.ts
+│   └── generated/
+│       ├── contract.json            # written by `pnpm emit:sqlite`
+│       ├── contract.d.ts            # written by `pnpm emit:sqlite`
+│       └── db.ts                    # checked in, not generated: sqlite({ contract: contractFromJson<Contract>(contractJson) })
 └── postgres-worker/                 # CF Workers target, @internal/postgres/serverless
     ├── worker.ts                    # no-emit:  postgresServerless({ contract }) + fetch handler
     └── worker-emit.ts               # emit:     postgresServerless({ contract: contractFromJson<Contract>(contractJson) })
                                        # reuses ../postgres/{contract.ts, generated/}
 
-prisma.config.postgres.ts       # `--config` for emit:pg
-prisma.config.mongo.ts          # `--config` for emit:mongo
+src/postgres/prisma.config.ts        # `--config` for emit:pg
+src/mongo/prisma.config.ts           # `--config` for emit:mongo
+src/sqlite/prisma.config.ts          # `--config` for emit:sqlite
 wrangler.worker.jsonc                # wrangler config: src/postgres-worker/worker.ts
 wrangler.worker-emit.jsonc           # wrangler config: src/postgres-worker/worker-emit.ts
-scripts/bundle.ts                    # builds all 6 entries (esbuild + wrangler), reports sizes
-test/example.test.ts                 # runs the 4 Node entries end-to-end (worker entries
+scripts/bundle.ts                    # builds all 8 entries (esbuild + wrangler), reports sizes
+scripts/check-runtime-bundles.ts     # fails when a runtime bundle carries control-plane code
+test/example.test.ts                 # runs the 6 Node entries end-to-end (worker entries
                                        # are bundle-only — no runtime test against miniflare)
 ```
 
@@ -58,6 +68,10 @@ DATABASE_URL=postgres://… pnpm start:pg:emit     # emit
 # Mongo
 MONGODB_URL=mongodb://… MONGODB_DB=… pnpm start:mongo
 MONGODB_URL=mongodb://… MONGODB_DB=… pnpm start:mongo:emit
+
+# SQLite
+SQLITE_PATH=./notes.db pnpm start:sqlite
+SQLITE_PATH=./notes.db pnpm start:sqlite:emit
 ```
 
 ## Emit
@@ -65,7 +79,8 @@ MONGODB_URL=mongodb://… MONGODB_DB=… pnpm start:mongo:emit
 ```sh
 pnpm emit:pg     # writes src/postgres/generated/{contract.json,contract.d.ts}
 pnpm emit:mongo  # writes src/mongo/generated/{contract.json,contract.d.ts}
-pnpm emit        # both
+pnpm emit:sqlite # writes src/sqlite/generated/{contract.json,contract.d.ts}
+pnpm emit        # all three
 ```
 
 ## Bundle
@@ -74,7 +89,7 @@ pnpm emit        # both
 pnpm bundle
 ```
 
-For each of the four Node entries the script writes an unminified
+For each of the six Node entries the script writes an unminified
 (`*.bundle.mjs`) and a minified (`*.bundle.min.mjs`) artefact to `dist/` via
 esbuild; only `pg`, `pg-native`, and `mongodb` are marked external,
 everything Prisma 8 owns is inlined.
@@ -93,6 +108,8 @@ is emitted alongside each bundle (`*.meta.json`) so `scripts/why.ts` (or
 inspect the per-bundle reachability graph. The script prints a sizes table
 plus top-10 input contributors per minified bundle.
 
+After bundling, `pnpm bundle` runs `scripts/check-runtime-bundles.ts` (also available alone as `pnpm bundle:check`). It fails when an unminified runtime bundle in `dist/` carries control-plane code: a `…ControlAdapter` class, or bytes from a control entry of a public package (`family__control`, `family__control-adapter`, `adapter__control`, `target__control`). It checks the unminified bundles because they keep at least the code the minified ones keep, with class names intact, and because wrangler's minified metafiles carry no per-input output bytes (see the note below). To find the import that pulled the code in, run `pnpm exec tsx scripts/why.ts dist/<bundle>.meta.json <input>`.
+
 Note on metafile granularity: wrangler's `--minify` step clears the
 per-output `inputs[].bytesInOutput` map. The global `inputs[].bytes` map
 stays populated in both variants. For per-output-byte attribution analysis
@@ -105,6 +122,7 @@ pnpm test
 ```
 
 Postgres tests boot PGlite via `@repo/test-utils.createDevDatabase`.
+SQLite tests write a temporary database file with `node:sqlite`.
 Mongo tests boot `mongodb-memory-server` (downloads a `mongod` binary on first
 run). On unsupported host distros (e.g. NixOS) the Mongo tests will fail
 because the binary downloader has no matching artefact — this is an upstream
@@ -120,8 +138,8 @@ which runs against `@cloudflare/vitest-pool-workers`.
 [`.github/workflows/bundle-size.yml`](../../.github/workflows/bundle-size.yml)
 runs [`andresz1/size-limit-action`](https://github.com/andresz1/size-limit-action)
 on every PR. It executes `pnpm size:build` (workspace `turbo build` + the
-esbuild + wrangler `bundle` script above) for both the head and the base
-ref, runs `size-limit --json` against the six minified artefacts (four
+esbuild + wrangler `bundle` script above, which fails the job when a runtime bundle carries control-plane code) for both the head and the base
+ref, runs `size-limit --json` against the eight minified artefacts (six
 `dist/*.bundle.min.mjs` from esbuild and two `dist/cf-worker-*.worker.min.mjs`
 from wrangler), and posts a PR comment with the gzipped sizes side by side.
 The configuration lives in [`.size-limit.json`](./.size-limit.json) and uses

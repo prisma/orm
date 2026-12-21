@@ -11,6 +11,7 @@ export default defineConfig({
     'src/exports/pack.ts',
     'src/exports/runtime.ts',
     'src/exports/verify.ts',
+    'src/exports/prisma-tables.ts',
     'src/exports/diff.ts',
     'src/exports/psl-build.ts',
     'src/exports/psl-infer.ts',

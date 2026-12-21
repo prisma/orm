@@ -1,6 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
-import { unlessPrismaContractSpace } from '@internal/family-sql/control';
+import { unlessPrismaContractSpace } from '@internal/family-sql/prisma-tables';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import { isPrismaContractSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
