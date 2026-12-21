@@ -12,6 +12,7 @@ const calls = [
   "users.where({ email: 'a@b.c', name })",
   'users.where(maybeFilter)',
   'users.where(count)',
+  "users.where([{ name: 'a' }, { name: 'b' }])",
   'users.with((q) => loginCount && q.where({ loginCount }))',
   "users.with((q) => { q.where({ name: 'a' }); })",
 ] as const;
@@ -80,6 +81,8 @@ describe('the compile errors for a MongoDB filter that may be lost', () => {
         'users.where(maybeFilter)':
           'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more documents',
         'users.where(count)': 'pass a filter object or a filter expression',
+        "users.where([{ name: 'a' }, { name: 'b' }])":
+          'pass one object; for several conditions use MongoOrExpr.of([...]) or MongoAndExpr.of([...])',
         'users.with((q) => loginCount && q.where({ loginCount }))': skipHint,
         "users.with((q) => { q.where({ name: 'a' }); })": skipHint,
       };

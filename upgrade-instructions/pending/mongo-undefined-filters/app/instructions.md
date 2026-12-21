@@ -40,13 +40,13 @@ The compiler reports a value that may be `undefined` in a `where` object with a 
 
 An `undefined` item of a list, such as `where({ tags: [tag, other] })` or `MongoFieldFilter.in('status', statuses)` with an `undefined` in `statuses`, is refused too: remove such items before the call, as in `statuses.filter((s) => s !== undefined)`.
 
-`where(undefined)`, `where(null)` and `where` given a number, a string, an array or a promise are refused with `ORM.ARGUMENT_INVALID`; they used to add no condition.
+`where` given `undefined`, `null`, a number, a string, an array or a promise is refused with `ORM.ARGUMENT_INVALID`. A number or a promise used to add no condition; `undefined` and `null` threw a `TypeError`, and a string or an array filtered on fields named `0`, `1`, …
 
 ## `mongo-write-with-an-empty-filter-is-refused`
 
 For each write of the MongoDB ORM matched by `detection`, follow its collection back to the `where` calls that filter it. The write is now refused when none of them adds a condition:
 
-- **`where({})`, or a filter object built at run time that can be empty.** Decide what an empty filter should do. If it should change nothing, stop before the write. If it should change every document, write `where(all())` in place of the empty filter, with `import { all } from '@prisma/orm-mongo/orm'`. This works for `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` only. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document, because MongoDB cannot order before them: give them one, or the code was relying on whichever document came first.
+- **`where({})`, or a filter object built at run time that can be empty.** Decide what an empty filter should do. If it should change nothing, stop before the write. If it should change every document, write `where(all())` in place of the empty filter, with `import { all } from '@prisma/orm-mongo/orm'`. This works for `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` only. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document: the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so `where(all())` would change any document, and `upsert` finds its document by the filter. Give them one, or the code was relying on whichever document came first.
 - **`variant(...)` with no `where`**, such as `db.orm.tasks.variant('bug').deleteAll()`. A variant names a kind of document and is not a filter. To change every document of the variant, write `.variant('bug').where(all()).deleteAll()`. `.variant('bug').upsert(...)` needs a `where` that names the document.
 
 Do not add `where(all())` only to make the error go away: check first that the code is meant to change every document. `where({ tenantId }).where({})` still runs, because the first `where` adds a condition.

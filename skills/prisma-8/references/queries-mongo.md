@@ -172,7 +172,7 @@ await db.orm.sessions.where(all()).deleteAll();
 await db.orm.articles.where(all()).updateAndCount({ status: 'archived' });
 ```
 
-It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: MongoDB cannot order before them, so they would change any document. Give those a condition that names the document. Do not add `.where(all())` to get past a refusal without checking that the code is meant to change every document, and do not write `.where(filter ?? all())`: when the fallback is taken, it says every document.
+It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so they would change any document, and `upsert` finds its document by the filter. Give those a condition that names the document. Do not add `.where(all())` to get past a refusal without checking that the code is meant to change every document, and do not write `.where(filter ?? all())`: when the fallback is taken, it says every document.
 
 **A filter that came out empty is refused when the write runs.** After `.where({})`, or a filter object built from data with no fields, the six writes and `upsert` throw `ORM.WHERE_MISSING` before anything is sent. `.where({ tenantId }).where({})` still runs. A `.variant(...)` is not a filter: `.variant('bug').deleteAll()` and `.variant('bug').upsert(...)` are refused, and `.variant('bug').where(all()).deleteAll()` deletes every bug.
 

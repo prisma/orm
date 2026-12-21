@@ -105,7 +105,7 @@ describe('the object form of where', () => {
     ).toThrow(
       expect.objectContaining({
         message: 'Cannot filter User on homeAddress.city: its value is undefined',
-        fix: 'Check homeAddress.city before the query. To compare a key that has no value, pass null.',
+        fix: 'Check homeAddress.city before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.',
         meta: {
           model: 'User',
           method: 'where',
@@ -151,6 +151,7 @@ describe('the object form of where', () => {
     ['', 'an empty string', 'not-a-filter'],
     [[{ name: 'a' }], 'an array', 'not-a-filter'],
     [Promise.resolve({ name: 'a' }), 'a promise', 'not-a-filter'],
+    [(user: unknown) => user, 'a function', 'not-a-filter'],
   ])('refuses %o as the filter', (filter, given, problem) => {
     expect(() => untypedWhere(users(), filter)).toThrow(
       expect.objectContaining({
@@ -344,7 +345,9 @@ describe('a write whose filter has no condition', () => {
       expect(error).toMatchObject({
         code: 'ORM.WHERE_MISSING',
         why: expect.stringContaining(
-          'where(all()) does not choose a document: MongoDB cannot order before this write, so it would pick any document.',
+          method === 'upsert'
+            ? 'where(all()) does not name a document: upsert would update any one document.'
+            : `where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`,
         ),
         fix: `Add a where with at least one condition that names the document before ${method}().`,
       });
@@ -399,6 +402,30 @@ describe('a write whose filter has no condition', () => {
       kind: 'deleteMany',
       filter: { kind: 'field', field: 'type', op: '$eq' },
     });
+  });
+
+  it('treats an $and of all() as where(all())', async () => {
+    const { collection, plans } = setup();
+    const everyUser = (collection as MongoCollection<Contract, 'User'>).where(
+      MongoAndExpr.of([all(), MongoAndExpr.of([all()])]),
+    );
+    await expect(everyUser.deleteFirst()).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    expect(plans).toEqual([]);
+    await everyUser.deleteAndCount();
+    expect(commandOf(plans[0])).toMatchObject({ filter: MongoExistsExpr.exists('_id') });
+  });
+
+  it('recognises all() by its mark, not by being one object, and not a plain _id $exists', async () => {
+    const { collection, plans } = setup();
+    const userCollection = collection as MongoCollection<Contract, 'User'>;
+    expect(all()).not.toBe(all());
+    await userCollection.where(all()).deleteAndCount();
+    expect(commandOf(plans[0])).toMatchObject({ kind: 'deleteMany' });
+    await expect(userCollection.where(all()).updateFirst({ name: 'b' })).rejects.toMatchObject({
+      code: 'ORM.WHERE_MISSING',
+    });
+    await userCollection.where(MongoExistsExpr.exists('_id')).deleteFirst();
+    expect(commandOf(plans[1])).toMatchObject({ kind: 'findOneAndDelete' });
   });
 
   it('keeps all() a condition that is always true inside or', async () => {

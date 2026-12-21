@@ -48,6 +48,7 @@ function describeGiven(value: unknown): string {
   if (typeof value === 'string') return value === '' ? 'an empty string' : 'a string';
   if (Array.isArray(value)) return 'an array';
   if (isPromise(value)) return 'a promise';
+  if (typeof value === 'function') return 'a function';
   if (value instanceof Map || value instanceof Set || value instanceof Date) {
     return `a ${value.constructor.name}`;
   }
@@ -56,6 +57,9 @@ function describeGiven(value: unknown): string {
 
 function argumentFix(filter: unknown): string {
   if (isPromise(filter)) return 'Await the promise, and pass its result.';
+  if (typeof filter === 'function') {
+    return 'MongoDB filters are objects or filter expressions, not callbacks: pass { field: value } or a MongoFieldFilter.';
+  }
   if (Array.isArray(filter)) {
     return 'Pass one object. For several conditions, pass MongoOrExpr.of([...]) or MongoAndExpr.of([...]).';
   }
@@ -120,7 +124,7 @@ export function undefinedFilterValue(model: string, at: UndefinedAt): Error {
       `Cannot filter ${model} on ${path}: its value is undefined`,
       {
         why: 'An embedded document is compared whole, so leaving the key out would compare a different document.',
-        fix: `Check ${path} before the query. To compare a key that has no value, pass null.`,
+        fix: `Check ${path} before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.`,
         meta,
       },
     );
@@ -156,7 +160,7 @@ export function undefinedComparisonValue(
         : `the value at ${inner} is undefined`;
   const example =
     field === undefined
-      ? 'q.where(filter)'
+      ? 'q.where(MongoExprFilter.of(…value…))'
       : `q.where(MongoFieldFilter.of('${field}', '${operator}', value))`;
   return ormError('ORM.ARGUMENT_INVALID', `${subject}: ${what}`, {
     why:

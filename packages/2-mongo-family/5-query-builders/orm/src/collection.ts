@@ -73,7 +73,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
-import { isAll } from './all';
+import { isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
@@ -512,8 +512,8 @@ export class MongoCollectionImpl<
   where(
     filter: unknown,
   ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
-    if (isAll(filter)) return this.#clone({ whereAll: true });
     if (isMongoFilterExpr(filter)) {
+      if (isTriviallyTrue(filter)) return this.#clone({ whereAll: true });
       this.#assertNoUndefinedOperand(filter);
       const encoded = filter.rewrite({
         field: (fieldFilter) => this.#encodeFieldFilter(fieldFilter),
@@ -1745,7 +1745,7 @@ export class MongoCollectionImpl<
   }
 
   /**
-   * Refuses a write whose filter has no condition: after `where({})`, a filter object that came out empty, or only `variant(...)`. `where(all())` lets a bulk write change every document; it does not choose a document for `updateFirst`, `deleteFirst` or `upsert`, which MongoDB cannot order first.
+   * Refuses a write whose filter has no condition: after `where({})`, a filter object that came out empty, or only `variant(...)`. `where(all())` lets a bulk write change every document; it does not choose a document for `updateFirst` or `deleteFirst`, before which the MongoDB ORM takes no `orderBy`, nor for `upsert`, which finds its document by the filter.
    */
   #requireFilters(method: FilteredWriteMethod): void {
     const { filters, variantFilter, whereAll } = this.#state;
@@ -1758,7 +1758,7 @@ export class MongoCollectionImpl<
         ? ''
         : ' A variant names a kind of document, and does not count as a condition.';
     const why = oneDocument
-      ? `${method} ${method === 'upsert' ? 'finds the document it updates' : 'chooses the document it changes'} by the filter, and this filter has no conditions.${variant}${whereAll ? ' where(all()) does not choose a document: MongoDB cannot order before this write, so it would pick any document.' : ''}`
+      ? `${method} ${method === 'upsert' ? 'finds the document it updates' : 'chooses the document it changes'} by the filter, and this filter has no conditions.${variant}${whereAll ? (method === 'upsert' ? ' where(all()) does not name a document: upsert would update any one document.' : ` where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`) : ''}`
       : `${method} changes every document that matches the filter, and this filter has no conditions.${variant}`;
     throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
       why,

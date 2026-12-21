@@ -45,6 +45,8 @@ test('where keeps refusing wrong value types and unknown fields', () => {
   users.where({ nmae: 'Alice' });
   // @ts-expect-error not a filter
   users.where(1);
+  // @ts-expect-error a list of filters
+  users.where([{ name: 'Alice' }, { name: 'Bob' }]);
 });
 
 declare const loginCount: number | undefined;
@@ -67,7 +69,7 @@ test('with refuses a number, an optional boolean and a function that returns not
   users.with((q) => loginCount && q.where({ loginCount }));
   // @ts-expect-error 0n would drop the filter
   users.with((q) => 0n && q);
-  // @ts-expect-error true is neither a collection nor a skipped filter
+  // @ts-expect-error an optional boolean gives false or undefined, which together are refused
   users.with((q) => onlyAlice && q.where({ name: 'Alice' }));
   // @ts-expect-error the function returns nothing
   users.with((q) => {
