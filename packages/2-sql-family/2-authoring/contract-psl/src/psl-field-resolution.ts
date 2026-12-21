@@ -31,6 +31,7 @@ import { storedAsListColumn } from '@internal/sql-contract-ts/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
+import { fieldConstraintSortDiagnostics } from './constraint-sort';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { getAttribute, storageName } from './psl-attribute-parsing';
 import type { ColumnDescriptor } from './psl-column-resolution';
@@ -207,6 +208,15 @@ function extractFieldConstraintNames(input: {
 } {
   const idAttribute = getAttribute(input.field.attributes, 'id');
   const uniqueAttribute = getAttribute(input.field.attributes, 'unique');
+  const sortRefusals = [idAttribute, uniqueAttribute].flatMap((attribute) =>
+    attribute === undefined
+      ? []
+      : fieldConstraintSortDiagnostics(attribute, input.field.name, input.sources),
+  );
+  if (sortRefusals.length > 0) {
+    input.diagnostics.push(...sortRefusals);
+    return { idAttribute, uniqueAttribute, idName: undefined, uniqueName: undefined };
+  }
   const idNode = getAttribute(input.field.attributes, 'id')?.node;
   const idName =
     idNode === undefined

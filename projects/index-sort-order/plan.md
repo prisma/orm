@@ -27,7 +27,18 @@ Four slices. A stack of three takes ordering from the contract and the Postgres 
    - **Outcome:** users write `sort(...)` in PSL `@@index` and TS `index()`, and `contract infer` and the PSL printer write it back.
    - **Builds on:** slice 2's "every SQL target honours `direction`".
    - **Hands to:** the feature as users see it; the project-DoD end-to-end runs.
-   - **Focus:** the TS `sort` helper (PSL `sort` in `@@index`, the PSL printer and `contract infer` landed in slice 1); the `db.indexNullsOrder` capability in the Postgres version lists and its authoring check; the `ordered` flag on index-type entries (Postgres `btree` set, unset means unordered) and its check, which runs in contract validation next to the index-type option check so a hand-written contract with an ordered column on `gin` is refused too (slice 1 already refuses an ordered column on `fullText` in the Postgres full-text check, added in review); refusals on `@@unique`, `@unique`, `@@id`, `@id` with a pointer to `@@index(..., unique: true)` and their TS equivalents; user docs for TS.
+   - **Focus:** the TS `sort` helper (PSL `sort` in `@@index`, the PSL printer and `contract infer` landed in slice 1); the `db.indexNullsOrder` capability in the Postgres version lists and its authoring check; the `ordered` flag on index-type entries (Postgres `btree` set, unset means unordered) and its check, which runs in contract validation next to the index-type option check so a hand-written contract with an ordered column on `gin` is refused too (slice 1 already refuses an ordered column on `fullText` in the Postgres full-text check, added in review); refusals on `@@unique`, `@unique`, `@@id`, `@id` with a pointer to `@@index(..., unique: true)` and their TS equivalents; user docs for TS. Found during the slice:
+     - **`db.indexNullsOrder` changes PostgreSQL profile hashes.** Adding the key to the PostgreSQL version lists changes the required capabilities and the profile hash of every PostgreSQL contract built from a version list or from the default list, as `db.fullJoin` did in #31496. A contract whose keys are written out one by one keeps its profile hash. The operator kept it in this slice. The slice emits the repository's contracts again in a commit of its own, adds `app` and `extension` upgrade fragments, and amends the project spec's byte-identical requirement to storage hash and wire name.
+     - **PSL `nulls` already shipped.** PSL `sort(..., nulls: ...)` shipped in rc.29, so the fragments also say what to do with `nulls:` on MySQL, MariaDB and SQLite.
+     - **Where the `nulls` checks run.**
+       - PSL skips the check when the schema's capability list is unknown, as `@@check` does.
+       - The TS check runs in TS lowering, because PSL builds through `buildSqlContractFromDefinition` with an empty list when its list is unknown.
+       - Both use one message helper.
+     - **Prisma 7 binding.** It now reads `orderedIndexTypes` from the registry's `ordered` flag.
+     - **`@@id` and `@id` advice.** The refusal first suggests the primary key without `sort`, then the unique `@@index`, because replacing a primary key with a unique index would drop the primary key.
+     - **Duplicate column.** A column listed twice in a TS index is refused by the build's existing duplicate-column check (`CONTRACT.VALIDATION_FAILED`).
+     - **Index column types for lists that are not tuples.** A column list that is not a tuple is typed `readonly IndexColumn[]` when it may hold `sort(...)`. The type then keeps a foreign key's derived backing index that the build may drop, as it already did for plain lists held in a variable.
+     - **API break records.** `IndexConstraint` and the authoring exports that reach it have rc.29 break records. Exports that reach the index column types only through generic positions have none; CI's `api:compat` decides whether they need one.
 
 ### Parallel group A (after slice 1, independent of slices 2 and 3)
 

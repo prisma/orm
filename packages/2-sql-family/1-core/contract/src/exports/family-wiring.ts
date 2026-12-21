@@ -1,4 +1,4 @@
-export { capabilityKeysText } from '../capability-messages';
+export { capabilityKeysText, indexNullsOrderUnavailableMessage } from '../capability-messages';
 export type { CapabilityProvider } from '../capability-providers';
 export { capabilityKeysProvidedBy } from '../capability-providers';
 export type { CheckExpressionRenderer } from '../check-expressions';
