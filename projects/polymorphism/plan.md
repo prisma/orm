@@ -16,7 +16,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | 1 | In review |
 | 2, 2b, 4, 3 | Not started (after step 0) |
 | 3a | Merged |
-| 5 | Building |
+| 5 | Merged (#31521) |
 | 6 | Not started (after slice 1) |
 | 7 | Not started |
 
