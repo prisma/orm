@@ -147,6 +147,28 @@ describe('pg_trgm against a database', { concurrent: false }, () => {
     expect(nearest).toEqual([{ id: 3 }, { id: 1 }]);
   });
 
+  it('uses a similarity threshold set for one transaction', async () => {
+    const similarTo = (q: Pick<typeof db, 'orm'>) =>
+      q.orm.public.Post.where((p) => p.title.trgmSimilar('Postgres guide'))
+        .select('id')
+        .orderBy((p) => p.id.asc())
+        .all();
+
+    const lowered = await db.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw.sql`SELECT set_config('pg_trgm.similarity_threshold', ${'0.1'}, true)`
+          .affectedCount()
+          .build(),
+      );
+      return similarTo(tx);
+    });
+
+    expect({ lowered, outside: await similarTo(db) }).toEqual({
+      lowered: [{ id: 1 }, { id: 3 }],
+      outside: [{ id: 3 }],
+    });
+  });
+
   describe('with sequential scans disabled', () => {
     async function explainedIndexes(rendered: { sql: string; params: readonly unknown[] }) {
       return withClient(database.connectionString, async (client) => {
