@@ -11,7 +11,7 @@
 (not exported) type FieldTypeOverrides = { readonly auth: { readonly models: { readonly AuthSession: { readonly aal: { readonly output: 'aal1' | 'aal2' | 'aal3'; readonly input: 'aal1' | 'aal2' | 'aal3'; }; }; readonly FlowState: { readonly codeChallengeMethod: { readonly output: 'plain' | 's256'; readonly input: 'plain' | 's256'; }; }; readonly MfaFactors: { readonly factorType: { readonly output: 'phone' | 'totp' | 'webauthn'; readonly input: 'phone' | 'totp' | 'webauthn'; }; readonly status: { readonly output: 'unverified' | 'verified'; readonly input: 'unverified' | 'verified'; }; }; readonly OauthAuthorizations: { readonly codeChallengeMethod: { readonly output: 'plain' | 's256'; readonly input: 'plain' | 's256'; }; readonly responseType: { readonly output: 'code'; readonly input: 'code'; }; readonly status: { readonly output: 'approved' | 'denied' | 'expired' | 'pending'; readonly input: 'approved' | 'denied' | 'expired' | 'pending'; }; }; readonly OauthClients: { readonly clientType: { readonly output: 'confidential' | 'public'; readonly input: 'confidential' | 'public'; }; readonly registrationType: { readonly output: 'dynamic' | 'manual'; readonly input: 'dynamic' | 'manual'; }; }; readonly OneTimeTokens: { readonly tokenType: { readonly output: 'confirmation_token' | 'email_change_token_current' | 'email_change_token_new' | 'phone_change_token' | 'reauthentication_token' | 'recovery_token'; readonly input: 'confirmation_token' | 'email_change_token_current' | 'email_change_token_new' | 'phone_change_token' | 'reauthentication_token' | 'recovery_token'; }; }; }; }; readonly storage: { readonly models: { readonly BucketsAnalytics: { readonly _type: { readonly output: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; readonly input: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; }; }; readonly BucketsVectors: { readonly _type: { readonly output: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; readonly input: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; }; }; readonly StorageBucket: { readonly _type: { readonly output: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; readonly input: 'ANALYTICS' | 'STANDARD' | 'VECTOR'; }; }; }; }; }
 (not exported) type JwksUrlOption = { readonly jwksUrl: string; readonly jwtSecret?: never; }
 (not exported) type JwtSecretOption = { readonly jwtSecret: string; readonly jwksUrl?: never; }
-(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
+(not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type ParameterizedOutputTypeFunctions = ParameterizedOutputTypesForTypeParams
 (not exported) type ProfileHash = ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>
 (not exported) type QueryOperationTypes_2 = QueryOperationTypes<CodecTypes_2>
@@ -41,11 +41,11 @@
 ./runtime: export default = const supabaseRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./runtime: function supabase<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SupabaseOptions<TContract, TCollections> & SupabaseStackProvides<TContract>): Promise<SupabaseDb<TContract, TCollections>>
+./runtime: function supabase<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses>(options: SupabaseOptions<TContract, TCollections> & SupabaseStackProvides<TContract>): Promise<SupabaseDb<TContract, TCollections>>
 ./runtime: interface RoleBoundDb, readonly required property enums: NamespacedEnums<TContract>
 ./runtime: interface RoleBoundDb, readonly required property nativeEnums: NamespacedNativeEnums<TContract>
 ./runtime: interface RoleBoundDb, required method transaction<R>(fn: PostgresTransactionCallback<TContract, TCollections, R>, options?: PostgresTransactionOptions): Promise<R>
-./runtime: interface RoleBoundDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, Ea_PreparedStatementQueryTarget, Ea_PreparedStatementExecuteTarget
+./runtime: interface RoleBoundDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, Ea_PreparedStatementQueryTarget, Ea_PreparedStatementExecuteTarget
 ./runtime: interface RoleSession extends RuntimeConnection
 ./runtime: interface SupabaseDb, readonly required property context: ExecutionContext<TContract>
 ./runtime: interface SupabaseDb, readonly required property stack: SqlExecutionStackWithDriver<SupabaseTargetId>
@@ -54,7 +54,7 @@
 ./runtime: interface SupabaseDb, required method asServiceRole(): ServiceRoleDb<TContract, TCollections>
 ./runtime: interface SupabaseDb, required method asUser(jwt: string): Promise<RoleBoundDb<TContract, TCollections>>
 ./runtime: interface SupabaseDb, required method close(): Promise<void>
-./runtime: interface SupabaseDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>
+./runtime: interface SupabaseDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses>
 ./runtime: interface SupabaseRoleBinding
 ./runtime: interface SupabaseRoleBinding, readonly optional property claims?: Record<string, unknown>
 ./runtime: interface SupabaseRoleBinding, readonly required property role: SupabaseRole
@@ -68,8 +68,8 @@
 ./runtime: interface SupabaseSchemasDb, readonly required property sql: Db<SupabaseSchemasContract>
 ./runtime: interface SupabaseSchemasDb, required method execute(plan: SqlExecutionPlan | SqlQueryPlan, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
 ./runtime: interface SupabaseSchemasDb, required method query<Row>(plan: (SqlExecutionPlan<Row> | SqlQueryPlan<Row>) & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
-./runtime: type ServiceRoleDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = RoleBoundDb<TContract, TCollections> & { readonly supabase: SupabaseSchemasDb; }
-./runtime: type SupabaseOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SupabaseBindingOptions & PostgresOptionsBase & (JwksUrlOption | JwtSecretOption) & { readonly contract: TContract; readonly collections?: TCollections; }
+./runtime: type ServiceRoleDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = RoleBoundDb<TContract, TCollections> & { readonly supabase: SupabaseSchemasDb; }
+./runtime: type SupabaseOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = SupabaseBindingOptions & PostgresOptionsBase & (JwksUrlOption | JwtSecretOption) & { readonly contract: TContract; readonly collections?: TCollections; }
 ./runtime: type SupabaseSchemasContract = Contract_2
 ./runtime: type SupabaseTargetId = 'postgres'
-./runtime: type SupabaseTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = PostgresTransactionContext<TContract, TCollections>
+./runtime: type SupabaseTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> = PostgresTransactionContext<TContract, TCollections>

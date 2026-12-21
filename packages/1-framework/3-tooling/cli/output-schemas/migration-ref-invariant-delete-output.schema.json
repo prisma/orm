@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration ref invariant delete --json",
+  "type": "object",
+  "properties": {
+    "deleted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "description": "The invariants the ref requires after the command",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ref": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"]
+    }
+  },
+  "required": ["deleted", "invariants", "ref"]
+}
