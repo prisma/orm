@@ -19,9 +19,11 @@ import {
   type ResolvedRelation,
   resolveModelTableName,
   resolvePolymorphismInfo,
+  resolvePrimaryKeyColumns,
   resolveRelationTargetColumns,
   resolveRowIdentityColumns,
 } from '../collection-contract';
+import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -54,13 +56,13 @@ import { storageTableForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
 import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from '../types';
 import { type CollectionState, emptyState } from '../types';
+import { hasCallerCondition, hasWriteCondition } from '../write-guards';
 import { Assert } from './assert';
 import {
   addDeleteAll,
   addDeleteFirst,
   addUpdateAll,
   addUpdateFirst,
-  createAllVariantGraph,
   requireOnlyCollidingKey,
   sameRowColumnsOf,
   whereOf,
@@ -93,10 +95,12 @@ import { Requires } from './requires';
 import { Rows } from './rows';
 import {
   createRowOf,
+  type MtiCreateContext,
   modelOf,
   mtiCreateContextOf,
   updateDefaultsOf,
   updateValuesOf,
+  variantCreateRowsOf,
   withCreateDefaults,
 } from './storage-rows';
 
@@ -265,6 +269,63 @@ function addLinkedCreates(
   });
 }
 
+export interface VariantCreate {
+  readonly collection: DescribeCollectionRowsOptions;
+  readonly mti: MtiCreateContext;
+  readonly operation: 'create' | 'createAll';
+}
+
+export interface VariantInserts {
+  readonly base: NodeId;
+  readonly variant: NodeId;
+}
+
+export function addVariantCreates(
+  b: Builder,
+  parent: ParentRow,
+  { collection, mti, operation }: VariantCreate,
+  rows: readonly ParsedMutationInput[],
+  keysFromParent: readonly KeyFilter[],
+  added: (inserts: VariantInserts) => void,
+): void {
+  const { contract } = b.context;
+  assertReturningCapability(contract, `${operation}()`);
+  for (const { relationMutations } of rows) {
+    for (const relationMutation of relationMutations) {
+      rejectUpdateOnly(relationMutation);
+    }
+  }
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  const variantTable = requireVariantTable(model.tables, mti.variant.value);
+  const keyColumns = resolvePrimaryKeyColumns(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+  );
+  const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
+  for (const row of variantCreateRowsOf(collection, mti, variantTable, rows)) {
+    const { relationMutations } = row;
+    const before = addBeforeWrite(b, model, parent, relationMutations);
+    const base = addInsert(b, root, [row.base], {
+      conflict: undefined,
+      keys: [...keysFromParent, ...before.keys],
+      junction: undefined,
+      requires: keysFromParent.length === 0 ? parentRowRequired(parent) : [],
+      owner: { operation, modelName: model.modelName },
+    });
+    const variant = addInsert(b, variantTable, [row.variant], {
+      conflict: undefined,
+      keys: [{ from: base, columns: baseKey }],
+      junction: undefined,
+      requires: [],
+      owner: { operation, modelName: mti.variant.modelName },
+    });
+    added({ base, variant });
+    addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
+  }
+}
+
 function addVariantInOwnTable(
   b: Builder,
   parent: ParentRow,
@@ -286,16 +347,9 @@ function addVariantInOwnTable(
   if (mti === undefined) {
     return false;
   }
-  for (const row of data) {
-    parseCreateInput(b, modelOf(collection), row, relatedCollection);
-  }
-  assertReturningCapability(b.context.contract, 'create()');
-  createAllVariantGraph(
-    collection,
-    requireVariantTable(collection.state.tables, mti.variant.value),
-    mti,
-    data,
-    { graph: b.graph, keys, requires: keys.length === 0 ? parentRowRequired(parent) : [], added },
+  const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
+  addVariantCreates(b, parent, { collection, mti, operation: 'create' }, rows, keys, ({ base }) =>
+    added(base),
   );
   return true;
 }
@@ -316,7 +370,7 @@ export function addBeforeWrite(
   let unlinksAfterWrite = false;
   for (const relationMutation of relationMutations) {
     rejectFilteredWriteOnToOne(relationMutation);
-    rejectSingleRowWrite(relationMutation);
+    rejectWriteWithoutCondition(relationMutation);
   }
   for (const relationMutation of parentOwned) {
     for (const mutation of relationMutation.mutations) {
@@ -528,27 +582,39 @@ function isSingleRowWrite(mutation: Mutation): mutation is SingleRowWrite {
   return mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst';
 }
 
-function rejectSingleRowWrite({
-  name,
-  relation,
-  relatedCollection,
-  mutations,
-}: ParsedRelationMutation): void {
-  for (const mutation of mutations.filter(isSingleRowWrite)) {
-    const { kind } = mutation;
-    const { filters, variantValue } = mutation.state;
-    const related = relatedCollection(relation);
-    const unfiltered = variantValue === undefined ? related : related.variant(variantValue);
-    if (
-      !isToOneCardinality(relation.cardinality) &&
-      filters.length <= unfiltered.state.filters.length
-    ) {
+function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelationMutation): void {
+  if (isToOneCardinality(relation.cardinality)) {
+    return;
+  }
+  for (const mutation of mutations.filter(isFilteredWrite)) {
+    const { kind, state } = mutation;
+    const meta = { model: relation.to, method: kind, relation: name };
+    if (isSingleRowWrite(mutation)) {
+      if (hasCallerCondition(state)) {
+        continue;
+      }
       throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `${kind}() nested mutation for relation "${name}" requires where() on a to-many relation`,
-        { meta: { kind, relation: name, problem: 'missing-where' } },
+        'ORM.WHERE_MISSING',
+        `Cannot ${kind} ${relation.to} through the relation ${name}: it has no filter`,
+        {
+          why: `${name} holds many rows, and ${kind} changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a condition.'}`,
+          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
+          meta,
+        },
       );
     }
+    if (!state.whereCalled || hasWriteCondition(state)) {
+      continue;
+    }
+    throw ormError(
+      'ORM.WHERE_MISSING',
+      `Cannot ${kind} ${relation.to} through the relation ${name}: its where has no conditions`,
+      {
+        why: `A where with no conditions is most likely a filter that came out empty. Without a where, ${kind} changes every row related to this one.`,
+        fix: 'Add a condition to the where. To change every related row, remove the where.',
+        meta,
+      },
+    );
   }
 }
 

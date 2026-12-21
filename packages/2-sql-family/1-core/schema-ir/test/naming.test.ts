@@ -319,9 +319,11 @@ describe('derivedCheckPrefixes', () => {
         composeCheckWirePrefix('User', 'role', 'membership'),
         composeCheckWirePrefix('User', 'role', 'elementNotNull'),
         composeCheckWirePrefix('User', 'role', 'shape'),
+        composeCheckWirePrefix('User', 'role', 'variantRequired'),
         composeCheckWirePrefix('User', 'tags', 'membership'),
         composeCheckWirePrefix('User', 'tags', 'elementNotNull'),
         composeCheckWirePrefix('User', 'tags', 'shape'),
+        composeCheckWirePrefix('User', 'tags', 'variantRequired'),
       ]),
     );
   });
@@ -346,6 +348,7 @@ describe('derivedCheckPrefixes', () => {
         'custom_oauth_providers_acceptable_client_ids_check',
         'custom_oauth_providers_acceptable_client_ids_elem_not_',
         'custom_oauth_providers_acceptable_client_ids_shape',
+        'custom_oauth_providers_acceptable_client_ids_required',
       ]),
     );
   });

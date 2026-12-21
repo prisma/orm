@@ -99,7 +99,7 @@ describe('Collection', () => {
       ]);
     });
 
-    it('where() accepts shorthand filters, handles null, and treats {} as identity', () => {
+    it('where() accepts shorthand filters, handles null, and records {} as a where with no condition', () => {
       const { collection } = createCollection();
 
       const filtered = collection.where({
@@ -118,7 +118,7 @@ describe('Collection', () => {
         ),
       ]);
 
-      expect(collection.where({})).toBe(collection);
+      expect(collection.where({}).state).toEqual({ ...collection.state, whereCalled: true });
     });
 
     it('select() replaces the prior selection set', () => {

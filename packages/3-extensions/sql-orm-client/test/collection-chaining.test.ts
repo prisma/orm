@@ -61,13 +61,17 @@ describe('where(all())', () => {
     const { db } = createChainingOrm();
     const everyPost = db.Post.where(all());
     expect(everyPost).toBeInstanceOf(PostCollection);
-    expect(everyPost.state).toEqual({ ...db.Post.state, whereAll: true });
+    expect(everyPost.state).toEqual({ ...db.Post.state, whereAll: true, whereCalled: true });
     expect(db.Post.state.whereAll).toBe(false);
   });
 
   it('records it from a callback that returns all()', () => {
     const { db } = createChainingOrm();
-    expect(db.Post.where(() => all()).state).toEqual({ ...db.Post.state, whereAll: true });
+    expect(db.Post.where(() => all()).state).toEqual({
+      ...db.Post.state,
+      whereAll: true,
+      whereCalled: true,
+    });
   });
 
   it('is remembered by every later call', () => {
@@ -95,7 +99,11 @@ describe('where(all())', () => {
   it('narrows nothing after a filter', () => {
     const { db } = createChainingOrm();
     const filtered = db.Post.where({ id: 1 });
-    expect(filtered.where(all()).state).toEqual({ ...filtered.state, whereAll: true });
+    expect(filtered.where(all()).state).toEqual({
+      ...filtered.state,
+      whereAll: true,
+      whereCalled: true,
+    });
   });
 
   it('keeps the filter of a variant, before or after it', () => {
@@ -108,10 +116,15 @@ describe('where(all())', () => {
       { namespaceId: 'public' },
     );
     const admins = users.variant('admin' as never);
-    expect(admins.where(all()).state).toEqual({ ...admins.state, whereAll: true });
+    expect(admins.where(all()).state).toEqual({
+      ...admins.state,
+      whereAll: true,
+      whereCalled: true,
+    });
     expect(users.where(all()).variant('admin' as never).state).toEqual({
       ...admins.state,
       whereAll: true,
+      whereCalled: true,
     });
   });
 

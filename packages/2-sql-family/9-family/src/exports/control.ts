@@ -106,6 +106,7 @@ export {
   requiredColumnOf,
   requiredColumnsOfMigration,
   rowsWithoutValueFailure,
+  variantRowsText,
 } from '../core/migrations/required-column';
 export {
   ensureNoSpaceDeclaresReservedName,
@@ -232,6 +233,10 @@ export { probeUnknownKeys } from '../core/migrations/unknown-key-probe';
 export type { StoredKeyFill } from '../core/migrations/value-object-field-fills';
 export type { StoredKeyRewrite } from '../core/migrations/value-object-field-planning';
 export type { VariantRowRewrite } from '../core/migrations/variant-planning';
+export {
+  type VariantRequiredColumn,
+  variantRequiredColumn,
+} from '../core/migrations/variant-required-column';
 export {
   contractTableNames,
   contractTableNamesByNamespace,

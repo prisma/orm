@@ -30,6 +30,7 @@ export {
   DropTableCall,
   EnableRowLevelSecurityCall,
   FillStoredKeyCall,
+  FillVariantColumnCall,
   MIGRATION_MODULE,
   RawSqlCall,
   RemoveStoredKeyCall,

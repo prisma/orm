@@ -12,10 +12,10 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 
 | Slice | State |
 | --- | --- |
-| Step 0 | Waiting on the author of #31105, #31117 and #31118 |
-| 1 | In review |
+| Step 0 | Merged (#31105, #31117, #31118) |
+| 1 | Merged (#31520) |
 | 2, 2b, 4, 3 | Not started (after step 0) |
-| 3a | Merged |
+| 3a | Merged (#31516) |
 | 5 | Building |
 | 6 | Not started (after slice 1) |
 | 7 | Not started |
@@ -52,7 +52,7 @@ Will approves each slice pull request when its four checks hold on the latest co
 - **Depends on:** step 0.
 - **Acceptance criteria:** spec 9 (after `variant()`, without own-table upsert), 12's shared-table half, 14; spec 5's `db.Task.variant('bug').deleteAll()` part; spec 8's `variant()` part; ADR 265 amendment; the ADR 259 change for fragments.
 - **Validation:** integration tests per method on a shared-table and an own-table variant; a PostgreSQL test for spec 12; type tests, including that nested `r.variant('bug').deleteAll()` still compiles; type cost on `examples/prisma-8-demo` and on `test/sql-orm-client/fixtures/polymorphism` before the first edit and at the end.
-- **Notes:** writing every row on purpose is `where(all())` (prisma/orm#31494 makes `where` record `all()` as "every row, on purpose"); nothing in this slice depends on it beyond a test that `db.Task.variant('bug').where(all()).deleteAll()` deletes only bug rows, added once #31494 lands. #31494's planned run-time refusal of a bulk write with no filter ignores the variant's condition, as agreed with its owner. `ORM.FIELD_UNKNOWN Model "Task" has no field …` comes from resolving fields against the base model only; the model accessor and `where`/`orderBy` callbacks already take the variant. `hasCallerFilter` in `statement-graph/collection-graphs.ts` separates the variant condition from the caller's; the fragment source check (`assertModelFragmentSource` in `fragments.ts`, `RootCollectionOnly` in `collection.ts`) must ignore the variant condition the same way, or `variant(...).fragment(...)` compiles and throws. Regression tests for defects 16 and 18.
+- **Notes:** writing every row on purpose is `where(all())` (prisma/orm#31494 makes `where` record `all()` as "every row, on purpose"); nothing in this slice depends on it beyond a test that `db.Task.variant('bug').where(all()).deleteAll()` deletes only bug rows, added once #31494 lands. #31494's planned run-time refusal of a bulk write with no filter ignores the variant's condition, as agreed with its owner. `ORM.FIELD_UNKNOWN Model "Task" has no field …` comes from resolving fields against the base model only; the model accessor and `where`/`orderBy` callbacks already take the variant. `hasCallerFilter` in `statement-graph/collection-graphs.ts` separates the variant condition from the caller's; the fragment source check (`assertModelFragmentSource` in `fragments.ts`, `RootCollectionOnly` in `collection.ts`) must ignore the variant condition the same way, or `variant(...).fragment(...)` compiles and throws. Regression tests for defects 16 and 18. Add back a PostgreSQL test for a variant create that selects only the variant's own fields (prisma/orm#31117 left it to unit tests because `select` couldn't type it).
 
 ### 2b. `own-table-upsert` — upsert works on a variant with its own table
 
@@ -84,7 +84,7 @@ Will approves each slice pull request when its four checks hold on the latest co
 - **Depends on:** slices 2, 2b, 3a and 4.
 - **Acceptance criteria:** spec 1 to 6; spec 8's `db.Bug` part; spec 9 and 12 re-run on `db.Bug`, `db.Feature`, `db.Chore` and through `Person.features`; the new ADR and its pointers from ADR 173, 174 and 259.
 - **Validation:** integration tests for `db.Bug`, `db.Feature`, `Person.features` and a cross-namespace variant; type tests for spec 5; type cost as in slice 2.
-- **Notes:** the namespace member is built in `orm.ts`. Relation targets are read from `relation.to` at about 25 sites: add one resolver for the run time and one type, and move the sites to it. Regression tests for defects 1, 2, 3 and 15. Also make `checkCollectionClasses` match keys the way the types do in a contract with several namespaces (today a contract with several namespaces fails with `CONTRACT.NAMESPACE_INVALID` before any key is checked, while the types accept the keys; found in slice 3a's review).
+- **Notes:** the namespace member is built in `orm.ts`. Relation targets are read from `relation.to` at about 25 sites: add one resolver for the run time and one type, and move the sites to it. Regression tests for defects 1, 2, 3 and 15. Make a relation from another model that references a variant's inherited key (`Post.bug` referencing `Bug.id`, where `id` is `Task`'s) work; slice 5 refuses it with `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` until then. Also make `checkCollectionClasses` match keys the way the types do in a contract with several namespaces (today a contract with several namespaces fails with `CONTRACT.NAMESPACE_INVALID` before any key is checked, while the types accept the keys; found in slice 3a's review).
 
 ### 5. `contract-refusals` — the contract refuses what it cannot honour
 
@@ -164,6 +164,7 @@ Before each slice opens, check these for overlap and merge `main` in after any o
 
 ## Revisions
 
+- 2026-12-21: the author of #31105, #31117 and #31118 is on other work, so we finish them ourselves, credited to him.
 - 2026-12-21: an exact restatement of a base field is accepted and emitted once, and one that differs is refused with `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`, matching MongoDB PSL, so the same schema means the same thing in both families.
 - 2026-12-21: writing every row is `where(all())`, not `everyRow()`, after the undefined-filters work changed its design.
 - 2026-12-21: first version. After spec review, a variant's own fields became their own slice ahead of variant collections, and storage moves stop on rows instead of moving them. After plan review: step 0 for the stacked pull requests; fragments moved into slice 2; custom classes split out as 3a; writes through a variant before variant collections; upsert on own-table variants brought into scope (it works today on `db.Feature`); concrete validation; owners for each document, breaking change and regression test.

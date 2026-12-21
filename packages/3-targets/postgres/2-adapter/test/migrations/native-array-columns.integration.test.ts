@@ -47,6 +47,7 @@ function declaredArrayElementChecks(): CheckConstraint[] {
       many: { elementNullable: false },
       memberValues: undefined,
       valueObject: undefined,
+      requiredInVariants: undefined,
     }).map(
       (candidate) =>
         new CheckConstraint({

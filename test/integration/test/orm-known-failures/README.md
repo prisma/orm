@@ -6,8 +6,6 @@ Database setup and the rows a test needs are created in suite hooks (`beforeAll`
 
 | Test | What happens today |
 | --- | --- |
-| `select` before `create` on a variant stored in its own table | `select` is ignored and every field is returned |
-| `create` on a variant stored in its own table, with a relation callback | refused with `ORM.FIELD_UNKNOWN` |
 | `updateFirst` whose filter across a relation its own nested write stops matching | the nested write is kept and the record is not updated |
 | `deleteAll` returning rows, on a model related to itself with `onDelete: SetNull` | with `RETURNING`, a row another deleted row changed comes back with its foreign key `null`; without, as it was before the delete |
 | `updateFirst` of a key, on a model related to itself with `onUpdate: Cascade` | with `RETURNING` the call returns the foreign key as written, and the table holds what the cascade left |

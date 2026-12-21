@@ -265,7 +265,7 @@ Inside a class body, a class method called on the result of another call loses w
 
 `with(fn)` calls `fn` with the collection and returns its result. `fn` is a query fragment, described in [Query fragments](#query-fragments) below, of type `QueryFragment<In, Out>`: `db.Post.with((posts) => posts.withTitle('orm'))` has the same type as `db.Post.withTitle('orm')`. When `fn` returns `undefined`, `null`, `false` or `''`, `with` returns the collection unchanged: see [Optional filters](#optional-filters).
 
-The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`, which a filter sets, also `where(all())`; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. A write on a collection that may have no filter is refused with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
+The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`, which a filter sets, also `where(all())`, but not `variant(...)`, which names a kind of row and is not a filter; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. A write on a collection that may have no filter is refused with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
 
 `examples/prisma-8-demo/test/declaration-emit.test.ts` checks that a library exporting collection classes emits declarations with these names and that a consumer can use them. It runs in the demo's `pnpm test`, not in `pnpm test:packages`.
 
@@ -297,7 +297,15 @@ await db.Article
 - The filter is optional: use `with`.
 - Rows that have no value are meant: pass `null`.
 
-`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs. In a callback, a comparison such as `a.status.eq(status)` refuses a value that may be `undefined` in the types only.
+`first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs.
+
+**A comparison, a callback and a contributed method refuse `undefined` too**, with `ORM.ARGUMENT_INVALID`, before any statement is sent:
+
+- A comparison given `undefined`: `a.status.eq(undefined)` and the other comparisons on a field, `fns.eq(a.status, undefined)` and the other comparisons in `fns`, an operation an extension registers such as `a.title.ilike(undefined)`, a comparison in `having`, and an `undefined` item of an `in` or `notIn` list (`problem: 'undefined-comparison-value'`). Pass `null` to `eq` or `neq` to compare with no value.
+- A callback given to `where`, `first`, `firstOrThrow`, `having`, a relation filter or a nested write's `where` that returns no condition, as `(a) => status && a.status.eq(status)` does when `status` is `undefined` (`problem: 'not-a-condition'`). So does a part of `and`, `or` or `not` that is not a condition. Put an optional filter inside `with` and return a condition from the callback.
+- A method called through `using` that is given an argument as `undefined`, such as pgvector's `using.<field>_nearest(vector, undefined)` and PostgreSQL's full-text `using.<index>(undefined)` (`problem: 'undefined-argument'`). The client checks every contributed method this way. Leaving `maxDistance` out stays allowed and orders without a limit.
+
+A prepared statement's parameter given as `undefined` when it runs throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta.problem: 'undefined-param-value'`, from the SQL runtime, so the query builder's prepared statements refuse it too. It used to be sent as `NULL`: for a value to write, pass `null`.
 
 **A write to every row** says so with `where(all())`, using `all` from the ORM client, which a later filter narrows:
 
@@ -309,6 +317,8 @@ await db.Article.where(all())
 ```
 
 After a filter or `variant()`, `where(all())` narrows nothing further. An empty `and()` and `where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `with`.
+
+**A write needs a condition when it runs.** `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` throw `ORM.WHERE_MISSING` before any statement is sent when the collection holds no condition and `where(all())` was not called. The types already refuse a write with no `where`; this covers what they cannot see: `where({})`, a filter object built from data that came out empty, and a callback that returns `and()` of an empty list. An `and()` whose parts are all empty counts as no condition. `where({ tenantId }).where({})` still runs, because the collection holds the first condition. A `variant(...)` condition does not count: a variant names a kind of row, not a filter, so `db.Task.variant('bug').deleteAll()` does not compile and is refused at run time, and `db.Task.variant('bug').where(all()).deleteAll()` deletes every bug. `deleteAll` and `updateAll` throw when called; the others return a promise that rejects. `updateFirst` and `deleteFirst` after `where(all())` choose from every row, in the collection's order.
 
 ## Query fragments
 
@@ -538,7 +548,7 @@ await db.User.where({ id: 1 }).updateFirst({
 | `r.where(w).updateFirst(data)`, `r.where(w).deleteFirst()` | `updateFirst()` | all |
 | `r.updateFirst(data)`, `r.deleteFirst()` | `updateFirst()` | to-one |
 
-An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `updateFirst` and `deleteFirst` on a to-many relation without a `where` that filters, which is refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`).
+An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `updateFirst` and `deleteFirst` on a to-many relation without a `where` that filters, which is refused with `ORM.WHERE_MISSING`.
 
 `r.disconnect()` sets the foreign key of the relation to null: on a relation the record holds the key for, the record's key; on a relation the related rows hold the key for, theirs. When that key is required, `disconnect` is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`, with the model and fields of the key in `model` and `fields`) before any statement runs, and is a type error, also when it would have changed no row. When `model` is the model being updated, the record holds the key (a many-to-one relation, such as `Post.author`): link it to another row with `connect`, or delete the record. Otherwise the related rows hold the key (one-to-many, or one-to-one from the side without the key): connect them to another record, or delete them. Or make the key optional.
 
@@ -582,6 +592,19 @@ await db.Project.where({ id: 1 }).updateFirst({
 ```
 
 `r.create(data)` without `variant()` on a polymorphic target is a type error, as a collection's `create()` on a polymorphic base model without `variant()` is. Use `r.variant(value).create(data)`.
+
+The data of a variant's row takes relation callbacks for the base model's relations, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
+
+```ts
+await db.Task.variant('feature').create({
+  title: 'Dark mode',
+  priority: 1,
+  project: (project) => project.connect({ id: 1 }),
+  comments: (comments) => comments.create({ body: 'Seen it' }),
+});
+```
+
+A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the base row as for any other model. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
 
 #### Upserting a row of a variant
 
@@ -628,7 +651,7 @@ await db.User.where({ id: 1 }).updateFirst({
 
 `where` takes every input a collection's `where` takes for the related model: a callback over the related model, a field/value object, or an expression. Chained `where` calls combine with AND.
 
-Unlike a collection's `updateAll` and `deleteAll`, which need a preceding `where`, the nested forms do not: without `where` they apply to every row related to the record.
+Unlike a collection's `updateAll` and `deleteAll`, which need a preceding `where`, the nested forms do not: without `where` they apply to every row related to the record. With a `where` that has no conditions, such as `where({})` or a filter built from data that came out empty, they throw `ORM.WHERE_MISSING` before any statement is sent; to change every related row, leave the `where` out. After `variant(...)` the same holds: the variant's condition does not count once `where` was called.
 
 ```ts
 await db.User.where({ id: 1 }).updateFirst({
@@ -669,7 +692,7 @@ await db.User.where({ id: 1 }).updateFirst({
 ```
 
 - When no related row matches, or a to-one relation links no row, nothing changes and no error is raised.
-- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, `where({})`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).updateFirst()` is not refused.
+- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, `where({})`, type-checks but is refused at run time, and so are `where(all())` and a `variant(...)` with no `where`: a nested write has no order, so only a condition can choose the row. All are refused with `ORM.WHERE_MISSING`. A collection's own `where({}).updateFirst()` is refused the same way.
 - `updateFirst` data is the related model's own fields, each a plain value or an expression, with its update defaults, and on a one-to-many and one-to-one relation the same `parent-link-column` refusal as `updateAll`. `updateFirst` also takes a callback that returns the data, as `updateAll` does (see [Updating with expressions](#updating-with-expressions)).
 - `updateFirst()` data that sets a field of the foreign key the record holds for a relation and also has a callback on that relation, such as `{ authorId: 2, author: (author) => author.updateFirst({ name: 'Ada' }) }`, is refused with `ORM.ARGUMENT_INVALID` (`problem: 'foreign-key-with-relation-mutation'`, with the relation in `relation` and the fields in `fields`) before any statement runs, whatever operation the callback returns. The key and the callback name different rows; set the key or use the callback. It is not a type error.
 - On a relation the record holds the key for, `deleteFirst` sets the record's foreign key to null and then deletes the row it pointed at; when that key is required, `deleteFirst` is a type error and is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`).

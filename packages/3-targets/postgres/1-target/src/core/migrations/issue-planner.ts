@@ -212,6 +212,7 @@ function classifyCall(call: PostgresOpFactoryCall): CallCategory {
     case 'renameStoredKey':
     case 'removeStoredKey':
     case 'fillStoredKey':
+    case 'fillVariantColumn':
     case 'deleteRows':
     case 'alterColumnType':
     case 'setNotNull':
@@ -987,7 +988,9 @@ function mapCheckNodeIssue(
       SqlCheckConstraintIR,
       'a not-found check issue always carries the expected check node'
     >(issue.expected);
-    return ok([new AddCheckConstraintCall(schemaName, tableName, check.name, check.expression)]);
+    return ok([
+      new AddCheckConstraintCall(schemaName, tableName, check.name, check.expression, undefined),
+    ]);
   }
   if (issueOutcome(issue) === 'not-expected') {
     const check = blindCast<
