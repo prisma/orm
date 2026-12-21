@@ -1317,7 +1317,7 @@ prisma migration status [--db <url>] [--to <contract>] [--space <id>] [--legend]
 **What it does:**
 1. Reads migration packages from disk and reconstructs each space's migration graph
 2. Resolves the target (the emitted contract, or `--to`)
-3. Reads each space's signature and ledger from the database, to start from its signature and mark migrations applied or pending
+3. Reads each space's signature and ledger from the database, to start from its signature and mark migrations pending (on the route `db migrate` takes, including one the ledger records that the route runs again, marked `pending, runs again`) or applied (in the ledger and not on that route)
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
 5. Warns `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when a signature is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no signature and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 

@@ -97,8 +97,8 @@ All three commands render every on-disk contract space, each as its own section 
 
 `migration status` is the only command whose annotation depends on live database state. It reads the apply ledger ([ADR 228](./ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)) and classifies each edge:
 
-- **applied** — the ledger has an entry for this migration's `migrationHash`. Drawn green, `✓ applied`.
-- **pending** — on the shortest path from the database's current contract to the live contract, and not yet applied. Drawn yellow, `⧗ pending`.
+- **applied** — the ledger has an entry for this migration's `migrationHash`, and the route `db migrate` takes does not run it. Drawn green, `✓ applied`.
+- **pending** — on the route `db migrate` takes from the database's current contract to the target. Drawn yellow, `⧗ pending`. When the target ref requires data changes the signature does not record, that route can include a migration the ledger already has; it is pending too, and the tree marks it `pending, runs again`.
 
 Everything else is on disk but neither applied nor on the current path, and renders plain.
 

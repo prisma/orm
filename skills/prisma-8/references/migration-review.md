@@ -46,10 +46,10 @@ The on-disk migrations form a directed graph: **nodes are contract hashes; edges
 
 The graph is a static, committed artifact. Several branch tips may coexist, rollback edges may form cycles, and no node is privileged — "where is my database" is answered by the signature and refs, never by the graph itself. `references/migration-model.md` carries the full model, including how `migration plan` chooses its origin.
 
-`migration status` queries the graph for the path from origin to destination and reports per-edge status:
+`migration status` queries the graph for the route `db migrate --to <destination>` takes from the origin and reports per-edge status:
 
-- **applied** — the database's ledger records the migration as applied.
-- **pending** — on the path from the origin to the destination and not yet applied (what would run).
+- **applied** — the database's ledger records the migration as applied, and that route does not run it.
+- **pending** — on that route: what `db migrate` will run. A migration the ledger records as applied is pending when the route runs it again, as for a data-only migration that provides a data change the target ref requires and the signature does not record; the tree marks it `pending, runs again`, and `--json` gives it `pending`.
 - **`null`** — neither: the migration is off the path to the destination. In data lines this is an empty field.
 
 ### Diagnostic codes
