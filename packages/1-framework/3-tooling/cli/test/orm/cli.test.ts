@@ -401,6 +401,7 @@ describe('a retired invocation', () => {
       const run = await harness(loader.loadConfig).run([...argv, '--json']);
 
       expect(run.exitCode).toBe(2);
+      expect(loader.asked).toEqual([]);
       expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.COMMAND_MOVED', why: expect.stringContaining('reads') },

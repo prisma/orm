@@ -67,14 +67,14 @@ export function requireDatabaseToRead(args: {
   readonly dbConnection: unknown;
   readonly hasDriver: boolean;
   readonly commandName: string;
-  /** Why the command reads the database; a `--to @db` gives its own reason. */
+  /** Why the command reads the database; a `--to @db` adds its own reason before it. */
   readonly why: string;
 }): CliStructuredError | null {
   return requireLiveDatabase({
     dbConnection: args.dbConnection,
     hasDriver: args.hasDriver,
     why: isLiveSignatureRef(args.to)
-      ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection`
+      ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection. ${args.why}`
       : args.why,
     commandName: args.commandName,
     retryCommand: retryCommandFor({ commandName: args.commandName, to: args.to }),

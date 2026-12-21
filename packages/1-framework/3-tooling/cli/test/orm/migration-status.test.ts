@@ -516,25 +516,29 @@ describe('migration status', () => {
     });
   });
 
-  it('errors when no connection is configured, and names migration graph for the graph alone', async () => {
-    const project = await projectWithOneMigration();
-    const config = driverConfig(project);
+  it.each([{ argv: [] }, { argv: ['--to', '@db'] }])(
+    'errors when no connection is configured, and names migration graph for the graph alone: $argv',
+    async ({ argv }) => {
+      const project = await projectWithOneMigration();
+      const config = driverConfig(project);
 
-    const run = await harness({ ...config, db: undefined }).run(['migration', 'status', '--json'], {
-      cwd: project.dir,
-    });
+      const run = await harness({ ...config, db: undefined }).run(
+        ['migration', 'status', ...argv, '--json'],
+        { cwd: project.dir },
+      );
 
-    expect(run.exitCode).toBe(2);
-    expect(run.envelope).toMatchObject({
-      ok: false,
-      error: {
-        code: 'CONFIG.DB_CONNECTION_REQUIRED',
-        why: expect.stringContaining('`prisma-test migration graph`'),
-        meta: { missingFlags: ['--db'] },
-      },
-    });
-    expect(JSON.stringify(run.envelope)).not.toContain('--from');
-  });
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          why: expect.stringContaining('`prisma-test migration graph`'),
+          meta: { missingFlags: ['--db'] },
+        },
+      });
+      expect(JSON.stringify(run.envelope)).not.toContain('--from');
+    },
+  );
 
   it('keeps --to in the retry command it suggests when no connection is configured', async () => {
     const project = await projectWithOneMigration();
