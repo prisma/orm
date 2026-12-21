@@ -272,8 +272,11 @@ describe('db init, an extension space whose path from its signature misses a req
       nextActions: ACTIONS,
       meta: {
         spaceId: AUDIT_SPACE,
+        fromHash: SIDE_HASH,
+        targetHash: AUDIT_HEAD,
         required: ['audit-backfilled'],
         missing: ['audit-backfilled'],
+        providedBy: [{ invariantId: 'audit-backfilled', migrations: ['20260102T0000_backfill'] }],
         structuralPath: [
           {
             dirName: tail.dirName,

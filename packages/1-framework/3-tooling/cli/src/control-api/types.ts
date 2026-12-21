@@ -778,6 +778,8 @@ export interface MigrateOptions
   readonly invocation: CliInvocation;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
   readonly contract: unknown;
+  /** The hash of the emitted contract, which `migration new` writes to, when `contract` is another one. */
+  readonly emittedContractHash?: string;
   /** Migrations root directory (`migrations/` under the project). */
   readonly migrationsDir: string;
   /**

@@ -492,44 +492,88 @@ export interface NoInvariantPathStructuralEdge {
   readonly invariants: readonly string[];
 }
 
-/** The extension space a `NO_INVARIANT_PATH` is about, and the advice for it, which only the caller can write. */
-export interface NoInvariantPathExtensionSpace {
-  readonly spaceId: string;
-  readonly why: string;
-  readonly fix: string;
-  readonly nextActions: readonly NextAction[];
+/** The migrations that provide one invariant, by directory name. */
+export interface NoInvariantPathProvider {
+  readonly invariantId: string;
+  readonly migrations: readonly string[];
 }
 
-export function errorNoInvariantPath(args: {
+/**
+ * Why no route from `fromHash` to `targetHash` provides the invariants a target requires. `missing`
+ * holds the ids no route provides; it is empty when each id is on some route but no one route
+ * provides them all. `providedBy` names the migrations that provide each id the error is about.
+ */
+export interface NoInvariantPath {
+  readonly spaceId: string;
   readonly refName?: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record, sorted. */
   readonly required: readonly string[];
   readonly missing: readonly string[];
+  readonly providedBy: readonly NoInvariantPathProvider[];
+  /** The route `db migrate` takes when invariants are ignored. */
   readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  readonly extensionSpace?: NoInvariantPathExtensionSpace;
-}): MigrationToolsError {
-  const { refName, required, missing, structuralPath, extensionSpace } = args;
-  const refClause = refName ? `Ref "${refName}"` : 'Target';
-  const missingList = missing.map((id) => JSON.stringify(id)).join(', ');
-  const requiredList = required.map((id) => JSON.stringify(id)).join(', ');
+}
+
+function providersText(path: NoInvariantPath): string {
+  return path.providedBy
+    .map(({ invariantId, migrations }) => {
+      const id = JSON.stringify(invariantId);
+      if (migrations.length === 0) return `No migration provides ${id}.`;
+      const one = migrations.length === 1;
+      const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
+      return path.missing.length === 0
+        ? `${who}.`
+        : `${who} but ${one ? 'is' : 'are'} on no such route.`;
+    })
+    .join(' ');
+}
+
+function noInvariantPathWhy(path: NoInvariantPath): string {
+  const subject = path.refName === undefined ? 'The target' : `Ref "${path.refName}"`;
+  const requires = `${subject} requires data changes the database has not had: ${quotedList(path.required)}.`;
+  const route =
+    path.fromHash === path.targetHash
+      ? `The database is at the target's contract "${path.targetHash}", and no migration from that contract to itself`
+      : `No route from the database's contract "${path.fromHash}" to the target "${path.targetHash}"`;
+  if (path.missing.length === 0) {
+    return `${requires} Each is on some route from the database's contract "${path.fromHash}" to the target "${path.targetHash}", but no one route provides all of them. ${providersText(path)}`;
+  }
+  return `${requires} ${route} provides ${quotedList(path.missing)}. ${providersText(path)}`;
+}
+
+/**
+ * No route to the target provides the invariants it requires. The caller writes the advice: the CLI
+ * knows its commands, and an extension space's migrations come with the extension, so its caller
+ * writes the why as well.
+ */
+export function errorNoInvariantPath(
+  path: NoInvariantPath,
+  advice: {
+    readonly fix: string;
+    readonly nextActions?: readonly NextAction[];
+    readonly extensionWhy?: string;
+  },
+): MigrationToolsError {
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    extensionSpace === undefined
-      ? 'No path covers the required invariants'
-      : `No path covers the required invariants of extension space "${extensionSpace.spaceId}"`,
+    advice.extensionWhy === undefined
+      ? 'No route to the target provides the data changes it requires'
+      : `No path covers the required invariants of extension space "${path.spaceId}"`,
     {
-      why:
-        extensionSpace?.why ??
-        `${refClause} requires invariants the reachable path doesn't cover. required=[${requiredList}], missing=[${missingList}].`,
-      fix:
-        extensionSpace?.fix ??
-        'Add a migration on the path that runs `dataTransform({ invariantId: "<id>", … })` for each missing invariant, or retarget the ref to a hash whose path already provides them.',
-      ...ifDefined('nextActions', extensionSpace?.nextActions),
+      why: advice.extensionWhy ?? noInvariantPathWhy(path),
+      fix: advice.fix,
+      ...ifDefined('nextActions', advice.nextActions),
       meta: {
-        ...ifDefined('spaceId', extensionSpace?.spaceId),
-        required,
-        missing,
-        structuralPath,
-        ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
+        spaceId: path.spaceId,
+        fromHash: path.fromHash,
+        targetHash: path.targetHash,
+        required: path.required,
+        missing: path.missing,
+        providedBy: path.providedBy,
+        structuralPath: path.structuralPath,
+        ...ifDefined('ref', path.refName === undefined ? undefined : { name: path.refName }),
       },
     },
   );

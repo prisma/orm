@@ -2,7 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   errorNoInvariantPath,
   type MigrationToolsError,
-  type NoInvariantPathStructuralEdge,
+  type NoInvariantPath,
 } from '@internal/migration-tools/errors';
 import {
   type ActionableCliError,
@@ -90,21 +90,12 @@ export function errorExtensionNeverPlanned(
  * from where the database is, but not through the ones that provide the invariants its head requires.
  */
 export function errorExtensionNoInvariantPath(
-  space: UnplannableExtensionSpace & {
-    readonly required: readonly string[];
-    readonly missing: readonly string[];
-    readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  },
+  space: UnplannableExtensionSpace & { readonly path: NoInvariantPath },
 ): MigrationToolsError {
-  const missing = space.missing.map((id) => JSON.stringify(id)).join(', ');
-  return errorNoInvariantPath({
-    required: space.required,
-    missing: space.missing,
-    structuralPath: space.structuralPath,
-    extensionSpace: {
-      spaceId: space.spaceId,
-      why: `The head of extension space "${space.spaceId}" requires invariants that no path of its migrations from ${startText(space.fromHash)} provides: ${missing}.`,
-      ...extensionAdvice(space),
-    },
+  const lacking = space.path.missing.length > 0 ? space.path.missing : space.path.required;
+  const ids = lacking.map((id) => JSON.stringify(id)).join(', ');
+  return errorNoInvariantPath(space.path, {
+    extensionWhy: `The head of extension space "${space.spaceId}" requires invariants that no path of its migrations from ${startText(space.fromHash)} provides: ${ids}.`,
+    ...extensionAdvice(space),
   });
 }

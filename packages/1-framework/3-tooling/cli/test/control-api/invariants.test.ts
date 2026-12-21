@@ -1,12 +1,12 @@
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { errorNoInvariantPath, errorUnknownInvariant } from '@internal/migration-tools/errors';
-import { findPathWithDecision } from '@internal/migration-tools/migration-graph';
+import { errorUnknownInvariant } from '@internal/migration-tools/errors';
 import { describe, expect, it } from 'vitest';
 import {
   refuseMissingInvariantPath,
   refuseUnknownInvariants,
 } from '../../src/control-api/operations/invariants';
-import { collectDeclaredInvariants, toStructuralEdge } from '../../src/utils/command-helpers';
+import { noInvariantPathError } from '../../src/control-api/operations/no-invariant-path';
+import { collectDeclaredInvariants } from '../../src/utils/command-helpers';
 import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HASH_A = `${'a'.repeat(64)}`;
@@ -59,9 +59,17 @@ describe('refuseUnknownInvariants', () => {
 });
 
 describe('refuseMissingInvariantPath', () => {
+  const advice = {
+    spaceId: 'app',
+    emittedHash: HASH_B,
+    apply: '{bin} db migrate --to production',
+    invocation: undefined,
+  };
+
   it('returns null when a path satisfies the missing invariants', () => {
     expect(
       refuseMissingInvariantPath({
+        ...advice,
         graph,
         originHash: HASH_A,
         targetHash: HASH_B,
@@ -71,29 +79,25 @@ describe('refuseMissingInvariantPath', () => {
     ).toBeNull();
   });
 
-  it('refuses with the MIGRATION.NO_INVARIANT_PATH envelope when unsatisfiable', () => {
-    const missing = ['inv-x'];
+  it('refuses with the error db migrate reports when no route provides them', () => {
     const refusal = refuseMissingInvariantPath({
+      ...advice,
       graph,
       originHash: HASH_A,
       targetHash: HASH_B,
-      missing,
+      missing: ['inv-x'],
       refName: 'production',
     });
-    const outcome = findPathWithDecision(graph, HASH_A, HASH_B, {
-      refName: 'production',
-      required: new Set(missing),
-    });
-    expect(outcome.kind).toBe('unsatisfiable');
-    if (outcome.kind === 'unsatisfiable') {
-      expect(refusal?.toEnvelope()).toEqual(
-        errorNoInvariantPath({
-          refName: 'production',
-          required: [...missing].sort(),
-          missing: outcome.missing,
-          structuralPath: outcome.structuralPath.map(toStructuralEdge),
-        }).toEnvelope(),
-      );
-    }
+
+    expect(refusal?.toEnvelope()).toEqual(
+      noInvariantPathError({
+        ...advice,
+        graph,
+        fromHash: HASH_A,
+        targetHash: HASH_B,
+        required: ['inv-x'],
+        refName: 'production',
+      }).toEnvelope(),
+    );
   });
 });

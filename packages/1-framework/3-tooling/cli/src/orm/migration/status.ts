@@ -81,6 +81,7 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  dbMigrateTo,
   noSignatureText,
   type PrintedPlan,
   printedPlan,
@@ -323,6 +324,8 @@ export function buildNoPathSummary(args: {
 
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
+  /** The invariants the ref requires that the database does not record. */
+  readonly missingInvariants?: readonly string[];
   readonly targetHash: string;
   /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
   readonly refName?: string | undefined;
@@ -336,12 +339,16 @@ export function buildStatusHeadline(args: {
   if (args.signatureDiverged && args.signatureHash !== undefined) {
     return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
   }
-  if (args.pendingCount === 0) {
-    return 'Up to date';
-  }
   const to =
     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
   const migrate = `run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  const missing = args.missingInvariants ?? [];
+  if (args.pendingCount === 0 && missing.length > 0) {
+    return `Data changes pending: ${missing.map((id) => JSON.stringify(id)).join(', ')} — ${migrate}`;
+  }
+  if (args.pendingCount === 0) {
+    return 'Up to date';
+  }
   return args.unsigned
     ? `${args.pendingCount} pending — the database has no contract signature; if it is empty, ${migrate}`
     : `${args.pendingCount} pending — ${migrate}`;
@@ -796,22 +803,30 @@ export const migrationStatusCommand = defineOrmCommand({
       }
 
       const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
-      if (requiredInvariants.length > 0) {
-        const held = new Set(appSignature?.invariants ?? []);
-        const missing = requiredInvariants.filter((id) => !held.has(id));
-        if (missing.length > 0) {
-          findings.push(missingInvariantsFinding({ missing, refName: activeRefName, invocation }));
-          if (activeRefHash !== undefined) {
-            const unreachable = refuseMissingInvariantPath({
-              graph: appGraph,
-              originHash: contractHashAtSignature(appSignature),
-              targetHash: activeRefHash,
-              missing,
-              ...ifDefined('refName', activeRefName),
-            });
-            if (unreachable) {
-              return notOk(normalizeError(unreachable));
-            }
+      const held = new Set(appSignature?.invariants ?? []);
+      const missingInvariants = requiredInvariants.filter((id) => !held.has(id));
+      if (missingInvariants.length > 0) {
+        findings.push(
+          missingInvariantsFinding({
+            missing: missingInvariants,
+            refName: activeRefName,
+            invocation,
+          }),
+        );
+        if (activeRefHash !== undefined) {
+          const unreachable = refuseMissingInvariantPath({
+            spaceId: aggregate.app.spaceId,
+            graph: appGraph,
+            originHash: contractHashAtSignature(appSignature),
+            targetHash: activeRefHash,
+            missing: missingInvariants,
+            ...ifDefined('refName', activeRefName),
+            emittedHash: contractHash,
+            apply: dbMigrateTo(invocation, activeRefName),
+            invocation,
+          });
+          if (unreachable) {
+            return notOk(normalizeError(unreachable));
           }
         }
       }
@@ -850,6 +865,7 @@ export const migrationStatusCommand = defineOrmCommand({
           ? buildNoPathSummary(noPath)
           : buildStatusHeadline({
               pendingCount: totalPending,
+              missingInvariants,
               targetHash: headlineTargetHash,
               refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,
@@ -892,6 +908,7 @@ export const migrationStatusCommand = defineOrmCommand({
       const alarming =
         divergedSignature !== undefined ||
         totalPending > 0 ||
+        missingInvariants.length > 0 ||
         noPath !== undefined ||
         (differences !== undefined && differences.length > 0);
 

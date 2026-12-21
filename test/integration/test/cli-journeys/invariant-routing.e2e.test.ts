@@ -18,6 +18,7 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
@@ -723,7 +724,7 @@ MigrationCLI.run(import.meta.url, M);
     );
   });
 
-  describe('Journey T: status --to reports INVARIANTS_PENDING when signature is at target hash but missing required invariants', () => {
+  describe('Journey T: status --to reports MIGRATION.MISSING_INVARIANTS when signature is at target hash but missing required invariants', () => {
     const db = useDevDatabase();
 
     const NORMALIZED_EMAIL = 'normalized@example.com';
@@ -738,7 +739,7 @@ MigrationCLI.run(import.meta.url, M);
     //
     // Mirrors Journey R's manual-signature-UPDATE pattern.
     it(
-      'manually clear signature.invariants → status --to surfaces MIGRATION.INVARIANTS_PENDING and summary names the missing id',
+      'manually clear signature.invariants → status --to surfaces MIGRATION.MISSING_INVARIANTS and says data changes are pending',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -832,7 +833,7 @@ MigrationCLI.run(import.meta.url, M);
           'T.04: signature.invariants cleared',
         ).toEqual([]);
 
-        // status --to must report INVARIANTS_PENDING, NOT UP_TO_DATE.
+        // status --to must report MISSING_INVARIANTS, not up to date.
         const statusResult = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusResult.exitCode, 'T.05: status exits 0').toBe(0);
         const missingDiagnostic = engineDiagnostics(statusResult).find(
@@ -842,6 +843,23 @@ MigrationCLI.run(import.meta.url, M);
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
         );
+        expect(missingDiagnostic?.nextActions, 'T.05: the next action names the ref').toEqual([
+          {
+            kind: 'run-command',
+            label: 'Apply the migrations that provide them',
+            command: expect.stringMatching(/ db migrate --to prod\b/),
+          },
+        ]);
+
+        const statusText = await runMigrationStatus(ctx, ['--to', 'prod']);
+        const out = stripAnsi(statusText.stderr + statusText.stdout);
+        expect(out, 'T.06: status says data changes are pending').toContain(
+          'Data changes pending: "normalize-user-email"',
+        );
+        expect(out, 'T.06: status gives the run that provides them').toMatch(
+          / db migrate --to prod\b/,
+        );
+        expect(out, 'T.06: not up to date').not.toContain('Up to date');
       },
       timeouts.spinUpPpgDev,
     );

@@ -2,12 +2,14 @@
  * Invariant refusals shared by migrate and migration status: unknown ref invariants and unsatisfiable invariant paths.
  */
 
-import { errorNoInvariantPath, errorUnknownInvariant } from '@internal/migration-tools/errors';
+import { errorUnknownInvariant } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { findPathWithDecision } from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { collectDeclaredInvariants, toStructuralEdge } from '../../utils/command-helpers';
+import { collectDeclaredInvariants } from '../../utils/command-helpers';
+import type { CliInvocation } from '../../utils/printed-command';
+import { noInvariantPathError } from './no-invariant-path';
 
 /** Refuses ref invariants neither declared on any graph edge nor present on the live signature. */
 export function refuseUnknownInvariants(args: {
@@ -30,13 +32,18 @@ export function refuseUnknownInvariants(args: {
   });
 }
 
-/** Refuses a --to target whose missing invariants no path from originHash satisfies. */
+/** Refuses a target whose missing invariants no route from originHash provides, as `db migrate` would. */
 export function refuseMissingInvariantPath(args: {
+  readonly spaceId: string;
   readonly graph: MigrationGraph;
   readonly originHash: string;
   readonly targetHash: string;
   readonly missing: readonly string[];
   readonly refName?: string;
+  readonly emittedHash: string | undefined;
+  /** The `db migrate` that runs a migration added on the route. */
+  readonly apply: string;
+  readonly invocation: CliInvocation | undefined;
 }): CliStructuredError | null {
   const outcome = findPathWithDecision(args.graph, args.originHash, args.targetHash, {
     ...ifDefined('refName', args.refName),
@@ -45,10 +52,15 @@ export function refuseMissingInvariantPath(args: {
   if (outcome.kind !== 'unsatisfiable') {
     return null;
   }
-  return errorNoInvariantPath({
-    ...ifDefined('refName', args.refName),
-    required: [...args.missing].sort(),
-    missing: outcome.missing,
-    structuralPath: outcome.structuralPath.map(toStructuralEdge),
+  return noInvariantPathError({
+    spaceId: args.spaceId,
+    graph: args.graph,
+    fromHash: args.originHash,
+    targetHash: args.targetHash,
+    required: args.missing,
+    refName: args.refName,
+    emittedHash: args.emittedHash,
+    apply: args.apply,
+    invocation: args.invocation,
   });
 }

@@ -3,7 +3,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { planSpacePath } from '../../src/control-api/operations/migrate';
+import { planSpacePath, unsatisfiableSpaceFailure } from '../../src/control-api/operations/migrate';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -116,7 +116,46 @@ describe('planSpacePath — empty-graph spaces', () => {
 
     expect(outcome.kind).toBe('unsatisfiable');
     if (outcome.kind !== 'unsatisfiable') return;
-    expect(outcome.missing).toEqual(['ext:install-v1']);
+    expect(outcome.required).toEqual(['ext:install-v1']);
+  });
+
+  it('refuses an extension space no route of whose migrations provides its invariants with the extension advice', () => {
+    const outcome = planSpacePath({
+      storageNameOf: (operation) => operation.id,
+      accessChangesOf: () => [],
+      space: makeEmptyGraphSpace('supabase', ['ext:install-v1']),
+      aggregate,
+      targetHash: HEAD_HASH,
+      refInvariants: undefined,
+      liveSignature: null,
+    });
+    if (outcome.kind !== 'unsatisfiable')
+      throw new Error(`expected unsatisfiable: ${outcome.kind}`);
+
+    const failure = unsatisfiableSpaceFailure(outcome, {
+      appSpace: { graph: makeEmptyGraphSpace('app').graph(), refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: true },
+    });
+
+    expect({
+      code: failure.code,
+      message: failure.message,
+      fix: failure.fix,
+      meta: failure.meta,
+    }).toEqual({
+      code: 'MIGRATION.NO_INVARIANT_PATH',
+      message: 'No path covers the required invariants of extension space "supabase"',
+      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations start from the contract the database is at, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
+      meta: {
+        spaceId: 'supabase',
+        fromHash: EMPTY_CONTRACT_HASH,
+        targetHash: HEAD_HASH,
+        required: ['ext:install-v1'],
+        missing: ['ext:install-v1'],
+        providedBy: [{ invariantId: 'ext:install-v1', migrations: [] }],
+        structuralPath: [],
+      },
+    });
   });
 
   it('an extension space with a MANAGED element and no migrations is never-planned, not advanced', () => {

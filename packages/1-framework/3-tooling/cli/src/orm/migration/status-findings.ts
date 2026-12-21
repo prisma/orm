@@ -2,7 +2,12 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { runCommandAction } from '../../utils/next-actions';
-import { adoptFirstAction, type CliInvocation, cliCommand } from '../../utils/printed-command';
+import {
+  adoptFirstAction,
+  type CliInvocation,
+  cliCommand,
+  dbMigrateTo,
+} from '../../utils/printed-command';
 import {
   type ContractSignatureOutsideGraph,
   errorSignatureOutsideGraph,
@@ -100,7 +105,7 @@ export function missingInvariantsFinding(inputs: {
     nextActions: [
       runCommandAction(
         'Apply the migrations that provide them',
-        cliCommand(inputs.invocation, 'db migrate'),
+        dbMigrateTo(inputs.invocation, inputs.refName),
       ),
     ],
     meta: {

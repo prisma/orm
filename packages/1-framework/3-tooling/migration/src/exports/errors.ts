@@ -11,6 +11,7 @@ export {
   errorUnknownInvariant,
   errorUnknownInvariantToAdd,
   MigrationToolsError,
-  type NoInvariantPathExtensionSpace,
+  type NoInvariantPath,
+  type NoInvariantPathProvider,
   type NoInvariantPathStructuralEdge,
 } from '../errors';

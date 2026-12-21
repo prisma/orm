@@ -89,6 +89,14 @@ export function dbMigrateRerun(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? []);
 }
 
+/** The `db migrate` that moves the database to `ref`, or to the emitted contract when there is none. */
+export function dbMigrateTo(
+  invocation: CliInvocation | undefined,
+  ref: string | undefined,
+): string {
+  return cliCommand(invocation, 'db migrate', ref === undefined ? [] : ['--to', shellQuoted(ref)]);
+}
+
 /**
  * The `db migrate` that applies a migration planned after changing the contract source: it ends at
  * the new emitted contract, so it leaves out the user's `--to` and the `--permit-policy-change`
@@ -413,11 +421,9 @@ export function printedWayToTarget(
     }
     case 'at-target-missing-invariants': {
       const { missingInvariants, newMigration } = migrations;
-      const finish = (migrationTs: string) =>
-        `add to ${migrationTs} ${transformsText(missingInvariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
       return {
         kind: 'none',
-        reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfMigrationText(invocation, target, newMigration, finish)}`,
+        reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
       };
     }
     case 'plan-needed': {
@@ -553,6 +559,28 @@ function selfMigrationText(
   return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
 }
 
+/**
+ * How to write a migration from `target`, the contract the database is at, to itself that runs a
+ * `dataTransform` for each of `invariants`, then apply it with `apply`.
+ */
+export function selfDataMigrationText(
+  invocation: CliInvocation | undefined,
+  migration: {
+    readonly target: string;
+    readonly invariants: readonly string[];
+    readonly newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined;
+    readonly apply: string;
+  },
+): string {
+  return selfMigrationText(
+    invocation,
+    migration.target,
+    migration.newMigration,
+    (migrationTs) =>
+      `add to ${migrationTs} ${transformsText(migration.invariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${migration.apply}\``,
+  );
+}
+
 function targetText(to: MigrationPlanTargetArgument): string {
   switch (to.kind) {
     case 'reference':
@@ -577,7 +605,7 @@ function invariantsText(invariants: readonly string[]): string {
 }
 
 /** The `dataTransform` operations that provide `invariants`: each carries one `invariantId`. */
-function transformsText(invariants: readonly string[]): string {
+export function transformsText(invariants: readonly string[]): string {
   return invariants.length === 1
     ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
     : `a \`dataTransform\` for each of the invariants ${quotedInvariants(invariants)}, with that invariant as its \`invariantId\``;

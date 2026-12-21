@@ -56,6 +56,22 @@ describe('migration status findings', () => {
     ]);
   });
 
+  it('names the ref in the db migrate that provides missing invariants', () => {
+    expect(
+      missingInvariantsFinding({
+        missing: ['backfill'],
+        refName: 'production',
+        invocation: { ...noConnection, configLacksConnection: false },
+      }).nextActions,
+    ).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Apply the migrations that provide them',
+        command: '{bin} db migrate --to production',
+      },
+    ]);
+  });
+
   it('repeats --config in the contract emit it advises for an unreadable contract', () => {
     expect(
       contractUnreadableFinding('bad json', { ...noConnection, configPath: 'app/prisma.config.ts' })

@@ -192,6 +192,23 @@ describe('buildStatusHeadline', () => {
     );
   });
 
+  it('reports pending data changes, not up to date, when the database is at the ref but lacks invariants it requires', () => {
+    expect(
+      buildStatusHeadline({
+        pendingCount: 0,
+        missingInvariants: ['backfill-phone', 'normalize-email'],
+        targetHash: 'deadbeef',
+        refName: 'production',
+        signatureDiverged: false,
+        signatureHash: 'deadbeef',
+        unsigned: false,
+        invocation: undefined,
+      }),
+    ).toBe(
+      'Data changes pending: "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
+    );
+  });
+
   it('reports divergence when the signature is not in the on-disk graph', () => {
     expect(
       buildStatusHeadline({

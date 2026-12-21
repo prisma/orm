@@ -67,15 +67,22 @@ export function migrationsToTarget(
   }
   const missingInvariantIds = [...missing].sort();
   if (from !== target.hash) return { kind: 'plan-needed', missingInvariants: missingInvariantIds };
-  const migrationEndsAtTarget = (space.graph.reverseChain.get(target.hash)?.length ?? 0) > 0;
   return {
     kind: 'at-target-missing-invariants',
     missingInvariants: missingInvariantIds,
-    ...ifDefined(
-      'newMigration',
-      migrationEndsAtTarget
-        ? { from: target.hash, emitFirst: space.emittedHash !== target.hash }
-        : undefined,
-    ),
+    ...ifDefined('newMigration', newMigrationAt(space, target.hash)),
   };
+}
+
+/**
+ * The `migration new --from` that writes a migration from `hash` to itself, when a migration ends at
+ * `hash` so the command resolves it; `emitFirst` when `hash` is not the emitted contract, which
+ * `migration new` writes the migration to.
+ */
+export function newMigrationAt(
+  space: { readonly graph: MigrationGraph; readonly emittedHash?: string },
+  hash: string,
+): { readonly from: string; readonly emitFirst: boolean } | undefined {
+  const migrationEndsAtHash = (space.graph.reverseChain.get(hash)?.length ?? 0) > 0;
+  return migrationEndsAtHash ? { from: hash, emitFirst: space.emittedHash !== hash } : undefined;
 }

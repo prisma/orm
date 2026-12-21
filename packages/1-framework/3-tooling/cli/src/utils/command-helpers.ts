@@ -126,12 +126,7 @@ export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<st
   return declared;
 }
 
-/**
- * Maps a `MigrationEdge` to the structural-edge shape used in the
- * `MIGRATION.NO_INVARIANT_PATH` error envelope. Shared between
- * `migrate` and `migration status` so both commands surface
- * the same JSON wire shape when an invariant-aware route is unsatisfiable.
- */
+/** A `MigrationEdge` in the shape `MIGRATION.NO_INVARIANT_PATH` reports its `structuralPath` in. */
 export function toStructuralEdge(edge: MigrationEdge): NoInvariantPathStructuralEdge {
   return {
     dirName: edge.dirName,
