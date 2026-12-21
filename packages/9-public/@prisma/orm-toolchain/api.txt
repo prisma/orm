@@ -439,6 +439,7 @@
 ./migration-tools/migration: interface MigrationMeta, readonly required property from: null | string
 ./migration-tools/migration: interface MigrationMeta, readonly required property to: string
 ./migration-tools/package: type MigrationOps = readonly MigrationPlanOperation[]
+./migration-tools/refs: function readExistingRef(refsDir: string, name: string): Promise<RefEntry | undefined>
 ./migration-tools/refs: function readRef(refsDir: string, name: string): Promise<RefEntry>
 ./migration-tools/refs: function validateRefName(name: string): boolean
 ./migration-tools/refs: function writeRef(refsDir: string, name: string, entry: RefEntry): Promise<void>
@@ -500,6 +501,7 @@
 ./migration-tools: function emitContractSpaceArtifacts(projectMigrationsDir: string, spaceId: string, inputs: ContractSpaceArtifactInputs): Promise<{ readonly writtenPaths: readonly string[]; }>
 ./migration-tools: function ledgerOriginFromStored(originCoreHash: null | string): null | string
 ./migration-tools: function materialiseExtensionMigrationPackageIfMissing(targetDir: string, pkg: MigrationPackage): Promise<{ readonly written: boolean; }>
+./migration-tools: function readExistingRef(refsDir: string, name: string): Promise<RefEntry | undefined>
 ./migration-tools: function readRef(refsDir: string, name: string): Promise<RefEntry>
 ./migration-tools: function shebangLineFor(runtime: ScaffoldRuntime): string
 ./migration-tools: function spaceMigrationDirectory(projectMigrationsDir: string, spaceId: string): string
