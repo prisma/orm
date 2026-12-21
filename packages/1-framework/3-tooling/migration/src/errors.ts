@@ -539,46 +539,49 @@ function quotedList(ids: readonly string[]): string {
   return ids.map((id) => JSON.stringify(id)).join(', ');
 }
 
-/**
- * Invariants no migration provides, read from a ref (`given: 'ref'`) or named to `migration ref invariant add` (`given: 'to-add'`). Only the advice for a ref's ids names deleting one, and only to replace a misspelt id: deleting an id a migration provides would let a deploy skip its data change.
- */
-export function errorUnknownInvariant(args: {
-  readonly refName?: string;
+interface UnknownInvariantArgs {
+  readonly refName: string;
   readonly unknown: readonly string[];
+  /** The ids migrations on disk provide. */
   readonly declared: readonly string[];
-  readonly given?: 'ref' | 'to-add';
-}): MigrationToolsError {
-  const { refName, unknown, declared, given = 'ref' } = args;
-  const ref = refName ?? '<ref>';
-  const ids = unknown.join(' ');
-  const provided =
-    declared.length === 0
-      ? 'No migration provides an invariant.'
-      : `Migrations provide ${quotedList(declared)}.`;
-  const meta = {
-    unknown,
-    declared,
-    ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
+}
+
+function unknownInvariantParts({ refName, unknown, declared }: UnknownInvariantArgs) {
+  return {
+    provided:
+      declared.length === 0
+        ? 'No migration provides an invariant.'
+        : `Migrations provide ${quotedList(declared)}.`,
+    meta: { unknown, declared, ref: { name: refName } },
   };
-  if (given === 'to-add') {
-    const one = unknown.length === 1;
-    return new MigrationToolsError(
-      'MIGRATION.UNKNOWN_INVARIANT',
-      one ? 'No migration provides this invariant' : 'No migration provides these invariants',
-      {
-        why: `No migration provides ${quotedList(unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
-        fix: `If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add ${ref} ${ids} again. If an id is misspelt, name the id a migration provides.`,
-        meta,
-      },
-    );
-  }
-  const refClause = refName === undefined ? 'The target' : `Ref "${refName}"`;
+}
+
+/**
+ * A ref requires invariants no migration provides. Its advice may name `ref invariant delete`, and only to replace a misspelt id: deleting an id a migration provides would let a deploy skip its data change.
+ */
+export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
   return new MigrationToolsError(
     'MIGRATION.UNKNOWN_INVARIANT',
     'Ref requires invariants no migration provides',
     {
-      why: `${refClause} requires invariants no migration provides: ${quotedList(unknown)}. ${provided}`,
-      fix: `If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete ${ref} ${ids}, then {bin} migration ref invariant add ${ref} <id>.`,
+      why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
+      fix: `If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      meta,
+    },
+  );
+}
+
+/** `migration ref invariant add` was given invariants no migration provides. Its advice never names deleting an id. */
+export function errorUnknownInvariantToAdd(args: UnknownInvariantArgs): MigrationToolsError {
+  const { provided, meta } = unknownInvariantParts(args);
+  const one = args.unknown.length === 1;
+  return new MigrationToolsError(
+    'MIGRATION.UNKNOWN_INVARIANT',
+    one ? 'No migration provides this invariant' : 'No migration provides these invariants',
+    {
+      why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
+      fix: `If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add ${args.refName} ${args.unknown.join(' ')} again. If an id is misspelt, name the id a migration provides.`,
       meta,
     },
   );

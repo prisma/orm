@@ -40,6 +40,7 @@ import {
   errorSameSourceAndTarget,
   errorSpaceHeadRefMissing,
   errorUnknownInvariant,
+  errorUnknownInvariantToAdd,
   MigrationToolsError,
 } from '../src/errors';
 import type { MigrationGraph } from '../src/graph';
@@ -104,7 +105,7 @@ describe('errorNoInvariantPath', () => {
     });
   });
 
-  it('names the ref in meta when provided', () => {
+  it('names the ref in meta', () => {
     const err = errorNoInvariantPath({
       refName: 'prod',
       required: ['X'],
@@ -159,6 +160,7 @@ describe('errorNoInvariantPath', () => {
 describe('errorUnknownInvariant', () => {
   it('builds a MigrationToolsError tagged with MIGRATION.UNKNOWN_INVARIANT', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
@@ -169,6 +171,7 @@ describe('errorUnknownInvariant', () => {
 
   it('puts unknown and declared on meta', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['typo-id'],
       declared: ['real-id-1', 'real-id-2'],
     });
@@ -178,7 +181,7 @@ describe('errorUnknownInvariant', () => {
     });
   });
 
-  it('names the ref in meta when provided', () => {
+  it('names the ref in meta', () => {
     const err = errorUnknownInvariant({
       refName: 'prod',
       unknown: ['x'],
@@ -189,6 +192,7 @@ describe('errorUnknownInvariant', () => {
 
   it('quotes unknown ids in the why message so a typo is readable', () => {
     const err = errorUnknownInvariant({
+      refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
@@ -206,14 +210,14 @@ describe('errorUnknownInvariant', () => {
     );
   });
 
-  it('says to run the migration, or to replace a misspelt id in the ref', () => {
+  it('says to run the migration, or to replace a misspelt id, naming no id to delete', () => {
     const err = errorUnknownInvariant({
       refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
     expect(err.fix).toBe(
-      'If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete production backfill-user-status, then {bin} migration ref invariant add production <id>.',
+      'If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete production <misspelt-id>, then {bin} migration ref invariant add production <id>.',
     );
   });
 
@@ -223,13 +227,14 @@ describe('errorUnknownInvariant', () => {
       'Ref "production" requires invariants no migration provides: "x". No migration provides an invariant.',
     );
   });
+});
 
+describe('errorUnknownInvariantToAdd', () => {
   it('gives an id named to ref invariant add advice to run its migration, never to delete', () => {
-    const err = errorUnknownInvariant({
+    const err = errorUnknownInvariantToAdd({
       refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
-      given: 'to-add',
     });
     expect(err.message).toBe('No migration provides this invariant');
     expect(err.why).toBe(
@@ -238,6 +243,8 @@ describe('errorUnknownInvariant', () => {
     expect(err.fix).toBe(
       'If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again. If an id is misspelt, name the id a migration provides.',
     );
+    expect(err.code).toBe('MIGRATION.UNKNOWN_INVARIANT');
+    expect(err.fix).not.toMatch(/delete/);
   });
 });
 
@@ -281,7 +288,8 @@ describe('MigrationToolsError base type', () => {
     errorDuplicateInvariantInEdge('shared'),
     errorProvidedInvariantsMismatch('/tmp/m/20260101_init/migration.json', ['a'], ['b']),
     errorNoInvariantPath({ required: ['x'], missing: ['x'], structuralPath: [structuralEdge] }),
-    errorUnknownInvariant({ unknown: ['x'], declared: [] }),
+    errorUnknownInvariant({ refName: 'prod', unknown: ['x'], declared: [] }),
+    errorUnknownInvariantToAdd({ refName: 'prod', unknown: ['x'], declared: [] }),
     errorMigrationHashMismatch('/tmp/m/20260101_init', 'a'.repeat(64), 'b'.repeat(64)),
     errorRefNotResolvable('prod'),
     errorBundleNotFoundForGraphNode('a'.repeat(64)),

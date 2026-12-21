@@ -149,6 +149,15 @@ describe('writeRef', () => {
     );
   });
 
+  it('writes each invariant once', async () => {
+    await writeRef(refsDir, 'production', {
+      hash: HASH_B,
+      invariants: ['split-user-name', 'backfill-user-phone', 'split-user-name'],
+    });
+    const content = JSON.parse(await readFile(join(refsDir, 'production.json'), 'utf-8'));
+    expect(content.invariants).toEqual(['backfill-user-phone', 'split-user-name']);
+  });
+
   it('creates parent directories for slashed names', async () => {
     await writeRef(refsDir, 'envs/staging', ENTRY_A);
     const content = JSON.parse(await readFile(join(refsDir, 'envs', 'staging.json'), 'utf-8'));

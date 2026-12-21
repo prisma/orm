@@ -6,14 +6,15 @@ import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
 import type { MigrationRefInvariantAddOutput } from '../../output/ref';
 import { outputSchemaSpecifier } from '../../output/schema-files';
-import { editPresentations, idsPositional, refPositional } from './presentation';
+import { invariantIdsPositional, refPositional } from '../positionals';
+import { editPresentations } from './presentation';
 
 export function createRefInvariantAddCommand(
   execute: typeof executeRefInvariantAdd = executeRefInvariantAdd,
 ) {
   return defineOrmCommand({
     help: {
-      summary: 'Require invariants of a ref',
+      summary: 'Add invariants a ref requires',
       description:
         'Adds ids to the invariants field of migrations/app/refs/<ref>.json, sorted.\n' +
         'Each id must be the invariantId of a dataTransform in a migration on disk;\n' +
@@ -29,7 +30,7 @@ export function createRefInvariantAddCommand(
     args: {
       positionals: {
         ref: positional.string(refPositional),
-        ids: positional.variadic(idsPositional),
+        ids: positional.variadic(invariantIdsPositional),
       },
     },
     needs: { config: ormConfigSection },

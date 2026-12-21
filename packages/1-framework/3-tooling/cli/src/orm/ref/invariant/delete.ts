@@ -6,14 +6,15 @@ import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
 import type { MigrationRefInvariantDeleteOutput } from '../../output/ref';
 import { outputSchemaSpecifier } from '../../output/schema-files';
-import { editPresentations, idsPositional, refPositional } from './presentation';
+import { invariantIdsPositional, refPositional } from '../positionals';
+import { editPresentations } from './presentation';
 
 export function createRefInvariantDeleteCommand(
   execute: typeof executeRefInvariantDelete = executeRefInvariantDelete,
 ) {
   return defineOrmCommand({
     help: {
-      summary: 'Stop a ref requiring invariants',
+      summary: 'Delete invariants a ref requires',
       description:
         'Deletes ids from the invariants field of migrations/app/refs/<ref>.json. A\n' +
         'deploy to the ref then no longer requires a route that runs those data\n' +
@@ -29,7 +30,7 @@ export function createRefInvariantDeleteCommand(
     args: {
       positionals: {
         ref: positional.string(refPositional),
-        ids: positional.variadic(idsPositional),
+        ids: positional.variadic(invariantIdsPositional),
       },
     },
     needs: { config: ormConfigSection },

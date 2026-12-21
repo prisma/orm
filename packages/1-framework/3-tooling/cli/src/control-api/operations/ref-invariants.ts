@@ -1,5 +1,5 @@
 import type { PrismaConfig } from '@internal/config/config-types';
-import { errorUnknownInvariant } from '@internal/migration-tools/errors';
+import { errorUnknownInvariantToAdd } from '@internal/migration-tools/errors';
 import { HEAD_REF_NAME } from '@internal/migration-tools/ref-files';
 import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -9,6 +9,7 @@ import { collectDeclaredInvariants, resolveMigrationPaths } from '../../utils/co
 import { chooseAction } from '../../utils/next-actions';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
+import { errorHeadRefNotEditable } from './head-ref-refusal';
 
 export interface RefInvariantsEdit {
   readonly ref: string;
@@ -26,38 +27,16 @@ export interface RefInvariantsOperationOptions {
   readonly cwd: string;
 }
 
-function invalidArguments(
-  name: string,
-  summary: string,
-  why: string,
-  fix: string,
-): ActionableCliError {
-  return new ActionableCliError('CLI.INVALID_ARGUMENTS', summary, {
-    why,
+function refuseArguments(name: string, ids: readonly string[]): ActionableCliError | undefined {
+  if (name === HEAD_REF_NAME) return errorHeadRefNotEditable('invariants');
+  if (ids.length > 0) return undefined;
+  const fix = 'Name at least one invariant id after the ref name.';
+  return new ActionableCliError('CLI.INVALID_ARGUMENTS', 'No invariant named', {
+    why: 'No invariant id was given after the ref name.',
     fix,
     nextActions: [chooseAction(fix)],
     meta: { ref: { name } },
   });
-}
-
-function refuseArguments(name: string, ids: readonly string[]): ActionableCliError | undefined {
-  if (name === HEAD_REF_NAME) {
-    return invalidArguments(
-      name,
-      'The head ref cannot require invariants',
-      'head is the ref the CLI keeps at the newest contract; a team does not declare invariants for it.',
-      'Name a ref your team keeps for a database, such as staging or production.',
-    );
-  }
-  if (ids.length === 0) {
-    return invalidArguments(
-      name,
-      'No invariant named',
-      'No invariant id was given after the ref name.',
-      'Name at least one invariant id after the ref name.',
-    );
-  }
-  return undefined;
 }
 
 function sorted(ids: Iterable<string>): readonly string[] {
@@ -93,12 +72,7 @@ export async function executeRefInvariantAdd(
       const unknown = added.filter((id) => !provided.value.includes(id));
       if (unknown.length > 0) {
         return notOk(
-          errorUnknownInvariant({
-            refName: name,
-            unknown,
-            declared: provided.value,
-            given: 'to-add',
-          }),
+          errorUnknownInvariantToAdd({ refName: name, unknown, declared: provided.value }),
         );
       }
       await writeRef(refsDir, name, { ...entry, invariants: [...entry.invariants, ...added] });

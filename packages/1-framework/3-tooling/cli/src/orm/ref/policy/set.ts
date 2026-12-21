@@ -9,8 +9,9 @@ import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
 import { refPolicyEditOutputOf } from '../../output/ref';
 import { outputSchemaSpecifier } from '../../output/schema-files';
+import { refPositional } from '../positionals';
 import { editPresentations } from './presentation';
-import { NOT_A_REASON_TO_CHANGE, planCheckSentence, refPositional } from './text';
+import { NOT_A_REASON_TO_CHANGE, planCheckSentence } from './text';
 
 function closing(ref: string, changes: readonly RefPolicyChange[]): string {
   return `No database was changed. Deploys to ${ref} refuse while the database's policies differ from these.${planCheckSentence(ref, changes)}`;

@@ -2,13 +2,6 @@ import type { Block, Presentations } from '@prisma/cli-engine';
 import { relative } from 'pathe';
 import type { RefInvariantsEdit } from '../../../control-api/operations/ref-invariants';
 
-export const refPositional = {
-  brief: 'Ref name (e.g. staging, production)',
-  placeholder: 'ref',
-} as const;
-
-export const idsPositional = { brief: 'Invariant ids', placeholder: 'id' } as const;
-
 /** What an `add` or `delete` did to the ref file, and what it did not do to any database. */
 export function editPresentations(
   edit: RefInvariantsEdit,

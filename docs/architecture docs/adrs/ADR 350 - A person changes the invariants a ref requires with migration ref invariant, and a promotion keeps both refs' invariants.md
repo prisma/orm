@@ -32,7 +32,7 @@ Production now requires `backfill-user-phone` and `hotfix-null-emails`. The list
 **`migration ref invariant add <ref> <id>...` and `migration ref invariant delete <ref> <id>...` edit the `invariants` of a ref file.** Like the `migration ref policy` commands ([ADR 334](ADR%20334%20-%20A%20person%20changes%20the%20policies%20a%20ref%20declares%20by%20hand%20or%20with%20migration%20ref%20policy.md)):
 
 - They rewrite only that file, keep its `hash` and `policies`, and never connect to a database.
-- They refuse the `head` ref (the ref the CLI keeps at the newest contract), a ref that does not exist, and a ref file that is not valid, with the errors every ref command gives.
+- They refuse a ref that does not exist and a ref file that is not valid with the errors every ref command gives (`MIGRATION.UNKNOWN_REF`, `MIGRATION.INVALID_REF_FILE`). They refuse the `head` ref, the ref the CLI keeps at the newest contract, with `CLI.INVALID_ARGUMENTS`, as the `migration ref policy` commands do.
 - `add` with an id the ref already requires changes nothing, and so does `delete` with an id it does not require. The output says so.
 - Both list the ids they changed. `--json` returns `{ ref: { name }, invariants, added }` for `add` and `{ ref: { name }, invariants, deleted }` for `delete`, where `invariants` is the ref's list after the command.
 

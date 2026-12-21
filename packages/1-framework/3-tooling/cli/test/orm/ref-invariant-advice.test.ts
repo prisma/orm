@@ -16,6 +16,9 @@ const NAMING_FILES = [
 ];
 const COMMAND_DIRECTORY = 'packages/1-framework/3-tooling/cli/src/orm/ref/invariant/';
 
+/** The command as words in advice, or as an argument list such as a next action's `['ref', 'invariant', 'delete']`. */
+const NAMES_THE_COMMAND = /invariant delete|['"`]invariant['"`],\s*['"`]delete['"`]/;
+
 function sourceFiles(dir: string, inSrc: boolean): readonly string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (SKIPPED_DIRECTORIES.has(entry.name)) return [];
@@ -26,10 +29,17 @@ function sourceFiles(dir: string, inSrc: boolean): readonly string[] {
 }
 
 describe('advice about deleting a ref invariant', () => {
+  it.each([
+    'run prisma migration ref invariant delete production x',
+    "argv: ['migration', 'ref', 'invariant', 'delete', 'production']",
+  ])('recognises the command written as %s', (text) => {
+    expect(NAMES_THE_COMMAND.test(text)).toBe(true);
+  });
+
   it('names ref invariant delete only in the command, where the CLI mounts it, and the UNKNOWN_INVARIANT builder', () => {
     const files = sourceFiles(PACKAGES, false).map((path) => relative(REPO_ROOT, path));
     const naming = files.filter((path) =>
-      /ref invariant delete/.test(readFileSync(join(REPO_ROOT, path), 'utf-8')),
+      NAMES_THE_COMMAND.test(readFileSync(join(REPO_ROOT, path), 'utf-8')),
     );
 
     expect(files.length).toBeGreaterThan(500);

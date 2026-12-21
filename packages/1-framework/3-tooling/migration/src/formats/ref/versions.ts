@@ -35,7 +35,7 @@ export function parseRefDocument(
   return PARSERS[newest.formatVersion](newest.document);
 }
 
-/** The ref file this release writes for `content`, with its invariants sorted so two branches that each add one conflict on adjacent lines. */
+/** The ref file this release writes for `content`, with its invariants sorted and each listed once, so the order of the list depends only on its ids. */
 export function printRefDocument(content: RefFileContent): RefDocument {
-  return printRefV1({ ...content, invariants: [...content.invariants].sort() });
+  return printRefV1({ ...content, invariants: [...new Set(content.invariants)].sort() });
 }
