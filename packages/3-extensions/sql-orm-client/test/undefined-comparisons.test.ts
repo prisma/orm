@@ -1,4 +1,5 @@
-import { NullCheckExpr } from '@internal/sql-relational-core/ast';
+import { type AnyExpression, NullCheckExpr } from '@internal/sql-relational-core/ast';
+import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { and, not, or } from '../src/filters';
@@ -258,6 +259,23 @@ describe('a comparison with an undefined operand', () => {
       meta: expect.objectContaining({ field: 'body', method: 'some' }),
       fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.comments.some((r) => r.body.eq(value))).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
     });
+  });
+
+  it('an operation with an option left out binds no parameter for it, and is accepted', () => {
+    const { Post } = untyped();
+    let built: unknown;
+    expect(() =>
+      Post.where((post: Row) => {
+        built = post['title']?.['fullTextMatches']?.(websearchToTsquery('alice'));
+        return built;
+      }),
+    ).not.toThrow();
+    const values = blindCast<AnyExpression, 'a predicate operation returns a syntax-tree node'>(
+      built,
+    )
+      .collectParamRefs()
+      .flatMap((ref) => (ref.kind === 'param-ref' ? [ref.value] : []));
+    expect(values).toEqual(['alice']);
   });
 
   it('null is still a comparison with null', async () => {

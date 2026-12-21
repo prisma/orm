@@ -46,7 +46,7 @@ async function openDatabase() {
 }
 
 describe('an ORM prepared statement run with a parameter bound to undefined', () => {
-  it('is refused before anything is sent', async () => {
+  it('is refused, and the statement still runs with a value', async () => {
     const { db, runtime } = await openDatabase();
     const prepared = await db.prepare({ id: 'sqlite/integer@1' }, (p) =>
       db.orm.User.where((user) => user.id.eq(p.id))

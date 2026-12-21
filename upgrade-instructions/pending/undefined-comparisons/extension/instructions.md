@@ -32,7 +32,7 @@ return options.maxDistance === undefined ? ordered : ordered.where((model) => di
 if ('maxDistance' in options && options.maxDistance === undefined) {
   throw structuredError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${modelName}: maxDistance is undefined`, {
     fix: 'Leave maxDistance out to order without a limit, or pass a number.',
-    meta: { model: modelName, method, argument: 'maxDistance', problem: 'undefined-argument' },
+    meta: { model: modelName, method, argument: 0, field: 'maxDistance', problem: 'undefined-argument' },
   });
 }
 return options.maxDistance === undefined ? ordered : ordered.where((model) => distance(model).lt(options.maxDistance));
