@@ -172,6 +172,8 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
   readonly failed: readonly RequiredColumnMark<TOperation>[];
   readonly others: readonly RequiredColumnMark<TOperation>[];
   readonly count: (mark: RequiredColumnMark<TOperation>) => Promise<number>;
+  /** The schema a mark's table is in, for a target whose tables of one name can be in several schemas; marks of one table and column in one schema are the same rows. */
+  readonly schemaOf?: (mark: RequiredColumnMark<TOperation>) => string | undefined;
   readonly contract: ContractWithDomain;
   /** Whether the target's `dataTransform` takes an `invariantId`; see {@link RowsWithoutValue}. */
   readonly dataTransformTakesInvariant?: true;
@@ -190,6 +192,10 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
     operationIndex: mark.operationIndex,
     ...ifDefined('dataTransformTakesInvariant', input.dataTransformTakesInvariant),
   });
+  const sameMarkedRows = (
+    a: RequiredColumnMark<TOperation>,
+    b: RequiredColumnMark<TOperation>,
+  ): boolean => input.schemaOf?.(a) === input.schemaOf?.(b) && sameRows(a.required, b.required);
   const failed = input.failed.flatMap(perVariant);
   const others = input.others.flatMap(perVariant);
   for (const [index, mark] of failed.entries()) {
@@ -198,11 +204,8 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
     const reports = [report(mark, rows)];
     const rest = [...failed.slice(index + 1), ...others].filter(
       (other, position, all) =>
-        !(other.operation === mark.operation && sameRows(other.required, mark.required)) &&
-        all.findIndex(
-          (earlier) =>
-            earlier.operation === other.operation && sameRows(earlier.required, other.required),
-        ) === position,
+        !sameMarkedRows(other, mark) &&
+        all.findIndex((earlier) => sameMarkedRows(earlier, other)) === position,
     );
     for (const other of rest) {
       let otherRows: number;

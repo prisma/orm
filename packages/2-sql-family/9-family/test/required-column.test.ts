@@ -160,34 +160,53 @@ describe('rowsWithoutValueFailure', () => {
     });
   });
 
-  it('reports the same table and column once for each operation that marks it, as each may be in another schema', async () => {
-    const inSchema = (operation: string, column: string, operationIndex: number) => ({
-      operation,
-      operationIndex,
-      required: { table: 'Item', column, reason: 'nullValues' as const },
-    });
+  const inSchema = (
+    schema: string,
+    column: string,
+    operationIndex: number,
+    reason: 'nullValues' | 'backfillMissedRows' = 'nullValues',
+  ) => ({
+    operation: { schema },
+    operationIndex,
+    required: { table: 'Item', column, reason },
+  });
+  const schemaOf = ({ operation }: { readonly operation: { readonly schema: string } }) =>
+    operation.schema;
+
+  it('reports one table and column once for each schema it is in', async () => {
     const failure = await rowsWithoutValueFailure({
       failed: [inSchema('a', 'a', 0)],
-      others: [inSchema('b', 'b', 1), inSchema('c', 'b', 2)],
+      others: [inSchema('a', 'b', 1), inSchema('b', 'b', 2)],
       count: async () => 2,
+      schemaOf,
       contract,
     });
     expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1, 2]);
   });
 
-  it('reports another operation that marks the same table and column as the failed one', async () => {
-    const inSchema = (operation: string, operationIndex: number) => ({
-      operation,
-      operationIndex,
-      required: { table: 'Item', column: 'a', reason: 'nullValues' as const },
-    });
+  it('reports the failed table and column again for another schema', async () => {
     const failure = await rowsWithoutValueFailure({
-      failed: [inSchema('a', 0)],
-      others: [inSchema('a', 0), inSchema('b', 1)],
+      failed: [inSchema('a', 'a', 0)],
+      others: [inSchema('a', 'a', 0), inSchema('b', 'a', 1)],
       count: async () => 2,
+      schemaOf,
       contract,
     });
     expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1]);
+  });
+
+  it('reports a failed backfill once, though the next operation also marks its column', async () => {
+    const backfill = inSchema('public', 'a', 0, 'backfillMissedRows');
+    const failure = await rowsWithoutValueFailure({
+      failed: [backfill],
+      others: [backfill, inSchema('public', 'a', 1)],
+      count: async () => 2,
+      schemaOf,
+      contract,
+    });
+    expect(failure?.reports.map(({ operationIndex, reason }) => [operationIndex, reason])).toEqual([
+      [0, 'backfillMissedRows'],
+    ]);
   });
 
   it('marks every report when the target says its data transforms take an invariant', async () => {

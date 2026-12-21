@@ -685,6 +685,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return rowsWithoutValueFailure({
       failed: [{ operation, operationIndex: plan.operationIndex, required }],
       others: requiredColumnsOfMigration(plan.operations, plan.edges, plan.operationIndex),
+      schemaOf: ({ operation: marked }) => marked.target.details?.schema,
       count: async ({ operation: marked, required: column }) => {
         const schema = marked.target.details?.schema;
         if (schema === undefined) return 0;
