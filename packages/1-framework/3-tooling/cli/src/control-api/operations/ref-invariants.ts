@@ -73,7 +73,7 @@ export async function executeRefInvariantAdd(
             refName: name,
             unknown,
             declared: provided.value,
-            addCommand: `{bin} migration ref invariant add ${[name, ...unknown].map(shellQuoted).join(' ')}`,
+            addCommand: `{bin} migration ref invariant add ${[name, ...named].map(shellQuoted).join(' ')}`,
           }),
         );
       }
