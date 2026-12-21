@@ -177,9 +177,13 @@ describe('migration status marks pending the route db migrate takes', () => {
       });
       return [init];
     });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: [],
+    });
 
     const status = await harness(config).run(
-      ['migration', 'status', '--space', EXTERNAL_SPACE, '--json'],
+      ['migration', 'status', '--to', 'prod', '--space', EXTERNAL_SPACE, '--json'],
       { cwd: project.dir },
     );
     // The error db migrate gives for the same space: `unsatisfiableSpaceFailure` builds it with
@@ -202,7 +206,11 @@ describe('migration status marks pending the route db migrate takes', () => {
             label: `List the migrations of extension space "${EXTERNAL_SPACE}"`,
             command: `prisma-test migration list --space ${EXTERNAL_SPACE}`,
           },
-          { kind: 'run-command', label: 'Run db migrate again', command: 'prisma-test db migrate' },
+          {
+            kind: 'run-command',
+            label: 'Run db migrate again',
+            command: 'prisma-test db migrate --to prod',
+          },
         ],
         meta: {
           spaceId: EXTERNAL_SPACE,
@@ -214,6 +222,45 @@ describe('migration status marks pending the route db migrate takes', () => {
           structuralPath: [],
         },
       },
+    });
+  });
+
+  it('reports the application space before an extension space when neither has a route, as db migrate does', async () => {
+    const { project, config } = await extensionAtHeadLacking(async (extensionDir) => {
+      const init = await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260101T0000_ext_init',
+        from: null,
+        to: HASH_EXTERNAL_HEAD,
+      });
+      await seedMigrationPackage({
+        appMigrationsDir: extensionDir,
+        dirName: '20260102T0000_ext_side',
+        from: null,
+        to: HASH_BASE,
+        ops: [dataOp('ext-backfill')],
+      });
+      return [init];
+    });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_app_side',
+      from: null,
+      to: HASH_BASE,
+      ops: [dataOp('app-backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['app-backfill'],
+    });
+
+    const status = await harness(config).run(['migration', 'status', '--to', 'prod', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(status.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.NO_INVARIANT_PATH', meta: { spaceId: 'app' } },
     });
   });
 });

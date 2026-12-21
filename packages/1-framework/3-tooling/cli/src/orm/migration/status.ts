@@ -15,6 +15,7 @@ import {
   contractHashAtSignature,
   lackedInvariants,
 } from '@internal/migration-tools/aggregate-verification';
+import type { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import { type ContractRef, isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';
@@ -87,6 +88,7 @@ import {
   type PrintedPlan,
   printedPlan,
   quotedInvariants,
+  rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -656,6 +658,8 @@ export const migrationStatusCommand = defineOrmCommand({
       let appHasMigrationsLeft = false;
       let headlineTargetHash = activeRefHash ?? contractHash;
       let totalPending = 0;
+      /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
+      let extensionFailure: MigrationToolsError | undefined;
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -776,19 +780,23 @@ export const migrationStatusCommand = defineOrmCommand({
           requiredInvariants: new Set(required),
         });
         if (unsatisfied !== undefined && !isAppSpace) {
-          return notOk(
-            normalizeError(
-              errorExtensionNoInvariantPath({
-                spaceId: entry.space,
-                fromHash: originHash,
-                targetHash,
-                required,
-                unsatisfied,
-                command: 'db migrate',
-                invocation,
+          extensionFailure ??= errorExtensionNoInvariantPath({
+            spaceId: entry.space,
+            fromHash: originHash,
+            targetHash,
+            required,
+            unsatisfied,
+            command: 'db migrate',
+            invocation: {
+              ...invocation,
+              rerunArgs: rerunFlags({
+                to,
+                advanceRef: undefined,
+                noAdvanceRef: undefined,
+                permitPolicyChange: undefined,
               }),
-            ),
-          );
+            },
+          });
         }
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
@@ -859,6 +867,9 @@ export const migrationStatusCommand = defineOrmCommand({
             return notOk(normalizeError(unreachable));
           }
         }
+      }
+      if (extensionFailure !== undefined) {
+        return notOk(normalizeError(extensionFailure));
       }
 
       const declaredPolicies = activeRefEntry?.policies;
