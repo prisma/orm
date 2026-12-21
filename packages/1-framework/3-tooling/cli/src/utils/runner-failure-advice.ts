@@ -863,7 +863,7 @@ function fieldList(reports: readonly RowsWithoutValueReport[]): string {
 /** Running an edited migration.ts changes the migration's hash, which a database that applied it no longer matches. */
 const ONLY_IF_UNAPPLIED = 'if no other database has applied it';
 const IF_APPLIED_ELSEWHERE =
-  'If another database has applied it, leave it as it is and write a new migration that resolves the issues listed, since running its migration.ts changes its hash and a database that applied the old operations keeps their schema';
+  'If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases';
 
 function migrateSchemaCheckAdvice(
   failedMigration: FailedMigrationText | undefined,
