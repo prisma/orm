@@ -1654,7 +1654,9 @@ export function check(input: {
 
 export function sort<FieldName extends string, Ordering extends IndexColumnOrdering>(
   column: ColumnRef<FieldName>,
-  ordering: Ordering,
+  ordering: Ordering & {
+    readonly [Key in Exclude<keyof Ordering, keyof IndexColumnOrdering>]: never;
+  },
 ): SortedColumnRef<FieldName, Ordering> {
   if (ordering.direction === undefined && ordering.nulls === undefined) {
     throw contractError(

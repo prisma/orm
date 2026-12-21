@@ -27,6 +27,16 @@ describe('sort', () => {
     });
   });
 
+  test('refuses a key other than direction and nulls', () => {
+    model('Post', { fields: { id: int().id(), createdAt: int() } }).sql(({ cols }) => {
+      // @ts-expect-error an ordering has only a direction and a nulls placement
+      sort(cols.createdAt, { direction: 'desc', label: 'display' });
+      // @ts-expect-error a misspelt direction is not dropped silently
+      sort(cols.createdAt, { nulls: 'last', directon: 'desc' });
+      return { table: 'post' };
+    });
+  });
+
   test('is not a column reference', () => {
     expectTypeOf<SortedColumnRef<'a'>>().not.toMatchTypeOf<{ readonly kind: 'columnRef' }>();
   });

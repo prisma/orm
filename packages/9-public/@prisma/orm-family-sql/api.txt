@@ -704,8 +704,9 @@
 (not exported) type IndexColumnNameOf<Column> = Column extends { readonly name: infer Name extends string; } ? Name : Column
 (not exported) type IndexColumnNames<IndexColumns extends readonly IndexColumn[]> = IndexColumns[number] extends (infer Column) ? Column extends string ? Column : Column extends { readonly name: infer Name extends string; } ? Name : never : never
 (not exported) type IndexColumnNamesOf<Columns> = { readonly [K in keyof Columns]: IndexColumnNameOf<Columns[K]>; }
+(not exported) type IndexColumnOfField<ColumnName, Field> = Field extends string ? ColumnName : SortedIndexColumnOf<ColumnName, Field>
 (not exported) type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [Constraint] extends [{ readonly fields?: infer Fields; }] ? IndexFieldNamesOf<Present<Fields>> extends (infer Defined extends readonly string[]) ? [Defined] extends [never] ? readonly [] : number extends Defined['length'] ? Present<Fields> extends readonly string[] ? readonly string[] : readonly IndexColumn[] : IndexColumnsOfFields<Present<Fields>, FieldNamesToColumnNames<Definition, ModelName, Defined>> : readonly [] : readonly []
-(not exported) type IndexColumnsOfFields<Fields, ColumnNames> = { readonly [K in keyof Fields]: Fields[K] extends string ? ColumnNames[K & keyof ColumnNames] : SortedIndexColumnOf<ColumnNames[K & keyof ColumnNames], Fields[K]>; }
+(not exported) type IndexColumnsOfFields<Fields, ColumnNames> = { readonly [K in keyof Fields]: IndexColumnOfField<ColumnNames[K & keyof ColumnNames], Fields[K]>; }
 (not exported) type IndexConstraintElements<Fields extends readonly IndexField[] = readonly IndexField[]> = { readonly fields: Fields; readonly expression?: never; } | { readonly fields?: never; readonly expression: IndexExpressionInput; }
 (not exported) type IndexConstraintMethod = { readonly type: string; readonly options?: IndexOptionsInput; } | { readonly type?: undefined; readonly options?: undefined; }
 (not exported) type IndexElements = { readonly columns: readonly IndexColumn[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
@@ -1296,7 +1297,7 @@
 ./contract-ts/contract-builder: function model<Fields extends Record<string, ScalarFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<never, never>, const Namespace extends string | undefined = undefined>(input: { readonly fields: Fields; readonly relations?: Relations; readonly namespace?: Namespace; }): ContractModelBuilder<undefined, Fields, Relations, undefined, undefined, Record<never, never>, '<self>', NoInfer<Namespace>>
 ./contract-ts/contract-builder: function model<const ModelName extends string, Fields extends Record<string, ScalarFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<never, never>, const Namespace extends string | undefined = undefined>(modelName: ModelName, input: { readonly fields: Fields; readonly relations?: Relations; readonly namespace?: Namespace; }): ContractModelBuilder<ModelName, Fields, Relations, undefined, undefined, Record<never, never>, '<self>', NoInfer<Namespace>>
 ./contract-ts/contract-builder: function now(): ColumnDefault
-./contract-ts/contract-builder: function sort<FieldName extends string, Ordering extends IndexColumnOrdering>(column: ColumnRef<FieldName>, ordering: Ordering): SortedColumnRef<FieldName, Ordering>
+./contract-ts/contract-builder: function sort<FieldName extends string, Ordering extends IndexColumnOrdering>(column: ColumnRef<FieldName>, ordering: Ordering & { readonly [Key in Exclude<keyof Ordering, keyof IndexColumnOrdering>]: never; }): SortedColumnRef<FieldName, Ordering>
 ./contract-ts/contract-builder: function sql(strings: TemplateStringsArray, ...values: readonly SqlExpression[]): SqlExpression
 ./contract-ts/contract-builder: interface ColumnNode
 ./contract-ts/contract-builder: interface ColumnNode, readonly optional property default?: AuthoredColumnDefault
@@ -1430,7 +1431,6 @@
 ./contract-ts/contract-builder: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts/contract-builder: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
 ./contract/capability-messages: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
-./contract/capability-messages: function indexNullsOrderUnavailableMessage(modelName: string, fieldName: string): string
 ./contract/capability-providers: const CONNECTION = "conn"
 ./contract/capability-providers: const DATABASE = "db"
 ./contract/capability-providers: type CapabilitiesByVersion = Readonly<Record<`${number}.${number}` | number, DatabaseCapabilities>>
@@ -1918,7 +1918,6 @@
 ./contract: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
 ./contract: function indexColumnName(column: IndexColumn): string
 ./contract: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
-./contract: function indexNullsOrderUnavailableMessage(modelName: string, fieldName: string): string
 ./contract: function isJsonType(value: unknown): value is JsonType
 ./contract: function isMaterializedSqlNamespace(x: unknown): x is SqlNamespaceBase
 ./contract: function isSqlAuthoringContributions(authoring: AuthoringContributions | undefined): authoring is SqlAuthoringContributions

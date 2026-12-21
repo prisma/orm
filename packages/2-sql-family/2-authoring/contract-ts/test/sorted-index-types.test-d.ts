@@ -26,6 +26,7 @@ const target = {
 const int = () => field.column(columnDescriptor('pg/int4@1'));
 
 declare const wideOrdering: IndexColumnOrdering;
+declare const newestFirst: boolean;
 
 const User = model('User', { fields: { id: int().id() } }).sql({ table: 'users' });
 
@@ -69,6 +70,10 @@ const contract = defineContract({
             constraints.index(sortedList, { name: 'by_sorted_list' }),
             constraints.index(plainList, { name: 'by_plain_list' }),
             constraints.index([sort(cols.a, wideOrdering)], { name: 'by_wide_ordering' }),
+            constraints.index(
+              [cols.a, newestFirst ? sort(cols.b, { direction: 'desc' }) : cols.b],
+              { name: 'by_either_order' },
+            ),
           ],
         };
       },
@@ -132,6 +137,16 @@ describe('a TS-built index with sorted columns is typed as the emitted contract 
     expectTypeOf<
       Extract<ListedIndex, { readonly prefix: 'by_plain_list' }>['columns']
     >().toEqualTypeOf<readonly string[]>();
+  });
+
+  test('a column that is plain or sorted keeps its plain form as the column name', () => {
+    type ListedIndex =
+      (typeof contract)['storage']['namespaces']['public']['entries']['table']['listed']['indexes'][number];
+    type EitherOrder = Extract<ListedIndex, { readonly prefix: 'by_either_order' }>;
+    expectTypeOf<EitherOrder>().not.toBeNever();
+    expectTypeOf<EitherOrder['columns']>().toEqualTypeOf<
+      readonly ['a', 'b' | { readonly name: 'b'; readonly direction: 'desc' }]
+    >();
   });
 
   test('a sorted column whose ordering is not written as literals is typed as either ordering form', () => {

@@ -873,10 +873,12 @@ type SortedIndexColumnOf<ColumnName, Field> = Field extends unknown
     }
   : never;
 
+type IndexColumnOfField<ColumnName, Field> = Field extends string
+  ? ColumnName
+  : SortedIndexColumnOf<ColumnName, Field>;
+
 type IndexColumnsOfFields<Fields, ColumnNames> = {
-  readonly [K in keyof Fields]: Fields[K] extends string
-    ? ColumnNames[K & keyof ColumnNames]
-    : SortedIndexColumnOf<ColumnNames[K & keyof ColumnNames], Fields[K]>;
+  readonly [K in keyof Fields]: IndexColumnOfField<ColumnNames[K & keyof ColumnNames], Fields[K]>;
 };
 
 type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
