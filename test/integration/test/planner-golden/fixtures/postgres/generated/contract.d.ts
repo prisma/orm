@@ -80,6 +80,11 @@ export type AggregateTypes = {
       readonly 'sql/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
     };
   };
+  readonly collect: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
   readonly count: {
     readonly byCodec: {};
     readonly withoutInput: { readonly output: 'pg/int8number@1'; readonly nullable: false };
@@ -89,6 +94,11 @@ export type AggregateTypes = {
     readonly byCodec: {};
     readonly withoutInput: { readonly output: 'pg/int8@1'; readonly nullable: false };
     readonly anyInput: { readonly output: 'pg/int8@1'; readonly nullable: false };
+  };
+  readonly extent: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
   };
   readonly max: {
     readonly byCodec: {
@@ -289,6 +299,11 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'sql/int@1': { readonly output: 'pg/int8@1'; readonly nullable: true };
+    };
+  };
+  readonly union: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
     };
   };
 };
@@ -1727,6 +1742,31 @@ type ContractBase = Omit<
       readonly id: 'postgis';
       readonly kind: 'extension';
       readonly targetId: 'postgres';
+      readonly types: {
+        readonly aggregateDescriptors: readonly [
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'extent';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'union';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'collect';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+        ];
+      };
       readonly version: '0.0.1';
     };
   };

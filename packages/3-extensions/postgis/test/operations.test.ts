@@ -19,19 +19,46 @@ describe('postgis operations', () => {
     expect(codecs.some((c) => c.codecId === 'pg/geometry@1')).toBe(true);
   });
 
-  it('exposes the seven geospatial operations', () => {
+  it('exposes the geospatial operations', () => {
     const operations = postgisDescriptor.queryOperations!();
     expect(Object.keys(operations).sort()).toEqual(
       [
+        'area',
+        'buffer',
+        'centroid',
         'contains',
+        'coveredBy',
+        'covers',
+        'crosses',
+        'disjoint',
         'distance',
+        'distanceMeters',
         'distanceSphere',
         'dwithin',
+        'dwithinMeters',
+        'equals',
         'intersects',
         'intersectsBbox',
+        'knnDistance',
+        'length',
+        'makeEnvelope',
+        'makePoint',
+        'overlaps',
+        'perimeter',
+        'setSrid',
+        'touches',
+        'transform',
         'within',
       ].sort(),
     );
+  });
+
+  it('makePoint and makeEnvelope apply to no field, so they are called through fns', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    expect([operations['makePoint']?.self, operations['makeEnvelope']?.self]).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it('binary operation impls build AST with the right lowering template', () => {

@@ -1,0 +1,34 @@
+import type {
+  SqlAggregateDescriptor,
+  SqlAggregateLowering,
+} from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { CastExpr, FunctionCallExpr } from '@internal/sql-relational-core/ast';
+import { POSTGIS_GEOMETRY_CODEC_ID } from './constants';
+
+const call =
+  (fn: string): SqlAggregateLowering =>
+  ({ expr }) =>
+    FunctionCallExpr.of(fn, expr === undefined ? [] : [expr]);
+
+/** `ST_Extent` returns a `box2d`, which no codec reads, so its result is cast to `geometry`. The box keeps no SRID, so the result has SRID 0. */
+const extentAsGeometry: SqlAggregateLowering = (context) =>
+  CastExpr.as(call('ST_Extent')(context), 'geometry');
+
+const overGeometry = <const Operation extends string>(
+  operation: Operation,
+  lower: SqlAggregateLowering,
+) =>
+  ({
+    operation,
+    input: { kind: 'codec', codecId: POSTGIS_GEOMETRY_CODEC_ID },
+    output: { kind: 'codec', codecId: POSTGIS_GEOMETRY_CODEC_ID },
+    nullable: true,
+    lower,
+  }) as const;
+
+/** The PostGIS aggregates over `geometry`: the bounding box, the union and the collection of a set of geometries. Each is outside the SQL aggregate alphabet, so it is available in a projection only. */
+export const postgisAggregateDescriptors = [
+  overGeometry('extent', extentAsGeometry),
+  overGeometry('union', call('ST_Union')),
+  overGeometry('collect', call('ST_Collect')),
+] as const satisfies ReadonlyArray<SqlAggregateDescriptor>;

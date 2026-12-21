@@ -1,0 +1,148 @@
+/**
+ * The SQL each PostGIS operation, aggregate and collection method renders, through the SQL query builder and the ORM client, without a database.
+ */
+
+import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
+import postgres from '@internal/postgres/runtime';
+import { describe, expect, it } from 'vitest';
+import { geometry } from '../src/exports/column-types';
+import { point, polygon } from '../src/exports/geojson';
+import postgis from '../src/exports/pack';
+import postgisRuntime from '../src/exports/runtime';
+
+const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { postgis } },
+  ({ field, model, type, rel }) => {
+    const Place = model('Place', {
+      fields: {
+        id: field.column(type.Int()).id(),
+        regionId: field.column(type.Int()),
+        location: field.column(geometry({ srid: 4326 })),
+      },
+    }).sql({ table: 'place' });
+    const Region = model('Region', { fields: { id: field.column(type.Int()).id() } })
+      .relations({ places: rel.hasMany(Place, { by: 'regionId' }) })
+      .sql({ table: 'region' });
+    return { models: { Region, Place } };
+  },
+);
+
+const db = postgres({ contract, extensions: [postgisRuntime] });
+const here = point(1, 2, 4326);
+const square = polygon(
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [0, 0],
+  ],
+  4326,
+);
+
+const place = db.sql.public.place;
+const sqlOf = (plan: Parameters<typeof db.toSql>[0]): string => db.toSql(plan).sql;
+const selecting = (expression: string) => `SELECT ${expression} AS "value" FROM "public"."place"`;
+
+describe('the SQL of the PostGIS operations', () => {
+  it.each([
+    ['setSrid', 'ST_SetSRID("place"."location", $1)'],
+    ['transform', 'ST_Transform("place"."location", ($1)::int4)'],
+    ['buffer', 'ST_Buffer("place"."location", $1)'],
+  ] as const)('%s takes the geometry and a number', (name, rendered) => {
+    expect(sqlOf(place.select('value', (f, fns) => fns[name](f.location, 3857)).build())).toBe(
+      `SELECT ${rendered} AS "value" FROM "public"."place"`,
+    );
+  });
+
+  it('area, length, perimeter and centroid take the geometry alone', () => {
+    expect([
+      sqlOf(place.select('value', (f, fns) => fns.area(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.length(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.perimeter(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.centroid(f.location)).build()),
+    ]).toEqual([
+      selecting('ST_Area("place"."location")'),
+      selecting('ST_Length("place"."location")'),
+      selecting('ST_Perimeter("place"."location")'),
+      selecting('ST_Centroid("place"."location")'),
+    ]);
+  });
+
+  it('the predicates, distanceMeters and knnDistance take two geometries', () => {
+    expect([
+      sqlOf(place.select('value', (f, fns) => fns.covers(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.coveredBy(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.touches(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.crosses(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.overlaps(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.disjoint(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.equals(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.distanceMeters(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.knnDistance(f.location, square)).build()),
+    ]).toEqual([
+      selecting('ST_Covers("place"."location", $1::geometry)'),
+      selecting('ST_CoveredBy("place"."location", $1::geometry)'),
+      selecting('ST_Touches("place"."location", $1::geometry)'),
+      selecting('ST_Crosses("place"."location", $1::geometry)'),
+      selecting('ST_Overlaps("place"."location", $1::geometry)'),
+      selecting('ST_Disjoint("place"."location", $1::geometry)'),
+      selecting('ST_Equals("place"."location", $1::geometry)'),
+      selecting('ST_Distance(("place"."location")::geography, ($1::geometry)::geography)'),
+      selecting('("place"."location" <-> $1::geometry)'),
+    ]);
+  });
+
+  it('dwithinMeters casts both geometries to geography', () => {
+    expect(
+      sqlOf(place.select('value', (f, fns) => fns.dwithinMeters(f.location, here, 500)).build()),
+    ).toBe(
+      'SELECT ST_DWithin(("place"."location")::geography, ($1::geometry)::geography, $2) AS "value" FROM "public"."place"',
+    );
+  });
+
+  it('makePoint builds a point, with an SRID when one is given', () => {
+    expect(sqlOf(place.select('value', (_f, fns) => fns.makePoint(1, 2)).build())).toBe(
+      'SELECT ST_MakePoint($1, $2) AS "value" FROM "public"."place"',
+    );
+    expect(sqlOf(place.select('value', (_f, fns) => fns.makePoint(1, 2, 4326)).build())).toBe(
+      'SELECT ST_SetSRID(ST_MakePoint($1, $2), $3) AS "value" FROM "public"."place"',
+    );
+  });
+
+  it('makeEnvelope builds a rectangle', () => {
+    expect(
+      sqlOf(place.select('value', (_f, fns) => fns.makeEnvelope(0, 0, 1, 1, 4326)).build()),
+    ).toBe('SELECT ST_MakeEnvelope($1, $2, $3, $4, $5) AS "value" FROM "public"."place"');
+  });
+});
+
+describe('the SQL of the PostGIS aggregates', () => {
+  it.each([
+    ['extent', 'CAST(ST_Extent("place"."location") AS geometry)'],
+    ['union', 'ST_Union("place"."location")'],
+    ['collect', 'ST_Collect("place"."location")'],
+  ] as const)('%s aggregates the geometries', (name, rendered) => {
+    const plan = db.sql.public.place.select('value', (f, fns) => fns[name](f.location)).build();
+    expect(db.toSql(plan).sql).toBe(`SELECT ${rendered} AS "value" FROM "public"."place"`);
+  });
+});
+
+describe('the SQL of <field>_nearest', () => {
+  it('orders by <->, nearest first', () => {
+    const plan = db.orm.public.Place.using.location_nearest(here).select('id').prepared.all().plan;
+    expect(db.toSql(plan).sql).toMatchInlineSnapshot(
+      `"SELECT "place"."id" AS "id" FROM "public"."place" ORDER BY ("place"."location" <-> $1::geometry) ASC"`,
+    );
+  });
+
+  it('keeps the rows within maxDistance with ST_DWithin', () => {
+    const plan = db.orm.public.Place.using
+      .location_nearest(here, { maxDistance: 2 })
+      .select('id')
+      .prepared.all().plan;
+    expect(db.toSql(plan).sql).toMatchInlineSnapshot(
+      `"SELECT "place"."id" AS "id" FROM "public"."place" WHERE ST_DWithin("place"."location", $1::geometry, $2) ORDER BY ("place"."location" <-> $3::geometry) ASC"`,
+    );
+  });
+});

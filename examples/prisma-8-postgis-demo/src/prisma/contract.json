@@ -355,6 +355,46 @@
       "id": "postgis",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "extent",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "union",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "collect",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     }
   },
