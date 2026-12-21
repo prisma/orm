@@ -275,6 +275,34 @@ describe('running a prepared statement', () => {
     });
   });
 
+  it('reads a param once when two placeholders share its name', async () => {
+    const { runtime, resolvedDrafts } = preparedRuntime();
+    const statement = await runtime.prepare({ email: 'test/string@1' }, (p) =>
+      aggregatePlan(
+        new MongoMatchStage(MongoFieldFilter.eq('email', p.email)),
+        new MongoMatchStage(
+          MongoFieldFilter.neq(
+            'backupEmail',
+            new MongoPreparedParamRef('email', 'test/string@1', false),
+          ),
+        ),
+      ),
+    );
+    const reads = ['a', 'b'];
+    const params = {
+      get email() {
+        return reads.shift();
+      },
+    };
+    await statement.query(runtime, params as { email: string }).toArray();
+    expect(reads).toEqual(['b']);
+    expect(
+      [...flattenMongoDraftLeaves(resolvedDrafts[0] ?? draftMissing())].map(
+        (leaf) => (leaf as MongoParamRef).value,
+      ),
+    ).toEqual(['a', 'a']);
+  });
+
   it('refuses a missing param before the activity starts', async () => {
     const activityStarted = vi.fn(async () => {});
     const { runtime, driver } = preparedRuntime({
