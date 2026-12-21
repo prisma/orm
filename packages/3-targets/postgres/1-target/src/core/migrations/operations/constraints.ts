@@ -1,10 +1,7 @@
-import {
-  requiredColumnMeta,
-  type VariantRows,
-  variantRowsText,
-} from '@internal/family-sql/control';
+import { requiredColumnMeta, variantRowsText } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import { checkExpression } from '@internal/sql-relational-core/contract-free';
@@ -215,12 +212,14 @@ export async function addForeignKey(
 }
 
 /**
- * A column that a check makes required in the rows of variants that share their base's table, as the precheck of the check's operation finds it.
+ * A column that a check makes required in the rows of variants that share their base's table: the check's operation first checks that none of those rows holds NULL in it.
  */
 export interface CheckRequiredColumn {
   readonly column: string;
-  readonly reason: 'nullValues' | 'newField';
-  readonly variant: VariantRows;
+  /** The rows the column is required in: those whose discriminator column holds one of `values`. */
+  readonly variants: RequiredInVariants;
+  /** Set when the same migration adds the column, so a failure says the new column cannot be required while those rows have no value. */
+  readonly newColumn?: true;
 }
 
 export async function addCheckConstraint(
@@ -271,14 +270,19 @@ export async function addCheckConstraint(
 
 /** The precheck that the rows a check requires a column in all hold a value in it. */
 function requiredColumnStep(schemaName: string, tableName: string, required: CheckRequiredColumn) {
-  const { column, reason, variant } = required;
-  const missing = `${quoteIdentifier(column)} IS NULL AND ${variantRowsCondition(variant)}`;
+  const { column, variants } = required;
+  const missing = `${quoteIdentifier(column)} IS NULL AND ${variantRowsCondition(variants)}`;
   return {
     ...step(
-      `ensure no row of "${tableName}" ${variantRowsText(variant)} holds NULL in "${column}"`,
+      `ensure no row of "${tableName}" ${variantRowsText(variants)} holds NULL in "${column}"`,
       `SELECT NOT EXISTS (SELECT 1 FROM ${qualifyTableName(schemaName, tableName)} WHERE ${missing}) AS result`,
     ),
-    meta: requiredColumnMeta(tableName, column, reason, variant),
+    meta: requiredColumnMeta(
+      tableName,
+      column,
+      required.newColumn === true ? 'newField' : 'nullValues',
+      variants,
+    ),
   };
 }
 

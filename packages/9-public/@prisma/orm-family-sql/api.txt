@@ -2270,7 +2270,7 @@
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
 ./family/control: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
-./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason'], variant?: VariantRows): { readonly requiredColumn: RequiredColumn; }
+./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason'], variants?: RequiredInVariants): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
 ./family/control: function requiredColumnsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly RequiredColumnMark<TOperation>[]
 ./family/control: function reservedNameConflicts(spaceId: string, storage: SqlStorage, from: ReservedNamesFrom, reserved: PrismaReservedNames): readonly SqlPlannerConflict[]
@@ -2296,7 +2296,7 @@
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: function variantRequiredColumn(contract: ContractWithDomain, namespaceId: string, table: string, column: string): VariantRequiredColumn | undefined
-./family/control: function variantRowsText(variant: VariantRows): string
+./family/control: function variantRowsText(variants: RequiredInVariants): string
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2428,7 +2428,7 @@
 ./family/control: interface PrismaTablesMissing, readonly required property missing: readonly string[]
 ./family/control: interface PrismaTablesMissing, readonly required property signatureLocation: string
 ./family/control: interface RequiredColumn
-./family/control: interface RequiredColumn, readonly optional property variant?: VariantRows
+./family/control: interface RequiredColumn, readonly optional property variants?: RequiredInVariants
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']
 ./family/control: interface RequiredColumn, readonly required property table: string
@@ -2709,8 +2709,8 @@
 ./family/control: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
 ./family/control: interface UnknownKeyProbe, readonly required property objects: number
 ./family/control: interface VariantRequiredColumn
-./family/control: interface VariantRequiredColumn, readonly required property fields: readonly FieldCoordinate[]
-./family/control: interface VariantRequiredColumn, readonly required property rows: VariantRows
+./family/control: interface VariantRequiredColumn, readonly required property fields: readonly { readonly value: string; readonly field: FieldCoordinate; }[]
+./family/control: interface VariantRequiredColumn, readonly required property rows: RequiredInVariants
 ./family/control: interface VariantRowRewrite
 ./family/control: interface VariantRowRewrite, readonly required property cascadingTable: CascadingTable | undefined
 ./family/control: interface VariantRowRewrite, readonly required property codecRef: CodecRef
@@ -2722,9 +2722,6 @@
 ./family/control: interface VariantRowRewrite, readonly required property statement: ResolvedModelRenameStatement | ResolvedVariantConvertStatement | undefined
 ./family/control: interface VariantRowRewrite, readonly required property table: string
 ./family/control: interface VariantRowRewrite, readonly required property to: string | undefined
-./family/control: interface VariantRows
-./family/control: interface VariantRows, readonly required property discriminator: string
-./family/control: interface VariantRows, readonly required property values: readonly string[]
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable

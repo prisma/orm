@@ -49,7 +49,6 @@ import {
   slotSource,
   sqlOfSlot,
   UnfilledValue,
-  type VariantRows,
   variantRowsText,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer, Lowerer } from '@internal/family-sql/control-adapter';
@@ -60,6 +59,7 @@ import type {
   MigrationOperationClass,
 } from '@internal/framework-components/control';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import type { AnyDdlColumnDefault, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import {
   DdlColumn,
@@ -1553,6 +1553,11 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
     this.tableName = tableName;
     this.constraintName = constraintName;
     this.expression = expression;
+    if (requiredColumn !== undefined) {
+      requireVariants(requiredColumn.variants, this.factoryName, [
+        constraintCallOptions(schemaName, tableName, constraintName),
+      ]);
+    }
     this.requiredColumn = requiredColumn;
     this.label = `Add check constraint "${constraintName}" on "${tableName}"`;
     this.freeze();
@@ -2923,6 +2928,21 @@ export class FillStoredKeyCall extends PostgresOpFactoryCallNode {
   }
 }
 
+/** The rows of variants a call names, refused when it names no discriminator column or no value: `IN ()` is no SQL, and a stored file must name at least one. */
+function requireVariants(
+  variants: RequiredInVariants,
+  factory: string,
+  location: readonly string[],
+): RequiredInVariants {
+  if (variants.discriminatorColumn === '') {
+    refusedArgument(factory, location, 'variants', 'variants names no discriminator column');
+  }
+  if (variants.values.length === 0) {
+    refusedArgument(factory, location, 'variants', 'variants lists no discriminator value');
+  }
+  return variants;
+}
+
 /**
  * Sets a column in the rows of variants that share their base's table, where it holds NULL, before a check requires it there. The planner writes it for a `--backfill` of a variant's field, with the value unfilled: `migration.ts` writes `placeholder(slot)` where the value goes, and the user supplies only the value. Until then the call lowers to no operation.
  */
@@ -2932,7 +2952,7 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
   readonly schemaName: string;
   readonly tableName: string;
   readonly columnName: string;
-  readonly variant: VariantRows;
+  readonly variants: RequiredInVariants;
   readonly value: JsonValue | UnfilledValue;
   readonly label: string;
 
@@ -2940,15 +2960,15 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
     schemaName: string,
     tableName: string,
     columnName: string,
-    variant: VariantRows,
+    variants: RequiredInVariants,
     value: JsonValue | UnfilledValue,
   ) {
     super();
     this.schemaName = schemaName;
     this.tableName = tableName;
     this.columnName = columnName;
-    this.variant = variant;
     const location = columnCallLocation(schemaName, tableName, columnName);
+    this.variants = requireVariants(variants, this.factoryName, location);
     if (value === null) {
       refusedArgument(
         this.factoryName,
@@ -2959,13 +2979,13 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
     }
     this.value =
       value instanceof UnfilledValue ? value : requireJsonValue(value, this.factoryName, location);
-    this.label = `Fill "${columnName}" in the rows of "${tableName}" ${variantRowsText(variant)}`;
+    this.label = `Fill "${columnName}" in the rows of "${tableName}" ${variantRowsText(this.variants)}`;
     this.freeze();
   }
 
   toOp(): Op | Promise<Op> {
     const fill = (value: unknown) =>
-      fillVariantColumn(this.schemaName, this.tableName, this.columnName, this.variant, value);
+      fillVariantColumn(this.schemaName, this.tableName, this.columnName, this.variants, value);
     return this.value instanceof UnfilledValue
       ? unfilledFillOperation(this.value.slot, fill(null))
       : fill(this.value);
@@ -2978,7 +2998,7 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
         : jsonToTsSource(this.value);
     const opts = [
       ...columnCallLocation(this.schemaName, this.tableName, this.columnName),
-      `variant: ${jsonToTsSource(this.variant)}`,
+      `variants: ${jsonToTsSource(this.variants)}`,
       `value: ${value}`,
     ];
     return `this.fillVariantColumn({ ${opts.join(', ')} })`;

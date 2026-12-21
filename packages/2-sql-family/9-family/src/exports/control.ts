@@ -100,11 +100,7 @@ export {
   prismaTablesMissingFailure,
   unlessPrismaContractSpace,
 } from '../core/migrations/prisma-tables';
-export type {
-  RequiredColumn,
-  RequiredColumnMark,
-  VariantRows,
-} from '../core/migrations/required-column';
+export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {
   requiredColumnMeta,
   requiredColumnOf,

@@ -1,5 +1,6 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import type { RowsWithoutValue } from '@internal/framework-components/control';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import { ifDefined } from '@internal/utils/defined';
 import { type } from 'arktype';
 import { fieldOfColumn } from './field-of-column';
@@ -11,18 +12,10 @@ export const RequiredColumnJson = type({
   table: 'string',
   column: 'string',
   reason: "'nullValues' | 'newField' | 'backfillMissedRows'",
-  'variant?': type({ '+': 'reject', discriminator: 'string', values: 'string[] > 0' }),
+  'variants?': type({ '+': 'reject', discriminatorColumn: 'string > 0', values: 'string[] > 0' }),
 });
 
 const RequiredColumnMeta = type({ requiredColumn: RequiredColumnJson });
-
-/**
- * The rows of variants that share their base's table: those whose discriminator column holds one of `values`, as the column stores them.
- */
-export interface VariantRows {
-  readonly discriminator: string;
-  readonly values: readonly string[];
-}
 
 /**
  * Where a column that is to become required finds no value. A column that stores a field of variants sharing their base's table is required in those variants' rows only.
@@ -31,26 +24,24 @@ export interface RequiredColumn {
   readonly table: string;
   readonly column: string;
   readonly reason: RowsWithoutValue['reason'];
-  readonly variant?: VariantRows;
+  readonly variants?: RequiredInVariants;
 }
 
 /**
- * The meta of a step that fails when rows have no value for a column that is to become required:
- * rows hold NULL in it, or, for a new column that can be added to an empty table only, the table
- * has rows. When the step fails, the runner counts those rows.
+ * The meta of a step that fails when rows have no value for a column that is to become required: rows hold NULL in it, or, for a new column that can be added to an empty table only, the table has rows. When the step fails, the runner counts those rows.
  */
 export function requiredColumnMeta(
   table: string,
   column: string,
   reason: RowsWithoutValue['reason'],
-  variant?: VariantRows,
+  variants?: RequiredInVariants,
 ): { readonly requiredColumn: RequiredColumn } {
-  return { requiredColumn: { table, column, reason, ...ifDefined('variant', variant) } };
+  return { requiredColumn: { table, column, reason, ...ifDefined('variants', variants) } };
 }
 
-/** The condition, in words, that limits rows to those of `variant`: `whose "type" is 'bug'`. */
-export function variantRowsText(variant: VariantRows): string {
-  return `whose "${variant.discriminator}" is ${variant.values.map((value) => `'${value}'`).join(' or ')}`;
+/** The condition, in words, that limits rows to those of `variants`: `whose "type" is 'bug'`. */
+export function variantRowsText(variants: RequiredInVariants): string {
+  return `whose "${variants.discriminatorColumn}" is ${variants.values.map((value) => `'${value}'`).join(' or ')}`;
 }
 
 /** The column a step checks before it becomes required, as {@link requiredColumnMeta} marks it. */
@@ -61,12 +52,12 @@ export function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredC
 
 /** What a runner failure says of the rows a column that is to become required has no value in. */
 export function rowsWithoutValueSummary(required: RequiredColumn, rows: number): string {
-  const { table, column, variant } = required;
-  const ofVariant = variant === undefined ? '' : ` ${variantRowsText(variant)}`;
+  const { table, column, variants } = required;
+  const ofVariant = variants === undefined ? '' : ` ${variantRowsText(variants)}`;
   if (required.reason === 'newField') {
-    return variant === undefined
+    return variants === undefined
       ? `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}, so the new required column "${column}" cannot be added: it can be added to an empty table only.`
-      : `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}${ofVariant}, so the new column "${column}" cannot be required in them: it can be required only while there are none.`;
+      : `"${table}" has ${rows} ${rows === 1 ? 'row' : 'rows'}${ofVariant}, so the new column "${column}" cannot be required while they have no value.`;
   }
   const counted = `${rows} ${rows === 1 ? 'row' : 'rows'} of "${table}"${ofVariant}`;
   if (required.reason === 'backfillMissedRows') {
@@ -158,11 +149,11 @@ export function requiredColumnsOfMigration<
 function perVariant<TOperation>(
   mark: RequiredColumnMark<TOperation>,
 ): readonly RequiredColumnMark<TOperation>[] {
-  const { variant } = mark.required;
-  if (variant === undefined || variant.values.length < 2) return [mark];
-  return variant.values.map((value) => ({
+  const { variants } = mark.required;
+  if (variants === undefined || variants.values.length < 2) return [mark];
+  return variants.values.map((value) => ({
     ...mark,
-    required: { ...mark.required, variant: { ...variant, values: [value] } },
+    required: { ...mark.required, variants: { ...variants, values: [value] } },
   }));
 }
 
@@ -170,17 +161,12 @@ function sameRows(a: RequiredColumn, b: RequiredColumn): boolean {
   return (
     a.table === b.table &&
     a.column === b.column &&
-    JSON.stringify(a.variant?.values) === JSON.stringify(b.variant?.values)
+    JSON.stringify(a.variants?.values) === JSON.stringify(b.variants?.values)
   );
 }
 
 /**
- * A runner failure's summary and reports for the rows that columns becoming required have no value
- * in. The failed operation's marks are counted first, and the first of them with such rows is the
- * one the summary names; undefined when none has any. The other marks of the same migration are
- * counted after it, until a count fails, such as for a column an earlier operation adds, so that
- * the advice can name every field that needs a value. A column required in the rows of several
- * variants is counted and named for each variant.
+ * A runner failure's summary and reports for the rows that columns becoming required have no value in. The failed operation's marks are counted first, and the first of them with such rows is the one the summary names; undefined when none has any. The other marks of the same migration are counted after it, until a count fails, such as for a column an earlier operation adds, so that the advice can name every field that needs a value. A column required in the rows of several variants is counted and named for each variant.
  */
 export async function rowsWithoutValueFailure<TOperation>(input: {
   readonly failed: readonly RequiredColumnMark<TOperation>[];
@@ -197,7 +183,7 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
       input.contract,
       mark.required.table,
       mark.required.column,
-      mark.required.variant?.values[0],
+      mark.required.variants?.values[0],
     ),
     reason: mark.required.reason,
     rows,

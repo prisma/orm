@@ -1,14 +1,15 @@
 import { asNamespaceId, type ContractWithDomain } from '@internal/contract/types';
 import type { FieldCoordinate } from '@internal/framework-components/control';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import { isSqlModelStorage } from './model-storage';
-import type { VariantRows } from './required-column';
 
 /**
  * A column of a base table that variants sharing the table store a required field in: the rows it is required in, and the fields that require it.
  */
 export interface VariantRequiredColumn {
-  readonly rows: VariantRows;
-  readonly fields: readonly FieldCoordinate[];
+  readonly rows: RequiredInVariants;
+  /** Each field that requires the column, with the discriminator value of its variant. */
+  readonly fields: readonly { readonly value: string; readonly field: FieldCoordinate }[];
 }
 
 /**
@@ -53,10 +54,10 @@ export function variantRequiredColumn(
       if (requiring.length === 0) continue;
       return {
         rows: {
-          discriminator: discriminatorColumn,
+          discriminatorColumn,
           values: [...new Set(requiring.map(({ value }) => value))].sort(),
         },
-        fields: requiring.map(({ field }) => field),
+        fields: requiring,
       };
     }
   }

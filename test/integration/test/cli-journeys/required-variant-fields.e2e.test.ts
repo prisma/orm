@@ -153,7 +153,7 @@ async function backfillBugs(
   const migrationTs = join(migrationDir, 'migration.ts');
   let filled = readFileSync(migrationTs, 'utf-8');
   for (const [field, value] of Object.entries(values)) {
-    expect(filled).toContain(`variant: { discriminator: 'type', values: ['bug'] }`);
+    expect(filled).toContain(`variants: { discriminatorColumn: 'type', values: ['bug'] }`);
     filled = filled.replace(`placeholder('Bug.${field}:value')`, value);
   }
   expect(filled).not.toContain('placeholder(');

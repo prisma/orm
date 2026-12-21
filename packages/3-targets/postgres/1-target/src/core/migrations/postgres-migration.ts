@@ -12,7 +12,6 @@ import {
   type TableRenameRequest,
   unmatchedColumnRename,
   unmatchedTableRename,
-  type VariantRows,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { Migration as SqlMigration } from '@internal/family-sql/migration';
@@ -20,6 +19,7 @@ import type { CodecRef } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { ControlStack, EnumValueCoordinateJson } from '@internal/framework-components/control';
 import { MigrationContractViews } from '@internal/migration-tools/migration';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import { type SqlTextInput, sqlTextOf } from '@internal/sql-relational-core/contract-free';
@@ -448,7 +448,7 @@ export abstract class PostgresMigration<
     readonly table: string;
     readonly column: string;
     /** The rows to fill: those whose discriminator column holds one of `values`, as the column stores them. */
-    readonly variant: VariantRows;
+    readonly variants: RequiredInVariants;
     readonly value: JsonValue;
   }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
     return Promise.resolve(
@@ -456,7 +456,7 @@ export abstract class PostgresMigration<
         options.schema ?? UNBOUND_NAMESPACE_ID,
         options.table,
         options.column,
-        options.variant,
+        options.variants,
         options.value,
       ).toOp(),
     );

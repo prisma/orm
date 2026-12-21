@@ -288,7 +288,7 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
       'public',
       'note',
       'kind',
-      { discriminator: 'type', values: ['bug'] },
+      { discriminatorColumn: 'type', values: ['bug'] },
       'x',
     ),
     new DeleteRowsCall('public', 'note', 'kind', 'a'),

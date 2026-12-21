@@ -3,10 +3,7 @@ import type { MigrationSubject } from '@internal/framework-components/control';
 import { isSqlModelStorage } from './model-storage';
 
 /**
- * The field of `contract` that stores `column` of `table`, or undefined when no field stores it or
- * tables of two storage namespaces share the table's name. Several models can store a column of a
- * table their variants share: the base's field is named, or, given the discriminator value of the
- * rows in question, the field of the variant stored under it.
+ * The field of `contract` that stores `column` of `table`, or undefined when no field stores it or tables of two storage namespaces share the table's name. Several models can store a column of a table their variants share: the base's field is named, or, given the discriminator value of the rows in question, the field of the variant stored under it.
  */
 export function fieldOfColumn(
   contract: ContractWithDomain,

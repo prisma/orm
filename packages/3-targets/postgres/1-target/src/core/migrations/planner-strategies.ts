@@ -47,7 +47,11 @@ import {
 } from '@internal/framework-components/control';
 import type { SqlStorage, StorageTable, StorageTypeInstance } from '@internal/sql-contract/types';
 import * as contractFree from '@internal/sql-relational-core/contract-free';
-import { composeCheckWirePrefix } from '@internal/sql-schema-ir/naming';
+import {
+  composeCheckWirePrefix,
+  computeCheckContentHash,
+  formatWireName,
+} from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIR,
@@ -57,6 +61,7 @@ import {
   sqlColumnTypesEqual,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { postgresRenderCheckExpressions } from '../check-expressions';
 import { isPostgresSchema } from '../postgres-schema';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { hasAutoincrementDefault } from './autoincrement-widths';
@@ -443,7 +448,7 @@ interface VariantRequiredCheck {
 }
 
 /**
- * The check a `not-found` issue adds, when it is the derived check that requires a column in the rows of variants sharing their base's table (ADR 309): its prefix is that of the column's `variantRequired` check, and the destination contract has variants whose required field the column stores. The column is new when the plan also adds it.
+ * The check a `not-found` issue adds, when it is the derived check that requires a column in the rows of variants sharing their base's table (ADR 309): for some column, the destination contract has variants whose required field it stores, and the check the target derives for them has this check's whole name, its prefix and the hash of its expression. A prefix alone can be cut short and shared by two columns or two kinds of check. The column is new when the plan also adds it.
  */
 function variantRequiredCheckOf(
   issue: SchemaDiffIssue,
@@ -463,12 +468,27 @@ function variantRequiredCheckOf(
   }
   const namespaceId = namespaceIdForDdlSchema(ctx, ddlSchemaName);
   const table = tableAt(ctx.toContract.storage, namespaceId, tableName);
-  const column = Object.keys(table?.columns ?? {}).find(
-    (name) => composeCheckWirePrefix(tableName, name, 'variantRequired') === check.prefix,
-  );
-  if (column === undefined) return undefined;
-  const required = variantRequiredColumn(ctx.toContract, namespaceId, tableName, column);
-  if (required === undefined) return undefined;
+  const matches = Object.keys(table?.columns ?? {}).flatMap((column) => {
+    const required = variantRequiredColumn(ctx.toContract, namespaceId, tableName, column);
+    if (required === undefined) return [];
+    const derived = postgresRenderCheckExpressions({
+      tableName,
+      columnName: column,
+      many: false,
+      memberValues: undefined,
+      valueObject: undefined,
+      requiredInVariants: required.rows,
+    }).map(({ kind, expression }) =>
+      formatWireName(
+        composeCheckWirePrefix(tableName, column, kind),
+        computeCheckContentHash(expression),
+      ),
+    );
+    return derived.includes(check.name) ? [{ column, required }] : [];
+  });
+  const [match] = matches;
+  if (match === undefined || matches.length > 1) return undefined;
+  const { column, required } = match;
   const columnIsNew = ctx.allIssues.some(
     (other) =>
       issueOutcome(other) === 'not-found' &&
@@ -486,29 +506,29 @@ function variantRequiredCheckOf(
     required,
     requiredColumn: {
       column,
-      reason: columnIsNew ? 'newField' : 'nullValues',
-      variant: required.rows,
+      variants: required.rows,
+      ...(columnIsNew ? { newColumn: true as const } : {}),
     },
   };
 }
 
-/** The `--backfill` statement that names a field of the variants a check requires its column for. */
-function backfilledVariantField(
+/** Each variant whose field a `--backfill` statement names, of the variants a check requires its column for, with the statement. */
+function backfilledVariantFields(
   ctx: StrategyContext,
   check: VariantRequiredCheck,
-): StatementColumn | undefined {
-  return ctx.statementColumns.backfill.find(
-    (named) =>
-      named.namespaceId === check.namespaceId &&
-      named.table === check.tableName &&
-      named.column === check.requiredColumn.column &&
-      check.required.fields.some(
-        (field) =>
-          field.namespaceId === named.field.namespaceId &&
-          field.model === named.field.model &&
-          field.field === named.field.field,
-      ),
-  );
+): readonly { readonly value: string; readonly named: StatementColumn }[] {
+  return check.required.fields.flatMap(({ value, field }) => {
+    const named = ctx.statementColumns.backfill.find(
+      (statement) =>
+        statement.namespaceId === check.namespaceId &&
+        statement.table === check.tableName &&
+        statement.column === check.requiredColumn.column &&
+        statement.field.namespaceId === field.namespaceId &&
+        statement.field.model === field.model &&
+        statement.field.field === field.field,
+    );
+    return named === undefined ? [] : [{ value, named }];
+  });
 }
 
 function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstraintCall {
@@ -522,7 +542,7 @@ function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstrain
 }
 
 /**
- * Handles the derived check that requires a column in the rows of variants, for a field a `--backfill` statement names, in a plan that may include `data` operations: a fill of the column in those variants' rows only, whose value the user supplies, then the check. Every other such check is left to `variantRequiredCheckCallStrategy`.
+ * Handles the derived check that requires a column in the rows of variants, when a `--backfill` statement names the field of one of them, in a plan that may include `data` operations: for each named field, a fill of the column in its own variant's rows only, whose value the user supplies, then the check. A variant whose field no statement names keeps its rows, so the check's precheck still stops on them and names that field. Every other such check is left to `variantRequiredCheckCallStrategy`.
  */
 export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issues, ctx) => {
   if (!ctx.policy.allowedOperationClasses.includes('data')) return { kind: 'no_match' };
@@ -533,17 +553,20 @@ export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issue
   for (const issue of issues) {
     const check = variantRequiredCheckOf(issue, ctx);
     if (check === undefined) continue;
-    const named = backfilledVariantField(ctx, check);
-    if (named === undefined) continue;
-    const { column, variant } = check.requiredColumn;
+    const named = backfilledVariantFields(ctx, check);
+    if (named.length === 0) continue;
+    const { column, variants } = check.requiredColumn;
     matched.push(issue);
     calls.push(
-      new FillVariantColumnCall(
-        check.schemaName,
-        check.tableName,
-        column,
-        variant,
-        new UnfilledValue(`${named.text}:value`),
+      ...named.map(
+        ({ value, named: statement }) =>
+          new FillVariantColumnCall(
+            check.schemaName,
+            check.tableName,
+            column,
+            { ...variants, values: [value] },
+            new UnfilledValue(`${statement.text}:value`),
+          ),
       ),
       addVariantRequiredCheck(check),
     );

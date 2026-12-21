@@ -24,7 +24,7 @@ describe('requiredColumnOf', () => {
       requiredColumnOf(
         step(
           requiredColumnMeta('task', 'severity', 'nullValues', {
-            discriminator: 'type',
+            discriminatorColumn: 'type',
             values: ['bug'],
           }),
         ),
@@ -39,7 +39,7 @@ describe('requiredColumnOf', () => {
         table: 'task',
         column: 'severity',
         reason: 'nullValues',
-        variant: { discriminator: 'type', values: ['bug'] },
+        variants: { discriminatorColumn: 'type', values: ['bug'] },
       },
       undefined,
       undefined,
@@ -63,20 +63,20 @@ describe('rowsWithoutValueSummary', () => {
   });
 
   it('counts only the rows of the variants a column is required in', () => {
-    const variant = { discriminator: 'type', values: ['bug', 'epic'] };
+    const variants = { discriminatorColumn: 'type', values: ['bug', 'epic'] };
     expect([
       rowsWithoutValueSummary(
-        { table: 'task', column: 'severity', reason: 'nullValues', variant },
+        { table: 'task', column: 'severity', reason: 'nullValues', variants },
         2,
       ),
-      rowsWithoutValueSummary({ table: 'task', column: 'rank', reason: 'newField', variant }, 1),
+      rowsWithoutValueSummary({ table: 'task', column: 'rank', reason: 'newField', variants }, 1),
       rowsWithoutValueSummary(
-        { table: 'task', column: 'rank', reason: 'backfillMissedRows', variant },
+        { table: 'task', column: 'rank', reason: 'backfillMissedRows', variants },
         3,
       ),
     ]).toEqual([
       `2 rows of "task" whose "type" is 'bug' or 'epic' hold NULL in "severity", so it cannot become required.`,
-      `"task" has 1 row whose "type" is 'bug' or 'epic', so the new column "rank" cannot be required in them: it can be required only while there are none.`,
+      `"task" has 1 row whose "type" is 'bug' or 'epic', so the new column "rank" cannot be required while they have no value.`,
       `3 rows of "task" whose "type" is 'bug' or 'epic' still hold NULL in "rank" after its backfill step, so it cannot become required.`,
     ]);
   });
@@ -230,14 +230,14 @@ describe('rowsWithoutValueFailure for a column variants share', () => {
             table: 'task',
             column: 'severity',
             reason: 'nullValues',
-            variant: { discriminator: 'type', values: ['bug', 'epic'] },
+            variants: { discriminatorColumn: 'type', values: ['bug', 'epic'] },
           },
         },
       ],
       others: [],
       count: async ({ required }) => {
-        counted.push([...(required.variant?.values ?? [])]);
-        return required.variant?.values[0] === 'bug' ? 0 : 2;
+        counted.push([...(required.variants?.values ?? [])]);
+        return required.variants?.values[0] === 'bug' ? 0 : 2;
       },
       contract,
     });

@@ -689,10 +689,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         const schema = marked.target.details?.schema;
         if (schema === undefined) return 0;
         const conditions = [
-          ...(column.reason !== 'newField' || column.variant !== undefined
+          ...(column.reason !== 'newField' || column.variants !== undefined
             ? [`${quoteIdentifier(column.column)} IS NULL`]
             : []),
-          ...(column.variant === undefined ? [] : [variantRowsCondition(column.variant)]),
+          ...(column.variants === undefined ? [] : [variantRowsCondition(column.variants)]),
         ];
         const where = conditions.length === 0 ? '' : ` WHERE ${conditions.join(' AND ')}`;
         const counted = await driver.query<{ rows: number }>(

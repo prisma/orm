@@ -275,9 +275,8 @@ describe('AddCheckConstraintCall', () => {
 describe('AddCheckConstraintCall for a column required in the rows of variants', () => {
   const requiredColumn = {
     column: 'severity',
-    reason: 'nullValues',
-    variant: { discriminator: 'type', values: ['bug'] },
-  } as const;
+    variants: { discriminatorColumn: 'type', values: ['bug'] },
+  };
   const call = new AddCheckConstraintCall(
     'public',
     'task',
@@ -291,7 +290,7 @@ describe('AddCheckConstraintCall for a column required in the rows of variants',
     expect(op.precheck[1]).toEqual({
       description: `ensure no row of "task" whose "type" is 'bug' holds NULL in "severity"`,
       sql: `SELECT NOT EXISTS (SELECT 1 FROM "public"."task" WHERE "severity" IS NULL AND "type" IN ('bug')) AS result`,
-      meta: { requiredColumn: { table: 'task', ...requiredColumn } },
+      meta: { requiredColumn: { table: 'task', reason: 'nullValues', ...requiredColumn } },
     });
   });
 
@@ -300,8 +299,7 @@ describe('AddCheckConstraintCall for a column required in the rows of variants',
       [
         'this.addCheckConstraint({ schema: "public", table: "task", constraint: "task_severity_required_0acaa756", expression: sql`"type" NOT IN (\'bug\') OR "severity" IS NOT NULL`, requiredColumn: {',
         '  column: "severity",',
-        '  reason: "nullValues",',
-        '  variant: { discriminator: "type", values: ["bug"] },',
+        '  variants: { discriminatorColumn: "type", values: ["bug"] },',
         '} })',
       ].join('\n'),
     );
@@ -309,18 +307,18 @@ describe('AddCheckConstraintCall for a column required in the rows of variants',
 });
 
 describe('FillVariantColumnCall', () => {
-  const variant = { discriminator: 'type', values: ['bug'] };
+  const variants = { discriminatorColumn: 'type', values: ['bug'] };
 
   it('renders a value placeholder, so the user supplies only the value, and plans no operation until then', async () => {
     const call = new FillVariantColumnCall(
       'public',
       'task',
       'severity',
-      variant,
+      variants,
       new UnfilledValue('Bug.severity:value'),
     );
     expect(call.renderTypeScript()).toBe(
-      'this.fillVariantColumn({ schema: "public", table: "task", column: "severity", variant: { discriminator: "type", values: ["bug"] }, value: placeholder("Bug.severity:value") })',
+      'this.fillVariantColumn({ schema: "public", table: "task", column: "severity", variants: { discriminatorColumn: "type", values: ["bug"] }, value: placeholder("Bug.severity:value") })',
     );
     expect(call.importRequirements()).toEqual([
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
@@ -328,8 +326,26 @@ describe('FillVariantColumnCall', () => {
     await expect(call.toOp()).rejects.toMatchObject({ code: 'MIGRATION.UNFILLED_PLACEHOLDER' });
   });
 
+  it('refuses rows that name no discriminator value or column, which no SQL condition can state', () => {
+    for (const empty of [
+      { discriminatorColumn: 'type', values: [] },
+      { discriminatorColumn: '', values: ['bug'] },
+    ]) {
+      expect(() => new FillVariantColumnCall('public', 'task', 'severity', empty, 'x')).toThrow(
+        expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID' }),
+      );
+      expect(
+        () =>
+          new AddCheckConstraintCall('public', 'task', 'task_severity_required_0acaa756', 'true', {
+            column: 'severity',
+            variants: empty,
+          }),
+      ).toThrow(expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID' }));
+    }
+  });
+
   it('refuses a null value, which would leave the required field without one', () => {
-    expect(() => new FillVariantColumnCall('public', 'task', 'severity', variant, null)).toThrow(
+    expect(() => new FillVariantColumnCall('public', 'task', 'severity', variants, null)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
         message:
@@ -343,7 +359,7 @@ describe('FillVariantColumnCall', () => {
       'public',
       'task',
       'severity',
-      variant,
+      variants,
       'medium',
     ).toOp();
     expect({ execute: op.execute, postcheck: op.postcheck }).toEqual({
@@ -363,7 +379,7 @@ describe('FillVariantColumnCall', () => {
               table: 'task',
               column: 'severity',
               reason: 'backfillMissedRows',
-              variant,
+              variants,
             },
           },
         },
