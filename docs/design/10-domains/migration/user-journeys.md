@@ -64,7 +64,7 @@ migration plan --advance <ref>  # diff the ref's contract against current,
 migration compile               # lower migration.ts -> ops.json (if you edited)
 ```
 
-This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` exists as the rarely-used direct-write escape hatch (creating a new ref, or correcting a wrong pointer after the fact) — the normal authoring path is `migration plan --advance <ref>`.
+This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance <ref>`.
 
 `migration new` is the sibling for hand-authored migrations: scaffolds an empty package with `from`/`to` set, ops blank, ready for the user to write by hand.
 
@@ -81,14 +81,15 @@ This is the "freeze + promise" verb: producing the migration package and writing
 # write a dataTransform({ invariantId: 'backfill-user-phone', … }) in migration.ts
 node migrations/app/<dir>/migration.ts                   # writes the id into migration.json
 migration ref invariant add staging backfill-user-phone  # staging now requires it
-migrate --to staging                                     # runs it on staging
+db migrate --to staging                                  # runs it on staging
 migration ref set production staging                     # production takes staging's contract
                                                          # and keeps both refs' ids
+db migrate --to production                               # runs the data changes production has not had
 ```
 
-A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id is always a separate act with `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
 
-**Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts`.
+**Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts` (the ref commands; the deploys are covered by the `db migrate --to <ref>` journeys above).
 
 ---
 

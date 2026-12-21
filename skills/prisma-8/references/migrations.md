@@ -619,7 +619,7 @@ Write the field by hand, or with the `migration ref policy` commands, which chan
 
 `set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ref: { name }, policies, changes }`, leaving out every setting the ref does not declare. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
 
-No other command changes a ref's policies. Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate`, and the `migration ref invariant` and `migration ref policy` commands) keep the `hash`, `invariants` and `policies` they do not change, write the invariants sorted, and write `formatVersion` themselves. `migration ref set <ref> <other-ref>` is the one that adds invariants: those the other ref requires. A ref file with any other field is refused with `MIGRATION.INVALID_REF_FILE`, and the file is left as it was: remove the field by hand.
+No other command changes a ref's policies. Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate`, and the `migration ref invariant` and `migration ref policy` commands) keep the `hash`, `invariants` and `policies` they do not change, write the invariants sorted, and write `formatVersion` themselves. Of the commands that move a ref, only `migration ref set <ref> <other-ref>` adds invariants: those the other ref requires. A ref file with any other field is refused with `MIGRATION.INVALID_REF_FILE`, and the file is left as it was: remove the field by hand.
 
 **Applying a declared policy.**
 

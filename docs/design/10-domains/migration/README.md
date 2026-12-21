@@ -58,7 +58,7 @@ The earlier "offline vs live" axis is replaced by a finer-grained safety axis: *
 |---|---|---|
 | **Mutating live** | Changes the database | `migrate --to <ref>`, `db init`, `db update`, `db sign` |
 | **Read-only live** | Reads the database; answers questions about it | `db verify`, `migration status`, `migration log` |
-| **Mutating offline** | Writes to the filesystem only | `migration plan`, `migration new`, `contract emit`, `ref set`, `ref invariant add` |
+| **Mutating offline** | Writes to the filesystem only | `migration plan`, `migration new`, `contract emit`, `ref set`, `ref invariant add`, `ref invariant delete` |
 | **Read-only offline** | Reads filesystem only | `migration list`, `migration graph`, `migration show`, `migration check` |
 
 **The load-bearing safety property:** users (and agents) must be able to tell from the verb whether it mutates state, and whether it touches a real DB. The verb's namespace alone is not sufficient — `migration status` (live, read-only) and `migration plan` (offline, mutating) share the `migration` namespace but differ on both axes. Help text and `--dry-run` discipline must surface this distinction.
