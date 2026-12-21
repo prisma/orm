@@ -137,6 +137,18 @@ describe('optionalFilters', () => {
     );
   });
 
+  it('accepts a collection from another copy of the package, recognised by its shape', () => {
+    const { db } = createChainingOrm();
+    const filtered = db.Post.where({ title: 'a' });
+    const where = vi.fn(() => filtered);
+    const { ctx, modelName, namespaceId } = db.Post;
+    const otherCopy = { ctx, modelName, namespaceId, where };
+    expect(
+      Reflect.apply(optionalFilters({ title: 'a', views: undefined }), undefined, [otherCopy]),
+    ).toBe(filtered);
+    expect(where.mock.calls).toEqual([[{ title: 'a' }]]);
+  });
+
   it('refuses to be used in where, and points to with', () => {
     const { db } = createChainingOrm();
     expect(() => Reflect.apply(db.Post.where, db.Post, [optionalFilters({ title: 'a' })])).toThrow(

@@ -1,9 +1,13 @@
 import { blindCast } from '@internal/utils/casts';
-import { CollectionBase } from './collection';
 import { columnOfCallerField, getModelFieldColumns } from './collection-contract';
+import { isModelCollection } from './fragments';
 import { ormError } from './orm-errors';
 import type { OptionalFiltersResult } from './types';
 import { describeGiven, isFilterObject } from './undefined-values';
+
+function hasWhere(value: object): value is { where(filters: object): unknown } {
+  return 'where' in value && typeof value.where === 'function';
+}
 
 /** What `optionalFilters` returns: a function for `with` that filters the collection on each value that is set, or returns `undefined` when none is. */
 export type OptionalFilters<Given extends object> = <C>(
@@ -31,7 +35,7 @@ export function optionalFilters<const Given extends object>(values: Given): Opti
     OptionalFilters<Given>,
     'the type checks each field against the model of the collection with passes when it can; the function checks every field at run time'
   >((collection: unknown) => {
-    if (!(collection instanceof CollectionBase)) {
+    if (!isModelCollection(collection) || !hasWhere(collection)) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
         'optionalFilters returns a function for with(), not a condition',
