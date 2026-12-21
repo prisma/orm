@@ -18466,5 +18466,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "a2276efe9cce0699",
     "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`."
+  },
+  {
+    "path": "./contract",
+    "export": "CheckExpressionCandidate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd2a3687a7ce0c55",
+    "reason": "Its `kind` is a `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./contract/check-expressions",
+    "export": "CheckExpressionCandidate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd2a3687a7ce0c55",
+    "reason": "Its `kind` is a `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./schema-ir/naming",
+    "export": "CHECK_KINDS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1e642dc8d3defa78",
+    "reason": "It lists every `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./schema-ir/naming",
+    "export": "CheckKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "079d0571fa7b3b32",
+    "reason": "`CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
   }
 ]
