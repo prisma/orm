@@ -269,6 +269,42 @@ describe('AddCheckConstraintCall', () => {
   });
 });
 
+describe('AddCheckConstraintCall for a column required in the rows of variants', () => {
+  const requiredColumn = {
+    column: 'severity',
+    reason: 'nullValues',
+    variant: { discriminator: 'type', values: ['bug'] },
+  } as const;
+  const call = new AddCheckConstraintCall(
+    'public',
+    'task',
+    'task_severity_required_0acaa756',
+    `"type" NOT IN ('bug') OR "severity" IS NOT NULL`,
+    requiredColumn,
+  );
+
+  it('prechecks that those rows hold a value, marked so a failure counts them', async () => {
+    const op = await call.toOp(recordingCheckLowerer().lowerer);
+    expect(op.precheck[1]).toEqual({
+      description: `ensure no row of "task" whose "type" is 'bug' holds NULL in "severity"`,
+      sql: `SELECT NOT EXISTS (SELECT 1 FROM "public"."task" WHERE "severity" IS NULL AND "type" IN ('bug')) AS result`,
+      meta: { requiredColumn: { table: 'task', ...requiredColumn } },
+    });
+  });
+
+  it('renders the required column, so migration.ts writes the same precheck', () => {
+    expect(call.renderTypeScript()).toBe(
+      [
+        'this.addCheckConstraint({ schema: "public", table: "task", constraint: "task_severity_required_0acaa756", expression: sql`"type" NOT IN (\'bug\') OR "severity" IS NOT NULL`, requiredColumn: {',
+        '  column: "severity",',
+        '  reason: "nullValues",',
+        '  variant: { discriminator: "type", values: ["bug"] },',
+        '} })',
+      ].join('\n'),
+    );
+  });
+});
+
 describe('DropCheckConstraintCall', () => {
   it('lowers typed checks (present precheck, absent postcheck)', async () => {
     const { lowerer, received } = recordingCheckLowerer();

@@ -72,6 +72,8 @@ Renaming `street` changes the storage entity, so it changes `storageHash`. The p
 
 Both are enforced where the database can enforce them, as an enum's value set is: on a managed Postgres table the build derives a check for the discriminator column and for a column that holds a value object, and on MongoDB the collection validator lists the value object's fields and the discriminator's values.
 
+3. **A required field of a variant that shares its base's table is enforced in that variant's rows.** Its column is nullable, because rows of the other variants leave it empty, so nullability cannot carry the field's requirement. On a managed Postgres table the build derives one check per such column, listing every variant that maps the column and declares the field required (amended 2026-12-21; see "Required fields of variants that share a table" under How).
+
 ## Why
 
 Which plane an entity belongs to depends on what it is used for. The migration planner, the database's contract signature and the saved contract snapshots all work in storage hashes, so a fact the planner must see belongs in storage. A value object's fields are such a fact: they are the keys every row holds in that column, or every subdocument holds in that collection. A discriminator's values are the same kind of fact for its column. The domain plane may refer to the storage plane, never the reverse, so the domain field keeps its reference and storage keeps the definition.
@@ -119,12 +121,25 @@ The value must be an object, or for a list an array of objects. Each required me
 
 The system handles these rather than refusing them: `migration plan` writes the package with no operations and reports it, naming the storage entities that changed, and `db migrate` applies it by moving the contract signature to the new hash.
 
+**Required fields of variants that share a table.** `Bug.severity String`, with `Bug` stored in `tasks`, is stored in the nullable column `tasks.severity`, which `Chore` may also map as optional. The build derives, beside the discriminator's value set in `buildSqlContractFromDefinition`, one check per such column:
+
+```sql
+"type" NOT IN ('bug') OR "severity" IS NOT NULL
+```
+
+It lists, sorted, the value of every variant that shares the base's table, maps the column and declares the field required, each as the column stores it. Its check kind is `variantRequired`, named `<table>_<column>_required_<hash>`, such as `tasks_severity_required_0acaa756`, so `contract print` recognises it as derived and writes no `@@check` for it, and a check authored under that prefix is refused. Like the other derived checks it is written on managed tables only, by a target that renders checks; SQLite and MySQL render none, so their contracts do not change.
+
+The migration planner treats the check as it treats a column becoming `NOT NULL`. Its operation has a precheck that no row of those variants holds NULL in the column, marked with the table, the column and the variant's rows, so when it fails `db migrate` and `db update` stop before changing anything, count only that variant's rows, name the variant's field (`Bug.severity`, not `Chore.severity`) and give the `--backfill` route. With `--backfill Bug.severity`, `migration plan` writes a data transform before the check whose check after the run counts only bug rows. This holds whether the schema changed (a field became required, or a required field was added) or not: a contract emitted by a release candidate before this amendment has no such check, so the first plan after the upgrade adds it, and the CLI accepts `--backfill` for a variant field the origin contract already requires until `8.0.0`.
+
+Why the database and not only the client: the client cannot protect writes made with raw SQL, by other applications or by earlier releases, and a migration needs a storage fact to ask for a backfill. Hibernate 6 derives the same check for a non-null subclass column in a single table.
+
 **Who reads them.** The migration planner compares them between the origin and destination contracts, to find renamed and removed value object fields and changed discriminator values, and to order the row rewrite between the old check's drop and the new check's creation, as for an enum value. Type emission and the ORM read value objects from the storage plane through the domain field's reference.
 
 ## Consequences
 
 - Any change to a value object, and any change to a variant's discriminator value, changes `storageHash`. On a target that derives enforcement it also changes the enforcing check or validator, except in the cases listed under "Why a change is normally an operation", where the migration has no operations. The planner asks about the ones that lose data and plans their rewrite, as for any other storage change.
 - A removed variant that has no columns of its own is visible to the planner through the value set.
+- Every contract with a required field on a variant that shares its base's table gains a derived check, so its storage hash changes, and the next `db update` or `migration plan` adds the check, asking for a backfill when a row of the variant holds NULL.
 - Whether the rows are rewritten, and how efficiently, is a separate decision. This one only makes the change visible.
 - `valueObjects` is no longer a domain namespace key. A contract that keeps it there is refused, with a message saying to re-emit it.
 - Moving the value objects changes the storage hash of every contract that has them, including a project's committed migration snapshots. The upgrade rewrites the snapshots, renames their directories and updates the migrations that name them; the databases are then signed with the new hashes. On Postgres, the next migration adds the derived checks, and a row that does not fit, such as one whose value object has a key it does not declare, fails it.
