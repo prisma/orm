@@ -2954,7 +2954,7 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
         this.factoryName,
         location,
         'value',
-        'value is null, but the fill gives a required field its value, so it takes no null',
+        'value is null; the fill is for a required field, so give it a value other than null',
       );
     }
     this.value =

@@ -333,7 +333,7 @@ describe('FillVariantColumnCall', () => {
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
         message:
-          'fillVariantColumn({ schema: "public", table: "task", column: "severity" }): value is null, but the fill gives a required field its value, so it takes no null',
+          'fillVariantColumn({ schema: "public", table: "task", column: "severity" }): value is null; the fill is for a required field, so give it a value other than null',
       }),
     );
   });
