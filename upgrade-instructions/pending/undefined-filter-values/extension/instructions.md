@@ -17,9 +17,10 @@ changes:
       matches:
         - '\.with\s*(?:\?\.)?\('
         - '\[[''"]with[''"]\]'
+        - '\[\s*[A-Za-z_$][\w$.]*\s*\]\s*(?:\?\.)?\('
   - id: collection-state-where-all
     summary: |
-      `CollectionState` of the SQL ORM client has a required property `whereAll`, which is `true` when `where(all())` said that a write covers every row.
+      `CollectionState` of the SQL ORM client has a required property `whereAll`, which is `true` when `where(all())` said that a write covers every row the filters before it match; `where(all())` removes no filter, so after `where({ tenantId }).where(all())` a write covers that tenant's rows.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
