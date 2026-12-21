@@ -195,6 +195,27 @@ describe('rowsWithoutValueFailure', () => {
     expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1]);
   });
 
+  it('reports marks on the same values of two discriminator columns separately', async () => {
+    const byDiscriminator = (discriminatorColumn: string, operationIndex: number) => ({
+      operation: { schema: 'public' },
+      operationIndex,
+      required: {
+        table: 'Item',
+        column: 'a',
+        reason: 'nullValues' as const,
+        variants: { discriminatorColumn, values: ['bug'] },
+      },
+    });
+    const failure = await rowsWithoutValueFailure({
+      failed: [byDiscriminator('type', 0)],
+      others: [byDiscriminator('category', 1)],
+      count: async () => 2,
+      schemaOf,
+      contract,
+    });
+    expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1]);
+  });
+
   it('reports a failed backfill once, though the next operation also marks its column', async () => {
     const backfill = inSchema('public', 'a', 0, 'backfillMissedRows');
     const failure = await rowsWithoutValueFailure({

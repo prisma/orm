@@ -161,6 +161,7 @@ function sameRows(a: RequiredColumn, b: RequiredColumn): boolean {
   return (
     a.table === b.table &&
     a.column === b.column &&
+    a.variants?.discriminatorColumn === b.variants?.discriminatorColumn &&
     JSON.stringify(a.variants?.values) === JSON.stringify(b.variants?.values)
   );
 }
