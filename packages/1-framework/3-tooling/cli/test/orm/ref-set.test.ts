@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -179,6 +179,28 @@ describe('ref set', () => {
         status: 'info',
         text: 'Added the invariants staging requires: split-user-name.',
       });
+    });
+
+    it('reports the invariants as it writes them when a ref file lists one twice', async () => {
+      const { dir } = await seedRefProject();
+      await writeRef(refsDirIn(dir), 'staging', { hash: HASH_B, invariants: ['split-user-name'] });
+      await writeFile(
+        refPointerPath(dir, 'production'),
+        JSON.stringify({
+          formatVersion: 1,
+          hash: HASH_A,
+          invariants: ['hotfix-null-emails', 'hotfix-null-emails'],
+        }),
+      );
+
+      const run = await harness().run(
+        ['migration', 'ref', 'set', 'production', 'staging', '--json'],
+        { cwd: dir },
+      );
+      const file = JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'));
+
+      expect(file.invariants).toEqual(['hotfix-null-emails', 'split-user-name']);
+      expect(run.presented?.data).toMatchObject({ ref: { invariants: file.invariants } });
     });
 
     it("gives a ref that does not exist yet the other ref's invariants", async () => {

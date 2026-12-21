@@ -12,7 +12,7 @@ import {
   errorInvalidRefValue,
   MigrationToolsError,
 } from './errors';
-import { parseRefDocument, printRefDocument } from './formats/ref/versions';
+import { canonicalInvariants, parseRefDocument, printRefDocument } from './formats/ref/versions';
 
 export interface RefEntry {
   readonly hash: string;
@@ -307,7 +307,10 @@ export async function writeRef(refsDir: string, name: string, entry: RefEntry): 
  */
 export async function advanceRef(refsDir: string, name: string, hash: string): Promise<RefEntry> {
   const existing = await readExistingRef(refsDir, name);
-  const entry: RefEntry = existing === undefined ? { hash, invariants: [] } : { ...existing, hash };
+  const entry: RefEntry =
+    existing === undefined
+      ? { hash, invariants: [] }
+      : { ...existing, hash, invariants: canonicalInvariants(existing.invariants) };
   await writeRef(refsDir, name, entry);
   return entry;
 }

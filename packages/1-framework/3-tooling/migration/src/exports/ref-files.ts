@@ -1,4 +1,8 @@
-export { parseRefDocument, printRefDocument } from '../formats/ref/versions';
+export {
+  canonicalInvariants,
+  parseRefDocument,
+  printRefDocument,
+} from '../formats/ref/versions';
 export {
   advanceRef,
   deleteRef,

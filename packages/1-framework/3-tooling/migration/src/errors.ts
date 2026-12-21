@@ -572,8 +572,12 @@ export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationTool
   );
 }
 
-/** `migration ref invariant add` was given invariants no migration provides. Its advice never names deleting an id. */
-export function errorUnknownInvariantToAdd(args: UnknownInvariantArgs): MigrationToolsError {
+/**
+ * `migration ref invariant add` was given invariants no migration provides. Its advice never names deleting an id. `addCommand` is the command to run again, with each id quoted for a shell, since an id may hold any character but whitespace and control characters.
+ */
+export function errorUnknownInvariantToAdd(
+  args: UnknownInvariantArgs & { readonly addCommand: string },
+): MigrationToolsError {
   const { provided, meta } = unknownInvariantParts(args);
   const one = args.unknown.length === 1;
   return new MigrationToolsError(
@@ -581,7 +585,7 @@ export function errorUnknownInvariantToAdd(args: UnknownInvariantArgs): Migratio
     one ? 'No migration provides this invariant' : 'No migration provides these invariants',
     {
       why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
-      fix: `If you just wrote the dataTransform, run its migration.ts with node, then run {bin} migration ref invariant add ${args.refName} ${args.unknown.join(' ')} again. If an id is misspelt, name the id a migration provides.`,
+      fix: `If you just wrote the dataTransform, run its migration.ts with node, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
       meta,
     },
   );

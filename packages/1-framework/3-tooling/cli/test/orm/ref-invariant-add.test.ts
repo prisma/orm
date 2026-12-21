@@ -155,6 +155,23 @@ describe('ref invariant add', () => {
     expect(await readText(path)).toBe(before);
   });
 
+  it('quotes each id for a shell in the command it says to run again', async () => {
+    const { dir } = await projectWithProductionRef([]);
+
+    const run = await runInvariant(dir, ['add', 'production', "user's-phone", '--json']);
+
+    expect(run.envelope).toMatchObject({
+      error: { code: 'MIGRATION.UNKNOWN_INVARIANT' },
+      nextActions: [
+        {
+          label: expect.stringContaining(
+            "then run prisma-test migration ref invariant add production 'user'\\''s-phone' again.",
+          ),
+        },
+      ],
+    });
+  });
+
   describe('fails, leaving the files as they were', () => {
     it.each([
       ['no id', ['production'], 'CLI.INVALID_ARGUMENTS'],

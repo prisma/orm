@@ -235,6 +235,7 @@ describe('errorUnknownInvariantToAdd', () => {
       refName: 'production',
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
+      addCommand: '{bin} migration ref invariant add production backfill-user-status',
     });
     expect(err.message).toBe('No migration provides this invariant');
     expect(err.why).toBe(
@@ -289,7 +290,12 @@ describe('MigrationToolsError base type', () => {
     errorProvidedInvariantsMismatch('/tmp/m/20260101_init/migration.json', ['a'], ['b']),
     errorNoInvariantPath({ required: ['x'], missing: ['x'], structuralPath: [structuralEdge] }),
     errorUnknownInvariant({ refName: 'prod', unknown: ['x'], declared: [] }),
-    errorUnknownInvariantToAdd({ refName: 'prod', unknown: ['x'], declared: [] }),
+    errorUnknownInvariantToAdd({
+      refName: 'prod',
+      unknown: ['x'],
+      declared: [],
+      addCommand: '{bin} migration ref invariant add prod x',
+    }),
     errorMigrationHashMismatch('/tmp/m/20260101_init', 'a'.repeat(64), 'b'.repeat(64)),
     errorRefNotResolvable('prod'),
     errorBundleNotFoundForGraphNode('a'.repeat(64)),

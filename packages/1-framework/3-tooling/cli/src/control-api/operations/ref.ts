@@ -13,6 +13,7 @@ import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import {
   advanceRef,
+  canonicalInvariants,
   deleteRef,
   readExistingRef,
   readRefs,
@@ -175,7 +176,7 @@ export async function executeRefSetCommand(
       ok: true as const,
       ref: name,
       hash: written.hash,
-      invariants: [...written.invariants].sort(),
+      invariants: written.invariants,
       ...ifDefined('policies', written.policies),
       addedInvariants,
       ...ifDefined('fromRef', fromRef),
@@ -196,13 +197,13 @@ async function promoteRef(
 ): Promise<{ readonly written: RefEntry; readonly addedInvariants: readonly string[] }> {
   const existing = await readExistingRef(refsDir, name);
   const required = existing?.invariants ?? [];
-  const addedInvariants = [...new Set(fromInvariants)]
-    .filter((id) => !required.includes(id))
-    .sort();
+  const addedInvariants = canonicalInvariants(fromInvariants).filter(
+    (id) => !required.includes(id),
+  );
   const written: RefEntry = {
     ...existing,
     hash,
-    invariants: [...required, ...addedInvariants],
+    invariants: canonicalInvariants([...required, ...addedInvariants]),
   };
   await writeRef(refsDir, name, written);
   return { written, addedInvariants };
