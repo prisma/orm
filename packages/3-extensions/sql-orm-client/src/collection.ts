@@ -276,8 +276,8 @@ export interface CreateConflictOptions<
   readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
 
-/** The filter `first` or `firstOrThrow` passes to `where`, which a custom collection class may override, so the filter's errors name the call that was made. */
-const oneRowFilters = new WeakMap<object, 'first' | 'firstOrThrow'>();
+/** The collection `first` or `firstOrThrow` is running `where` on, while it runs: `where` may be overridden by a custom collection class and given another filter object, so its errors name the call that was made. */
+const oneRowCalls = new WeakMap<object, 'first' | 'firstOrThrow'>();
 
 function splitCreateArguments<
   TContract extends Contract<SqlStorage>,
@@ -504,7 +504,7 @@ export class CollectionBase<
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
-    return this.#filteredBy(filter, oneRowFilters.get(Object(filter)) ?? 'where');
+    return this.#filteredBy(filter, oneRowCalls.get(this) ?? 'where');
   }
 
   #filteredBy(filter: unknown, method: 'where' | 'first' | 'firstOrThrow'): Filtered<this> {
@@ -1789,11 +1789,11 @@ export class CollectionBase<
       WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
       'an argument that was passed is a function or a filter object'
     >(filter);
-    oneRowFilters.set(given, method);
+    oneRowCalls.set(this, method);
     try {
       return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
     } finally {
-      oneRowFilters.delete(given);
+      oneRowCalls.delete(this);
     }
   }
 

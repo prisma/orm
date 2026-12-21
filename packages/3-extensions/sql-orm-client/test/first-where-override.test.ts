@@ -72,4 +72,28 @@ describe('first and firstOrThrow on a collection class that overrides where', ()
       meta: { method: 'first', problem: 'not-a-condition' },
     });
   });
+
+  it('a filter error still names first when the override wraps the callback', async () => {
+    class WrappingPosts extends Collection<TestContract, 'Post'> {
+      override where(filter: unknown) {
+        const wrapped =
+          typeof filter === 'function'
+            ? (...args: unknown[]) => Reflect.apply(filter, undefined, args)
+            : filter;
+        return blindCast<never, 'the override returns the same collection'>(
+          baseWhere.call(this, wrapped),
+        );
+      }
+    }
+    const runtime = createMockRuntime();
+    const db = orm({ runtime, context: getTestContext(), collections: { Post: WrappingPosts } });
+    const Post = blindCast<{ first(filter: unknown): Promise<unknown> }, 'a JavaScript caller'>(
+      db.public.Post,
+    );
+    await expect(Post.first(() => undefined)).rejects.toMatchObject({
+      meta: { method: 'first', problem: 'not-a-condition' },
+      fix: expect.not.stringContaining('.with('),
+    });
+    expect(runtime.executions).toHaveLength(0);
+  });
 });
