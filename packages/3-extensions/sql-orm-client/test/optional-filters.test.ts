@@ -64,6 +64,9 @@ describe('optionalFilters', () => {
       expect.objectContaining({
         code: 'ORM.FIELD_UNKNOWN',
         message: 'Model "Post" has no field "bogus"',
+        why: 'optionalFilters adds a filter for each key of the object it is given, so every key must be a field of Post.',
+        fix: 'Name the fields to filter on, one by one, as in const { status } = input; optionalFilters({ status }). An object taken whole from a request has the keys its caller chose.',
+        meta: { model: 'Post', field: 'bogus', method: 'optionalFilters' },
       }),
     );
   });

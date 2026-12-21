@@ -450,7 +450,7 @@ describe('a write whose filter has no condition', () => {
   });
 
   it.each(writes.filter(([method]) => ['updateFirst', 'deleteFirst', 'upsert'].includes(method)))(
-    '%s is refused after where(all()), which chooses no document',
+    '%s is refused after where(all()), which names no document',
     async (method, write) => {
       const { collection, plans } = setup();
       const error = await refusalOf(
@@ -459,12 +459,12 @@ describe('a write whose filter has no condition', () => {
       );
       expect(error).toMatchObject({
         code: 'ORM.WHERE_MISSING',
-        why: expect.stringContaining(
+        message: `Cannot ${method} User: where(all()) names no document`,
+        why:
           method === 'upsert'
-            ? 'where(all()) does not name a document: upsert would update any one document.'
-            : `where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`,
-        ),
-        fix: `Add a where with at least one condition that names the document before ${method}().`,
+            ? 'upsert finds the document it updates by the filter, and where(all()) matches every document, so it names none: upsert would update any one document.'
+            : `${method} changes the one document its filter names, and where(all()) matches every document, so it names none: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`,
+        fix: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
       });
       expect(plans).toEqual([]);
     },
@@ -558,7 +558,7 @@ describe('a write whose filter has no condition', () => {
         .updateFirst({ title: 'u' }),
     ).rejects.toMatchObject({
       code: 'ORM.WHERE_MISSING',
-      why: 'updateFirst chooses the document it changes by the filter, and this filter has no conditions. A variant names a kind of document, and does not count as a condition. where(all()) does not choose a document: the MongoDB ORM takes no orderBy before updateFirst, so it would change any document.',
+      why: 'updateFirst changes the one document its filter names, and where(all()) matches every document, so it names none: the MongoDB ORM takes no orderBy before updateFirst, so it would change any document. A variant names a kind of document, and does not count as a condition.',
     });
     expect(plans).toEqual([]);
   });

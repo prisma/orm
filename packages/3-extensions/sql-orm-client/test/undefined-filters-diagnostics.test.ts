@@ -29,6 +29,8 @@ const calls = [
   'Post.where(count)',
   'Post.where((post) => title && post.title.eq(title))',
   'Post.first((post) => title && post.title.eq(title))',
+  'Post.where((post) => post.views.gte(views))',
+  'Post.where((post) => post.title.eq(title))',
   'Post.with(optionalFilters({ title, bogus: 1 }))',
   'Post.with(optionalFilters({ views: title }))',
   'Post.with(optionalFilters({ title })).deleteAll()',
@@ -85,6 +87,10 @@ function messages(): ReadonlyMap<string, readonly string[]> {
   return printed;
 }
 
+const callbackHint =
+  'the function must return a condition; for an optional filter, move the test into with()';
+const operandHint =
+  'this value may be undefined; check it before the query, or put the whole where inside with()';
 const skipHint =
   'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …';
 
@@ -129,10 +135,10 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.firstOrThrow(maybeFilter, () => {})':
           'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
         'Post.where(count)': 'pass an object or a function',
-        'Post.where((post) => title && post.title.eq(title))':
-          "is not assignable to type 'WhereCallbackResult<",
-        'Post.first((post) => title && post.title.eq(title))':
-          "is not assignable to type 'WhereCallbackResult<",
+        'Post.where((post) => title && post.title.eq(title))': callbackHint,
+        'Post.first((post) => title && post.title.eq(title))': callbackHint,
+        'Post.where((post) => post.views.gte(views))': operandHint,
+        'Post.where((post) => post.title.eq(title))': operandHint,
         'Post.with(optionalFilters({ title, bogus: 1 }))':
           'optionalFilters: bogus is not a field of Post',
         'Post.with(optionalFilters({ views: title }))':

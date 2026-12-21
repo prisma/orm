@@ -160,12 +160,12 @@ export interface MongoCollection<
     value: V,
   ): MongoCollection<TContract, ModelName, TIncludes, V, TSelected>;
   /**
-   * Appends a filter condition from a raw filter expression. The expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
+   * Appends a filter condition: equality filters from a plain object, or a raw filter expression.
+   *
+   * An object's values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. A value may not be `undefined`: leave the key out, or put an optional filter in `with()`.
+   *
+   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
    */
-  where(
-    filter: MongoFilterExpr,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
-  /** Appends equality filters from a plain object. Values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. A value may not be `undefined`: leave the key out, or put an optional filter in `with()`. */
   where<Given>(
     filter: CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
   ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
@@ -1757,23 +1757,32 @@ export class MongoCollectionImpl<
     const oneDocument = method === 'updateFirst' || method === 'deleteFirst' || method === 'upsert';
     if (hasCondition || (whereAll && !oneDocument)) return;
     const model = this.#modelName;
+    const variantNote =
+      variantFilter === undefined
+        ? ''
+        : ' A variant names a kind of document, and does not count as a condition.';
+    if (whereAll) {
+      const why =
+        method === 'upsert'
+          ? 'upsert finds the document it updates by the filter, and where(all()) matches every document, so it names none: upsert would update any one document.'
+          : `${method} changes the one document its filter names, and where(all()) matches every document, so it names none: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`;
+      throw ormError(
+        'ORM.WHERE_MISSING',
+        `Cannot ${method} ${model}: where(all()) names no document`,
+        {
+          why: `${why}${variantNote}`,
+          fix: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+          meta: { model, method },
+        },
+      );
+    }
     const changes = oneDocument
       ? method === 'upsert'
         ? 'upsert finds the document it updates by the filter'
         : `${method} chooses the document it changes by the filter`
       : `${method} changes every document that matches the filter`;
-    const variantNote =
-      variantFilter === undefined
-        ? ''
-        : ' A variant names a kind of document, and does not count as a condition.';
-    const allNote = !(whereAll && oneDocument)
-      ? ''
-      : method === 'upsert'
-        ? ' where(all()) does not name a document: upsert would update any one document.'
-        : ` where(all()) does not choose a document: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`;
-    const why = `${changes}, and this filter has no conditions.${variantNote}${allNote}`;
     throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
-      why,
+      why: `${changes}, and this filter has no conditions.${variantNote}`,
       fix: oneDocument
         ? `Add a where with at least one condition that names the document before ${method}().`
         : `Add a where with at least one condition. To change every document on purpose, write where(all()) before ${method}().`,

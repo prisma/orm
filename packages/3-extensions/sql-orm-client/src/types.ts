@@ -294,7 +294,13 @@ type EqualityCondition<
   method(value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
   method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
   method(
-    value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+    value:
+      | T
+      | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an operand that may be undefined.
+      | {
+          readonly 'this value may be undefined; check it before the query, or put the whole where inside with()': never;
+        },
   ): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
@@ -305,7 +311,15 @@ type OrderCondition<
   FieldNullable extends boolean,
 > = {
   method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
-  method(value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
+  method(
+    value:
+      | T
+      | NullableColumnOperand<CodecId>
+      // No value has this type. It is written out, not named, so that TypeScript prints its key in the error for an operand that may be undefined.
+      | {
+          readonly 'this value may be undefined; check it before the query, or put the whole where inside with()': never;
+        },
+  ): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
 type MembershipCondition<

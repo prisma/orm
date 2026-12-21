@@ -498,7 +498,9 @@ export class CollectionBase<
           State['nsId']
         >,
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-      ) => WhereCallbackResult<TContract>
+      ) =>
+        | WhereCallbackResult<TContract>
+        | 'the function must return a condition; for an optional filter, move the test into with()'
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
@@ -1899,7 +1901,9 @@ export class CollectionBase<
           State['nsId']
         >,
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-      ) => WhereCallbackResult<TContract>
+      ) =>
+        | WhereCallbackResult<TContract>
+        | 'the function must return a condition; for an optional filter, move the test into with()'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this> | null>;
@@ -1970,7 +1974,9 @@ export class CollectionBase<
           State['nsId']
         >,
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-      ) => WhereCallbackResult<TContract>
+      ) =>
+        | WhereCallbackResult<TContract>
+        | 'the function must return a condition; for an optional filter, move the test into with()'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this>>;
