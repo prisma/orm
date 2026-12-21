@@ -36,6 +36,8 @@
     "@internal/operations": "workspace:8.0.0-rc.29",
     "@internal/postgres": "workspace:8.0.0-rc.29",
     "@internal/postgres-codec-testkit": "workspace:8.0.0-rc.29",
+    "@internal/psl-parser": "workspace:8.0.0-rc.29",
+    "@internal/psl-printer": "workspace:8.0.0-rc.29",
     "@repo/test-utils": "workspace:8.0.0-rc.29",
     "@repo/tsconfig": "workspace:8.0.0-rc.29",
     "@repo/tsdown": "workspace:8.0.0-rc.29",

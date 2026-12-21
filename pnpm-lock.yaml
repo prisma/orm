@@ -3643,6 +3643,12 @@ importers:
       '@internal/postgres-codec-testkit':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/4-codec-testkit
+      '@internal/psl-parser':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/2-authoring/psl-parser
+      '@internal/psl-printer':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/2-authoring/psl-printer
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils

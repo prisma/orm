@@ -9,6 +9,7 @@ import type { CodecTypes, ParameterizedOutputTypesForTypeParams } from '../types
 import type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';
 import { pgvectorAuthoringTypes } from './authoring';
 import { pgvectorDataTypes } from './data-types';
+import { pgvectorIndexTypes } from './index-types';
 import { moduleBase } from './module-base';
 import { pgvectorCodecRegistry } from './registry';
 
@@ -67,6 +68,7 @@ const pgvectorPackMetaBase = {
     type: pgvectorAuthoringTypes,
   },
   dataTypes: pgvectorDataTypes,
+  indexTypes: pgvectorIndexTypes,
   types: {
     codecTypes: {
       codecDescriptors: Array.from(pgvectorCodecRegistry.values()),
