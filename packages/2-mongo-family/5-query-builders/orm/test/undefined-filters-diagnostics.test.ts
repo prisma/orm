@@ -29,8 +29,8 @@ const contractPath = resolve(
 const collectionPath = resolve(testDirectory, '../src/collection');
 
 const fixture = `
-import type { Contract } from '${contractPath}';
-import type { MongoCollection } from '${collectionPath}';
+import type { Contract } from ${JSON.stringify(contractPath)};
+import type { MongoCollection } from ${JSON.stringify(collectionPath)};
 
 declare const users: MongoCollection<Contract, 'User'>;
 declare const name: string | undefined;
