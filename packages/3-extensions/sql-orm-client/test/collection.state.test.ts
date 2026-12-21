@@ -99,13 +99,12 @@ describe('Collection', () => {
       ]);
     });
 
-    it('where() accepts shorthand filters, handles null and undefined, and treats {} as identity', () => {
+    it('where() accepts shorthand filters, handles null, and treats {} as identity', () => {
       const { collection } = createCollection();
 
       const filtered = collection.where({
         name: 'Alice',
         email: null,
-        id: undefined!,
       });
 
       expect(filtered.state.filters).toEqual([
@@ -298,10 +297,13 @@ describe('Collection', () => {
       );
     });
 
-    it('keeps cursor() as identity when mapped cursor values are empty', () => {
+    it('keeps an empty cursor() as identity, and refuses one whose value is undefined', () => {
       const { collection } = createCollection();
       const ordered = collection.orderBy((user) => user.id.asc());
-      expect(ordered.cursor({ id: undefined } as never)).toBe(ordered);
+      expect(ordered.cursor({})).toBe(ordered);
+      expect(() => ordered.cursor({ id: undefined } as never)).toThrow(
+        expect.objectContaining({ code: 'ORM.CURSOR_VALUE_MISSING' }),
+      );
     });
   });
 

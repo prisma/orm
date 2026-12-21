@@ -137,8 +137,8 @@ describe('the row a write returns', () => {
     const posts = Post.include('author');
     type AuthorRow = CollectionRowOf<typeof posts>;
     expectTypeOf(posts.all).returns.toEqualTypeOf<AsyncIterableResult<AuthorRow>>();
-    expectTypeOf(posts.first).returns.toEqualTypeOf<Promise<AuthorRow | null>>();
-    expectTypeOf(posts.firstOrThrow).returns.toEqualTypeOf<Promise<AuthorRow>>();
+    expectTypeOf<ReturnType<typeof posts.first>>().toEqualTypeOf<Promise<AuthorRow | null>>();
+    expectTypeOf<ReturnType<typeof posts.firstOrThrow>>().toEqualTypeOf<Promise<AuthorRow>>();
     expectTypeOf(posts.create).returns.toEqualTypeOf<Promise<AuthorRow>>();
     expectTypeOf(posts.createAll).returns.toEqualTypeOf<AsyncIterableResult<AuthorRow>>();
     expectTypeOf(posts.upsert).returns.toEqualTypeOf<Promise<AuthorRow>>();

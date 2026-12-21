@@ -25,6 +25,7 @@ import type {
   NestedCreateConflictAction,
   RelationCardinalityTag,
 } from './types';
+import { assertFilter } from './undefined-values';
 
 type ModelStorageFields = Record<string, { column?: string }>;
 type ModelEntry = {
@@ -990,10 +991,8 @@ export function hasCompleteUniqueKey(
   const fields = getModelFields(contract, namespaceId, modelName);
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const columnsWithValue = new Set<string>();
+  assertFilter(criterion, { model: modelName, method: 'whereUnique' });
   for (const [fieldName, value] of Object.entries(criterion)) {
-    if (value === undefined) {
-      continue;
-    }
     const column = columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
     const field = fields[fieldName];
     if (

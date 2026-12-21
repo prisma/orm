@@ -475,7 +475,7 @@ describe('createModelAccessor', () => {
     );
   });
 
-  it('keeps proxy symbol access undefined and relation shorthand maps null and undefined', () => {
+  it('keeps proxy symbol access undefined and relation shorthand maps null', () => {
     const user = createModelAccessor(
       context,
       'public',
@@ -485,21 +485,9 @@ describe('createModelAccessor', () => {
     expect((user as Record<PropertyKey, unknown>)[Symbol.iterator]).toBeUndefined();
 
     // Unknown fields in a shorthand predicate are surfaced loudly — silent skip would drop user intent (a typo'd filter would match every row).
+    // @ts-expect-error Post has no such field
     expect(() => user['posts']!.some({ unknown: 'value' })).toThrow(
       fieldUnknown('Post', 'unknown'),
-    );
-
-    // Undefined values are skipped before the field lookup, so a shorthand with an unknown field and undefined value is a no-op.
-    const someUndefined = createModelAccessor(
-      context,
-      'public',
-      'User',
-      createCollectionTables(context.contract, 'public', 'User'),
-    )['posts']!.some({
-      unknown: undefined,
-    }) as ExistsExpr;
-    expect(someUndefined.subquery.where).toEqual(
-      BinaryExpr.eq(ColumnRef.of('posts', 'user_id'), ColumnRef.of('users', 'id')),
     );
 
     const post = createModelAccessor(
