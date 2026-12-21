@@ -583,7 +583,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 
 #### Upserting a row of a variant
 
-`upsert()` on a collection narrowed with `variant(value)` acts on rows of that variant. The key of a polymorphic model is shared by all its variants, so the conflict values can be held by a row of another variant. That row is not in the collection, and the call does not return or change it: the upsert runs in a transaction, reads its row back as a row of the variant, and when it finds none rejects with `ORM.MUTATION_ROW_MISSING` (`phase: 'read-back'`, with `variant`) and rolls back. Because of that read, an upsert on a variant is two statements also where the contract requires `db.returning`. `upsert()` is not available on a variant stored in its own table.
+`upsert()` on a collection narrowed with `variant(value)` acts on rows of that variant. The key of a polymorphic model is shared by all its variants, so the conflict values can be held by a row of another variant. That row is not in the collection, and the call does not return or change it: the upsert runs in a transaction, checks with a `SELECT` that its row is a row of the variant, and when it is not rejects with `ORM.VARIANT_KEY_CONFLICT` and rolls back. Because of that check, an upsert on a variant is one statement more than an upsert on a model without variants, and it needs a transaction: on a queryable that cannot open one it is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'no-transaction'`) before it writes. `upsert()` is not available on a variant stored in its own table.
 
 #### Connecting and disconnecting rows
 

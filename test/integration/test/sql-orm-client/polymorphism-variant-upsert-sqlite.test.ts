@@ -1,0 +1,70 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
+import sqlite from '@internal/sqlite/runtime';
+import { contractFromJson } from '@internal/sqlite/static';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Contract } from './fixtures/polymorphism-sqlite/returning/generated/contract';
+import contractJson from './fixtures/polymorphism-sqlite/returning/generated/contract.json' with {
+  type: 'json',
+};
+import type { Contract as ContractWithoutReturning } from './fixtures/polymorphism-sqlite/without-returning/generated/contract';
+import contractWithoutReturningJson from './fixtures/polymorphism-sqlite/without-returning/generated/contract.json' with {
+  type: 'json',
+};
+
+const contracts = {
+  'with RETURNING': contractFromJson<Contract>(contractJson),
+  'without RETURNING': contractFromJson<ContractWithoutReturning>(contractWithoutReturningJson),
+};
+
+let directory: string;
+let path: string;
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'polymorphism-variant-upsert-'));
+  path = join(directory, 'test.db');
+  const database = new DatabaseSync(path);
+  database.exec(
+    'create table tasks (id integer primary key, title text not null, kind text not null, severity text, effort integer)',
+  );
+  database.exec("insert into tasks (id, title, kind, severity) values (1, 'Crash', 'bug', 'high')");
+  database.close();
+});
+
+afterEach(() => {
+  rmSync(directory, { recursive: true, force: true });
+});
+
+describe.each(Object.entries(contracts))('upsert() on a variant, %s', (_name, contract) => {
+  it('is refused when a row of another variant holds its key, and leaves that row unchanged', async () => {
+    await using db = sqlite({ contract, path, verifyContractSignature: false });
+
+    await expect(
+      db.orm.Task.variant('chore').upsert({
+        create: { id: 1, title: 'Dishes', effort: 2 },
+        update: { title: 'Dishes' },
+        conflictOn: ['id'],
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.VARIANT_KEY_CONFLICT',
+      meta: { operation: 'upsert', model: 'Task', variant: 'Chore' },
+    });
+    expect(await db.orm.Task.select('id', 'title', 'kind').all()).toEqual([
+      { id: 1, title: 'Crash', kind: 'bug' },
+    ]);
+  });
+
+  it('creates the row when no row holds the key, and updates a row of the variant that does', async () => {
+    await using db = sqlite({ contract, path, verifyContractSignature: false });
+    const chores = db.orm.Task.variant('chore').select('id', 'title', 'kind');
+    const upsert = (title: string) =>
+      chores.upsert({ create: { id: 2, title, effort: 2 }, update: { title }, conflictOn: ['id'] });
+
+    expect({ created: await upsert('Dishes'), updated: await upsert('Laundry') }).toEqual({
+      created: { id: 2, title: 'Dishes', kind: 'chore' },
+      updated: { id: 2, title: 'Laundry', kind: 'chore' },
+    });
+  });
+});

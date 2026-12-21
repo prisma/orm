@@ -1,0 +1,25 @@
+// use prisma-8
+
+// Emitted twice for the SQLite tests of writes through a variant stored in the base table: with
+// RETURNING (returning/) and without (without-returning/), which reads written rows back by key.
+
+model Task {
+  id    Int    @id
+  title String
+  kind  String
+
+  @@discriminator(kind)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String?
+
+  @@base(Task, "bug")
+}
+
+model Chore {
+  effort Int?
+
+  @@base(Task, "chore")
+}

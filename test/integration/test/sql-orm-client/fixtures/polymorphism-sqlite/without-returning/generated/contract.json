@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "sql",
+  "target": "sqlite",
+  "profileHash": "83d8851013cc1f4c26b9d5eebe0f20bfb10438e2b081c59cff82b9b633a7cb8c",
+  "roots": {
+    "tasks": {
+      "model": "Task",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Bug": {
+            "base": {
+              "model": "Task",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "severity": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "severity": {
+                  "column": "severity"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "tasks"
+            }
+          },
+          "Chore": {
+            "base": {
+              "model": "Task",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "effort": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "effort": {
+                  "column": "effort"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "tasks"
+            }
+          },
+          "Task": {
+            "discriminator": {
+              "field": "kind"
+            },
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "title": {
+                  "column": "title"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "tasks"
+            },
+            "variants": {
+              "bug": {
+                "model": "Bug",
+                "namespace": "unbound"
+              },
+              "chore": {
+                "model": "Chore",
+                "namespace": "unbound"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "table": {
+            "tasks": {
+              "columns": {
+                "effort": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Task.kind",
+                    "namespaceId": "unbound",
+                    "plane": "storage"
+                  }
+                },
+                "severity": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": true
+                },
+                "title": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            }
+          },
+          "valueSet": {
+            "Task.kind": {
+              "kind": "valueSet",
+              "values": [
+                "bug",
+                "chore"
+              ]
+            }
+          }
+        },
+        "id": "unbound"
+      }
+    },
+    "storageHash": "5416380d4e42be032f2bbe5084c2073c236846f6e419a8d1daad4cd0ab70e809"
+  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables"
+  ],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

@@ -14,7 +14,6 @@ import {
 import { mapResultRows, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { returningProjection } from '../mutation-statements';
-import { ormError } from '../orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import type { CallContext } from '../types';
@@ -86,11 +85,7 @@ async function runAllNodes<Row>(
   const { runtime } = ctx;
   const check = graph.nodes().find(([, node]) => node instanceof FilterCheck)?.[1];
   if (check instanceof FilterCheck && runtime.transaction === undefined) {
-    throw ormError(
-      'ORM.OPERATION_UNSUPPORTED',
-      `${check.method} on model "${check.owner.modelName}" through a filtered collection needs a transaction, to roll the write back when a row is outside the filter, and the queryable it runs on cannot open one`,
-      { meta: { method: check.method, model: check.owner.modelName, reason: 'no-transaction' } },
-    );
+    throw check.refusals.noTransaction();
   }
   if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
     return runtime.transaction(

@@ -4,7 +4,6 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   AndExpr,
   type AnyExpression,
-  BinaryExpr,
   ColumnRef,
   LockingClause,
   type ProjectionItem,
@@ -40,14 +39,13 @@ import { variantReturning } from '../query-plan-source';
 import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
-import { paramRefForStorageColumn } from '../where-binding';
 import { rowIdentity } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
 import { ExistingRowCheck } from './existing-row-check';
-import { FilterCheck } from './filter-check';
+import { type CheckRefusals, FilterCheck, filterRefusals } from './filter-check';
 import { FilterData, keyCondition } from './filter-data';
 import { Find } from './find';
 import { Graph } from './graph';
@@ -61,7 +59,6 @@ import {
   type KeyFilter,
   type KeyFilters,
   type Model,
-  type OnlyRows,
   type Returns,
   readBack,
   type Shape,
@@ -566,50 +563,15 @@ export function upsertGraph(
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
   const readKey = upsertReadKey(collection, create, conflictColumns);
   addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
+  addVariantRowCheck(b, collection, upserted, readKey, conflictColumns, owner);
   b.graph.setResult(
-    readBack(
-      b,
-      modelOf(collection),
-      upserted,
-      readKey,
-      { shape: shapeOf(collection), by: 'keys', owner },
-      rowsOfVariantOnly(collection, conflictColumns),
-    ),
+    readBack(b, modelOf(collection), upserted, readKey, {
+      shape: shapeOf(collection),
+      by: 'keys',
+      owner,
+    }),
   );
   return b.graph;
-}
-
-function rowsOfVariantOnly(
-  collection: DescribeCollectionRowsOptions,
-  conflictColumns: readonly string[],
-): OnlyRows | undefined {
-  const { context, modelName, namespaceId, state } = collection;
-  const { contract } = context;
-  const { root } = state.tables;
-  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-  const variant =
-    state.variantValue === undefined ? undefined : polyInfo?.variants.get(state.variantValue);
-  if (polyInfo === undefined || variant === undefined) {
-    return undefined;
-  }
-  return {
-    where: BinaryExpr.eq(
-      root.column(polyInfo.discriminatorColumn),
-      paramRefForStorageColumn(contract, root.storage, polyInfo.discriminatorColumn, variant.value),
-    ),
-    missing: ormError(
-      'ORM.MUTATION_ROW_MISSING',
-      `upsert() on variant "${variant.modelName}" of model "${modelName}" found the conflict values (${conflictColumns.join(', ')}) on a row of another variant, which it leaves unchanged`,
-      {
-        meta: {
-          operation: 'upsert',
-          model: modelName,
-          variant: variant.modelName,
-          phase: 'read-back',
-        },
-      },
-    ),
-  };
 }
 
 const noInputs = { filter: [], requires: [] };
@@ -677,10 +639,98 @@ function addFilterCheck(
   method: string,
   owner: { readonly operation: string; readonly modelName: string },
 ): void {
-  const { context, state, modelName } = collection;
+  const { state, modelName } = collection;
   if (!hasCallerFilter(state)) {
     return;
   }
+  addCheck(
+    b,
+    collection,
+    {
+      filters: state.filters,
+      variantValue: state.variantValue,
+      variantFilter: state.variantFilter,
+    },
+    { written, keyColumns, method, owner },
+    filterRefusals(method, modelName),
+  );
+}
+
+/**
+ * Adds the check that the row an upsert on a variant wrote is a row of the variant. The variants share the model's key, so the upsert's conflict values can be held by a row of another variant, which the upsert would otherwise update. A caller's filter is checked before the upsert, by `addExistingRowCheck`, so this check is added only without one.
+ */
+function addVariantRowCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  written: NodeId,
+  keyColumns: readonly string[],
+  conflictColumns: readonly string[],
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { context, modelName, namespaceId, state } = collection;
+  const { variantFilter, variantValue } = state;
+  const variant =
+    variantValue === undefined
+      ? undefined
+      : resolvePolymorphismInfo(context.contract, namespaceId, modelName)?.variants.get(
+          variantValue,
+        );
+  if (variant === undefined || variantFilter === undefined || hasCallerFilter(state)) {
+    return;
+  }
+  const variantModel = variant.modelName;
+  const conflict = conflictColumns.join(', ');
+  addCheck(
+    b,
+    collection,
+    { filters: [variantFilter], variantValue, variantFilter },
+    { written, keyColumns, method: 'upsert()', owner },
+    {
+      outside: () =>
+        ormError(
+          'ORM.VARIANT_KEY_CONFLICT',
+          `upsert() on variant "${variantModel}" of model "${modelName}" found its conflict values (${conflict}) on a row of another variant, so it wrote nothing`,
+          {
+            why: `The variants of model "${modelName}" share its key, and upsert() on a variant may only create or update a row of that variant. The database checked the row the upsert wrote in the same transaction and rolled the upsert back.`,
+            fix: `Give conflict values no row of another variant holds, or update that row through "${modelName}" without variant().`,
+            meta: { operation: 'upsert', model: modelName, variant: variantModel },
+          },
+        ),
+      noTransaction: () =>
+        ormError(
+          'ORM.OPERATION_UNSUPPORTED',
+          `upsert() on variant "${variantModel}" of model "${modelName}" needs a transaction, to roll the upsert back when its conflict values are on a row of another variant, and the queryable it runs on cannot open one`,
+          {
+            meta: {
+              method: 'upsert()',
+              model: modelName,
+              variant: variantModel,
+              reason: 'no-transaction',
+            },
+          },
+        ),
+    },
+  );
+}
+
+function addCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  condition: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
+  {
+    written,
+    keyColumns,
+    method,
+    owner,
+  }: {
+    readonly written: NodeId;
+    readonly keyColumns: readonly string[];
+    readonly method: string;
+    readonly owner: { readonly operation: string; readonly modelName: string };
+  },
+  refusals: CheckRefusals,
+): void {
+  const { context, modelName } = collection;
   const model = modelOf(collection);
   const { root } = model.tables;
   if (keyColumns.length === 0) {
@@ -695,18 +745,13 @@ function addFilterCheck(
   const ast = selectAstOf(
     context,
     model,
-    {
-      ...emptyState(model.tables),
-      filters: state.filters,
-      variantValue: state.variantValue,
-      variantFilter: state.variantFilter,
-    },
+    { ...emptyState(model.tables), ...condition },
     'identity',
   );
   const mappings = projectTableColumns(context.contract, root, keyColumns).map(
     (column): ColumnMapping => [column, column],
   );
-  const check = new FilterCheck(ast, mappings, owner, method);
+  const check = new FilterCheck(ast, mappings, owner, refusals);
   b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
 }
 

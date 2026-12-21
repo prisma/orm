@@ -18,27 +18,57 @@ type Keyed = { keys: Rows; state: StateEdge[]; requires: Requires[] };
 
 const KEYS_PER_STATEMENT = 500;
 
+export interface CheckRefusals {
+  /** The error when `outside` of the `written` rows fail the check. */
+  readonly outside: (outside: number, written: number) => Error;
+  /** The error when the queryable cannot open the transaction that rolls the write back. */
+  readonly noTransaction: () => Error;
+}
+
+export function filterRefusals(method: string, modelName: string): CheckRefusals {
+  return {
+    outside: (outside, written) => {
+      const rows = written === 1 ? 'the row' : `${outside} of the ${written} rows`;
+      return ormError(
+        'ORM.ARGUMENT_INVALID',
+        `${method} on model "${modelName}" would write ${rows} outside the collection's filter, so it wrote nothing`,
+        {
+          why: `A collection filtered with where() is a set of rows, and ${method} through it may only write rows inside that set. The database checked the rows it wrote against the filter in the same transaction and rolled the write back.`,
+          fix: `Give values that satisfy the filter, or call ${method} on the collection without the filter.`,
+          meta: { method, model: modelName, problem: 'row-outside-filter', outside, written },
+        },
+      );
+    },
+    noTransaction: () =>
+      ormError(
+        'ORM.OPERATION_UNSUPPORTED',
+        `${method} on model "${modelName}" through a filtered collection needs a transaction, to roll the write back when a row is outside the filter, and the queryable it runs on cannot open one`,
+        { meta: { method, model: modelName, reason: 'no-transaction' } },
+      ),
+  };
+}
+
 /**
- * Reads the rows a write through a filtered collection wrote back by their keys, with the collection's filter, and fails with `ORM.ARGUMENT_INVALID` when it finds fewer rows than keys: a row the write wrote is outside the filter. The write runs in a transaction with it, so the failure rolls the write back.
+ * Reads the rows a write wrote back by their keys, with a condition the rows must meet, such as the collection's filter, and fails with `refusals.outside` when it finds fewer rows than keys. The write runs in a transaction with it, so the failure rolls the write back.
  */
 export class FilterCheck extends StatementNode<Keyed> {
   readonly slots = { keys: 'one', state: 'list', requires: 'list' } as const;
   readonly ast: SelectAst;
   readonly keyColumns: readonly ColumnMapping[];
   readonly owner: WrittenRowOwner;
-  readonly method: string;
+  readonly refusals: CheckRefusals;
 
   constructor(
     ast: SelectAst,
     keyColumns: readonly ColumnMapping[],
     owner: WrittenRowOwner,
-    method: string,
+    refusals: CheckRefusals,
   ) {
     super();
     this.ast = ast;
     this.keyColumns = Object.freeze([...keyColumns]);
     this.owner = owner;
-    this.method = method;
+    this.refusals = refusals;
     Object.freeze(this);
   }
 
@@ -59,7 +89,7 @@ export class FilterCheck extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    const refusal = (outside: number) => this.#refusal(outside, keys.length);
+    const { refusals } = this;
     const statementFor = (chunk: readonly StorageRow[]) => this.#statementFor(chunk);
     const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
       const found: StorageRow[] = [];
@@ -67,26 +97,11 @@ export class FilterCheck extends StatementNode<Keyed> {
         found.push(...(await run.query(statementFor(chunk)).toArray()));
       }
       if (found.length < keys.length) {
-        throw refusal(keys.length - found.length);
+        throw refusals.outside(keys.length - found.length, keys.length);
       }
       yield* found;
     };
     return new AsyncIterableResult(generator());
-  }
-
-  #refusal(outside: number, written: number): Error {
-    const { method } = this;
-    const { modelName } = this.owner;
-    const rows = written === 1 ? 'the row' : `${outside} of the ${written} rows`;
-    return ormError(
-      'ORM.ARGUMENT_INVALID',
-      `${method} on model "${modelName}" would write ${rows} outside the collection's filter, so it wrote nothing`,
-      {
-        why: `A collection filtered with where() is a set of rows, and ${method} through it may only write rows inside that set. The database checked the rows it wrote against the filter in the same transaction and rolled the write back.`,
-        fix: `Give values that satisfy the filter, or call ${method} on the collection without the filter.`,
-        meta: { method, model: modelName, problem: 'row-outside-filter', outside, written },
-      },
-    );
   }
 
   #statementFor(keys: readonly StorageRow[]): SelectAst {
@@ -100,7 +115,7 @@ export class FilterCheck extends StatementNode<Keyed> {
       this.ast.withProjection(withColumns(this.returns, columns)),
       this.keyColumns,
       this.owner,
-      this.method,
+      this.refusals,
     );
   }
 }
