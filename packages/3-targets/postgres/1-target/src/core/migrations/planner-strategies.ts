@@ -542,7 +542,7 @@ function addVariantRequiredCheck(check: VariantRequiredCheck): AddCheckConstrain
 }
 
 /**
- * Handles the derived check that requires a column in the rows of variants, when a `--backfill` statement names the field of one of them, in a plan that may include `data` operations: for each named field, a fill of the column in its own variant's rows only, whose value the user supplies, then the check. A variant whose field no statement names keeps its rows, so the check's precheck still stops on them and names that field. Every other such check is left to `variantRequiredCheckCallStrategy`.
+ * Handles the derived check that requires a column in the rows of variants, when a `--backfill` statement names the field of one of them, in a plan that may include `data` operations: for each named field, a fill of the column in its own variant's rows only, whose value the user supplies, then the check. The calls are not a recipe, so a change of the column's type runs before the fills, and the check runs after them with the other checks. A variant whose field no statement names keeps its rows, so the check's precheck still stops on them and names that field. Every other such check is left to `variantRequiredCheckCallStrategy`.
  */
 export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issues, ctx) => {
   if (!ctx.policy.allowedOperationClasses.includes('data')) return { kind: 'no_match' };
@@ -577,7 +577,6 @@ export const variantRequiredBackfillCallStrategy: CallMigrationStrategy = (issue
     kind: 'match',
     issues: issues.filter((i) => !matched.includes(i)),
     calls,
-    recipe: true,
   };
 };
 

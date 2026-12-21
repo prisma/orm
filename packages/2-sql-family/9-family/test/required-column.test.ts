@@ -160,6 +160,21 @@ describe('rowsWithoutValueFailure', () => {
     });
   });
 
+  it('reports the same table and column once for each operation that marks it, as each may be in another schema', async () => {
+    const inSchema = (operation: string, column: string, operationIndex: number) => ({
+      operation,
+      operationIndex,
+      required: { table: 'Item', column, reason: 'nullValues' as const },
+    });
+    const failure = await rowsWithoutValueFailure({
+      failed: [inSchema('a', 'a', 0)],
+      others: [inSchema('b', 'b', 1), inSchema('c', 'b', 2)],
+      count: async () => 2,
+      contract,
+    });
+    expect(failure?.reports.map(({ operationIndex }) => operationIndex)).toEqual([0, 1, 2]);
+  });
+
   it('marks every report when the target says its data transforms take an invariant', async () => {
     const failure = await rowsWithoutValueFailure({
       failed: [mark('a', 'nullValues', 0)],

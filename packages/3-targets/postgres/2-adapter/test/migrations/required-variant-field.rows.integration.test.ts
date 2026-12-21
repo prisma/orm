@@ -373,6 +373,33 @@ describe('a required field of a variant that shares its base table', { concurren
     });
   });
 
+  it('changes the column type before it fills the variant rows, and adds the check after', {
+    timeout: testTimeout,
+  }, async () => {
+    const optionalNumber = tasksContract({ Bug: [field('severity', int4, true)], Chore: [] });
+    const requiredText = tasksContract({ Bug: [field('severity', text, false)], Chore: [] });
+    expect((await execute(null, optionalNumber)).ok).toBe(true);
+
+    const migration = await planned(
+      optionalNumber,
+      requiredText,
+      [
+        {
+          kind: 'backfill',
+          entity: 'field',
+          field: { namespaceId: publicId, model: 'Bug', field: 'severity' },
+        },
+      ],
+      MIGRATION_PLAN,
+    );
+
+    const settled = await Promise.allSettled(migration.operations);
+    const kinds = settled.map((entry) =>
+      entry.status === 'fulfilled' ? (entry.value.id.split('.')[0] ?? '') : 'unfilled',
+    );
+    expect(kinds).toEqual(['alterType', 'unfilled', 'checkConstraint']);
+  });
+
   it('finds the check of each column when a long table name cuts their name prefixes to one', {
     timeout: testTimeout,
   }, async () => {

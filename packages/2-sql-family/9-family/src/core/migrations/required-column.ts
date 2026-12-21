@@ -199,7 +199,10 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
     const rest = [...failed.slice(index + 1), ...others].filter(
       (other, position, all) =>
         !sameRows(other.required, mark.required) &&
-        all.findIndex((earlier) => sameRows(earlier.required, other.required)) === position,
+        all.findIndex(
+          (earlier) =>
+            earlier.operation === other.operation && sameRows(earlier.required, other.required),
+        ) === position,
     );
     for (const other of rest) {
       let otherRows: number;
