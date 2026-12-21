@@ -280,6 +280,10 @@
 (not exported) function roleSpec(): StructBlockSpec<{}>
 (not exported) interface Buildable, required method build(): SqlQueryPlan<R>
 (not exported) interface Buildable<R = unknown>
+(not exported) interface CheckRequiredColumn
+(not exported) interface CheckRequiredColumn, readonly required property column: string
+(not exported) interface CheckRequiredColumn, readonly required property reason: 'newField' | 'nullValues'
+(not exported) interface CheckRequiredColumn, readonly required property variant: VariantRows
 (not exported) interface ConstructorCall
 (not exported) interface ConstructorCall, readonly required property args: readonly unknown[]
 (not exported) interface ConstructorCall, readonly required property constructorPath: readonly string[]
@@ -909,7 +913,7 @@
 ./target/migration: abstract class Migration<Start extends Contract<SqlStorage> = Contract<SqlStorage>, End extends Contract<SqlStorage> = Contract<SqlStorage>> extends @prisma/orm-family-sql.Migration<PostgresPlanTargetDetails, 'postgres', Start, End>
 ./target/migration: class Migration, constructor(stack?: ControlStack<'sql', 'postgres'>)
 ./target/migration: class Migration, protected readonly required property controlAdapter: SqlControlAdapter<'postgres'> | undefined
-./target/migration: class Migration, protected required method addCheckConstraint(options: { readonly schema: string; readonly table: string; readonly constraint: string; readonly expression: SqlTextInput; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
+./target/migration: class Migration, protected required method addCheckConstraint(options: { readonly schema: string; readonly table: string; readonly constraint: string; readonly expression: SqlTextInput; readonly requiredColumn?: CheckRequiredColumn; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method addColumn(options: { readonly schema: string; readonly table: string; readonly column: DdlColumn; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method addColumnWithTemporaryDefault(options: { readonly schema: string; readonly table: string; readonly column: string; readonly type: string; readonly temporaryDefault: SqlTextInput; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method addForeignKey(options: { readonly schema: string; readonly table: string; readonly foreignKey: ForeignKeySpec; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
@@ -941,6 +945,7 @@
 ./target/migration: class Migration, protected required method dropTable(options: { readonly schema: string; readonly table: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method enableRowLevelSecurity(options: { readonly schema: string; readonly table: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method fillStoredKey(options: { readonly schema?: string; readonly table: string; readonly column: string; readonly path: string; readonly value: JsonValue; readonly field?: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
+./target/migration: class Migration, protected required method fillVariantColumn(options: { readonly schema?: string; readonly table: string; readonly column: string; readonly variant: VariantRows; readonly value: JsonValue; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method installExtension(options: { readonly extensionName: string; readonly invariantId: string; readonly id: string; readonly label?: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method removeStoredKey(options: { readonly schema?: string; readonly table: string; readonly column: string; readonly path: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method removeStoredValue(options: { readonly schema?: string; readonly table: string; readonly column: string; readonly value: number | string; readonly many?: boolean; readonly codecRef?: CodecRef; readonly enumValue?: EnumValueCoordinateJson; readonly path?: string; readonly nullable?: boolean; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>

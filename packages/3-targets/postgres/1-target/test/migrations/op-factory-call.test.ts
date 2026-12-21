@@ -328,6 +328,16 @@ describe('FillVariantColumnCall', () => {
     await expect(call.toOp()).rejects.toMatchObject({ code: 'MIGRATION.UNFILLED_PLACEHOLDER' });
   });
 
+  it('refuses a null value, which would leave the required field without one', () => {
+    expect(() => new FillVariantColumnCall('public', 'task', 'severity', variant, null)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.ARGUMENT_INVALID',
+        message:
+          'fillVariantColumn({ schema: "public", table: "task", column: "severity" }): value is null, but the fill gives a required field its value, so it takes no null',
+      }),
+    );
+  });
+
   it('fills the column only in the variant rows that hold NULL, and checks after that none is left', async () => {
     const op = await new FillVariantColumnCall(
       'public',

@@ -2948,14 +2948,17 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
     this.tableName = tableName;
     this.columnName = columnName;
     this.variant = variant;
+    const location = columnCallLocation(schemaName, tableName, columnName);
+    if (value === null) {
+      refusedArgument(
+        this.factoryName,
+        location,
+        'value',
+        'value is null, but the fill gives a required field its value, so it takes no null',
+      );
+    }
     this.value =
-      value instanceof UnfilledValue
-        ? value
-        : requireJsonValue(
-            value,
-            this.factoryName,
-            columnCallLocation(schemaName, tableName, columnName),
-          );
+      value instanceof UnfilledValue ? value : requireJsonValue(value, this.factoryName, location);
     this.label = `Fill "${columnName}" in the rows of "${tableName}" ${variantRowsText(variant)}`;
     this.freeze();
   }

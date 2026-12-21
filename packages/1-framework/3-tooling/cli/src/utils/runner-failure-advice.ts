@@ -762,7 +762,7 @@ function fillInPlace(
     .join(' ');
   const shape = flags === '' ? '`migration plan --backfill`' : `\`migration plan\` with ${flags}`;
   const field = reports.length === 1 ? 'the field' : 'each field';
-  return `give the existing rows a value for ${fieldList(reports)} in the migration itself, in the shape ${shape} writes: add ${field} as optional, fill it with a data transform, and only then make it required. Make that change in ${file}; then ${run}; then run ${dbMigrateAgain(invocation)}`;
+  return `give the existing rows a value for ${fieldList(reports)} in the migration itself, in the shape ${shape} writes: add ${field} as optional, or keep its column optional, fill the rows that have no value, and only then make it required. Make that change in ${file}; then ${run}; then run ${dbMigrateAgain(invocation)}`;
 }
 
 /**
