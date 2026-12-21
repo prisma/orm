@@ -50,8 +50,7 @@ function schemaDir(models: number): string {
   return join(generatedDir, 'schemas', String(models));
 }
 
-export function emitSchema(models: number): void {
-  const dir = schemaDir(models);
+export function emitSchema(models: number, dir = schemaDir(models)): void {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'contract.prisma'), schemaFor(models));

@@ -223,7 +223,7 @@ describe('Postgres planner, a model statement that moves the table to another na
 
     expect(result.kind === 'failure' && result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot move table "Invoice" from namespace "public" to namespace "billing": the schema being planned from already has a table "billing.Invoice"',
       }),

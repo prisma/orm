@@ -696,6 +696,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         return counted.rows[0]?.rows ?? 0;
       },
       contract: plan.contract,
+      dataTransformTakesInvariant: true,
     });
   }
 

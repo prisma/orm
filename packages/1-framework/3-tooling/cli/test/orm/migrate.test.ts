@@ -336,7 +336,7 @@ describe('migrate', () => {
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
             summary:
-              'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+              'Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
             nextActions: [],
           },
         ],
@@ -371,7 +371,7 @@ describe('migrate', () => {
       const start = lines.findIndex((line) => line.includes('[MIGRATION.REF_NOT_ADVANCED_IN_CI]'));
       const end = lines.findIndex((line, index) => index > start && !line.startsWith('  '));
       expect(lines.slice(start, end)).toEqual([
-        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.',
       ]);
     });
 

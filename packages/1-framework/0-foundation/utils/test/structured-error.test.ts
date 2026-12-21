@@ -152,7 +152,7 @@ describe('structuredError', () => {
 describe('docsUrlFor', () => {
   it('builds the docs URL from the code fragment', () => {
     expect(docsUrlFor('CONTRACT.SIGNATURE_MISSING')).toBe(
-      'https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.SIGNATURE_MISSING',
+      'https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.SIGNATURE_MISSING',
     );
   });
 });

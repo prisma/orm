@@ -51,7 +51,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "y" in collection "users": field "y" is renamed in the same plan',
         why: 'The stored name of field "User.a" changes from "x" to "y", and the stored name of field "User.b" changes from "y" to "x". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of field "y" as values of field "User.a". Make the change in two plans. First, in the contract source, give field "User.a" the stored name (@map) "prisma_swap_y" and field "User.b" the stored name (@map) "prisma_swap_x", stored names neither contract uses; then run `prisma contract emit`; then plan and apply that. Second, give field "User.a" the stored name (@map) "y" and field "User.b" the stored name (@map) "x"; then run `prisma contract emit`; then plan again. If the documents already hold a field of one of those names, pick another.',
@@ -70,7 +70,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "y" in collection "users": field "y" is renamed in the same plan',
         why: 'The stored name of field "User.a" changes from "x" to "y", and the stored name of field "User.b" changes from "y" to "z". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of field "y" as values of field "User.a". Make the change in two plans. First, in the contract source, give field "User.a" the stored name (@map) "prisma_swap_y" and field "User.b" the stored name (@map) "prisma_swap_z", stored names neither contract uses; then run `prisma contract emit`; then plan and apply that. Second, give field "User.a" the stored name (@map) "y" and field "User.b" the stored name (@map) "z"; then run `prisma contract emit`; then plan again. If the documents already hold a field of one of those names, pick another.',
@@ -89,7 +89,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "y" in collection "users": the documents already hold field "y"',
         why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of field "User.b". Without the rename the plan would read the values of field "y" as values of field "User.a". Make the change in two plans. First, in the contract source, remove field "User.b", or keep it and change its stored name (@map) to a name neither contract uses, such as "prisma_swap_y", or another if the documents already hold a field of that name; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
@@ -109,7 +109,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "y" in collection "users": field "y" is renamed in the same plan',
         why: 'The stored name of field "User.a" changes from "x" to "y", and field "User.b" is renamed to "User.c", which renames field "y" to "z" in collection "users". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of field "y" as values of field "User.a". Make the change in two plans. First, in the contract source, give field "User.a" the stored name (@map) "prisma_swap_y" and field "User.c" the stored name (@map) "prisma_swap_z", stored names neither contract uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give field "User.a" the stored name (@map) "y" and field "User.c" the stored name (@map) "z"; then run `prisma contract emit`; then plan again without them. If the documents already hold a field of one of those names, pick another.',
@@ -129,7 +129,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "z" in collection "users": another rename in the same plan takes stored name "x"',
         why: 'The stored name of field "User.a" changes from "x" to "z", and field "User.b" is renamed to "User.c", which renames field "y" to "x" in collection "users". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out. Make the change in two plans. First, in the contract source, give field "User.a" the stored name (@map) "prisma_swap_z" and field "User.c" the stored name (@map) "prisma_swap_x", stored names neither contract uses; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give field "User.a" the stored name (@map) "z" and field "User.c" the stored name (@map) "x"; then run `prisma contract emit`; then plan again without them. If the documents already hold a field of one of those names, pick another.',
@@ -148,7 +148,7 @@ describe('MongoMigrationPlanner, field renames that swap, chain or take a stored
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot plan the migration: the migration writes a field that another of its operations reads (Rename field email to emailAddress in collection users; Fill field email in collection users where it is missing or null)',
         why: "MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a field another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. Make the change as two changes to the contract source. First, make the rename, without the new required field; then run `prisma contract emit`; then apply that, by a migration or by db update. Second, add the new field; then run `prisma contract emit`; then apply that.",
@@ -360,7 +360,7 @@ describe('MongoMigrationPlanner, the routes field rename refusals give, followed
     );
     expect(refused(plan({ from, to, schema: [schemaCollection('users')] }))).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename field "x" to "y" in collection "users": the documents already hold field "y"',
         why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of embedded relation "User.notes". Without the rename the plan would read the values of field "y" as values of field "User.a". Removing embedded relation "User.notes" does not free the name: it plans nothing, and its key stays in the documents. Give field "User.a" its stored name "x" again in the contract source; then run `prisma contract emit`; then run the command again.',

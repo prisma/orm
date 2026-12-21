@@ -221,6 +221,8 @@ export interface PostgresPlanDiff {
   readonly actual: PostgresDatabaseSchemaNode;
   /** The one node diff over the two trees: relational + policy drift, cluster-scope-aware ownership filtered. */
   readonly issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[];
+  /** The DDL schemas whose live objects the plan owns, so a live object of one the contract leaves out reaches the diff to drop. */
+  readonly ownedSchemas: ReadonlySet<string>;
 }
 
 /**
@@ -279,5 +281,5 @@ export function buildPostgresPlanDiff(input: {
     const namespaceSegment = issue.path[1];
     return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
-  return { expected, actual: paddedActual, issues };
+  return { expected, actual: paddedActual, issues, ownedSchemas: owned };
 }

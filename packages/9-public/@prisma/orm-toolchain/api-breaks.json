@@ -5999,7 +5999,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f31f3e164ad3e5d5",
+    "fingerprint": "0143febbf85558fe",
     "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
   },
   {
@@ -6008,7 +6008,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e8a14b99b75edd9a",
+    "fingerprint": "32b53107cb167996",
     "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature. Its db sign result also names the leftover signatures it removed: signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes."
   },
   {

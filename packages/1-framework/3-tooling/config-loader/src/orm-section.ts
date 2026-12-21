@@ -75,6 +75,7 @@ const contractSource = {
     { '+': 'reject', name: 'string', keys: 'string[]', description: 'string' },
     '[]',
   ],
+  'requiredCapabilitiesInConfig?': 'boolean',
 } as const;
 
 /** Each subsection's own shape, without the rules that relate subsections to one another. */

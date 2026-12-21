@@ -259,6 +259,16 @@ describe('prismaContract capabilities', () => {
       'The binder was built without the capability mixins',
     );
   });
+
+  it('says whether the config lists the capabilities beside the schema path', () => {
+    expect({
+      listed: contractWith({ requiredCapabilities: ['db.returning'] }).source,
+      notListed: contractWith({ capabilityMixins }).source,
+    }).toMatchObject({
+      listed: { requiredCapabilitiesInConfig: true },
+      notListed: { requiredCapabilitiesInConfig: false },
+    });
+  });
 });
 
 describe('prismaContract loading a schema with the rule for a missing list', () => {

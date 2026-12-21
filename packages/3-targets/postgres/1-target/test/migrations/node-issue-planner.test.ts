@@ -593,6 +593,7 @@ describe('mapNodeIssueToCall — synthesized namespace issue', () => {
       schema: undefined as never,
       startTree: emptyRoot(),
       endTree: emptyRoot(),
+      ownedSchemas: new Set<string>(),
       allIssues: [],
       foreignKeyDropAuthority: () => 'allowed' as const,
       policy: { allowedOperationClasses: ['additive'] as const },
@@ -790,6 +791,7 @@ describe('mapNodeIssueToCall — table rlsEnabled drift', () => {
     schema: undefined as never,
     startTree: emptyRoot(),
     endTree: emptyRoot(),
+    ownedSchemas: new Set<string>(),
     allIssues: [],
     foreignKeyDropAuthority: () => 'allowed' as const,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] as const },
@@ -842,10 +844,9 @@ describe('mapNodeIssueToCall — table rlsEnabled drift', () => {
     // "rlsEnabled is the only attribute" coupling explicit: a not-equal with
     // no rlsEnabled delta means an unhandled second attribute drifted, and we
     // fail rather than silently emit a bogus enable/disable.
-    const result = mapNodeIssueToCall(notEqualIssue(tableNode(true), tableNode(true)), ctx);
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error('expected notOk');
-    expect(result.failure.summary).toMatch(/unhandled table-attribute drift/i);
+    expect(() => mapNodeIssueToCall(notEqualIssue(tableNode(true), tableNode(true)), ctx)).toThrow(
+      /unhandled table-attribute drift/i,
+    );
   });
 });
 
@@ -901,7 +902,7 @@ describe('operation-class gating of a RenameIndexCall', () => {
     const conflicts = result.failure;
     const renameConflict = conflicts.find((c) => c.summary.includes('Rename index'));
     expect(renameConflict).toMatchObject({
-      kind: 'indexIncompatible',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       summary:
         'Operation "Rename index "old_email_idx" to "user_email_idx_46df9cad" on "user"" requires class "widening", but policy allows only: additive',
       refusedOperationClass: 'widening',
@@ -1111,7 +1112,7 @@ describe('a primary key change without the primary key strategy', () => {
     ],
   ])('is refused for %s, which only the strategy plans', (_label, contract) => {
     expect(() => planFor(contract, liveUser(['id']))).toThrow(
-      /"kind":"indexIncompatible","summary":"database\/public\/user\/primary-key"/,
+      /"kind":"MIGRATION.CHANGE_CANNOT_BE_PLANNED","summary":"database\/public\/user\/primary-key"/,
     );
   });
 });

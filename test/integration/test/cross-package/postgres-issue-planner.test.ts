@@ -99,7 +99,7 @@ function planAgainst(
     readonly statementColumns?: FieldStatementColumns;
   } = {},
 ) {
-  const { issues, expected } = buildPostgresPlanDiff({
+  const { issues, expected, ownedSchemas } = buildPostgresPlanDiff({
     contract,
     actualSchema: actual,
     frameworkComponents,
@@ -109,6 +109,7 @@ function planAgainst(
     issues: coalesced,
     startTree: actual,
     endTree: expected,
+    ownedSchemas,
     foreignKeyDropAuthority: () => 'allowed' as const,
     toContract: contract,
     fromContract: options.fromContract ?? null,

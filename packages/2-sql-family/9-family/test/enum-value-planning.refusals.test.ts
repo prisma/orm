@@ -60,7 +60,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
     expect(
       refusal(plan({ ACTIVE: 'active', OLD: 'old' }, { ACTIVE: 'old', OLD: 'active' })),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.OLD" move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
       why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.OLD" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "old"; then run \`prisma contract emit\`; then plan again.`,
@@ -82,7 +82,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
     expect(
       refusal(plan({ LOW: 1, MID: 2, HIGH: 3, TOP: 7 }, { LOW: 2, MID: 3, HIGH: 1, TOP: 7 })),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.LOW", "Status.MID" and "Status.HIGH" move stored values in a cycle, 1 to 2, 2 to 3 and 3 to 1, and a rewrite of one would overwrite the other before it is read',
       why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.LOW" a stored value no member stores, such as 8, and give "Status.MID" the stored value 3 and "Status.HIGH" the stored value 1; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.LOW" the stored value 2; then run \`prisma contract emit\`; then plan again.`,
@@ -91,7 +91,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
 
   it('moves a cycle of non-integer stored values through a whole number no member stores', () => {
     expect(refusal(plan({ LOW: 1.5, HIGH: 2.5 }, { LOW: 2.5, HIGH: 1.5 }))).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.LOW" and "Status.HIGH" move stored values in a cycle, 1.5 to 2.5 and 2.5 to 1.5, and a rewrite of one would overwrite the other before it is read',
       why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.LOW" a stored value no member stores, such as 3, and give "Status.HIGH" the stored value 1.5; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.LOW" the stored value 2.5; then run \`prisma contract emit\`; then plan again.`,
@@ -105,7 +105,7 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
     expect(
       refusal(plan({ ACTIVE: 'active', OLD: 'old' }, { X: 'old', Y: 'active' }, statements)),
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
       why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that with the same statements. Second, give "Status.X" the stored value "old"; then run \`prisma contract emit\`; then plan again without them.`,
@@ -133,7 +133,7 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
         plan({ ACTIVE: 'active', OLD: 'old' }, { ACTIVE: 'old', LEGACY: 'active' }, [statement]),
       ),
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.OLD" to "Status.LEGACY": the renames move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
       why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.LEGACY" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that with the same statements. Second, give "Status.ACTIVE" the stored value "old"; then run \`prisma contract emit\`; then plan again without them.`,
@@ -157,7 +157,7 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
 describe('planEnumValueRewrites refuses a change that merges the data of two members', () => {
   it('when a member that keeps its name takes the stored value of a member the destination removes', () => {
     expect(refusal(plan({ ARCHIVED: 'archived', DONE: 'done' }, { ARCHIVED: 'done' }))).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary:
         'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "done": the origin enum stores "done" as enum value "Status.DONE"',
       why: `A changed stored value is rewritten in every row that holds it, so the rows of "Status.ARCHIVED" would hold "done" as the rows of "Status.DONE" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Status.DONE"; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.ARCHIVED" the stored value "done"; then run \`prisma contract emit\`; then plan again. The first plan asks about the rows that hold "done". If you answer it with --delete Status.DONE, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "archived" there to merge their data with the data of "Status.ARCHIVED" on purpose.`,
@@ -179,7 +179,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
     expect(
       refusal(plan({ ARCHIVED: 'archived', DONE: 'done' }, { CLOSED: 'done' }, [statement])),
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"',
       why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
@@ -208,7 +208,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
         }),
       ),
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores 4, as enum value "Status.DONE"',
       why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
@@ -225,7 +225,7 @@ describe('planEnumValueRewrites refuses a rename statement', () => {
         plan({ ARCHIVED: 'archived' }, { RETIRED: 'retired', HIDDEN: 'archived' }, [statement]),
       ),
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"',
       why: 'A rename changes the stored value in every row that holds it, so the rows that hold "archived" for "Status.HIDDEN" would change too. Leave out this statement.',
