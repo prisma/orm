@@ -112,6 +112,39 @@ describe('a column that single-table variants share', () => {
     ).not.toThrow();
   });
 
+  it('is refused when a foreign key of the variant uses a column it inherits, which the base already constrains', () => {
+    const toTask = {
+      columns: ['parentId'],
+      references: { model: 'Task', table: 'tasks', columns: ['id'] },
+      constraint: true,
+    };
+    const base = {
+      ...task([field('parentId', 'pg/int4@1', { nullable: true })]),
+      foreignKeys: [toTask],
+    };
+    expect(() =>
+      build(
+        definitionOf([
+          base,
+          { ...sharing('Bug', [field('severity', 'pg/text@1')]), foreignKeys: [toTask] },
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message:
+          'Model "Bug" shares table "tasks" with its base model "Task" (single-table inheritance) and inherits its field "parentId", but its foreign key uses it, and "Task" already declares that foreign key. Declare the relation on the base model, or use a field of the variant\'s own.',
+        meta: {
+          modelName: 'Bug',
+          baseModelName: 'Task',
+          namespaceId: 'public',
+          tableName: 'tasks',
+          fieldName: 'parentId',
+        },
+      }),
+    );
+  });
+
   it('is refused with an autoincrement() default', () => {
     const seq = field('seq', 'pg/int4@1', {
       nullable: true,

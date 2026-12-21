@@ -976,14 +976,19 @@ Two single-table-inheritance variants map one column of the table they share wit
 
 ### CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD
 
-A variant with a table of its own restates a field of its base exactly, so it inherits the field and its table has no column for it, but its primary key beyond the key it joins on, a unique, an index or a foreign key uses the field. Raised while building a SQL contract from a `ContractDefinition` built by hand; the PSL source reports it at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
+A variant uses a field it inherits from its base in something of its own that needs a field of its own. Raised while building a SQL contract from a `ContractDefinition` built by hand, in two cases:
+
+- A variant with a table of its own restates a field of its base exactly, so it inherits the field and its table has no column for it, but its primary key beyond the key it joins on, a unique, an index or a foreign key uses the field.
+- A single-table variant has a foreign key over a column its base maps and it does not, and the base declares the same foreign key. The table keeps that foreign key once, from the base, and the variant's relation has no field of its own to join on. A foreign key that differs from the base's is `CONTRACT.FOREIGN_KEY_CONFLICT_ON_STI_VARIANT`.
+
+The PSL source reports both at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
 
 ### CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE
 
 A variant model restates a field of its base model, and the two cannot both hold, since a variant's rows hold its base's fields. Raised while building a SQL contract from a `ContractDefinition` built by hand, in these cases:
 
 - A variant with a table of its own has a field with the name of a base field that differs from it: another column, type, optionality, list shape, default or generated value. A field restated exactly is inherited, so the variant's table gets no column for it; the base's key fields the table carries to join on stay in the table and are left out of the variant's domain, which lists only its own fields. The PSL source reports this at the field as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`.
-- A variant with a table of its own has a field for the base key its table joins on, whose column type (codec, type parameters or list shape) differs from the base key's.
+- A variant with a table of its own has a field for the base key its table joins on, whose column type (codec, type parameters or list shape) differs from the base key's. The PSL source reports this at the field as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`, as it does any restated field of another type.
 - A single-table variant's field gives a column of the base table another type than the table declares. The PSL source reports this as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE` when the field has the base field's name, and as `PSL_DUPLICATE_STORED_NAME` when it has another name and `@map`s onto the base field's column.
 
 The shared-table case keeps this code rather than one of its own: it is a variant field that differs from the base's column, and PSL names it by how it was written. The fix is to restate the field exactly, or remove it from the variant. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.

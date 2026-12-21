@@ -153,6 +153,47 @@ function restatementDiffers(own: ModelField, inherited: ModelField): boolean {
   );
 }
 
+/**
+ * Refuses a foreign key of a single-table variant over a column it inherits: a column no field of the variant maps but a field of its base does, where the base declares the same foreign key. The table keeps that foreign key once, from the base, and the variant's relation has no field of its own to join on. A foreign key that differs from the base's is left to the table merge, which refuses it as a conflict.
+ */
+function assertNoRelationOverInheritedField(
+  variant: ModelNode,
+  definition: ContractDefinition,
+): void {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  const namespaceId = modelNamespaceId(variant, defaultNamespaceId);
+  const base = definition.models.find((candidate) =>
+    variant.base === undefined
+      ? candidate.sharesBaseTable !== true &&
+        candidate.tableName === variant.tableName &&
+        modelNamespaceId(candidate, defaultNamespaceId) === namespaceId
+      : candidate.modelName === variant.base.model &&
+        modelNamespaceId(candidate, defaultNamespaceId) === variant.base.namespace,
+  );
+  if (base === undefined) return;
+  const ownColumns = new Set(variant.fields.map((field) => field.columnName));
+  const baseForeignKeys = new Set((base.foreignKeys ?? []).map((fk) => canonicalStringify(fk)));
+  for (const foreignKey of variant.foreignKeys ?? []) {
+    const inherited = base.fields.find(
+      (field) => foreignKey.columns.includes(field.columnName) && !ownColumns.has(field.columnName),
+    );
+    if (inherited === undefined || !baseForeignKeys.has(canonicalStringify(foreignKey))) continue;
+    throw contractError(
+      'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+      `Model "${variant.modelName}" shares table "${variant.tableName}" with its base model "${base.modelName}" (single-table inheritance) and inherits its field "${inherited.fieldName}", but its foreign key uses it, and "${base.modelName}" already declares that foreign key. Declare the relation on the base model, or use a field of the variant's own.`,
+      {
+        meta: {
+          modelName: variant.modelName,
+          baseModelName: base.modelName,
+          namespaceId,
+          tableName: variant.tableName,
+          fieldName: inherited.fieldName,
+        },
+      },
+    );
+  }
+}
+
 /** A model of a definition as the build describes it, with the fields of a variant's table that hold the base's key to join on, which the variant's domain leaves out: its domain lists only its own fields. */
 export interface ModelToDescribe {
   readonly model: ModelNode;
@@ -167,9 +208,11 @@ export function modelsWithoutRestatedBaseFields(
 ): readonly ModelToDescribe[] {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   return definition.models.map((model): ModelToDescribe => {
-    if (model.base === undefined || model.sharesBaseTable === true) {
+    if (model.sharesBaseTable === true) {
+      assertNoRelationOverInheritedField(model, definition);
       return { model, joinKeyFields: [] };
     }
+    if (model.base === undefined) return { model, joinKeyFields: [] };
     const { base: baseRef } = model;
     const base = definition.models.find(
       (candidate) =>
