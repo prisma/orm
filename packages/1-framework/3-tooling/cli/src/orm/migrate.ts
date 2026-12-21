@@ -511,6 +511,47 @@ export function createMigrateCommand(
           cwd: ctx.cwd,
           invocation: dryRunInvocation,
           createClient,
+          checkResolvedTarget: async (target) => {
+            const toApply = await contractToApply({
+              aggregate: target.aggregate,
+              target:
+                args.flags.to === undefined
+                  ? undefined
+                  : { hash: target.targetHash, refName: target.targetRefName },
+              appContract: deserialized.value,
+              contractJson,
+              contractPath,
+              migrationsDir: migrationsDirFor(ctx.config),
+              invocation: cliInvocation(ctx, args.flags.db),
+            });
+            if (!toApply.ok) {
+              return toApply;
+            }
+            const plannedRef = refAdvancementDecision(
+              args.flags,
+              ctx.isCI,
+              target.targetHash === EMPTY_CONTRACT_HASH,
+            );
+            const refusal = refAdvancementRefusal(plannedRef, () =>
+              cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate', [
+                '--dry-run',
+                ...rerunFlags({ ...args.flags, advanceRef: undefined, noAdvanceRef: true }),
+              ]),
+            );
+            if (refusal !== undefined) {
+              return notOk(normalizeError(refusal));
+            }
+            if (plannedRef.kind !== 'advance') {
+              return ok(undefined);
+            }
+            return previewRefAdvancement({
+              name: plannedRef.name,
+              targetHash: target.targetHash,
+              toApply: toApply.value,
+              config: ctx.config,
+              createClient,
+            });
+          },
           ...ifDefined('db', args.flags.db),
           ...ifDefined('to', args.flags.to),
           ...(args.flags.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
@@ -536,42 +577,6 @@ export function createMigrateCommand(
           ctx.isCI,
           plan.targetHash === EMPTY_CONTRACT_HASH,
         );
-        const refusal = refAdvancementRefusal(plannedRef, () =>
-          cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate', [
-            '--dry-run',
-            ...rerunFlags({ ...args.flags, advanceRef: undefined, noAdvanceRef: true }),
-          ]),
-        );
-        if (refusal !== undefined) {
-          return notOk(normalizeError(refusal));
-        }
-        const toApply = await contractToApply({
-          aggregate: plan.aggregate,
-          target:
-            args.flags.to === undefined
-              ? undefined
-              : { hash: plan.targetHash, refName: plan.targetRefName },
-          appContract: deserialized.value,
-          contractJson,
-          contractPath,
-          migrationsDir: migrationsDirFor(ctx.config),
-          invocation: cliInvocation(ctx, args.flags.db),
-        });
-        if (!toApply.ok) {
-          return toApply;
-        }
-        if (plannedRef.kind === 'advance') {
-          const advancement = await previewRefAdvancement({
-            name: plannedRef.name,
-            targetHash: plan.targetHash,
-            toApply: toApply.value,
-            config: ctx.config,
-            createClient,
-          });
-          if (!advancement.ok) {
-            return advancement;
-          }
-        }
         const output = dbMigrateOutputOf({
           mode: 'plan',
           migrations: plan.migrations,

@@ -254,7 +254,7 @@ describe('executeMigrateShowPlan', () => {
   });
 
   function planThenApplyCommands(
-    result: Awaited<ReturnType<typeof executeMigrateShowPlan>>,
+    result: Awaited<ReturnType<typeof executeMigrateShowPlan<never>>>,
   ): readonly (string | undefined)[] | undefined {
     if (result.ok) return undefined;
     return result.failure.nextActions

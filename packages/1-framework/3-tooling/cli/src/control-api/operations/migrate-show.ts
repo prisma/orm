@@ -72,7 +72,15 @@ export interface MigrateShowMigration {
   readonly to: string;
 }
 
-export interface ExecuteMigrateShowPlanOptions {
+/** The target a dry run resolved, as `db migrate` resolves it before it checks the database's policies. */
+export interface ResolvedDryRunTarget {
+  readonly aggregate: ContractSpaceAggregate;
+  readonly targetHash: string;
+  /** The ref `--to` named, when it named one. */
+  readonly targetRefName: string | undefined;
+}
+
+export interface ExecuteMigrateShowPlanOptions<TFailure = never> {
   readonly config: PrismaConfig;
   /** Directory the command was invoked from. */
   readonly cwd: string;
@@ -88,6 +96,11 @@ export interface ExecuteMigrateShowPlanOptions {
    * Invoked once, after refs/aggregate/--to resolution succeeds and before any DB connection —
    * exactly where the CLI renders its styled header today.
    */
+  /**
+   * The command's own checks of the resolved target, made where `db migrate` makes them: after the
+   * target is resolved and before the database's policies and the migrations are checked.
+   */
+  readonly checkResolvedTarget?: (target: ResolvedDryRunTarget) => Promise<Result<void, TFailure>>;
   readonly onPreflightComplete?: (ctx: {
     readonly configPath: string;
     readonly migrationsRelative: string;
@@ -139,9 +152,9 @@ export function refuseDryRunWithoutDatabase(
  * Returns BEFORE any write boundary (`runMigration` / signature / DDL). No
  * DB state is mutated.
  */
-export async function executeMigrateShowPlan(
-  options: ExecuteMigrateShowPlanOptions,
-): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
+export async function executeMigrateShowPlan<TFailure = never>(
+  options: ExecuteMigrateShowPlanOptions<TFailure>,
+): Promise<Result<MigrateShowPlanSuccess, CliStructuredError | TFailure>> {
   const config = options.config;
   const storing = contractStoringOfConfig(config);
   if (!storing.ok) return storing;
@@ -291,6 +304,16 @@ export async function executeMigrateShowPlan(
       });
       if (unknownInvariants) {
         return notOk(unknownInvariants);
+      }
+    }
+    if (options.checkResolvedTarget !== undefined) {
+      const checkedTarget = await options.checkResolvedTarget({
+        aggregate,
+        targetHash,
+        targetRefName: namedRef?.name,
+      });
+      if (!checkedTarget.ok) {
+        return checkedTarget;
       }
     }
     // The preview refuses a run the database's policies would refuse, with the same envelope.

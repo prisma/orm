@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -95,6 +95,43 @@ describe('db migrate --dry-run refuses what db migrate refuses before it runs an
     expect(await runAndDryRun(cwd, [], { ...withoutDatabase, target })).toEqual({
       run: { exitCode: 2, code: 'CONFIG.DB_CONNECTION_REQUIRED' },
       dryRun: { exitCode: 2, code: 'CONFIG.DB_CONNECTION_REQUIRED' },
+      migrated: 0,
+    });
+  });
+
+  it('asks for a driver when a connection is set and the driver is not, as the run does', async () => {
+    const cwd = await buildProject();
+    const { driver: _, ...withoutDriver } = ormConfig(cwd);
+
+    expect(await runAndDryRun(cwd, [], withoutDriver)).toEqual({
+      run: { exitCode: 2, code: 'CONFIG.DRIVER_REQUIRED' },
+      dryRun: { exitCode: 2, code: 'CONFIG.DRIVER_REQUIRED' },
+      migrated: 0,
+    });
+  });
+
+  it('refuses a --to whose stored contract is missing before it reads the migrations to apply', async () => {
+    const cwd = await buildProject();
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
+    );
+    const appDir = join(cwd, 'migrations', 'app');
+    const unfilled = `20260101_100000_${C2.slice(7, 13)}`;
+    await rm(join(appDir, unfilled), { recursive: true });
+    await writePkg(
+      appDir,
+      { from: C1, to: C2, providedInvariants: [], createdAt: '2026-01-01T10:01:00.000Z' },
+      [],
+    );
+    await writeFile(
+      join(appDir, unfilled, 'migration.ts'),
+      "import { placeholder } from '@prisma/orm/migration';\nexport default placeholder('backfill');\n",
+    );
+    await rm(join(cwd, 'migrations', 'snapshots', C2), { recursive: true });
+
+    expect(await runAndDryRun(cwd, ['--to', C2, '--no-advance-ref'])).toEqual({
+      run: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
+      dryRun: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
       migrated: 0,
     });
   });

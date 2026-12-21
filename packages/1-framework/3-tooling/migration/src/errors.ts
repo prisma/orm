@@ -566,7 +566,7 @@ export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationTool
     'Ref requires invariants no migration provides',
     {
       why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
-      fix: `If you wrote a dataTransform with this invariantId, run its migration.ts with node so its migration.json lists it. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      fix: `If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
       meta,
     },
   );
@@ -585,7 +585,7 @@ export function errorUnknownInvariantToAdd(
     one ? 'No migration provides this invariant' : 'No migration provides these invariants',
     {
       why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
-      fix: `If you just wrote the dataTransform, run its migration.ts with node, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
+      fix: `If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, name the id a migration provides.`,
       meta,
     },
   );

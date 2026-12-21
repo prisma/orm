@@ -40,7 +40,7 @@ Production now requires `backfill-user-phone` and `hotfix-null-emails`. The list
 
 - Summary: "No migration provides this invariant"
 - Why: "No migration provides "backfill-user-fone", so the ref cannot require it. Migrations provide "backfill-user-phone"."
-- Fix: "If you just wrote the dataTransform, run its migration.ts with node, then run prisma migration ref invariant add staging backfill-user-fone again. If an id is misspelt, name the id a migration provides."
+- Fix: "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run prisma migration ref invariant add staging backfill-user-fone again; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, name the id a migration provides."
 
 **A promotion keeps both refs' invariants.** `migration ref set <a> <b>`, where `<b>` names a ref, writes `<b>`'s contract hash into `<a>` and the union of both refs' invariants, and keeps `<a>`'s policies. Its output names the ids it added, and `--json` returns them as `addedInvariants`. When `<a>` does not exist yet, it gets `<b>`'s invariants. When `<b>` is a hash, a migration directory, or `<dir>^` (the contract that migration starts from), the invariants stay as they are.
 

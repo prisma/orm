@@ -40,11 +40,10 @@ The `contract` section is missing (or incomplete) in `prisma.config.ts` when a c
 
 ### CONFIG.DB_CONNECTION_REQUIRED
 
-A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log`, `migration status` and `db migrate --dry-run` also raise it when a connection is set but the config has no `driver`. The fix text names the exact retry command when known. `migration status` and `db migrate --dry-run` always need a database, since they report and preview where the database is; for the migration graph alone, run `migration graph`. Payload: `missingFlags` (optional; empty when only the driver is missing).
+A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. The fix text names the exact retry command when known. `migration status` and `db migrate --dry-run` always need a database, since they report and preview where the database is; for the migration graph alone, run `migration graph`. Payload: `missingFlags` (optional).
 
 This error does not mean there is no database. Find out what is missing first:
 
-- **`missingFlags` is empty:** the connection is set, but `prisma.config.ts` has no `driver`. Add it as described under `CONFIG.DRIVER_REQUIRED` below.
 - **A database already exists:** keep it. Check that `db.connection` reads the intended connection string and that the variable it reads is set in the process running the command. A `.env` file is read only if the config loads it, as the scaffolded `import 'dotenv/config'` does.
 - **A provider or local database was already chosen:** finish that setup and use its connection string.
 - **A PostgreSQL project has no database yet:** see [Get a PostgreSQL database](#get-a-postgresql-database).
@@ -61,7 +60,7 @@ It prints a connection string, a claim URL and the time the database will be del
 
 ### CONFIG.DRIVER_REQUIRED
 
-A DB-connected command was run but `prisma.config.ts` has no control-plane `driver` entry (e.g. `driver: postgresDriver`). Raised by the migration command scaffold, `db migrate`, `db sign`, `db verify`, and `db schema`. Payload: none.
+A DB-connected command was run but `prisma.config.ts` has no control-plane `driver` entry (e.g. `driver: postgresDriver`). Raised by the migration command scaffold, `db migrate`, `db migrate --dry-run`, `migration status`, `migration log`, `db sign`, `db verify`, and `db schema`. Payload: none.
 
 ### CONFIG.EVALUATION_FAILED
 
@@ -2875,7 +2874,7 @@ A scaffolded migration still contains a `placeholder(...)` call that the author 
 
 ### MIGRATION.UNKNOWN_INVARIANT
 
-An invariant id that no migration on disk provides. `db migrate --to <ref>` and `migration status --to <ref>` raise it when the ref requires such an id and the database's contract signature does not record it; `migration ref invariant add` raises it for an id it was given, and leaves the ref file as it was. A migration provides an id once a `dataTransform` with that `invariantId` is in its `migration.ts` and that `migration.ts` has been run with `node`, which writes the id into `migration.json`. The error lists the ids migrations provide. Its advice: run the migration's `migration.ts`; or, for a misspelt id in a ref, `migration ref invariant delete <ref> <misspelt-id>` and `add` the right one. The advice names no id to delete, because the unknown ids can include one whose migration has not been run yet. This is the only error whose advice names `ref invariant delete`, because deleting an id a migration provides would let a deploy skip its data change. Payload: `unknown`, `declared` (the ids migrations provide), `ref` (`{ name }`).
+An invariant id that no migration on disk provides. `db migrate --to <ref>` and `migration status --to <ref>` raise it when the ref requires such an id and the database's contract signature does not record it; `migration ref invariant add` raises it for an id it was given, and leaves the ref file as it was. A migration provides an id once a `dataTransform` with that `invariantId` is in its `migration.ts` and that `migration.ts` has been run with `node`, which writes the id into `migration.json`. The error lists the ids migrations provide. Its advice: run the migration's `migration.ts`, when no database has applied that migration, since running it changes the migration's hash; when a database has applied it, write a new migration that provides the id; or, for a misspelt id in a ref, `migration ref invariant delete <ref> <misspelt-id>` and `add` the right one. The advice names no id to delete, because the unknown ids can include one whose migration has not been run yet. This is the only error whose advice names `ref invariant delete`, because deleting an id a migration provides would let a deploy skip its data change. Payload: `unknown`, `declared` (the ids migrations provide), `ref` (`{ name }`).
 
 ### MIGRATION.UNKNOWN_REF
 

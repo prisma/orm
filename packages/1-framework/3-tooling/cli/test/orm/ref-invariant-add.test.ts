@@ -148,7 +148,7 @@ describe('ref invariant add', () => {
         {
           kind: 'user-choice',
           label:
-            'If you just wrote the dataTransform, run its migration.ts with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again. If an id is misspelt, name the id a migration provides.',
+            'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, name the id a migration provides.',
         },
       ],
     });
@@ -165,7 +165,7 @@ describe('ref invariant add', () => {
       nextActions: [
         {
           label: expect.stringContaining(
-            "then run prisma-test migration ref invariant add production 'user'\\''s-phone' again.",
+            "then run prisma-test migration ref invariant add production 'user'\\''s-phone' again;",
           ),
         },
       ],

@@ -564,7 +564,7 @@ describe('migration status', () => {
     });
   });
 
-  it('uses the same envelope with no missing flags when only the driver is absent', async () => {
+  it('asks for a driver when only the driver is absent', async () => {
     const project = await projectWithOneMigration();
     const config = driverConfig(project);
 
@@ -576,7 +576,7 @@ describe('migration status', () => {
     expect(run.exitCode).toBe(2);
     expect(run.envelope).toMatchObject({
       ok: false,
-      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: [] } },
+      error: { code: 'CONFIG.DRIVER_REQUIRED' },
     });
   });
 
