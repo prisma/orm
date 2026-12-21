@@ -188,7 +188,7 @@ describe('ref list', () => {
     const run = await harness().run(['migration', 'ref', 'list'], { cwd: dir });
 
     expect(run.stdout).toBe(
-      `production\t${HASH_B}\tusers_backfilled,emails_lowercased\nstaging\t${HASH_A}\t\n`,
+      `production\t${HASH_B}\temails_lowercased,users_backfilled\nstaging\t${HASH_A}\t\n`,
     );
   });
 

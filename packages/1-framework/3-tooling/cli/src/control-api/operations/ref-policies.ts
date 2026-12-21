@@ -32,6 +32,7 @@ import {
   shortLevels,
 } from '../../utils/policy-settings';
 import { errorFromCaught } from './caught-errors';
+import { errorHeadRefNotEditable } from './head-ref-refusal';
 
 /** What a ref declares, as the commands report it: every setting present, `null` where the ref declares nothing. */
 export interface DeclaredPoliciesReport {
@@ -90,15 +91,6 @@ function invalidArguments(
     nextActions: [chooseAction(fix)],
     meta,
   });
-}
-
-function errorHeadRef(): ActionableCliError {
-  return invalidArguments(
-    'The head ref cannot declare policies',
-    'head is the ref the CLI keeps at the newest contract; a team does not declare policies for it.',
-    'Name a ref your team keeps for a database, such as staging or production.',
-    { refName: HEAD_REF_NAME },
-  );
 }
 
 function orList(values: readonly string[]): string {
@@ -258,7 +250,7 @@ async function applyEdit(
   edit: Result<Edit, ActionableCliError> | undefined,
   options: RefPoliciesOperationOptions,
 ): Promise<Result<RefPoliciesOutcome, CliStructuredError>> {
-  if (name === HEAD_REF_NAME) return notOk(errorHeadRef());
+  if (name === HEAD_REF_NAME) return notOk(errorHeadRefNotEditable('policies'));
   if (edit !== undefined && !edit.ok) return notOk(edit.failure);
   try {
     const { refsDir } = resolveMigrationPaths(options.config, options.cwd);
