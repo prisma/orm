@@ -5,9 +5,8 @@
  * names the data change no migration on the route provides, never one the database has had.
  */
 
-import { readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeRef } from '@internal/migration-tools/refs';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
@@ -27,8 +26,17 @@ import { postgresDataMigrationHeader } from '../utils/journey-workspace-helpers'
 
 const MAIN_DATA_CHANGES = ['main-a', 'main-b'];
 
-function refsDir(ctx: JourneyContext): string {
-  return join(ctx.testDir, 'migrations', 'app', 'refs');
+function writeRef(
+  ctx: JourneyContext,
+  name: string,
+  ref: { readonly hash: string; readonly invariants: readonly string[] },
+): void {
+  const refsDir = join(ctx.testDir, 'migrations', 'app', 'refs');
+  mkdirSync(refsDir, { recursive: true });
+  writeFileSync(
+    join(refsDir, `${name}.json`),
+    `${JSON.stringify({ formatVersion: 1, ...ref }, null, 2)}\n`,
+  );
 }
 
 /** Writes a migration at `hash` that changes no schema and provides the data change `invariantId`. */
@@ -101,7 +109,7 @@ withTempDir(({ createTempDir }) => {
         for (const id of MAIN_DATA_CHANGES) {
           await dataChange(ctx, main, id);
         }
-        await writeRef(refsDir(ctx), 'main-production', {
+        writeRef(ctx, 'main-production', {
           hash: main,
           invariants: MAIN_DATA_CHANGES,
         });
@@ -110,7 +118,7 @@ withTempDir(({ createTempDir }) => {
 
         const branch = await planned(ctx, 'contract-phone', main, 'add-phone');
         await dataChange(ctx, branch, 'branch-x');
-        await writeRef(refsDir(ctx), 'production', {
+        writeRef(ctx, 'production', {
           hash: branch,
           invariants: [...MAIN_DATA_CHANGES, 'branch-x'],
         });
@@ -125,7 +133,7 @@ withTempDir(({ createTempDir }) => {
 
         const sibling = await planned(ctx, 'contract-additive', main, 'side');
         await dataChange(ctx, sibling, 'side-y');
-        await writeRef(refsDir(ctx), 'production', {
+        writeRef(ctx, 'production', {
           hash: branch,
           invariants: [...MAIN_DATA_CHANGES, 'branch-x', 'side-y'],
         });
