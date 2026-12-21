@@ -16,6 +16,7 @@ import type { Filtered, Ordered } from './collection-types';
 import { ormError } from './orm-errors';
 import { resolveTableForContract } from './storage-resolution';
 import type { CollectionMethodModelTypeOf } from './types';
+import { assertArgumentsGiven } from './undefined-values';
 
 type MethodsOf<Entry, Model> = (Entry & { readonly model: Model })['methods' & keyof Entry];
 
@@ -247,16 +248,20 @@ export function collectionMethodTable(
   return collectionMethodTables(context).get(modelKey(namespaceId, modelName)) ?? NO_METHODS;
 }
 
-/** The run-time value of `collection.using`. */
+/** The run-time value of `collection.using`. Refuses an argument passed as `undefined`, so no method drops a condition because of one: an optional argument is left out, not passed as `undefined`. */
 export function createCollectionMethods(
   receiver: CollectionMethodReceiver,
   table: MethodTable,
+  modelName: string,
 ): Readonly<Record<string, (...args: never[]) => CollectionMethodReceiver>> {
   return Object.freeze(
     Object.fromEntries(
       Object.entries(table).map(([name, body]) => [
         name,
-        (...args: never[]) => body(receiver, ...args),
+        (...args: never[]) => {
+          assertArgumentsGiven(args, { model: modelName, method: name });
+          return body(receiver, ...args);
+        },
       ]),
     ),
   );
