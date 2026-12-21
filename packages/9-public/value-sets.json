@@ -506,6 +506,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "IndexFieldRef",
+      "status": "input",
+      "reason": "Users pass it to constraints.index as an element of the column list, a column or sort(...), and the builder reads it; adding a kind never breaks them, and a catch-all member would remove the check that each element is one of these."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "InsertValue",
       "status": "closed",
       "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."
@@ -653,6 +659,18 @@
       "type": "SharedStorage.kind",
       "status": "closed",
       "reason": "Complete by its nature: storage that cannot be renamed whole is shared because objects stored in it move elsewhere or objects from elsewhere move into its name, and those are the two directions."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SortedIndexField.direction",
+      "status": "closed",
+      "reason": "Fixed by its meaning: an index column is ascending or descending."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SortedIndexField.nulls",
+      "status": "closed",
+      "reason": "Fixed by its meaning: an index places nulls first or last."
     },
     {
       "package": "@prisma/orm-family-sql",

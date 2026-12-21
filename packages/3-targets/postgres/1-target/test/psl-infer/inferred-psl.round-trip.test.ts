@@ -37,6 +37,7 @@ import { postgresDataTypeEntries } from '../../src/core/data-type-entries';
 import { postgresDataTypes } from '../../src/core/data-types';
 import { type PostgresSchema, postgresCreateNamespace } from '../../src/core/postgres-schema';
 import { postgresCodecRegistry } from '../../src/core/registry';
+import { postgresCapabilitiesByVersion } from '../../src/core/server-version';
 import { postgresScalarTypes } from '../../src/core/type-constructors';
 import { printPslFromFlat } from './fixtures';
 
@@ -138,7 +139,7 @@ async function roundTrippedTable(
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, ['db.scalarList']),
+      ...sqlContextInput(bound.context, postgresCapabilitiesByVersion[18]),
       target,
       createNamespace: postgresCreateNamespace,
     }),

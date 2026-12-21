@@ -1,5 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { type IndexColumn, parseNaming } from '@internal/sql-schema-ir/naming';
 import { createContract } from '@repo/test-utils';
 import { fromAnotherArktypeCopy } from '@repo/test-utils/another-arktype-copy';
 import { type Type, type } from 'arktype';
@@ -7,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { col, index, table } from '../src/factories';
 import { validateIndexTypes } from '../src/index-type-validation';
 import { createIndexTypeRegistry } from '../src/index-types';
-import type { SqlStorage } from '../src/types';
+import { Index, type SqlStorage } from '../src/types';
 
 interface OptionsCase {
   readonly name: string;
@@ -148,6 +149,119 @@ describe('validateIndexTypes', () => {
             codecId: 'pg/text@1',
             missingTraits: ['textual'],
           },
+        }),
+      );
+    });
+  });
+
+  describe('with ordered index columns', () => {
+    function contractWithOrderedIndex(columns: readonly IndexColumn[], indexType?: string) {
+      return createContract<SqlStorage>({
+        storage: {
+          namespaces: {
+            [UNBOUND_NAMESPACE_ID]: {
+              id: UNBOUND_NAMESPACE_ID,
+              kind: 'test-sql-namespace',
+              entries: {
+                table: {
+                  doc: table(
+                    { id: col('pg/int4', 'pg/int4@1'), body: col('pg/text', 'pg/text@1') },
+                    {
+                      pk: { columns: ['id'] },
+                      indexes: [
+                        new Index({
+                          naming: parseNaming('doc_body_idx', undefined),
+                          columns,
+                          where: undefined,
+                          unique: false,
+                          type: indexType,
+                          options: undefined,
+                        }),
+                      ],
+                    },
+                  ),
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    const registry = createIndexTypeRegistry();
+    registry.register({ type: 'sorted_am', options: type('object'), ordered: true });
+    registry.register({ type: 'unsorted_am', options: type('object') });
+    registry.register({ type: 'rendered', options: type('object'), accessMethod: 'unsorted_am' });
+
+    it('accepts ordering on an index of an ordered type', () => {
+      expect(() =>
+        validateIndexTypes(
+          contractWithOrderedIndex(
+            ['id', { name: 'body', direction: 'desc', nulls: 'last' }],
+            'sorted_am',
+          ),
+          registry,
+          () => [],
+        ),
+      ).not.toThrow();
+    });
+
+    it('accepts ordering on an index without a type', () => {
+      expect(() =>
+        validateIndexTypes(
+          contractWithOrderedIndex([{ name: 'body', direction: 'desc' }]),
+          registry,
+          () => [],
+        ),
+      ).not.toThrow();
+    });
+
+    it('accepts plain columns on an index of an unordered type', () => {
+      expect(() =>
+        validateIndexTypes(
+          contractWithOrderedIndex(['id', 'body'], 'unsorted_am'),
+          registry,
+          () => [],
+        ),
+      ).not.toThrow();
+    });
+
+    it.each([
+      ['a direction', { name: 'body', direction: 'desc' }],
+      ['a nulls placement', { name: 'body', nulls: 'first' }],
+    ] as const)(
+      'refuses a column with %s on an index of an unordered type, naming the index, the type and the column',
+      (_label, column) => {
+        expect(() =>
+          validateIndexTypes(
+            contractWithOrderedIndex(['id', column], 'unsorted_am'),
+            registry,
+            () => [],
+          ),
+        ).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.INDEX_INVALID',
+            message:
+              'Index "doc_body_idx" of type "unsorted_am" orders the column "body", but an index of this type has no column order.',
+            why: 'An index of type "unsorted_am" is created with the access method "unsorted_am", which has no column order, so the database would refuse the index.',
+            fix: 'Remove the ordering from the column "body", use an ordered index type such as "btree", or leave out `type`.',
+            meta: { indexType: 'unsorted_am', index: 'doc_body_idx', column: 'body' },
+          }),
+        );
+      },
+    );
+
+    it('names the access method of a type the target converts', () => {
+      expect(() =>
+        validateIndexTypes(
+          contractWithOrderedIndex([{ name: 'body', direction: 'asc' }], 'rendered'),
+          registry,
+          () => [],
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.INDEX_INVALID',
+          why: 'An index of type "rendered" is created with the access method "unsorted_am", which has no column order, so the database would refuse the index.',
         }),
       );
     });

@@ -19,7 +19,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 ## When to Use
 
 - User wants to add, change, or remove a model / field / relation.
-- User wants to add an index, unique constraint, check constraint, enum, or value object (composite type).
+- User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
 - User wants to use a custom type from an extension (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`).
@@ -168,28 +168,72 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active")
 ```
 
-On the SQL targets, a field in the list may be `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`:
+- **`name:`** declares a wire-named index: its physical name is `<name>_<8-hex hash>`, a hash of the index's definition, and on PostgreSQL a rename is planned as `ALTER INDEX … RENAME`.
+- **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
+- **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint.
+- **`expression:`** requires `name:` or `map:`.
+- **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
+
+**Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
 
 ```prisma
 model Post {
-  id          Int      @id
+  id          Int       @id
   authorId    Int
-  author      User     @relation(fields: [authorId], references: [id])
+  author      User      @relation(fields: [authorId], references: [id])
   createdAt   DateTime
-  publishedAt DateTime
+  publishedAt DateTime?
 
   @@index([sort(authorId, Desc)])
   @@index([authorId, sort(createdAt, Desc)])
-  @@index([sort(publishedAt, Desc)], unique: true, name: "posts_published_latest")
+  @@index([sort(publishedAt, Desc, nulls: Last)])
 }
 ```
 
-- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite create an index with the direction you wrote, `DESC` or `ASC`, and `db verify` compares it with the database. They cannot order nulls in an index, so planning a migration for them refuses a `sort(...)` with `nulls:`.
-- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name. On PostgreSQL the migration renames the index; on MySQL, MariaDB and SQLite it creates an index under the new name and drops the old one.
-- `sort(...)` works only in `@@index`. `@@unique` and `@@id` take plain fields, so a unique ordered index is written `@@index(..., unique: true)`, as `posts_published_latest` above.
-- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`. On MySQL, InnoDB still adds its own ascending index on `authorId` for the foreign key, named after the foreign key, and `db verify` does not report it. MariaDB uses the descending index for the foreign key and adds none.
+PostgreSQL places nulls last in an ascending column and first in a descending one, so `nulls:` is worth writing only for the other placement, as on `publishedAt` above.
 
-`name:` declares a wire-named index (physical name `<name>_<8-hex hash>`, renames plan as `ALTER INDEX … RENAME`); `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
+| Database | Direction | Nulls placement |
+| --- | --- | --- |
+| PostgreSQL | created as written, compared by `db verify` | created as written, compared by `db verify` |
+| MySQL, MariaDB, SQLite | created as written, compared by `db verify` | refused, see below |
+
+- **A nulls placement needs `db.indexNullsOrder`.** `+postgres15` to `+postgres18` include this capability; no MySQL, MariaDB or SQLite list does, because those databases cannot store a nulls placement in an index. Without it, `prisma contract emit` refuses, with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, each `sort(...)` that places nulls; the message names the model and field and the capability `db.indexNullsOrder`, and says to remove `nulls` and keep the direction, or, if your database provides it, to add the capability instead.
+  - On MySQL, MariaDB and SQLite, remove `nulls:`: keep the direction, or write the plain field if no direction is left.
+  - On MySQL, MariaDB and SQLite, do not add the capability to the `capabilities` block by hand: signing refuses a capability the database does not provide, and planning a migration refuses the index with `CONTRACT.INDEX_INVALID`.
+- **A field written with `sort(...)`, `Asc` included, needs an index type that keeps values sorted.** An index without `type:` does. With `type:`, on PostgreSQL only `btree` does: `@@index([sort(title, Desc)], type: "gin")` is refused at `prisma contract emit` with `CONTRACT.INDEX_INVALID`, while `@@index([title], type: "gin")` is accepted. MySQL, MariaDB and SQLite register no index types, so `type:` is refused there whatever the fields.
+- **A primary key or unique constraint has no direction.** `sort(...)` in `@@unique([...])` or `@@id([...])`, and `sort:` on `@unique` or `@id`, are refused with `PSL_CONSTRAINT_SORT_UNSUPPORTED`. For a unique index with a direction, write `@@index([sort(email, Desc)], unique: true)`; the message gives this with the attribute's own fields. For a primary key, keep `@@id` or `@id` without `sort`, and add that unique `@@index` if the direction matters.
+- **The contract keeps what you wrote.** A wire-named index's name ends in a hash of its definition, so a change the database does not see still renames the index: replacing `x` with `sort(x, Asc)`, or `sort(x, Desc)` with `sort(x, Desc, nulls: First)` on PostgreSQL. On PostgreSQL the migration renames the index; on MySQL, MariaDB and SQLite it creates an index under the new name and drops the old one. Write the plain field for an ascending column with the default nulls placement.
+- **An index can stand in for a foreign key's own index.** Unless its relation says otherwise with `index:`, Prisma creates an index for each foreign key on its columns. An `@@index` without `unique:`, `where:` or `type:` that lists exactly those columns in the same sequence takes its place, whatever the direction or nulls placement of its columns; so does a primary key, a unique constraint, or a unique index without `where:` on those columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`. Do not add one.
+- **MySQL and MariaDB with a descending foreign key index.** On MySQL, InnoDB still adds its own ascending index on `authorId` for the foreign key, named after the foreign key, and `db verify` does not report it. MariaDB uses the descending index for the foreign key and adds none. Leave the InnoDB index as it is: migrations do not create it, and a migration that drops the foreign key drops it too.
+
+**Ordered index columns in a TypeScript contract.** Write an ordered column with `sort(col, { direction, nulls })`, imported from the database package's `contract-builder` entry, with `direction` `'asc'` or `'desc'` and `nulls` `'first'` or `'last'`, at least one of the two. Use it in `constraints.index`, which the callback form of a model's `.sql(...)` provides together with `cols`: `.sql(({ cols, constraints }) => ({ ... }))`. A unique index with a direction is `constraints.index([sort(cols.email, { direction: 'desc' })], { unique: true })`.
+
+```typescript
+import { defineContract, postgres18, postgresDriver, sort } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver] },
+  ({ field, model, type }) => ({
+    models: {
+      Post: model('Post', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          authorId: field.column(type.Int()),
+          createdAt: field.column(type.DateTime()),
+          publishedAt: field.column(type.DateTime()).optional(),
+        },
+      }).sql(({ cols, constraints }) => ({
+        indexes: [
+          constraints.index([cols.authorId, sort(cols.createdAt, { direction: 'desc' })]),
+          constraints.index([sort(cols.publishedAt, { direction: 'desc', nulls: 'last' })]),
+        ],
+      })),
+    },
+  }),
+);
+```
+
+It builds the same contract as the same indexes written in PSL, and the same rules apply, as errors thrown when `defineContract` runs, which `prisma contract emit` reports: `CONTRACT.INDEX_INVALID` for `nulls` when `requiredCapabilities` lacks `db.indexNullsOrder`, and for a sorted column on an index type that does not keep values sorted. `constraints.id`, `constraints.unique` and `constraints.foreignKey` take plain columns only: a sorted column is a type error there.
 
 **Full-text search indexes (PostgreSQL).** Do not hand-write the `to_tsvector` expression — Postgres only uses the index when the query carries the same search document: the same columns, configuration and weights. Declare `@@fullTextIndex`, and the index and the queries `fullTextMatches` / `fullTextRank` / `fullTextHeadline` build are rendered from the same definition (see `references/queries-postgres.md`):
 
