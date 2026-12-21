@@ -12,7 +12,7 @@ describe('buildNoPathSummary', () => {
   it('names the live contract and the plan that reaches it when no --to was passed', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -30,7 +30,7 @@ describe('buildNoPathSummary', () => {
   it('names the ref when --to resolved via ref', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -48,7 +48,7 @@ describe('buildNoPathSummary', () => {
   it('omits via ref when --to was a raw hash', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -66,7 +66,7 @@ describe('buildNoPathSummary', () => {
   it('omits the signature parenthetical when the signature hash is unknown', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -84,7 +84,7 @@ describe('buildNoPathSummary', () => {
   it('names the head of an extension space and leaves out the app remedies', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: { kind: 'extension', spaceId: 'pgvector' },
       }),
@@ -98,7 +98,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says why and points at the graph', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
         targetHash: 'empty',
         target: {
           kind: 'app',
@@ -116,7 +116,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says what the placeholder takes', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', signature: undefined },
+        signature: undefined,
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',

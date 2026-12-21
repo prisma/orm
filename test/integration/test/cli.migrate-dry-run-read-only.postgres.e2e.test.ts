@@ -16,14 +16,14 @@ import {
 import { parseJsonOutput, runMigrate, sql } from './utils/journey-test-helpers';
 
 /**
- * Runs `fn` as a role that may read Prisma's tables and the application's, and write nothing. The
- * dev database serves every connection from one session, so the role set here is the one each
- * command connects as.
+ * Runs `fn` as a role that may read Prisma's own tables, in the schema `prisma`, and nothing else:
+ * not the application's tables, and no write. The dev database serves every connection from one
+ * session, so the role set here is the one each command connects as.
  */
 async function asReadOnlyRole(connection: string, fn: () => Promise<void>): Promise<void> {
   await sql(connection, 'create role preview_reader nologin');
-  await sql(connection, 'grant usage on schema prisma, public to preview_reader');
-  await sql(connection, 'grant select on all tables in schema prisma, public to preview_reader');
+  await sql(connection, 'grant usage on schema prisma to preview_reader');
+  await sql(connection, 'grant select on all tables in schema prisma to preview_reader');
   await sql(connection, 'set role preview_reader');
   try {
     await fn();
@@ -35,7 +35,7 @@ async function asReadOnlyRole(connection: string, fn: () => Promise<void>): Prom
 withTempDir(({ createTempDir }) => {
   describe('db migrate --dry-run with a role that may only read (PostgreSQL)', () => {
     it(
-      'previews the migrations a deploy would run, where the role cannot write',
+      'previews the migrations a deploy would run, with a role that may read only Prisma tables',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project: PolicyProject = setupPolicyProject(
@@ -53,6 +53,9 @@ withTempDir(({ createTempDir }) => {
             await expect(
               sql(connectionString, "delete from prisma.signatures where space = 'app'"),
             ).rejects.toThrow(/permission denied/);
+            await expect(sql(connectionString, 'select * from public."user"')).rejects.toThrow(
+              /permission denied/,
+            );
 
             const preview = await runMigrate(project.ctx, ['--dry-run', '--json']);
             expect(preview.exitCode, `dry run: ${preview.stdout}\n${preview.stderr}`).toBe(0);

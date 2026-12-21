@@ -386,6 +386,15 @@ export function createMigrateCommand(
           ctx.isCI,
           plan.targetHash === EMPTY_CONTRACT_HASH,
         );
+        const refusal = refAdvancementRefusal(plannedRef, () =>
+          cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate', [
+            '--dry-run',
+            ...rerunFlags({ ...args.flags, advanceRef: undefined, noAdvanceRef: true }),
+          ]),
+        );
+        if (refusal !== undefined) {
+          return notOk(normalizeError(refusal));
+        }
         const output = dbMigrateOutputOf({
           mode: 'plan',
           migrations: plan.migrations,

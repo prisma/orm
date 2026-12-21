@@ -69,6 +69,8 @@ export function requireDatabaseToRead(args: {
   readonly commandName: string;
   /** Why the command reads the database; a `--to @db` adds its own reason before it. */
   readonly why: string;
+  /** The flags the retry repeats, `--to` included; without them it repeats only `to`. */
+  readonly rerunArgs?: readonly string[] | undefined;
 }): CliStructuredError | null {
   return requireLiveDatabase({
     dbConnection: args.dbConnection,
@@ -77,6 +79,10 @@ export function requireDatabaseToRead(args: {
       ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection. ${args.why}`
       : args.why,
     commandName: args.commandName,
-    retryCommand: retryCommandFor({ commandName: args.commandName, to: args.to }),
+    retryCommand: retryCommandFor(
+      args.rerunArgs === undefined
+        ? { commandName: args.commandName, to: args.to }
+        : { commandName: args.commandName, rerunArgs: args.rerunArgs },
+    ),
   });
 }

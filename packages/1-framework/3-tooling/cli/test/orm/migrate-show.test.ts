@@ -151,6 +151,56 @@ describe('migrate --dry-run', () => {
     });
   });
 
+  it.each([
+    { argv: ['--advance-ref', 'Not A Ref'], code: 'MIGRATION.INVALID_REF_NAME' },
+    { argv: ['--to', '@empty', '--advance-ref', 'staging'], code: 'MIGRATION.REF_TARGET_EMPTY' },
+  ])('refuses a ref the run could not advance, as the run does: $argv', async ({ argv, code }) => {
+    const cwd = await buildProject();
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--dry-run', ...argv, '--json'],
+      {
+        cwd,
+      },
+    );
+
+    expect(run.exitCode).not.toBe(0);
+    expect(run.envelope).toMatchObject({ ok: false, error: { code } });
+  });
+
+  it('keeps the flags of the run in the retry it suggests when no connection is configured', async () => {
+    const cwd = await buildProject();
+
+    const run = await harness(ormConfig(cwd, { db: undefined })).run(
+      [
+        'db',
+        'migrate',
+        '--dry-run',
+        '--to',
+        'production',
+        '--permit-policy-change',
+        '--advance-ref',
+        'staging',
+        '--json',
+      ],
+      { cwd },
+    );
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        nextActions: [
+          expect.objectContaining({
+            label: expect.stringContaining(
+              'db migrate --dry-run --to production --advance-ref staging --permit-policy-change --db $DATABASE_URL',
+            ),
+          }),
+        ],
+      },
+    });
+  });
+
   it('refuses a ref requiring a data change no migration provides, as the run does', async () => {
     const cwd = await buildProject();
     await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'prod', {

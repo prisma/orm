@@ -224,14 +224,11 @@ async function readDatabaseState(inputs: {
   }
 }
 
-/** Where a space's status path starts: the signature the database holds. */
-export interface StatusOrigin {
-  readonly kind: 'database';
-  readonly signature: ContractSignatureRecordLike | undefined;
-}
-
-function originKindOf(origin: StatusOrigin, signatureDiverged: boolean): StatusOriginKind {
-  if (origin.signature === undefined) return 'unsigned';
+function originKindOf(
+  signature: ContractSignatureRecordLike | undefined,
+  signatureDiverged: boolean,
+): StatusOriginKind {
+  if (signature === undefined) return 'unsigned';
   return signatureDiverged ? 'signature-not-in-graph' : 'signed';
 }
 
@@ -244,9 +241,9 @@ function spaceStateOf(inputs: {
   return inputs.atTarget ? 'up-to-date' : 'pending';
 }
 
-function describeOrigin(origin: StatusOrigin): string {
-  return origin.signature !== undefined
-    ? `the database state (${shortDisplayHash(origin.signature.storageHash)})`
+function describeDatabaseState(signature: ContractSignatureRecordLike | undefined): string {
+  return signature !== undefined
+    ? `the database state (${shortDisplayHash(signature.storageHash)})`
     : 'the database state';
 }
 
@@ -298,13 +295,14 @@ function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: 
 }
 
 export function buildNoPathSummary(args: {
-  readonly origin: StatusOrigin;
+  /** The signature the database holds for the space, where the status starts. */
+  readonly signature: ContractSignatureRecordLike | undefined;
   readonly targetHash: string;
   readonly target: StatusTarget;
   /** Whether a migration of the space could not be read: the path may be in it, so no migration is advised. */
   readonly migrationsLeftOut?: boolean;
 }): string {
-  const signaturePart = describeOrigin(args.origin);
+  const signaturePart = describeDatabaseState(args.signature);
   const targetShort = shortDisplayHash(args.targetHash);
   const { target } = args;
   if (args.migrationsLeftOut === true) {
@@ -670,14 +668,11 @@ export const migrationStatusCommand = defineOrmCommand({
           headlineTargetHash = targetHash;
         }
 
-        const origin: StatusOrigin = {
-          kind: 'database',
-          signature: database.signaturesBySpace.get(entry.space),
-        };
-        const originHash = contractHashAtSignature(origin.signature);
+        const signature = database.signaturesBySpace.get(entry.space);
+        const originHash = contractHashAtSignature(signature);
         /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const appPlanArguments = async (adopts: boolean) => {
-          const position = databasePositionOf(origin.signature?.storageHash);
+          const position = databasePositionOf(signature?.storageHash);
           const policies =
             adopts && position.kind === 'unmarked' ? await appPoliciesInForce() : undefined;
           const signRefused = policies !== undefined && !policies.change.includes('reconcile');
@@ -699,20 +694,19 @@ export const migrationStatusCommand = defineOrmCommand({
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
         }
-        const readSignature = origin.signature;
         const signatureDiverged =
-          readSignature !== undefined &&
-          !isInSpaceHistory(readSignature.storageHash, { graph, headHash: space.headRef?.hash });
+          signature !== undefined &&
+          !isInSpaceHistory(signature.storageHash, { graph, headHash: space.headRef?.hash });
 
         if (signatureDiverged) {
-          divergedSignature ??= { space: entry.space, signatureHash: readSignature.storageHash };
+          divergedSignature ??= { space: entry.space, signatureHash: signature.storageHash };
           findings.push(
             signatureNotInGraphFinding({
               spaceId: entry.space,
               owner: isAppSpace
                 ? { kind: 'application', emittedContractHash: space.headRef?.hash ?? contractHash }
                 : { kind: 'extension' },
-              signatureHash: readSignature.storageHash,
+              signatureHash: signature.storageHash,
               targetHash,
               graph,
               migrationsDir,
@@ -729,7 +723,7 @@ export const migrationStatusCommand = defineOrmCommand({
           !hasMigrationPath(graph, originHash, targetHash);
         if (hasNoPath && noPath === undefined) {
           noPath = {
-            origin,
+            signature,
             targetHash,
             migrationsLeftOut: unreadableFiles(aggregate).some(
               (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
@@ -752,7 +746,6 @@ export const migrationStatusCommand = defineOrmCommand({
           targetHash,
           originHash,
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
-          showAppliedOverlay: true,
         });
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
@@ -767,13 +760,13 @@ export const migrationStatusCommand = defineOrmCommand({
 
         statusSpaces.push({
           spaceId: entry.space,
-          origin: originKindOf(origin, signatureDiverged),
+          origin: originKindOf(signature, signatureDiverged),
           state: spaceStateOf({
             signatureDiverged,
             hasNoPath,
             atTarget: originHash === targetHash,
           }),
-          ...ifDefined('currentContract', origin.signature?.storageHash),
+          ...ifDefined('currentContract', signature?.storageHash),
           targetContract: targetHash,
           migrations,
         });

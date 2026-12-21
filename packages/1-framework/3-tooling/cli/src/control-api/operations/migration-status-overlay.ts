@@ -7,7 +7,6 @@ export interface DeriveStatusEdgeAnnotationsInput {
   readonly targetHash: string;
   readonly originHash: string;
   readonly appliedMigrationHashes: ReadonlySet<string>;
-  readonly showAppliedOverlay: boolean;
 }
 
 export function deriveStatusEdgeAnnotations(
@@ -15,11 +14,9 @@ export function deriveStatusEdgeAnnotations(
 ): ReadonlyMap<string, MigrationEdgeAnnotation> {
   const annotations = new Map<string, MigrationEdgeAnnotation>();
 
-  if (input.showAppliedOverlay) {
-    for (const edge of input.graph.migrationByHash.values()) {
-      if (input.appliedMigrationHashes.has(edge.migrationHash)) {
-        annotations.set(edge.migrationHash, { status: 'applied' });
-      }
+  for (const edge of input.graph.migrationByHash.values()) {
+    if (input.appliedMigrationHashes.has(edge.migrationHash)) {
+      annotations.set(edge.migrationHash, { status: 'applied' });
     }
   }
 

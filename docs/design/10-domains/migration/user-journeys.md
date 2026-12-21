@@ -126,7 +126,7 @@ migration status                   # the single landing pad
 migration status --to <ref>        # path & pending against a target
 ```
 
-This is the main CI/CD question and the most-likely "I just got dropped into a repo and want to orient myself" verb. It reads the database; without one, `migration graph` shows the migrations alone.
+This is the verb for orienting yourself against a database, the most-likely "I just got dropped into a repo" command. The CI preview of a deploy is `db migrate --dry-run`, in [Continuous deployment](#continuous-deployment). It reads the database; without one, `migration graph` shows the migrations alone.
 
 **Exercised by:** `migration-status-diagnostics.e2e.test.ts`.
 

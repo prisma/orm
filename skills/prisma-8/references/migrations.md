@@ -236,7 +236,7 @@ pnpm prisma db migrate --dry-run --db $DATABASE_URL
 pnpm prisma db migrate --dry-run --to <ref> --db $DATABASE_URL
 ```
 
-`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes, so a role that may only read can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
+`db migrate --dry-run` reads the database and starts where it is, as `db migrate` would; it never writes to the database or the migration graph, and takes none of the locks `db migrate` takes, so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. It has no `--from`: there is no preview without the database it is for. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
