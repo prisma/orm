@@ -514,10 +514,9 @@ export function createMigrateCommand(
           checkResolvedTarget: async (target) => {
             const toApply = await contractToApply({
               aggregate: target.aggregate,
-              target:
-                args.flags.to === undefined
-                  ? undefined
-                  : { hash: target.targetHash, refName: target.targetRefName },
+              target: target.targetsEmittedContract
+                ? undefined
+                : { hash: target.targetHash, refName: target.targetRefName },
               appContract: deserialized.value,
               contractJson,
               contractPath,

@@ -217,7 +217,7 @@ describe('errorUnknownInvariant', () => {
       declared: ['backfill-user-phone'],
     });
     expect(err.fix).toBe(
-      'If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, replace it: {bin} migration ref invariant delete production <misspelt-id>, then {bin} migration ref invariant add production <id>.',
+      'If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, write a new migration that provides the id and run its migration.ts with node. If an id is misspelt, replace it: {bin} migration ref invariant delete production <misspelt-id>, then {bin} migration ref invariant add production <id>.',
     );
   });
 
@@ -242,7 +242,7 @@ describe('errorUnknownInvariantToAdd', () => {
       'No migration provides "backfill-user-status", so the ref cannot require it. Migrations provide "backfill-user-phone".',
     );
     expect(err.fix).toBe(
-      'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again; if a database has applied that migration, write a new migration that provides the id. If an id is misspelt, name the id a migration provides.',
+      'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again; if a database has applied that migration, write a new migration that provides the id, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again. If an id is misspelt, name the id a migration provides.',
     );
     expect(err.code).toBe('MIGRATION.UNKNOWN_INVARIANT');
     expect(err.fix).not.toMatch(/delete/);

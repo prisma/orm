@@ -1,4 +1,5 @@
 import { rm, writeFile } from 'node:fs/promises';
+import { ok } from '@internal/utils/result';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -179,6 +180,31 @@ describe('db migrate --dry-run refuses what db migrate refuses before it runs an
       run: { exitCode: 2, code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING' },
       dryRun: { exitCode: 2, code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING' },
       migrated: 0,
+    });
+  });
+});
+
+describe('db migrate --dry-run reads --to @contract as the run does', () => {
+  it('previews the emitted contract without its stored snapshot', async () => {
+    const cwd = await buildProject();
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
+    );
+    await rm(join(cwd, 'migrations', 'snapshots', C2), { recursive: true });
+    mocks.migrate.mockResolvedValue(
+      ok({
+        migrationsApplied: 0,
+        signature: { storageHash: C2 },
+        applied: [],
+        summary: 'Already up to date',
+        perSpace: [],
+      }),
+    );
+
+    expect(await runAndDryRun(cwd, ['--to', '@contract', '--no-advance-ref'])).toEqual({
+      run: { exitCode: 0, code: undefined },
+      dryRun: { exitCode: 0, code: undefined },
+      migrated: 1,
     });
   });
 });

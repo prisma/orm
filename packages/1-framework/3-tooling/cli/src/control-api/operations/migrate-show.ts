@@ -78,6 +78,8 @@ export interface ResolvedDryRunTarget {
   readonly targetHash: string;
   /** The ref `--to` named, when it named one. */
   readonly targetRefName: string | undefined;
+  /** True when `--to` was omitted or `@contract`, so the run applies the emitted contract. */
+  readonly targetsEmittedContract: boolean;
 }
 
 export interface ExecuteMigrateShowPlanOptions<TFailure = never> {
@@ -309,6 +311,7 @@ export async function executeMigrateShowPlan<TFailure = never>(
         aggregate,
         targetHash,
         targetRefName: namedRef?.name,
+        targetsEmittedContract,
       });
       if (!checkedTarget.ok) {
         return checkedTarget;
