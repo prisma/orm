@@ -62,7 +62,7 @@ The graph is a static, committed artifact. Several branch tips may coexist, roll
 | `MIGRATION.MISSING_INVARIANTS` | Signature reached the destination structurally but lacks invariants the target ref declares. | `db migrate --to <name> --db $URL` to take a path that covers them. |
 | `CONTRACT.UNREADABLE` | `contract.json` couldn't be read. | `contract emit` to regenerate it. |
 
-Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no migration provides; run that migration's `migration.ts` with `node` if no database has applied it, otherwise write a new migration that provides the id and run its `migration.ts` with `node`, or replace a misspelt id as the error says), and the ref-resolution errors for a bad `--to`.
+Conditions that make the run *refuse* instead (exit `2`) arrive as ordinary errors: `MIGRATION.NO_INVARIANT_PATH` (no path covers the missing invariants), `MIGRATION.UNKNOWN_INVARIANT` (the ref names an invariant no migration provides; run that migration's `migration.ts` with `node` if no database has applied it, otherwise provide the id in a new migration from the ref's contract to itself (`migration new --from <ref>` while the emitted contract is the ref's contract) and run its `migration.ts` with `node`, or replace a misspelt id as the error says), and the ref-resolution errors for a bad `--to`.
 
 ### Graph-tree output
 
