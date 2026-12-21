@@ -247,6 +247,62 @@ model Legacy {
       );
     });
   });
+
+  describe('a write with no where clause', () => {
+    const legacy = () => adapterOver(client, legacyOptions);
+    const seed = async (...labels: string[]) => {
+      await legacy().deleteMany({
+        model: 'legacy',
+        where: [{ field: 'label', operator: 'ne', value: '' }],
+      });
+      for (const label of labels) await legacy().create({ model: 'legacy', data: { label } });
+    };
+    const labels = async () =>
+      (await legacy().findMany<{ label: string }>({ model: 'legacy' }))
+        .map(({ label }) => label)
+        .sort();
+
+    it('updateMany and deleteMany change every row', async () => {
+      await seed('a', 'b');
+      expect(
+        await legacy().updateMany({ model: 'legacy', where: [], update: { label: 'c' } }),
+      ).toBe(2);
+      expect(await labels()).toEqual(['c', 'c']);
+      expect(await legacy().deleteMany({ model: 'legacy', where: [] })).toBe(2);
+      expect(await labels()).toEqual([]);
+    });
+
+    it('deleteMany with an empty not_in deletes every row', async () => {
+      await seed('a', 'b');
+      expect(
+        await legacy().deleteMany({
+          model: 'legacy',
+          where: [{ field: 'label', operator: 'not_in', value: [] }],
+        }),
+      ).toBe(2);
+      expect(await labels()).toEqual([]);
+    });
+
+    it('update changes nothing: Better Auth returns null before it calls the adapter', async () => {
+      await seed('a', 'b');
+      expect(await legacy().update({ model: 'legacy', where: [], update: { label: 'c' } })).toBe(
+        null,
+      );
+      expect(await labels()).toEqual(['a', 'b']);
+    });
+
+    it('delete is refused and changes nothing', async () => {
+      await seed('a', 'b');
+      await expect(legacy().delete({ model: 'legacy', where: [] })).rejects.toThrow(
+        expect.objectContaining({
+          name: 'BetterAuthError',
+          message:
+            'Better Auth\'s delete on model "legacy" has no where clause. delete changes one record, which a where clause must name.',
+        }),
+      );
+      expect(await labels()).toEqual(['a', 'b']);
+    });
+  });
 });
 
 describe('refused comparisons on postgres', () => {

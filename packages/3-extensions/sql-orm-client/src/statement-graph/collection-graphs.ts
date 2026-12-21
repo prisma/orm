@@ -38,6 +38,7 @@ import { variantReturning } from '../query-plan-source';
 import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
+import { hasCallerCondition } from '../write-guards';
 import { rowIdentity } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
@@ -574,11 +575,6 @@ export function upsertGraph(
 
 const noInputs = { filter: [], requires: [] };
 
-/** Whether the collection has a filter the caller gave, apart from an STI variant's own discriminator filter, which a create on the variant satisfies by writing the discriminator. */
-function hasCallerFilter(state: CollectionState): boolean {
-  return state.filters.some((filter) => filter !== state.variantFilter);
-}
-
 /**
  * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
  */
@@ -592,7 +588,7 @@ function upsertReadKey(
   if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
     return identity;
   }
-  if (!hasCallerFilter(state)) {
+  if (!hasCallerCondition(state)) {
     return conflictColumns;
   }
   const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
@@ -638,7 +634,7 @@ function addFilterCheck(
   owner: { readonly operation: string; readonly modelName: string },
 ): void {
   const { context, state, modelName } = collection;
-  if (!hasCallerFilter(state)) {
+  if (!hasCallerCondition(state)) {
     return;
   }
   const model = modelOf(collection);
@@ -681,7 +677,7 @@ function addExistingRowCheck(
   owner: { readonly operation: string; readonly modelName: string },
 ): void {
   const { context, state } = collection;
-  if (!hasCallerFilter(state)) {
+  if (!hasCallerCondition(state)) {
     return;
   }
   const { contract } = context;
@@ -727,7 +723,7 @@ function requireKeysToCheckCountedRows(
 ): void {
   const { context, state, modelName } = collection;
   if (
-    !hasCallerFilter(state) ||
+    !hasCallerCondition(state) ||
     rows.length < 2 ||
     hasContractCapability(context.contract, 'db.returning')
   ) {
@@ -752,7 +748,7 @@ function refuseFilteredSkipWithoutReturning(
   method: string,
 ): void {
   const { context, state, modelName } = collection;
-  if (!hasCallerFilter(state) || hasContractCapability(context.contract, 'db.returning')) {
+  if (!hasCallerCondition(state) || hasContractCapability(context.contract, 'db.returning')) {
     return;
   }
   throw ormError(
