@@ -6,7 +6,9 @@ const db = sqlite({ contract });
 async function main(): Promise<void> {
   const databasePath = process.env['SQLITE_PATH'];
   if (!databasePath) {
-    throw new Error('SQLITE_PATH is required');
+    console.error('SQLITE_PATH is required');
+    process.exitCode = 1;
+    return;
   }
   const runtime = await db.connect({ path: databasePath });
   try {
