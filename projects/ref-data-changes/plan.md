@@ -13,7 +13,7 @@ Three pull requests. Slices 1 and 3 touch different code and run in parallel. Sl
 | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- |
 | 1. Previews read the real database | `db migrate --dry-run` and `migration status` lose `--from` | — | Merged (#31522) |
-| 2. Messages about missing data changes are true | `NO_INVARIANT_PATH`, `migration status` and `PLAN_ORIGIN_FORKS` say true things | 1 | Built, in review |
+| 2. Messages about missing data changes are true | `NO_INVARIANT_PATH`, `migration status` and `PLAN_ORIGIN_FORKS` say true things | 1 | Merged (#PR2) |
 | 3. Commands for a ref's ids, and promotion | `ref invariant add/delete`, union on `ref set`, sorted ids | — | Merged (#31519) |
 
 The spec and this plan go into the first of slices 1 and 3 to open a pull request, under `projects/ref-data-changes/`. Each later pull request carries its own plan update.
