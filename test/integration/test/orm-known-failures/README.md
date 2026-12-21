@@ -2,7 +2,7 @@
 
 Each test here is marked `it.fails` because the ORM client does not yet do what it should. A test records two outcomes of its call: what happens today and what should happen. Its body throws only while the call has today's outcome, so the test starts failing the run as soon as the outcome changes, for whatever reason. When a fix gives the expected outcome, move the test beside the fix as a plain test that asserts it.
 
-Database setup and the rows a test needs are created in `beforeEach` or `beforeAll`, outside the `it.fails` body, so a failing setup fails the test instead of passing it.
+Database setup and the rows a test needs are created in suite hooks (`beforeAll`, with cleanup in `afterAll`), one database per `describe`. `it.fails` inverts a failure in the test body and in `beforeEach` and `afterEach` too, so setup there would pass the test when it fails; a failing suite hook fails the run.
 
 | Test | What happens today |
 | --- | --- |

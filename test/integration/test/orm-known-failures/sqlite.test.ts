@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import { join } from 'pathe';
-import { afterEach, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import type { Contract } from './fixtures/sqlite/generated/contract';
 import contractJson from './fixtures/sqlite/generated/contract.json' with { type: 'json' };
 import type { Contract as ContractWithoutReturning } from './fixtures/sqlite-without-returning/generated/contract';
@@ -40,18 +40,24 @@ function byId<Row extends { readonly id: number }>(rows: Iterable<Row>): Row[] {
 
 let db: Awaited<ReturnType<typeof provision<Contract>>>;
 
-beforeEach(async () => {
-  db = await provision(contract);
-});
-
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) {
-    await cleanup();
-  }
-});
+/**
+ * Gives the enclosing describe a fresh database in suite hooks: `it.fails` inverts a failing `beforeEach` into a pass, but a failing `beforeAll` fails the run.
+ */
+function useDatabase(): void {
+  beforeAll(async () => {
+    db = await provision(contract);
+  });
+  afterAll(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+}
 
 describe('SQLite ORM calls known to fail', () => {
   describe('select before create on a variant', () => {
+    useDatabase();
+
     it.fails('returns only the selected fields of a variant stored in its own table', async () => {
       await expectKnownFailure(
         () =>
@@ -69,7 +75,9 @@ describe('SQLite ORM calls known to fail', () => {
   });
 
   describe('create on a variant with a relation callback', () => {
-    beforeEach(async () => {
+    useDatabase();
+
+    beforeAll(async () => {
       await db.orm.Project.createAndCount([{ id: 1 }]);
     });
 
@@ -93,7 +101,9 @@ describe('SQLite ORM calls known to fail', () => {
   });
 
   describe('upsert on a variant whose key a row of another variant holds', () => {
-    beforeEach(async () => {
+    useDatabase();
+
+    beforeAll(async () => {
       await db.orm.Task.variant('bug').create({ id: 1, title: 'Crash', severity: 'high' });
     });
 
@@ -130,7 +140,9 @@ describe('SQLite ORM calls known to fail', () => {
   });
 
   describe('updateFirst whose filter its own nested write stops matching', () => {
-    beforeEach(async () => {
+    useDatabase();
+
+    beforeAll(async () => {
       await db.orm.Person.createAndCount([{ id: 41, managerId: null }]);
     });
 
@@ -176,13 +188,15 @@ describe('SQLite ORM calls known to fail', () => {
 
   describe('a row another row of the same call changes', () => {
     describe('deleteAll', () => {
+      useDatabase();
+
       const people = [
         { id: 1, managerId: null },
         { id: 2, managerId: 1 },
       ];
       let dbWithoutReturning: Awaited<ReturnType<typeof provision<ContractWithoutReturning>>>;
 
-      beforeEach(async () => {
+      beforeAll(async () => {
         dbWithoutReturning = await provision(contractWithoutReturning);
         await db.orm.Person.createAndCount(people);
         await dbWithoutReturning.orm.Person.createAndCount(people);
@@ -219,7 +233,9 @@ describe('SQLite ORM calls known to fail', () => {
     });
 
     describe('updateFirst', () => {
-      beforeEach(async () => {
+      useDatabase();
+
+      beforeAll(async () => {
         await db.orm.Person.createAndCount([{ id: 4, managerId: null }]);
       });
 
