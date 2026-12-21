@@ -135,7 +135,7 @@ export async function executeMigrateShowPlan(
     hasDriver: driver !== undefined,
     commandName: 'db migrate --dry-run',
     rerunArgs: options.invocation.rerunArgs,
-    why: "db migrate --dry-run previews the run from where the database is, so it reads the database's contract signature",
+    why: "db migrate --dry-run previews the run from where the database is, so it reads the database's contract signature.",
   });
   if (missingDb) {
     return notOk(missingDb);

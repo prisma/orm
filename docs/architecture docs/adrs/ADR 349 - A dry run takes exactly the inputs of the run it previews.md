@@ -31,12 +31,12 @@ So the dry run takes no `--from`. `db migrate` always starts where the database 
 
 **A status reads the database it reports on.** `migration status` answers where a database stands against a target, so it also starts where that database is, and takes no `--from` either. A status of a database that is not read would describe no database.
 
-Without a database, both commands refuse with `CONFIG.DB_CONNECTION_REQUIRED`; `migration graph` shows the migrations alone. A `--from` on either, whatever its value, fails with `CLI.COMMAND_MOVED`, the error a retired flag gets, which names the commands to run instead. `--to` takes a ref or any other contract reference.
+Without a database, both commands refuse with `CONFIG.DB_CONNECTION_REQUIRED`; `migration graph` shows the migrations alone. A `--from` on either, whatever its value, fails with `CLI.COMMAND_MOVED`, the error a retired flag gets, which names the command to run instead. `--to` takes a ref or any other contract reference.
 
 | Retired | Run instead |
 | --- | --- |
-| `migration status --from …` | `migration status --db <url>`, `migration status --to <contract> --db <url>`, or `migration graph` for the graph alone |
-| `db migrate --dry-run --from …` | `db migrate --dry-run --db <url>`, or `db migrate --dry-run --to <contract> --db <url>` |
+| `migration status --from …` | `migration status [--to <contract>] --db <url>`; the reason names `migration graph` for the graph alone |
+| `db migrate --dry-run --from …` | `db migrate --dry-run [--to <contract>] --db <url>` |
 
 `migration plan --from` and `migration new --from` stay. There `--from` says where a new migration starts, which is about files, not a database.
 

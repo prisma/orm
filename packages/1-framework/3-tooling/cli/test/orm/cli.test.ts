@@ -110,19 +110,12 @@ describe('the orm command family', () => {
       {
         from: 'db migrate',
         flag: 'from',
-        replacement: [
-          '{bin} db migrate --dry-run --db <url>',
-          '{bin} db migrate --dry-run --to <contract> --db <url>',
-        ],
+        replacement: ['{bin} db migrate --dry-run [--to <contract>] --db <url>'],
       },
       {
         from: 'migration status',
         flag: 'from',
-        replacement: [
-          '{bin} migration status --db <url>',
-          '{bin} migration status --to <contract> --db <url>',
-          '{bin} migration graph',
-        ],
+        replacement: ['{bin} migration status [--to <contract>] --db <url>'],
       },
       {
         from: 'migrate dev',
@@ -380,18 +373,11 @@ describe('a retired invocation', () => {
   it.each([
     {
       argv: ['db', 'migrate', '--dry-run', '--from', 'production'],
-      commands: [
-        'prisma-test db migrate --dry-run --db <url>',
-        'prisma-test db migrate --dry-run --to <contract> --db <url>',
-      ],
+      commands: ['prisma-test db migrate --dry-run [--to <contract>] --db <url>'],
     },
     {
       argv: ['migration', 'status', '--from', '@empty'],
-      commands: [
-        'prisma-test migration status --db <url>',
-        'prisma-test migration status --to <contract> --db <url>',
-        'prisma-test migration graph',
-      ],
+      commands: ['prisma-test migration status [--to <contract>] --db <url>'],
     },
   ])(
     'answers $argv with commands that read the database, and never runs it',

@@ -138,23 +138,16 @@ const redirects: readonly RedirectSpec[] = [
   {
     from: 'db migrate',
     flag: 'from',
-    replacement: [
-      '{bin} db migrate --dry-run --db <url>',
-      '{bin} db migrate --dry-run --to <contract> --db <url>',
-    ],
+    replacement: '{bin} db migrate --dry-run [--to <contract>] --db <url>',
     reason:
       'A dry run previews the run db migrate would make, which always starts where the database is, so it reads the database it previews. Point --db at that database, and use --to for another target.',
   },
   {
     from: 'migration status',
     flag: 'from',
-    replacement: [
-      '{bin} migration status --db <url>',
-      '{bin} migration status --to <contract> --db <url>',
-      '{bin} migration graph',
-    ],
+    replacement: '{bin} migration status [--to <contract>] --db <url>',
     reason:
-      'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target; migration graph shows the migration graph alone.',
+      'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target. For the migration graph alone, run migration graph.',
   },
   v7Command('migrate dev', {
     replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],

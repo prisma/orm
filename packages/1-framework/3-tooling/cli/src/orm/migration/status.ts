@@ -501,7 +501,7 @@ export const migrationStatusCommand = defineOrmCommand({
       dbConnection,
       hasDriver,
       commandName: 'migration status',
-      why: `migration status reports where the database stands, so it reads the database's contract signature. For the migration graph alone, run \`${cliCommand(cliInvocation(ctx, args.flags.db), 'migration graph')}\``,
+      why: `migration status reports where the database stands, so it reads the database's contract signature. For the migration graph alone, run \`${cliCommand(cliInvocation(ctx, args.flags.db), 'migration graph')}\`.`,
     });
     if (missingDb !== null) {
       return notOk(normalizeError(missingDb));

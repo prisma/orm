@@ -76,7 +76,7 @@ export function requireDatabaseToRead(args: {
     dbConnection: args.dbConnection,
     hasDriver: args.hasDriver,
     why: isLiveSignatureRef(args.to)
-      ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection. ${args.why}`
+      ? `--to ${LIVE_SIGNATURE_REF} names the contract the database is at. ${args.why}`
       : args.why,
     commandName: args.commandName,
     retryCommand: retryCommandFor(
