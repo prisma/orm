@@ -61,6 +61,64 @@ db.orm.public.User.where((u) => u.email.eq('alice@example.com'));
 db.orm.public.User.where({ kind: 'admin' });
 ```
 
+**Optional filters.** A filter that applies only when there is a value is a test inside `.with(...)`, which leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
+
+```typescript
+const { status, stock, published, search } = input; // destructure first; each may be undefined
+
+const articles = await db.orm.public.Article
+  .where({ tenantId })
+  .with((q) => status !== undefined && q.where({ status }))
+  .with((q) => stock !== undefined && q.where({ stock }))
+  .with((q) => published !== undefined && q.where({ published }))
+  .with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))
+  .all();
+```
+
+Which test to write:
+
+- **`value !== undefined && …` is always right.** It keeps `null`, `''`, `0` and `false` as values to filter by, as Prisma 7 did. Use it for identifiers, numbers and booleans.
+- **`value && …`** is the short form for text and dates where a blank means "no filter", such as a search box.
+- **`flag === true && …`** is for an optional boolean that decides whether to add another filter, as in `onlyMine === true && q.where({ authorId: me })`.
+
+The compiler refuses the short form for a number and for an optional boolean. Destructure the input first: TypeScript forgets a check on `input.since` inside a nested function.
+
+**A filter object may not hold `undefined`.** Prisma 7 left such a field out. Here it throws `ORM.ARGUMENT_INVALID` when it runs, and does not compile when the type shows it: "this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more rows; to match rows that have no value, pass null". Choose by what the value means:
+
+- **Required:** check it before the query, and stop when it is missing.
+- **Optional filter:** `.with(...)`. There is no `Prisma.skip`.
+- **Rows that have no value:** pass `null`.
+
+**Never put a required value in `.with(...)`.** `.where({ tenantId }).with((q) => id !== undefined && q.where({ id })).deleteAll()` deletes everything the tenant has when `id` is missing.
+
+Coming from Prisma 7:
+
+| Prisma 7 | Prisma 8 |
+| --- | --- |
+| `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()` |
+| `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every row](#workflow--orm-writes)) |
+| `where: { authorId: null }` | `.where({ authorId: null })` |
+| `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
+| `where: { createdAt: { gte: since, lte: until } }` | `.with((q) => since && q.where((a) => a.createdAt.gte(since)))`<br>`.with((q) => until && q.where((a) => a.createdAt.lte(until)))` |
+| `where: { title: { contains: search, mode: 'insensitive' } }` | ``.with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))`` |
+| `...(search && { OR: [{ title: … }, { body: … }] })` | ``.with((q) => search && q.where((a) => or(a.title.ilike(`%${search}%`), a.body.ilike(`%${search}%`))))`` |
+| `status: { in: statuses }` | `.with((q) => statuses && q.where((a) => a.status.in(statuses)))` |
+| `tags: tag ? { some: { name: tag } } : undefined` | `.with((q) => tag && q.where((a) => a.tags.some({ name: tag })))` |
+| `published` (boolean or `undefined`) | `.with((q) => published !== undefined && q.where({ published }))` |
+| `cursor: { id: lastId }, skip: 1`, `lastId` optional | `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`, with no `skip`: the page starts after the cursor's row |
+| `include: { comments: { where: { approved } } }` | `.include('comments', (c) => c.with((q) => approved !== undefined && q.where({ approved })))` |
+
+`.with(...)` applies or skips a whole condition. Optional parts inside `or(...)` or a relation filter are plain JavaScript, which the compiler does not check for a lost `0` or `false`, so write `!== undefined`:
+
+```typescript
+.with((q) => (title !== undefined || slug !== undefined) && q.where((a) => or(
+  ...(title !== undefined ? [a.title.eq(title)] : []),
+  ...(slug !== undefined ? [a.slug.eq(slug)] : []),
+)))
+```
+
+With neither value this returns every row. To return none, stop before the query.
+
 Operators on the field proxy include `.eq`, `.neq`, `.lt`, `.lte`, `.gt`, `.gte`, `.like`, `.ilike`, `.in([...])` (or a prepared list parameter, see *Prepared `in` with a list parameter*), `.isNull()`, `.isNotNull()`. Extensions add target-specific operators on extension-typed columns (`pgvector`'s `.cosineDistance(...)`, `postgis`'s `.within(...)` / `.intersectsBbox(...)` / `.distanceSphere(...)`).
 
 **Full-text search** is built into the Postgres target, on any text column: `.fullTextMatches(q)` is the predicate, `.fullTextRank(q)` scores a row so you can order by relevance, and `.fullTextHeadline(q)` returns the text with `<b>` around the matches. The argument `q` is a `tsquery`, built with a helper from `@prisma/orm-postgres/target/full-text`. A bare string is a type error, because Postgres would read it as `tsquery` syntax without lowercasing or stemming it. Pick the helper by where the text comes from:
@@ -249,7 +307,7 @@ await db.orm.public.User
 
 A missing related row (null foreign key) orders as `NULL`. To-one relations have no `count`; to-many relations expose no fields.
 
-Cursor keys must match fields in the active `orderBy`. For a composite `orderBy`, pass a value for each ordering column — a partial cursor seeks only on the columns you supply, which gives an incomplete keyset. An empty cursor object is a no-op: you get the unfiltered first page back. `cursor()` keys on plain columns only: it throws `ORM.ARGUMENT_INVALID` when an active order is a relation field, a relation `count(...)`, an extension-operation result (`fullTextRank`, vector distance) or sets `nulls`. `distinctOn()` throws the same only when one of its leading orders, as many as there are `distinctOn` columns, is not a plain column; relation, count and operation orders after them are fine. Paginate those orders with `.limit(n).offset(n)`.
+Cursor keys must match fields in the active `orderBy`. For a composite `orderBy`, pass a value for each ordering column — a partial cursor seeks only on the columns you supply, which gives an incomplete keyset. An empty cursor object is a no-op: you get the unfiltered first page back. A field whose value is `undefined` throws `ORM.CURSOR_VALUE_MISSING`; for a cursor the first page does not have, write `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`. `cursor()` keys on plain columns only: it throws `ORM.ARGUMENT_INVALID` when an active order is a relation field, a relation `count(...)`, an extension-operation result (`fullTextRank`, vector distance) or sets `nulls`. `distinctOn()` throws the same only when one of its leading orders, as many as there are `distinctOn` columns, is not a plain column; relation, count and operation orders after them are fine. Paginate those orders with `.limit(n).offset(n)`.
 
 **`.first()` vs `.first({ pk })` vs `.all()`.** Use `.first()` for a single row (issues a `LIMIT 1`); use `.first({ pk })` for primary-key lookups; reserve `.all()` for the genuine many case (no implicit `LIMIT`).
 
@@ -340,7 +398,7 @@ The ORM returns inserted / updated rows by default. The `.returning(...)` select
 
 ```typescript
 const posts = search ? db.orm.public.Post.where({ title: search }) : db.orm.public.Post;
-await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'HasWhere'
+await posts.deleteAll(); // error: The 'this' context of type '...' is not assignable to method's 'this' of type 'CallWhereFirstOrPassAllToWhereForEveryRow & …'
 ```
 
 Make the write only where the filter was applied, or filter on every path:
@@ -351,7 +409,18 @@ if (search) {
 }
 ```
 
-The same holds for an `if` with an early return, a `switch`, a loop and a reassigned `let`.
+The same holds for an `if` with an early return, a `switch`, a loop, a reassigned `let`, and a filter inside `.with(...)` that may be skipped.
+
+To change every row on purpose, say so with `.where(all())`, importing `all` from the ORM client as you import `and` and `or`. `deleteAndCount()` and `updateAndCount(...)` resolve to the number of rows, where Prisma 7's `deleteMany` and `updateMany` gave `{ count }`. A later filter narrows it, which is how to write a bulk write whose filter is optional:
+
+```typescript
+await db.orm.public.Session.where(all()).deleteAll();
+await db.orm.public.Article.where(all())
+  .with((q) => status !== undefined && q.where({ status }))
+  .updateAll({ archived: true });
+```
+
+Do not add `.where(all())` to get past the compile error: check first that the code is meant to change every row. An empty `and()` and `.where({})` do not say that every row is meant. Do not return `all()` as the fallback of a condition, as in `.where(filter ?? all())`: when the fallback is taken, it says every row. For an optional filter, use `.with(...)`.
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `updateFirst` and `deleteFirst` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `updateFirst` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 
@@ -417,7 +486,7 @@ const newest: QueryFragment<PostCollection, Ordered<PostCollection>> = (posts) =
 await Post.with(newest).limit(20).all();
 ```
 
-What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`, the name error messages print. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered:
+What a chain has established is part of its type. Write a filtered collection as `Filtered<C>` and an ordered one as `Ordered<C>`; `Filtered<C>` is `C & HasWhere`. A function that takes `Filtered<PostCollection>` accepts only a collection that is filtered, which may be with `.where(all())`:
 
 ```typescript
 function deleteMatching(posts: Filtered<PostCollection>) {
@@ -749,6 +818,8 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 12. **Ordering grouped rows by an aggregate metric.** The grouped collection supports `.orderBy(...)` on group keys plus `.limit(...)` / `.offset(...)`, but it cannot order by an aggregate alias such as `SUM(amount)`. Sorting the materialized aggregate result in JS is fine at small cardinalities; for large grouped result sets, drop to `db.sql.<ns>.<table>`.
 13. **Locking a parent row with `forUpdate()` while other transactions write rows that reference it.** Every insert or update of a row with a foreign key to the locked row takes `FOR KEY SHARE` on it to check the key, and `FOR KEY SHARE` conflicts with `FOR UPDATE`, so those writes wait and can deadlock. Use `forNoKeyUpdate()`: it still blocks writes to the row, but not the foreign-key check.
 
+14. **Wrapping a required value in `.with(...)` because the compiler names it.** Check a required value before the query. `.with(...)` is for a filter that may be left out; see *Optional filters* for which test to write.
+
 ## Reference Files
 
 - Example queries under [`examples/prisma-8-demo/src/orm-client/`](https://github.com/prisma/orm/tree/main/examples/prisma-8-demo/src/orm-client) and [`examples/prisma-8-demo/src/queries/`](https://github.com/prisma/orm/tree/main/examples/prisma-8-demo/src/queries) — canonical ORM and SQL-builder shapes.
@@ -763,6 +834,8 @@ Cross-namespace relations (e.g. `public.Profile` → `auth.User`) follow the sam
 - [ ] Reached for `countBigInt` / `sumBigInt` / `avgDecimal` where the value can outgrow a JS number or the exact decimal matters — `count()` and `sum` over an integer column throw `RUNTIME.DECODE_FAILED` outside ±(2^53 − 1) rather than rounding, and `avg` rounds as any double does.
 - [ ] Compared and serialised aggregate *results* as what they are — a `bigint` from a suffixed variant needs `0n` literals and `String(value)` rather than bare `JSON.stringify` — leaving the ORM's `having(...)` operands as numbers, and matching each SQL-builder comparison literal to the aggregate's own result codec (`fns.gt(fns.count(), 1)`).
 - [ ] Expressed ranges as chained `.where(...)` clauses or a single `and(...)` clause — did NOT reach for a non-existent `.between(...)` operator.
+- [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.
+- [ ] Used `.where(all())` only where the code is meant to change every row.
 - [ ] For cursor pagination, used `.orderBy(...).cursor({ field: lastValue }).limit(n).all()` — did NOT hand-write a `.where(p => p.field.lt(cursor))` workaround when the `.cursor()` API serves the same purpose.
 - [ ] For ORM combinators, imported `and` / `or` / `not` from `@prisma/orm-postgres/orm-client`.
 - [ ] Wrote a query piece shared between places as a function: a query fragment from `db.fragment(fields, body)` or `collection.fragment(body)` run with `.with(...)`, a `where` callback typed with `CodecField`, or `orderByField` for an order parameter from a request.

@@ -21,8 +21,13 @@ describe('a prepared read with includes when includes load with one query per re
   it.each(['all', 'first', 'firstOrThrow'] as const)('is refused by prepared.%s()', (method) => {
     const { collection } = createCollectionFor('User', perRelationContract);
     const prepared = collection.include('posts').prepared;
+    const reads = {
+      all: () => prepared.all(),
+      first: () => prepared.first(),
+      firstOrThrow: () => prepared.firstOrThrow(),
+    };
 
-    expect(() => prepared[method]()).toThrow(refusal(method));
+    expect(reads[method]).toThrow(refusal(method));
   });
 
   it('names the one capability the contract lacks', () => {
