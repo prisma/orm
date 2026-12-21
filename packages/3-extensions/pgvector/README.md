@@ -185,16 +185,17 @@ constraints.index({
 
 ### Options
 
-| Type | Options |
-| --- | --- |
-| `hnsw` | `m`, `ef_construction` |
-| `ivfflat` | `lists` |
+| Type | Option | Allowed values |
+| --- | --- | --- |
+| `hnsw` | `m` | 2 to 100 |
+| `hnsw` | `ef_construction` | 4 to 1000 |
+| `ivfflat` | `lists` | 1 to 32768 |
 
-Each option is a positive whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. Any other option is refused when the contract is built. Leave an option out to use pgvector's default.
+Each option is a whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. A value out of range, or an option the type does not have, is refused when the contract is built. Leave an option out to use pgvector's default. pgvector also requires `ef_construction` to be at least twice `m`; Postgres checks that when it creates the index.
 
 ### Pick the operator class of the distance you query
 
-Postgres uses the index only for a query that orders by the distance of its operator class, with a `LIMIT`. This package's `cosineDistance`, `cosineSimilarity` and `<field>_nearest` use cosine distance, so their index is `vector_cosine_ops`.
+Postgres uses the index only for a query that orders by the distance of its operator class, ascending, with a `LIMIT`. This package's `<field>_nearest` and `cosineDistance` use cosine distance, so their index is `vector_cosine_ops`. To use the index, order by `cosineDistance` ascending, not by `cosineSimilarity` descending: `cosineSimilarity` is `1 - cosineDistance`, and Postgres reads the whole table to order by it.
 
 | Operator class | Distance | Operator | `hnsw` | `ivfflat` |
 | --- | --- | --- | --- | --- |
@@ -209,7 +210,7 @@ On a small table Postgres may still choose to read the whole table, because that
 
 - **Use `name:`, not `map:`.** The stored name is the `name:` with a hash of the index definition added, such as `item_embedding_cosine_cf62a0a1`. With `map:`, the schema check after the migration fails and the migration rolls back: Postgres stores the operator class on a plain column, and Prisma reads the index back without it, so it never matches the expression.
 - **The expression names the database column, quoted.** Write `"embedding"`, the column's name in the database (after `@map`), not the field's name. Renaming the column means editing the expression by hand. In TypeScript you can avoid that: an expression rendered from the field follows the column's name (see below).
-- **`db verify` checks the index by its name only.** A change to the expression, type or options in the contract changes the name, and the planner rebuilds the index. A change made by hand to the index in the database is not detected.
+- **`db verify` does not compare the expression of an index declared with `name:`.** The hash at the end of its name covers the expression, so a change in the contract gives a new name and a rebuild. A change made by hand to the expression in the database is not detected. The index's type and options are still compared.
 - **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
 - **This is the current form.** A way to give an index column its own operator class is planned, and will come with upgrade instructions from this form.
 

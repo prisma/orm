@@ -347,6 +347,8 @@ prisma contract emit -v
 
 Verify that a database instance matches the emitted contract by checking the contract signature first and, by default, the live schema second.
 
+The schema check does not compare the expression or the `where` condition of an index declared with `name:`. The hash at the end of its name covers them, so a change in the contract gives a new name and a rebuild. A change made by hand to the expression or the `where` condition in the database is not detected. The index's type, options and uniqueness are still compared.
+
 **Command:**
 ```bash
 prisma db verify [--db <url>] [--config <path>] [--signature-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
