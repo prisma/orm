@@ -297,6 +297,43 @@ describe('a filter expression given to where', () => {
     });
   });
 
+  it('refuses an undefined in a field predicate or a logical list inside $not and $elemMatch', () => {
+    const json = users(contractWithJsonName());
+    expect(() =>
+      json.where(MongoFieldFilter.of('name', '$not', { $elemMatch: { city: { $eq: missing } } })),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Cannot compare User.name with $not: the value at $elemMatch.city.$eq is undefined',
+      }),
+    );
+    expect(() => json.where(MongoFieldFilter.of('name', '$elemMatch', { city: missing }))).toThrow(
+      expect.objectContaining({ meta: expect.objectContaining({ operator: '$elemMatch' }) }),
+    );
+    expect(() =>
+      json.where(
+        MongoFieldFilter.of('name', '$elemMatch', {
+          $or: [{ city: 'a' }, { zip: { $gt: missing } }],
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Cannot compare User.name with $elemMatch: the value at $or.1.zip.$gt is undefined',
+      }),
+    );
+  });
+
+  it('keeps a value compared inside $elemMatch opaque', () => {
+    const json = users(contractWithJsonName());
+    expect(() =>
+      json.where(MongoFieldFilter.of('name', '$elemMatch', { $eq: { $key: missing } })),
+    ).not.toThrow();
+    expect(() =>
+      json.where(MongoFieldFilter.of('name', '$elemMatch', { city: { nested: missing } })),
+    ).not.toThrow();
+  });
+
   it('does not read a Json value that looks like an operator document as one', () => {
     expect(() =>
       users(contractWithJsonName()).where(MongoFieldFilter.eq('name', { $key: missing })),

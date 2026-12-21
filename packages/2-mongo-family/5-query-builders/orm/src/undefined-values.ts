@@ -48,12 +48,38 @@ export function undefinedItem(
 /** Operators whose operand is a document of operators, not a value to compare. */
 const OPERATOR_DOCUMENT_OPERATORS: ReadonlySet<string> = new Set(['$elemMatch', '$not']);
 
+const LOGICAL_OPERATORS: ReadonlySet<string> = new Set(['$and', '$or', '$nor']);
+
+function isOperatorKeyed(value: unknown): value is Readonly<Record<string, unknown>> {
+  return (
+    isPlainRecord(value) &&
+    Object.keys(value).length > 0 &&
+    Object.keys(value).every((key) => key.startsWith('$'))
+  );
+}
+
+/**
+ * The first `undefined` in a document of predicates, such as the operand of `$elemMatch` or `$not`. A key that starts with `$` is an operator: `$and`, `$or` and `$nor` take a list of such documents, and any other operator takes its operand as `undefinedInScalarOperand` reads it. Any other key names a field of the matched item: its value is a document of operators, or a value compared with it, which is looked at only at its top level.
+ */
 function undefinedInOperatorDocument(
   document: Readonly<Record<string, unknown>>,
   path: string,
 ): UndefinedAt | undefined {
-  for (const operator of Object.keys(document)) {
-    const found = undefinedInScalarOperand(operator, document[operator], childPath(path, operator));
+  for (const key of Object.keys(document)) {
+    const keyPath = childPath(path, key);
+    const given = document[key];
+    const value = sentValue(given);
+    if (value === undefined) return { path: keyPath };
+    const found = !key.startsWith('$')
+      ? isOperatorKeyed(value)
+        ? undefinedInOperatorDocument(value, keyPath)
+        : undefined
+      : LOGICAL_OPERATORS.has(key) && Array.isArray(value)
+        ? undefinedItem(value, keyPath, (item, itemPath) => {
+            const sent = sentValue(item);
+            return isPlainRecord(sent) ? undefinedInOperatorDocument(sent, itemPath) : undefined;
+          })
+        : undefinedInScalarOperand(key, given, keyPath);
     if (found !== undefined) return found;
   }
   return undefined;
