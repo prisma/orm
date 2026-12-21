@@ -27,7 +27,7 @@ function contractJsonForHash(storageHash: string): Record<string, unknown> {
     formatVersion: 1,
     targetFamily: 'sql',
     target: 'postgres',
-    storage: { storageHash },
+    storage: { storageHash, namespaces: {} },
     models: {},
   };
 }
@@ -47,6 +47,7 @@ describe('executeMigrateShowPlan', () => {
     to: string;
     timestamp: Date;
     slug: string;
+    ops?: MigrationPlanOperation[];
   }): Promise<{ dirName: string; migrationHash: string }> {
     const baseMetadata: Omit<MigrationMetadata, 'migrationHash'> = {
       from: opts.from,
@@ -54,7 +55,7 @@ describe('executeMigrateShowPlan', () => {
       providedInvariants: [],
       createdAt: opts.timestamp.toISOString(),
     };
-    const ops: MigrationPlanOperation[] = [
+    const ops: MigrationPlanOperation[] = opts.ops ?? [
       {
         id: `table.${opts.slug}`,
         label: `Create table "${opts.slug}"`,
@@ -134,6 +135,7 @@ describe('executeMigrateShowPlan', () => {
     readonly appAt?: string;
     readonly to?: string;
     readonly onPreflightComplete?: () => void;
+    readonly config?: PrismaConfig;
   }) {
     const client = {
       connect: vi.fn(async () => undefined),
@@ -145,7 +147,11 @@ describe('executeMigrateShowPlan', () => {
       readLedger: vi.fn(async () => []),
     };
     return executeMigrateShowPlan({
-      config: { ...config, driver: {}, db: { connection: 'postgres://db' } } as PrismaConfig,
+      config: {
+        ...(args.config ?? config),
+        driver: {},
+        db: { connection: 'postgres://db', ...(args.config ?? config).db },
+      } as PrismaConfig,
       cwd: tempDir,
       invocation: { cwd: tempDir, configPath: undefined, dbGiven: false },
       createClient: () => {
@@ -190,6 +196,48 @@ describe('executeMigrateShowPlan', () => {
         secondMigrationHash,
       ]);
     }
+  });
+
+  describe('refusing what db migrate refuses before it runs any operation', () => {
+    it('refuses a migration whose migration.ts still has placeholders', async () => {
+      await rm(join(appMigrationsDir, secondDirName), { recursive: true });
+      const unfilled = await writeAttestedMigration({
+        from: HASH_A,
+        to: HASH_B,
+        timestamp: new Date(2026, 0, 2, 10, 0),
+        slug: 'add_post',
+        ops: [],
+      });
+      await writeFile(
+        join(appMigrationsDir, unfilled.dirName, 'migration.ts'),
+        "import { placeholder } from '@prisma/orm/migration';\nexport default placeholder('backfill');\n",
+      );
+
+      const result = await previewOf({ appAt: HASH_A });
+
+      expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.UNFILLED_PLACEHOLDER');
+    });
+
+    it('refuses a migration whose contract cannot be stored, under db.ledgerContracts: true', async () => {
+      const storing = {
+        ...config,
+        family: {
+          familyId: 'sql',
+          create: vi.fn().mockReturnValue({
+            deserializeContract: (json: unknown) => json,
+            accessChangesOf: () => [],
+            readContract: async () => undefined,
+          }),
+        },
+        db: { ledgerContracts: true },
+      } as unknown as PrismaConfig;
+
+      const result = await previewOf({ appAt: HASH_A, config: storing });
+
+      expect(result.ok ? undefined : result.failure.code).toBe(
+        'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
+      );
+    });
   });
 
   it('refuses without a database connection, asking for one', async () => {

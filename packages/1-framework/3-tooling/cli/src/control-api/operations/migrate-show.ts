@@ -17,6 +17,7 @@ import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { readRefs } from '@internal/migration-tools/ref-files';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
+import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -26,8 +27,11 @@ import {
   migrationDirResolutionFor,
   resolveMigrationPaths,
 } from '../../utils/command-helpers';
+import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
+import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { createControlClient } from '../client';
 import type {
   CreateControlClient,
@@ -36,15 +40,21 @@ import type {
   PerSpaceExecutionEntry,
 } from '../types';
 import { errorFromCaught } from './caught-errors';
-import { buildReadAggregate } from './contract-space-aggregate-loader';
+import {
+  buildReadAggregate,
+  refuseContractSpaceIntegrity,
+} from './contract-space-aggregate-loader';
 import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import { refuseUnknownInvariants } from './invariants';
 import {
+  leavesUnmarkedSpaceUntouched,
   migratePathDecisionOf,
   neverPlannedSpaceFailure,
   planEverySpace,
+  planRequiresExecution,
   refuseForbiddenMigrations,
+  refuseMigrationsThatCannotApply,
   type SpacePathOutcome,
   unreachableSpaceFailure,
 } from './migrate';
@@ -96,6 +106,8 @@ export interface MigrateShowPlanSuccess {
   readonly pathDecision?: MigratePathDecision;
   /** The storage hash the application space's path ends at. */
   readonly targetHash: string;
+  /** The ref `--to` named, when it named one. */
+  readonly targetRefName?: string;
   readonly summary: string;
   /** The signature hash, or the empty contract, of each space. */
   readonly databaseSignatureHashBySpace: ReadonlyMap<string, string>;
@@ -154,12 +166,30 @@ export async function executeMigrateShowPlan(
     throw error;
   }
 
-  const loaded = await buildReadAggregate(config, { migrationsDir });
+  const verifySnapshotContent = snapshotVerifierFor(config);
+  const loaded = await buildReadAggregate(config, {
+    migrationsDir,
+    ...ifDefined('verifySnapshotContent', verifySnapshotContent),
+  });
   if (!loaded.ok) {
     return notOk(loaded.failure);
   }
   const { aggregate, contractHash, storageNameOf, accessChangesOf, databaseConfigLocation } =
     loaded.value;
+  const integrityFailure = refuseContractSpaceIntegrity(
+    aggregate,
+    {
+      declaredExtensions: toDeclaredExtensionsFromRaw(
+        castAs<ReadonlyArray<unknown>>(config.extensions ?? []),
+      ),
+      checkContracts: true,
+    },
+    migrationsDir,
+    configuredExtensionIdsOf(config.extensions),
+  );
+  if (integrityFailure) {
+    return notOk(integrityFailure);
+  }
   const appGraph = aggregate.app.graph();
 
   // Resolve the --to target (defaults to the on-disk contract, same as migrate).
@@ -387,6 +417,19 @@ export async function executeMigrateShowPlan(
     }
   }
 
+  const toRun = orderedPlans.filter(({ entry }) => !leavesUnmarkedSpaceUntouched(entry));
+  if (toRun.some(({ entry }) => planRequiresExecution(entry))) {
+    const applicable = await refuseMigrationsThatCannotApply({
+      storing: storing.value,
+      resolutions: toRun,
+      migrationsDir,
+      verifySnapshotContent,
+      onUnrecordedSnapshot: undefined,
+      invocation: options.invocation,
+    });
+    if (!applicable.ok) return applicable;
+  }
+
   const count = orderedMigrations.length;
   const summary =
     count === 0
@@ -416,6 +459,7 @@ export async function executeMigrateShowPlan(
     }),
     ...ifDefined('pathDecision', pathDecision),
     targetHash,
+    ...ifDefined('targetRefName', namedRef?.name),
     summary,
     databaseSignatureHashBySpace,
     ...(signaturesToRemove.length > 0 ? { signaturesToRemove } : {}),

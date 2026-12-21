@@ -76,13 +76,14 @@ import type {
   OnControlProgress,
   PerSpaceExecutionEntry,
   SignatureNotRemovedReport,
+  UnrecordedSnapshot,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
-import { checkContractsToStore, contractStoringOf } from './contract-storing';
+import { type ContractStoring, checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   type CheckedDatabasePolicies,
   checkRunPolicies,
@@ -105,6 +106,7 @@ import {
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
+  type OrderedResolution,
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
@@ -410,16 +412,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     );
   }
 
-  const unfilled = await migrationWithUnfilledPlaceholders(
-    perSpacePlans,
-    applyOrder,
-    migrationsDir,
-  );
-  if (unfilled !== undefined) {
-    return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
-  }
-
-  const contractsChecked = await checkContractsToStore({
+  const applicable = await refuseMigrationsThatCannotApply({
     storing: contractStoring,
     resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
@@ -427,7 +420,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     onUnrecordedSnapshot: options.onUnrecordedSnapshot,
     invocation: options.invocation,
   });
-  if (!contractsChecked.ok) return contractsChecked;
+  if (!applicable.ok) return applicable;
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -560,6 +553,28 @@ function recordedOperations(
       label: operation.label,
     };
   });
+}
+
+/**
+ * Refuses migrations the run would apply but cannot: one whose `migration.ts` still has placeholders, or, under `db.ledgerContracts: true`, one whose contract cannot be stored. `db migrate` and its dry run both call it once they know which migrations the run applies.
+ */
+export async function refuseMigrationsThatCannotApply(args: {
+  readonly storing: ContractStoring;
+  readonly resolutions: readonly OrderedResolution[];
+  readonly migrationsDir: string;
+  readonly verifySnapshotContent: SnapshotContentVerifier | undefined;
+  readonly onUnrecordedSnapshot: ((unrecorded: UnrecordedSnapshot) => void) | undefined;
+  readonly invocation: CliInvocation;
+}): Promise<Result<void, CliStructuredError>> {
+  const unfilled = await migrationWithUnfilledPlaceholders(
+    new Map(args.resolutions.map(({ spaceId, entry }) => [spaceId, entry])),
+    args.resolutions.map(({ spaceId }) => spaceId),
+    args.migrationsDir,
+  );
+  if (unfilled !== undefined) {
+    return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, args.invocation));
+  }
+  return checkContractsToStore(args);
 }
 
 /**
@@ -1019,7 +1034,7 @@ function buildAtHeadResolution(args: {
 }
 
 /** Handing this plan to the runner would write a signature the database never had. */
-function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
+export function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
   return !entry.plan.origin && !planRequiresExecution(entry);
 }
 
@@ -1028,7 +1043,7 @@ function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
  * space's signature (a declared-state resolution has zero operations but a
  * destination hash the live signature doesn't carry yet).
  */
-function planRequiresExecution(entry: PerSpacePlan): boolean {
+export function planRequiresExecution(entry: PerSpacePlan): boolean {
   if (entry.plan.operations.length > 0) return true;
   return contractHashAtSignature(entry.plan.origin) !== entry.plan.destination.storageHash;
 }

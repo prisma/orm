@@ -23,9 +23,11 @@ The dry run reads production's contract signature: the contract it is at, and th
 - `--permit-policy-change`, consent to writing the ref's declared policies to the database;
 - `--advance-ref` and `--no-advance-ref`, the ref the run would move afterwards, which the dry run reports and does not move.
 
-It reads the database it previews, starts where that database is, takes into account the data changes it has had, and refuses with the error code the run would give. It writes nothing and takes none of the locks the run takes, and it reads only Prisma's own tables (on PostgreSQL, the schema `prisma`), so CI can run it with a role that may read those tables and nothing else: no application data, and no write.
+It reads the database it previews, starts where that database is, takes into account the data changes it has had, and refuses, with the error code the run would give, what the run refuses before it runs any operation, but for one check named below. It writes nothing and takes none of the locks the run takes, and it reads only Prisma's own tables (on PostgreSQL, the schema `prisma`), so CI can run it with a role that may read those tables and nothing else: no application data, and no write.
 
 Its outcome differs from the run's in one case. Prisma keeps signatures and its ledger in tables of its own; on a database where a Prisma 8 release candidate left those tables in its old place, the run moves them before it plans, and the dry run, which writes nothing, refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. The first command on the new release that changes the database, such as the deploy, moves them, and previews work again.
+
+A dry run that passes does not promise that the deploy succeeds. The run finds some failures only while it runs: an operation's precheck or postcheck that finds the data not as the operation expects, an error the database returns, and a change another command makes to the database between the preview and the deploy. And the dry run does not make one check the run makes before it runs any operation: each SQL target's runner reads the server's version and refuses, with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, a server that lacks a capability the destination contract requires. That check is part of each target's runner, and making it without running would take a new interface on every target.
 
 So the dry run takes no `--from`. `db migrate` always starts where the database is and has no `--from`, so a preview with one describes a run that can never happen.
 

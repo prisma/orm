@@ -61,7 +61,6 @@ describe('migrate --dry-run', () => {
       ['db', 'migrate', '--dry-run', '--to', headDir, '--json'],
       { cwd },
     );
-
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
       migrations: [expect.objectContaining({ from: C1, to: C2 })],
@@ -130,12 +129,16 @@ describe('migrate --dry-run', () => {
     });
     const appDir = join(cwd, 'migrations', 'app');
     await rm(join(appDir, `20260101_100000_${C1.slice(7, 13)}`), { recursive: true });
-    await writePkg(appDir, {
-      from: EMPTY,
-      to: C1,
-      providedInvariants: ['inv-a'],
-      createdAt: '2026-01-01T10:00:00.000Z',
-    });
+    await writePkg(
+      appDir,
+      {
+        from: EMPTY,
+        to: C1,
+        providedInvariants: ['inv-a'],
+        createdAt: '2026-01-01T10:00:00.000Z',
+      },
+      [{ id: 'data.inv-a', label: 'Backfill', operationClass: 'data', invariantId: 'inv-a' }],
+    );
 
     const run = await harness(ormConfig(cwd)).run(
       ['db', 'migrate', '--dry-run', '--to', 'prod', '--json'],

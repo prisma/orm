@@ -1,0 +1,98 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  buildProject,
+  C1,
+  C2,
+  EMPTY,
+  harness,
+  mocks,
+  ormConfig,
+  removeMigrateShowProjects,
+  resetMigrateShowMocks,
+  writePkg,
+} from './fixtures/migrate-show-project';
+
+afterEach(removeMigrateShowProjects);
+beforeEach(resetMigrateShowMocks);
+
+function errorCodeOf(stdout: string): unknown {
+  return JSON.parse(stdout).error?.code;
+}
+
+/** Runs `db migrate` with `argv`, then its dry run, and gives each one's exit code and error code. */
+async function runAndDryRun(
+  cwd: string,
+  argv: readonly string[],
+  config: Record<string, unknown> = ormConfig(cwd),
+) {
+  const cli = harness(config);
+  const run = await cli.run(['db', 'migrate', ...argv, '--json'], { cwd });
+  const dryRun = await cli.run(['db', 'migrate', '--dry-run', ...argv, '--json'], { cwd });
+  return {
+    run: { exitCode: run.exitCode, code: errorCodeOf(run.stdout) },
+    dryRun: { exitCode: dryRun.exitCode, code: errorCodeOf(dryRun.stdout) },
+    migrated: mocks.migrate.mock.calls.length,
+  };
+}
+
+describe('db migrate --dry-run refuses what db migrate refuses before it runs any operation', () => {
+  it('refuses a project whose emitted contract is missing', async () => {
+    const cwd = await buildProject();
+    await rm(join(cwd, 'contract.json'));
+
+    expect(await runAndDryRun(cwd, [])).toEqual({
+      run: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
+      dryRun: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
+      migrated: 0,
+    });
+  });
+
+  it('refuses a migration whose files disagree with each other', async () => {
+    const cwd = await buildProject();
+    const appDir = join(cwd, 'migrations', 'app');
+    await rm(join(appDir, `20260101_100000_${C1.slice(7, 13)}`), { recursive: true });
+    await writePkg(appDir, {
+      from: EMPTY,
+      to: C1,
+      providedInvariants: ['inv-a'],
+      createdAt: '2026-01-01T10:00:00.000Z',
+    });
+
+    expect(await runAndDryRun(cwd, [])).toEqual({
+      run: { exitCode: 2, code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      dryRun: { exitCode: 2, code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
+      migrated: 0,
+    });
+  });
+
+  it('refuses a --to whose stored contract is missing', async () => {
+    const cwd = await buildProject();
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
+    );
+    await rm(join(cwd, 'migrations', 'snapshots', C2), { recursive: true });
+
+    expect(await runAndDryRun(cwd, ['--to', C2])).toEqual({
+      run: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
+      dryRun: { exitCode: 2, code: 'CLI.FILE_NOT_FOUND' },
+      migrated: 0,
+    });
+  });
+
+  it('refuses a ref it would advance to a contract it cannot store', async () => {
+    const cwd = await buildProject();
+    await rm(join(cwd, 'migrations', 'snapshots', C2), { recursive: true });
+    const config = ormConfig(cwd);
+    const { typesModule: _, ...contract } = config['contract'] as Record<string, unknown>;
+    const withoutTypesModule = { ...config, contract };
+
+    const outcome = await runAndDryRun(cwd, ['--advance-ref', 'db'], withoutTypesModule);
+    expect(outcome).toEqual({
+      run: { exitCode: 2, code: outcome.run.code },
+      dryRun: { exitCode: 2, code: outcome.run.code },
+      migrated: 0,
+    });
+  });
+});

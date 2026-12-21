@@ -112,6 +112,12 @@ export async function buildProject(): Promise<string> {
     providedInvariants: [],
     createdAt: '2026-01-01T10:01:00.000Z',
   });
+  for (const hash of [C1, C2]) {
+    await writeContractSnapshot(join(cwd, 'migrations'), hash, {
+      contractJson: contractEnvelope(hash),
+      contractDts: 'export type Contract = unknown;\n',
+    });
+  }
   await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(C2)));
   return cwd;
 }
@@ -225,6 +231,7 @@ export function recordingHarness(called: Set<string>) {
     readAllSignatures: mocks.readAllSignatures,
     readDatabaseConfig: mocks.readDatabaseConfig,
     readLedger: mocks.readLedger,
+    renderContractDts: vi.fn(async () => ok({ contractDts: '' })),
     close: mocks.close,
   };
   const client = new Proxy(
