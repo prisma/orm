@@ -3228,7 +3228,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "6e18a0fbfa98704d",
-    "reason": "Its `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. A list is refused as a filter, and `Parameters<typeof collection.where>[0]` now names a hint, not a filter type; name `MongoWhereFilter` instead. See upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "Its `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. A list is refused as a filter, and `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, not the object filter type; name `MongoWhereFilter` instead. See upgrade-instructions/pending/mongo-undefined-filters."
   },
   {
     "path": "./orm",

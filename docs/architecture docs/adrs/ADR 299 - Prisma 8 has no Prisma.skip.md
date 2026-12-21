@@ -18,7 +18,7 @@ const articles = await db.Article
 
 For equality filters, `optionalFilters` writes the same test once for several values: `.with(optionalFilters({ status, published }))` adds `where({ status })` when `status` is not `undefined`, and the same for `published` ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)). Any other optional filter is written with `with` and its own test.
 
-This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet; there, assign the filtered collection to a variable inside an `if`.
+Both ORM clients have `with`. `optionalFilters` is in the SQL ORM client only; in the MongoDB client, write each optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`.
 
 ## Context
 
@@ -34,7 +34,6 @@ A value that means "leave this out" hides a decision inside the filter: whoever 
 
 ## Consequences
 
-- The SQL ORM client refuses a filter object that has a field whose value is `undefined`, when it compiles and when it runs. Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
-- The MongoDB ORM client still leaves out a field whose value is `undefined`.
+- Both ORM clients refuse a filter value that is `undefined`, when the code compiles and when it runs ([ADR 351](ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md)). Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
 
 No revisit-if condition is recorded.
