@@ -216,6 +216,7 @@ function computeDerivedCheckNames(table: SqlTableIR): ReadonlySet<string> {
       many: column.many === true ? { elementNullable: false } : false,
       memberValues: undefined,
       valueObject: undefined,
+      requiredInVariants: undefined,
     })) {
       const derivedName = formatWireName(
         composeCheckWirePrefix(table.name, column.name, candidate.kind),
@@ -338,6 +339,7 @@ function enforcesElementNotNull(
     many: { elementNullable: false },
     memberValues: undefined,
     valueObject: undefined,
+    requiredInVariants: undefined,
   }).some(
     (candidate) =>
       candidate.kind === 'elementNotNull' &&

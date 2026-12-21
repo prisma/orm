@@ -22,6 +22,8 @@ import { escapeLiteral, quoteIdentifier } from './sql-utils';
  * the `<@` array literal are untyped, so Postgres reads each member as the
  * column (or element) type. A cast to `text` would compare the type's text
  * output instead, which for `inet` always carries the prefix length.
+ *
+ * A column that stores a required field of variants sharing their base's table is nullable for the other variants, so a check requires it in those variants' rows only.
  */
 export function postgresRenderCheckExpressions(
   input: CheckExpressionInput,
@@ -64,6 +66,19 @@ export function postgresRenderCheckExpressions(
       kind: 'shape',
       columnName: input.columnName,
       expression: valueObjectCheck(column, input.valueObject),
+    });
+  }
+
+  if (input.requiredInVariants !== undefined) {
+    const { discriminatorColumn, values } = input.requiredInVariants;
+    invariant(
+      values.length > 0,
+      `check for "${input.tableName}"."${input.columnName}": no variant requires the column`,
+    );
+    candidates.push({
+      kind: 'variantRequired',
+      columnName: input.columnName,
+      expression: `${quoteIdentifier(discriminatorColumn)} NOT IN (${values.map(sqlLiteral).join(', ')}) OR ${column} IS NOT NULL`,
     });
   }
 

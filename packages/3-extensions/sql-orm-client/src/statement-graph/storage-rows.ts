@@ -15,6 +15,7 @@ import {
 import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import { mapModelDataToStorageRow } from '../collection-runtime';
 import { ormError } from '../orm-errors';
+import type { ParsedMutationInput } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
 import type { Model } from './model-statements';
 import type { BeforeWrite } from './nested-mutations';
@@ -34,6 +35,7 @@ export interface MtiCreateContext {
 export interface VariantCreateRow {
   readonly base: Readonly<Record<string, unknown>>;
   readonly variant: Readonly<Record<string, unknown>>;
+  readonly relationMutations: ParsedMutationInput['relationMutations'];
 }
 
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
@@ -165,7 +167,7 @@ export function variantCreateRowsOf(
   collection: DescribeCollectionRowsOptions,
   mti: MtiCreateContext,
   variantTable: AliasedTable,
-  rows: readonly ModelData[],
+  rows: readonly ParsedMutationInput[],
 ): VariantCreateRow[] {
   const { context, namespaceId, state } = collection;
   const { contract } = context;
@@ -175,9 +177,9 @@ export function variantCreateRowsOf(
   const defaultValueCache = new Map<string, unknown>();
   const base = state.tables.root.storage;
 
-  return rows.map((row) => {
+  return rows.map(({ scalarData, relationMutations }) => {
     const allMapped: Record<string, unknown> = {};
-    for (const [fieldName, value] of Object.entries(row)) {
+    for (const [fieldName, value] of Object.entries(scalarData)) {
       if (value === undefined) continue;
       allMapped[
         columnOfCallerField(
@@ -217,6 +219,7 @@ export function variantCreateRowsOf(
         variantRow,
         defaultValueCache,
       ),
+      relationMutations,
     };
   });
 }

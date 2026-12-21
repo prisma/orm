@@ -891,6 +891,10 @@
 (not exported) type OperationRows<Operation> = Operation extends { readonly byCodec: infer Rows; } ? Rows : never
 (not exported) type OperationsOf<Descriptors> = Descriptors extends { readonly operation: infer Name extends string; } ? Name : never
 (not exported) type OptionalCreateFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = { [K in CreateFieldNames<TContract, ModelName, NsId>]-?: IsOptionalCreateField<TContract, ModelName, K, NsId> extends true ? K : never; }[CreateFieldNames<TContract, ModelName, NsId>]
+(not exported) type OptionalFiltersHasUnnamedKeys<Given> = Given extends unknown ? string extends keyof Given ? true : number extends keyof Given ? true : never : never
+(not exported) type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = Given extends unknown ? { [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter ? [Exclude<Filter[`${K}`], null | undefined>] extends [never] ? [Exclude<Given[K], null | undefined>] extends [never] ? never : `optionalFilters: ${ModelName}.${K} cannot be compared for equality; write the test inside with((q) => …)` : [Exclude<Given[K], undefined>] extends [Filter[`${K}`]] ? never : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}` : `optionalFilters: ${K} is not a field of ${ModelName}`; }[Exclude<keyof Given, symbol>] : never
+(not exported) type OptionalFiltersResult<C, Given> = 0 extends 1 & Given ? OptionalFiltersUnnamed : [OptionalFiltersHasUnnamedKeys<Given>] extends [never] ? C extends { readonly ctx: CollectionContext<infer TContract>; readonly modelName: infer ModelName extends string; readonly [TypeState]: { readonly nsId: infer NsId; }; } ? ResultOrMisfit<C, OptionalFiltersMisfit<Given, ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>, ModelName>> : C | undefined : OptionalFiltersUnnamed
+(not exported) type OptionalFiltersUnnamed = 'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model'
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
 (not exported) type OrderByDirection = 'asc' | 'desc'
 (not exported) type OrderByOptions = { direction?: OrderByDirection; nulls?: OrderByNulls; }
@@ -989,6 +993,7 @@
 (not exported) type ResolvedTypeMap<Map> = { readonly [Ns in keyof Map]: { readonly [Entity in keyof Map[Ns]]: string extends keyof Map[Ns][Entity] ? Map[Ns][Entity] : { readonly [Name in keyof Map[Ns][Entity]]: Map[Ns][Entity][Name]; }; }; }
 (not exported) type ResolvedUpdateExpressions<Table extends StorageTable> = { [K in keyof Table['columns']]?: Table['columns'][K] extends { readonly many: { readonly elementNullable: boolean; }; } ? Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many: true; }> : Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many?: never; }>; }
 (not exported) type ResolvedUpdateValues<C extends TableProxyContract, NsId extends string, Table extends StorageTable, TableName extends string, CT extends Record<string, { readonly input: unknown; }>> = StorageColumnMapAt<ExtractStorageColumnInputTypes<C>, NsId, TableName> extends (infer ColMap) ? [ColMap] extends [never] ? UpdateValues<Table, CT> : { [K in keyof ColMap]?: ColMap[K]; } : UpdateValues<Table, CT>
+(not exported) type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misfit
 (not exported) type ReturnedRow<RowType extends Record<string, ScopeField>> = [keyof RowType] extends [never] ? 'no RETURNING clause' : RowType
 (not exported) type ReturningCapability = 'db.returning'
 (not exported) type RootCollectionOnly<Self extends FragmentSource, NsId extends string> = Self extends HasOrderBy | HasWhere ? FragmentNeedsRootCollection : HasRowBeyondModel<Self, NsId> extends true ? FragmentNeedsRootCollection : unknown
@@ -1445,6 +1450,7 @@
 ./contract/capability-providers: type HasCapabilities<Capabilities, Required extends string> = string extends CapabilityKeysIn<Capabilities> ? false : [Required] extends [CapabilityKeysIn<Capabilities>] ? true : false
 ./contract/capability-providers: type RequiredCapabilities = readonly string[]
 ./contract/check-expressions: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
+./contract/check-expressions: function requiredInVariantsByColumn(discriminatorColumn: string, variants: Iterable<{ readonly value: string; readonly requiredColumns: Iterable<string>; }>): ReadonlyMap<string, RequiredInVariants>
 ./contract/check-expressions: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
 ./contract/check-expressions: interface CheckExpressionCandidate
 ./contract/check-expressions: interface CheckExpressionCandidate, readonly required property columnName: string
@@ -1454,8 +1460,12 @@
 ./contract/check-expressions: interface CheckExpressionInput, readonly required property columnName: string
 ./contract/check-expressions: interface CheckExpressionInput, readonly required property many: false | { readonly elementNullable: boolean; }
 ./contract/check-expressions: interface CheckExpressionInput, readonly required property memberValues: readonly (number | string)[] | undefined
+./contract/check-expressions: interface CheckExpressionInput, readonly required property requiredInVariants: RequiredInVariants | undefined
 ./contract/check-expressions: interface CheckExpressionInput, readonly required property tableName: string
 ./contract/check-expressions: interface CheckExpressionInput, readonly required property valueObject: ResolvedColumnValueObject | undefined
+./contract/check-expressions: interface RequiredInVariants
+./contract/check-expressions: interface RequiredInVariants, readonly required property discriminatorColumn: string
+./contract/check-expressions: interface RequiredInVariants, readonly required property values: readonly string[]
 ./contract/check-expressions: interface ResolvedColumnValueObject
 ./contract/check-expressions: interface ResolvedColumnValueObject, readonly required property many: false | { readonly elementNullable: boolean; }
 ./contract/check-expressions: interface ResolvedColumnValueObject, readonly required property nullable: boolean
@@ -1936,6 +1946,7 @@
 ./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, path: string, lists: readonly string[]): Required
 ./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
+./contract: function requiredInVariantsByColumn(discriminatorColumn: string, variants: Iterable<{ readonly value: string; readonly requiredColumns: Iterable<string>; }>): ReadonlyMap<string, RequiredInVariants>
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
 ./contract: function resolveReportedSqlType(reported: ReportedSqlType, dataTypes: readonly DataType[]): ResolvedSqlType | undefined
 ./contract: function resolveStorageTable(storage: SqlStorage, tableName: string, namespaceId?: string): ResolvedStorageTable | undefined
@@ -1963,6 +1974,7 @@
 ./contract: interface CheckExpressionInput, readonly required property columnName: string
 ./contract: interface CheckExpressionInput, readonly required property many: false | { readonly elementNullable: boolean; }
 ./contract: interface CheckExpressionInput, readonly required property memberValues: readonly (number | string)[] | undefined
+./contract: interface CheckExpressionInput, readonly required property requiredInVariants: RequiredInVariants | undefined
 ./contract: interface CheckExpressionInput, readonly required property tableName: string
 ./contract: interface CheckExpressionInput, readonly required property valueObject: ResolvedColumnValueObject | undefined
 ./contract: interface EntityHandleLoweringInput
@@ -2008,6 +2020,9 @@
 ./contract: interface RequiredCapabilitiesFix
 ./contract: interface RequiredCapabilitiesFix, readonly required property imports: string
 ./contract: interface RequiredCapabilitiesFix, readonly required property line: string
+./contract: interface RequiredInVariants
+./contract: interface RequiredInVariants, readonly required property discriminatorColumn: string
+./contract: interface RequiredInVariants, readonly required property values: readonly string[]
 ./contract: interface ResolvedColumnValueObject
 ./contract: interface ResolvedColumnValueObject, readonly required property many: false | { readonly elementNullable: boolean; }
 ./contract: interface ResolvedColumnValueObject, readonly required property nullable: boolean
@@ -2279,7 +2294,7 @@
 ./family/control: function errorPrismaTablesMissing(options: PrismaTablesMissing): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
-./family/control: function fieldOfColumn(contract: ContractWithDomain, table: string, column: string): MigrationSubject | undefined
+./family/control: function fieldOfColumn(contract: ContractWithDomain, table: string, column: string, variantValue?: string): MigrationSubject | undefined
 ./family/control: function fieldStatementColumns(statements: readonly ResolvedMigrationStatement[], contract: ContractWithDomain): FieldStatementColumns
 ./family/control: function fillKeyProblem(keyPath: { readonly key: string; readonly path: string; }, field: StoredKeyFillField | undefined): string | undefined
 ./family/control: function fillValueProblem(value: JsonValue, field: StoredKeyFillField | undefined): string | undefined
@@ -2302,7 +2317,7 @@
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
 ./family/control: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
-./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason']): { readonly requiredColumn: RequiredColumn; }
+./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason'], variants?: RequiredInVariants): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
 ./family/control: function requiredColumnsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly RequiredColumnMark<TOperation>[]
 ./family/control: function reservedNameConflicts(spaceId: string, storage: SqlStorage, from: ReservedNamesFrom, reserved: PrismaReservedNames): readonly SqlPlannerConflict[]
@@ -2311,7 +2326,7 @@
 ./family/control: function rowsHoldingValueFailure<TOperation>(input: { readonly failed: MarkedRemoval<TOperation>; readonly others: readonly MarkedRemoval<TOperation>[]; readonly checkFails: (removal: MarkedRemoval<TOperation>) => Promise<boolean>; readonly count: (removal: MarkedRemoval<TOperation>) => Promise<number>; readonly keepDataEdit: (removal: MarkedRemoval<TOperation>) => KeepDataEdit | undefined; }): Promise<undefined | { readonly summary: string; readonly reports: readonly RowsHoldingValue[]; }>
 ./family/control: function rowsHoldingValueMeta(mark: RowsHoldingValueMark): { readonly rowsHoldingValue: RowsHoldingValueMark; }
 ./family/control: function rowsHoldingValueOf(step: SqlMigrationPlanOperationStep): RowsHoldingValueMark | undefined
-./family/control: function rowsWithoutValueFailure<TOperation>(input: { readonly failed: readonly RequiredColumnMark<TOperation>[]; readonly others: readonly RequiredColumnMark<TOperation>[]; readonly count: (mark: RequiredColumnMark<TOperation>) => Promise<number>; readonly contract: ContractWithDomain; readonly dataTransformTakesInvariant?: true; }): Promise<undefined | { readonly summary: string; readonly reports: readonly RowsWithoutValue[]; }>
+./family/control: function rowsWithoutValueFailure<TOperation>(input: { readonly failed: readonly RequiredColumnMark<TOperation>[]; readonly others: readonly RequiredColumnMark<TOperation>[]; readonly count: (mark: RequiredColumnMark<TOperation>) => Promise<number>; readonly schemaOf?: (mark: RequiredColumnMark<TOperation>) => string | undefined; readonly contract: ContractWithDomain; readonly dataTransformTakesInvariant?: true; }): Promise<undefined | { readonly summary: string; readonly reports: readonly RowsWithoutValue[]; }>
 ./family/control: function runnerFailure(code: SqlMigrationRunnerErrorCode, summary: string, options?: { readonly why?: string | undefined; readonly meta?: MigrationRunnerFailureMeta; }): NotOk<SqlMigrationRunnerFailure>
 ./family/control: function runnerSuccess(value: { operationsPlanned: number; operationsExecuted: number; }): Ok<SqlMigrationRunnerSuccessValue>
 ./family/control: function scalarTypeNamesOf(namespace: AuthoringTypeNamespace): (codecRef: CodecRef) => string | undefined
@@ -2327,6 +2342,8 @@
 ./family/control: function unlessPrismaContractSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
+./family/control: function variantRequiredColumn(contract: ContractWithDomain, namespaceId: string, table: string, column: string): VariantRequiredColumn | undefined
+./family/control: function variantRowsText(variants: RequiredInVariants): string
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2458,6 +2475,7 @@
 ./family/control: interface PrismaTablesMissing, readonly required property missing: readonly string[]
 ./family/control: interface PrismaTablesMissing, readonly required property signatureLocation: string
 ./family/control: interface RequiredColumn
+./family/control: interface RequiredColumn, readonly optional property variants?: RequiredInVariants
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']
 ./family/control: interface RequiredColumn, readonly required property table: string
@@ -2737,6 +2755,9 @@
 ./family/control: interface UnknownKeyProbe
 ./family/control: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
 ./family/control: interface UnknownKeyProbe, readonly required property objects: number
+./family/control: interface VariantRequiredColumn
+./family/control: interface VariantRequiredColumn, readonly required property fields: readonly { readonly value: string; readonly field: FieldCoordinate; }[]
+./family/control: interface VariantRequiredColumn, readonly required property rows: RequiredInVariants
 ./family/control: interface VariantRowRewrite
 ./family/control: interface VariantRowRewrite, readonly required property cascadingTable: CascadingTable | undefined
 ./family/control: interface VariantRowRewrite, readonly required property codecRef: CodecRef
@@ -2900,6 +2921,7 @@
 ./orm-client: function fragmentMember<TContract extends Contract<SqlStorage>>(): FragmentMember<TContract>
 ./orm-client: function not<C extends string, N extends boolean>(expr: Expression<{ codecId: C; nullable: N; many?: never; }>): Expression<{ codecId: C; nullable: N; }>
 ./orm-client: function not<T extends AnyCondition>(expr: T & AnyCondition): NodeOrCondition<[T], AnyExpression>
+./orm-client: function optionalFilters<const Given extends object>(values: Given): OptionalFilters<Given>
 ./orm-client: function or<T extends TypedOperands>(...exprs: T): Combined<T>
 ./orm-client: function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>
 ./orm-client: function orderByField<TContract extends Contract<SqlStorage>, ModelName extends string, const Allowed extends OrderableFieldNames<TContract, ModelName, NsId>, NsId extends string = never>(collection: ModelCollection<TContract, ModelName, NsId>, name: string, direction: string | undefined, allowed: readonly [Allowed, ...Allowed[]]): (row: { readonly [K in Allowed]: Orderable; }) => OrderByItem
@@ -3086,6 +3108,7 @@
 ./orm-client: type ModelIndexReferences<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = string extends NsId ? Readonly<Record<string, IndexReference>> : TableIndexReferences<NamespaceTableDef<TContract, ModelTableName_2<TContract, ModelName, NsId> & string, ResolvedNsId<TContract, ModelName, NsId>>>
 ./orm-client: type MutationUpdateInput<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ScalarUpdateValues<TContract, ModelName, NsId> & UpdateRelationFields<TContract, ModelName, NsId>
 ./orm-client: type NoCollectionClasses = Record<never, never>
+./orm-client: type OptionalFilters<Given extends object> = <C>(collection: C) => OptionalFiltersResult<C, Given>
 ./orm-client: type OrderOptions = { readonly nulls?: OrderByNulls; }
 ./orm-client: type Orderable = { asc(options?: OrderOptions): OrderByItem; desc(options?: OrderOptions): OrderByItem; }
 ./orm-client: type OrderableFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = keyof OrderableFields<TContract, ModelName, NsId> & string
@@ -5116,7 +5139,7 @@
 ./schema-ir/naming: interface WireName
 ./schema-ir/naming: interface WireName, readonly required property hash: string
 ./schema-ir/naming: interface WireName, readonly required property prefix: string
-./schema-ir/naming: type CheckKind = 'elementNotNull' | 'membership' | 'shape'
+./schema-ir/naming: type CheckKind = 'elementNotNull' | 'membership' | 'shape' | 'variantRequired'
 ./schema-ir/naming: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
 ./schema-ir/naming: type SqlObjectNaming = ({ readonly kind: 'wire'; } & WireName) | { readonly kind: 'exact'; readonly name: string; }
 ./schema-ir/types: abstract class SqlSchemaIRNode extends IRNodeBase

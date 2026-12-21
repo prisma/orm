@@ -36,6 +36,7 @@ export {
   orderByField,
 } from '../fragments';
 export { GroupedCollection } from '../grouped-collection';
+export { type OptionalFilters, optionalFilters } from '../optional-filters';
 export type {
   CollectionClasses,
   NoCollectionClasses,

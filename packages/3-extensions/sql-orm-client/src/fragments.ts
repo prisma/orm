@@ -373,7 +373,8 @@ function hasContract(ctx: object): boolean {
   );
 }
 
-function isModelCollection(value: unknown): value is RuntimeModelCollection {
+/** Whether `value` is a collection of the SQL ORM client, from this copy of the package or another: it is recognised by its shape, not its class. */
+export function isModelCollection(value: unknown): value is RuntimeModelCollection {
   return (
     typeof value === 'object' &&
     value !== null &&

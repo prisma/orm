@@ -16,6 +16,8 @@ const articles = await db.Article
   .all();
 ```
 
+For equality filters, `optionalFilters` writes the same test once for several values: `.with(optionalFilters({ status, published }))` adds `where({ status })` when `status` is not `undefined`, and the same for `published` ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)). Any other optional filter is written with `with` and its own test.
+
 This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet; there, assign the filtered collection to a variable inside an `if`.
 
 ## Context
@@ -27,6 +29,8 @@ The [GA plan](https://github.com/prisma/orm/blob/196fa9e57c53befd65b8f75724aaa66
 Prisma 8 has object filters too, so `where({ status })` with an optional `status` comes up in it as it did in Prisma 7. There, `Prisma.skip` said "leave this field out", and so did `undefined`, unless `strictUndefinedChecks` was on.
 
 A value that means "leave this out" hides a decision inside the filter: whoever reads `where({ tenantId, status })` cannot see that one of the two conditions may not be there. It also needs rules of its own for what a half-empty filter means, such as a relation filter that loses its only field. A test in the application's own JavaScript around a whole `where` says what happens when there is no value, works for every method that can be chained, and needs no rules ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)).
+
+`optionalFilters` moves that test into the library for one case, equality filters, without the costs of a skip value. Its name at the call site says that the conditions inside it are optional, so the reader sees which filters may be missing, and the required ones stay in `where`, which still refuses `undefined`. Each value is a whole `where` on one field or nothing, so there is no half-empty filter to give rules to: a relation filter, a range or text search still goes in `with` with its own test. `undefined` keeps its meaning everywhere else, so it is never a value that means "leave this out".
 
 ## Consequences
 

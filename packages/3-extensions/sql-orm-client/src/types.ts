@@ -54,7 +54,7 @@ import { listParameterElementsMayBeNull } from '@internal/sql-runtime/family-wir
 import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';
-import type { HasRow } from './collection-types';
+import type { HasRow, TypeState } from './collection-types';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
@@ -1622,6 +1622,57 @@ export type CheckedFilter<
           }
       : Filter
   : Given;
+
+// Distributes over a union `Given`, so each member's fields are checked and the first failure is reported.
+type OptionalFiltersMisfit<Given, Filter, ModelName extends string> = Given extends unknown
+  ? {
+      [K in Exclude<keyof Given, symbol>]-?: `${K}` extends keyof Filter
+        ? [Exclude<Filter[`${K}`], null | undefined>] extends [never]
+          ? [Exclude<Given[K], null | undefined>] extends [never]
+            ? never
+            : `optionalFilters: ${ModelName}.${K} cannot be compared for equality; write the test inside with((q) => …)`
+          : [Exclude<Given[K], undefined>] extends [Filter[`${K}`]]
+            ? never
+            : `optionalFilters: the value of ${K} has the wrong type for ${ModelName}.${K}`
+        : `optionalFilters: ${K} is not a field of ${ModelName}`;
+    }[Exclude<keyof Given, symbol>]
+  : never;
+
+type OptionalFiltersHasUnnamedKeys<Given> = Given extends unknown
+  ? string extends keyof Given
+    ? true
+    : number extends keyof Given
+      ? true
+      : never
+  : never;
+
+type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misfit;
+
+/**
+ * The result the function from `optionalFilters` gives `with` on collection `C`: `C`, or `undefined` when every value is `undefined`. If a field is not a field of the model, or its value does not fit, it is instead a message naming the field, which `with` refuses. So is an object whose keys are not named, such as one typed `any` or with an index signature, and a receiver that is not a collection.
+ */
+// The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 67,000 instantiations on 10 models and 74,000 on 500.
+export type OptionalFiltersResult<C, Given> = 0 extends 1 & Given
+  ? OptionalFiltersUnnamed
+  : [OptionalFiltersHasUnnamedKeys<Given>] extends [never]
+    ? C extends {
+        readonly ctx: CollectionContext<infer TContract>;
+        readonly modelName: infer ModelName extends string;
+        readonly [TypeState]: { readonly nsId: infer NsId };
+      }
+      ? ResultOrMisfit<
+          C,
+          OptionalFiltersMisfit<
+            Given,
+            ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+            ModelName
+          >
+        >
+      : C | undefined
+    : OptionalFiltersUnnamed;
+
+type OptionalFiltersUnnamed =
+  'optionalFilters: name the fields you allow, as in const { status, published } = input; optionalFilters({ status, published }); an object with any keys lets the caller filter on every field of the model';
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
 export type CursorValues<
