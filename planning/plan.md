@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
-| Work found along the way | 12 of 19 (63%) | `██████░░░░` | 6 | 1 |
+| Work found along the way | 13 of 19 (68%) | `███████░░░` | 5 | 1 |
 | Compatibility policy | 8 of 8 (100%) | `██████████` | 0 | 0 |
-| **All streams** | **60 of 67 (90%)** | `█████████░` | **6** | **1** |
+| **All streams** | **61 of 67 (91%)** | `█████████░` | **5** | **1** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 12 of 19 Must projects done (63%). 6 in progress (rows 9, 20, 21, 22, 27, 29), 1 not started (row 24).
+**GA readiness:** 13 of 19 Must projects done (68%). 5 in progress (rows 20, 21, 22, 27, 29), 1 not started (row 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -141,7 +141,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 6 | ✅ 4/4 | Convenience date and time types (`DateTime`, `Date`, `Time`, `Duration`) on SQLite, MySQL and MongoDB, as PostgreSQL has them | Must | Will | Done 2026-11-11. |  |
 | 7 | ✅ 2/2 | Convenience types `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean` and `Bytes` on PostgreSQL, over explicit types that take the database's names | Must | Will | Done 2026-11-20. The breaking work it left is in rows 9, 11 and 12. |  |
 | 8 | ✅ | Complete or remove the `budgets` and `lints` middleware of the SQL runtime. Both check one statement at a time, so they flag any `SELECT` without a `LIMIT`, including ones the ORM client sends itself | Must | Serhii | Done 2026-12-18: removed in prisma/orm#31473 (TML-3873). |  |
-| 9 | 🔄 1/2 | Decimals, dates, times and durations read as values the application can compute with, not as strings | Must (started) | Serhii | `Decimal` reads as a `BigNumber` (merged 2026-12-10, breaking). Dates, times and durations still read as strings (TML-3828, backlog). The session `value-decisions` is preparing the decision (2026-12-17). Assigned to Serhii on 2026-12-17 (TML-3828). Research so far: `temporal-polyfill` is already a required peer of the PostgreSQL and MongoDB facades, but only the command-line tools use it as a fallback; the runtime needs a global `Temporal`, which Node 26, Bun 1.3 and Deno 2.6 lack. | Serhii decides whether dates, times and durations must change before GA |
+| 9 | ✅ 2/2 | Decimals, dates, times and durations read as values the application can compute with, not as strings | Must (started) | Will | Done for GA. `Decimal` reads as a `BigNumber` (merged 2026-12-10, breaking). Dates, times and durations keep reading as strings by default, because the runtime needs a global `Temporal`, which Node 26, Bun 1.3 and Deno 2.6 lack, and a JavaScript `Date` is often the wrong type. An application that wants `Date` or `Temporal` values chooses the existing codecs for them. Decided by Will, 2026-12-21. |  |
 | 10 | ✅ 4/4 | Capabilities by database version: the contract states the database version and the connection capabilities it requires, the target declares what each version provides, a database is signed only if it provides what the contract requires, and the client checks its stack against the contract | Must | Will | All parts have merged, including the docs clean-up (prisma/orm#31269) and the capabilities block in a Prisma schema (prisma/orm#31447, 2026-12-16) and the warning when a contract leaves out its driver's capabilities (prisma/orm#31471, 2026-12-17). Done for GA 2026-12-17. After GA: a way to quiet that warning, MongoDB, and the project's close-out. Removing the release-candidate stopgap is rollout item 31. prisma/orm#31483 (merged 2026-12-18) is in no release yet; checking it on the GA release candidate is rollout item S2. |  |
 | 11 | ⏳ | `Json` fields store a value as `JSON.stringify` would, on every database: a `Date` becomes text, an `undefined` member is dropped, `NaN` becomes `null`. PostgreSQL and SQLite already do this; MySQL, MariaDB and MongoDB refuse such a value, and change to match | Later | Will | Decided with Will on 2026-12-21: follow `JSON.stringify`, as node-postgres, Drizzle, Kysely, TypeORM and Prisma 7 do, so PostgreSQL does not change. The databases that change are Early Access at 8.0, and they change from refusing to accepting, so this can ship in any 8.x. TML-3778 | Make MySQL, MariaDB and MongoDB store `Json` values as `JSON.stringify` would |
 | 12 | ✅ | Remove the deprecated type names before GA: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber` and `sql.String` | Must | Will | Done 2026-12-17 (prisma/orm#31474). |  |
