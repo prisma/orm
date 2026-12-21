@@ -3616,6 +3616,12 @@ importers:
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade
+      '@internal/sql-contract-prisma7':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../2-sql-family/2-authoring/contract-prisma7
+      '@internal/sql-contract-psl':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../2-sql-family/2-authoring/contract-psl
       '@internal/sql-operations':
         specifier: workspace:8.0.0-rc.29
         version: link:../../2-sql-family/1-core/operations

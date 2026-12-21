@@ -54,8 +54,8 @@ describe('pg_trgm used without declaring the extension', { concurrent: false }, 
     if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
     const db = postgres({ contract, url: database.connectionString, extensions: [pgTrgm] });
     try {
-      const failure = (query: Promise<unknown>) =>
-        query.then(
+      const failure = (query: PromiseLike<unknown>) =>
+        Promise.resolve(query).then(
           () => undefined,
           (error: unknown) => error,
         );
