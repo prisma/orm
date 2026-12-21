@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a'>;
+  StorageHashBase<'7483bd0acc7280f37247fd158d8f358a9cce72cc9e4daf83474e4ff413e640ff'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'6ef5a128834df3aa273a48731949517b6f132e7b44f545559a0c028b714ddb66'>;

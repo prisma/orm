@@ -1266,6 +1266,11 @@
             "tasks": {
               "checks": [
                 {
+                  "expression": "\"type\" NOT IN ('bug') OR \"severity\" IS NOT NULL",
+                  "name": "tasks_severity_required_0acaa756",
+                  "prefix": "tasks_severity_required"
+                },
+                {
                   "expression": "\"type\" IN ('bug', 'epic', 'feature')",
                   "name": "tasks_type_check_b3d5b43f",
                   "prefix": "tasks_type_check"
@@ -1508,6 +1513,11 @@
                   "expression": "\"kind\" IN ('admin', 'regular')",
                   "name": "users_kind_check_dc69a8d4",
                   "prefix": "users_kind_check"
+                },
+                {
+                  "expression": "\"kind\" NOT IN ('admin') OR \"role\" IS NOT NULL",
+                  "name": "users_role_required_0ecbe93e",
+                  "prefix": "users_role_required"
                 }
               ],
               "columns": {
@@ -1618,7 +1628,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a"
+    "storageHash": "7483bd0acc7280f37247fd158d8f358a9cce72cc9e4daf83474e4ff413e640ff"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

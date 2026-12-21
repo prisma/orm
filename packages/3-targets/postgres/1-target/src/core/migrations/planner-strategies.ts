@@ -722,7 +722,8 @@ export const notNullAddColumnCallStrategy: CallMigrationStrategy = (issues, ctx)
  * left through `mapNodeIssueToCall`.
  *
  * The strategies that write a placeholder (`notNullBackfillCallStrategy`,
- * `typeChangeCallStrategy`, `nullableTighteningCallStrategy`) act only on a
+ * `typeChangeCallStrategy`, `nullableTighteningCallStrategy`,
+ * `variantRequiredBackfillCallStrategy`) act only on a
  * field a `--backfill` or `--convert` statement names, and only when the
  * policy allows `data` (`migration plan`). Every other required field added to
  * an existing table gets the temporary default of

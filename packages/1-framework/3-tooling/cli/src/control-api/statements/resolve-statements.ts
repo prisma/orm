@@ -1825,7 +1825,12 @@ function resolveFieldStatement(
         `the field "${shown}" has the same type, ${fieldTypeText(destinationField)}, in the origin and destination contracts, so it has no values to convert`,
       );
     }
-  } else if (originField !== undefined && !originField.nullable) {
+  } else if (
+    originField !== undefined &&
+    !originField.nullable &&
+    // Until 8.0: a release candidate stored a variant's required field in a nullable column with no check, so its rows may lack a value.
+    counterpart.model.base === undefined
+  ) {
     return refuse(
       `the field "${shown}" is already required in the origin contract, so every existing row has a value`,
     );

@@ -3,7 +3,7 @@
  *
  * `Task` is stored in table `task` and discriminated by `type`. `Bug` and `Chore` share the table, and both map their field `severity` to the column `task.severity`, which is nullable because a row of either variant may be stored there. When `Bug.severity` is required, the build derives a check on `task` that requires the column in bug rows only.
  *
- * - U1: a database built by `8.0.0-rc.29`, from the contract that release emitted for this schema (`required-variant-field-rc29-stored`), holds a bug with no severity. The schema does not change. After `contract emit`, applying the new contract stops before changing anything, names `Bug.severity` and `--backfill`, and counts only the bug row; the `--backfill Bug.severity` route the advice prints fills the bug and leaves the chores' nulls. Open: the route fails today, because the CLI refuses `--backfill` of a field the origin contract already requires, and in the rc.29 contract `Bug.severity` is required though nothing enforced it.
+ * - U1: a database built by `8.0.0-rc.29`, from the contract that release emitted for this schema (`required-variant-field-rc29-stored`), holds a bug with no severity. The schema does not change. After `contract emit`, applying the new contract stops before changing anything, names `Bug.severity` and `--backfill`, and counts only the bug row; the `--backfill Bug.severity` route the advice prints fills the bug and leaves the chores' nulls. The CLI accepts `--backfill` of a field the origin contract already requires only for a variant's field, for this upgrade, until 8.0.
  * - U2: `Bug.severity` changes from optional to required while a bug holds NULL, and stops in the same way; then a new required field `Bug.rank` is added while bugs exist, and stops naming `Bug.rank`. Each is resolved through the route the advice prints.
  *
  * Every journey runs twice: through `migration plan` and `db migrate`, and through `db update`. Each ends with the check refusing a bug with no severity, accepting a chore with none, and `db verify --schema-only` clean.
@@ -192,7 +192,7 @@ withTempDir(({ createTempDir }) => {
     describe(`U1 (${via}): a database built by 8.0.0-rc.29 holds a bug with no severity`, () => {
       const db = useDevDatabase();
 
-      it.fails(
+      it(
         'stops naming Bug.severity, and its --backfill route fills only the bug',
         async () => {
           const ctx = journey(db, createTempDir);

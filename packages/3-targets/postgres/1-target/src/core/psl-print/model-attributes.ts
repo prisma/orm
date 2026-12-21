@@ -1,5 +1,8 @@
 import type { PslModelAttribute } from '@internal/framework-components/psl-ast';
-import type { ResolvedColumnValueObject } from '@internal/sql-contract/check-expressions';
+import type {
+  RequiredInVariants,
+  ResolvedColumnValueObject,
+} from '@internal/sql-contract/check-expressions';
 import { escapePslString } from '@internal/sql-contract/data-type-support';
 import type { StorageTable } from '@internal/sql-contract/types';
 import { pslModelMapName } from '@internal/sql-contract-psl/map-names';
@@ -10,6 +13,7 @@ import {
   formatWireName,
   indexColumnName,
 } from '@internal/sql-schema-ir/naming';
+import { ifDefined } from '@internal/utils/defined';
 import { postgresRenderCheckExpressions } from '../check-expressions';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
 import { fullTextIndexDefinitionOf } from '../full-text-index-definition';
@@ -39,8 +43,9 @@ export interface DerivedCheck {
  * they are not also written as `@@check`. A table that is not managed derives
  * none. A managed one derives a membership check for each column typed by a
  * domain enum and for a discriminator column, an element-not-null check for
- * each list column whose elements are not nullable, and a value object check
- * for each column that holds a value object.
+ * each list column whose elements are not nullable, a value object check
+ * for each column that holds a value object, and a check for each column
+ * that variants sharing the table store a required field in.
  */
 export function derivedChecks(input: {
   readonly table: StorageTable;
@@ -50,6 +55,8 @@ export function derivedChecks(input: {
   readonly memberValueSets: ReadonlyMap<string, readonly unknown[]>;
   /** The value object field each column that holds one stores, by column name. */
   readonly columnValueObjects: ReadonlyMap<string, ResolvedColumnValueObject>;
+  /** The variants sharing the table that store a required field in a column, by column name. */
+  readonly requiredInVariants: ReadonlyMap<string, RequiredInVariants>;
 }): ReadonlyMap<string, DerivedCheck> {
   const checks = new Map<string, DerivedCheck>();
   if (!input.managed) return checks;
@@ -67,6 +74,7 @@ export function derivedChecks(input: {
       many: column.many,
       memberValues: memberValues?.length === setValues?.length ? memberValues : undefined,
       valueObject: input.columnValueObjects.get(columnName),
+      ...ifDefined('requiredInVariants', input.requiredInVariants.get(columnName)),
     })) {
       const prefix = composeCheckWirePrefix(input.tableName, columnName, candidate.kind);
       checks.set(formatWireName(prefix, computeCheckContentHash(candidate.expression)), {

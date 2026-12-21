@@ -18,7 +18,7 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2476221a83549a7f0ac4bd8c048c48d5d46bacb69ab6c8bb179ca066e788f471'>;
+  StorageHashBase<'30376df132bac702f2e29ec465e8b61d24491d5078d4c03688c5f24bf9a9845f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'6ef5a128834df3aa273a48731949517b6f132e7b44f545559a0c028b714ddb66'>;
