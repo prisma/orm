@@ -83,7 +83,7 @@ Other code that stops compiling:
 
 A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.
 
-**Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, changes every row today, and will be refused when it runs before Prisma 8.0 is released. Write `where(all())` in its place.
+**Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, is refused when it runs (see `write-with-an-empty-filter-is-refused`). Write `where(all())` in its place.
 
 The MongoDB ORM is unchanged: it still leaves out a field whose value is `undefined`.
 

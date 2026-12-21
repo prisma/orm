@@ -650,9 +650,9 @@ SQL ORM client:
 ```diff
 - import type { DefaultModelRow } from '@prisma/orm-postgres/orm-client';
 - function touchAll<M extends 'User' | 'Post'>(rows: Collection<Contract, M>, data: Partial<DefaultModelRow<Contract, M>>) {
-+ import type { ScalarUpdateInput } from '@prisma/orm-postgres/orm-client';
++ import { all, type ScalarUpdateInput } from '@prisma/orm-postgres/orm-client';
 + function touchAll<M extends 'User' | 'Post'>(rows: Collection<Contract, M>, data: ScalarUpdateInput<Contract, M>) {
-    return rows.where({}).updateAndCount(data);
+    return rows.where(all()).updateAndCount(data);
   }
 ```
 

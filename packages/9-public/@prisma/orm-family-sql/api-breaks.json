@@ -14090,8 +14090,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "320bafcd85d79db2",
-    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
+    "fingerprint": "300ebcbe2c349b2e",
+    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./runtime",
@@ -14387,8 +14387,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "58ecb0829baf1660",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "3a2f9b209e5c449c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition."
   },
   {
     "path": "./orm-client",
@@ -14432,8 +14432,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "58ecb0829baf1660",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "3a2f9b209e5c449c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition."
   },
   {
     "path": "./orm-client",
@@ -14441,8 +14441,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "58ecb0829baf1660",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values."
+    "fingerprint": "3a2f9b209e5c449c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition."
   },
   {
     "path": "./orm-client",
@@ -18347,8 +18347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "320bafcd85d79db2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required property `whereAll`, which is `true` after `where(all())`; code that builds a state by hand must set it. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
+    "fingerprint": "300ebcbe2c349b2e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
     "path": "./orm-client",
@@ -18365,7 +18365,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "865649017d35cdcd",
+    "fingerprint": "d7d6f30ceeccd781",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {
@@ -18374,7 +18374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "865649017d35cdcd",
+    "fingerprint": "d7d6f30ceeccd781",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
   },
   {

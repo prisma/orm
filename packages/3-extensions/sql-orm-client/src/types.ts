@@ -136,6 +136,8 @@ export interface CollectionState {
   readonly locking: ReadonlyArray<LockingClause> | undefined;
   /** Whether `where(all())` said that a write covers every row. */
   readonly whereAll: boolean;
+  /** Whether `where` was called, also when it added no condition, as `where({})` does. */
+  readonly whereCalled: boolean;
 }
 
 export function emptyState(tables: CollectionTables): CollectionState {
@@ -154,6 +156,7 @@ export function emptyState(tables: CollectionTables): CollectionState {
     variantFilter: undefined,
     locking: undefined,
     whereAll: false,
+    whereCalled: false,
   };
 }
 

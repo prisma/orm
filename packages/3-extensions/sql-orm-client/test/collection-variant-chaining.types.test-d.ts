@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf, CollectionTypeStateOf, Ordered } from '../src/collection-types';
+import { all } from '../src/filters';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 
 class TaskCollection extends Collection<PolyContract, 'Task'> {
@@ -55,9 +56,16 @@ describe('variant', () => {
     } | null>();
   });
 
-  test('records its discriminator filter', () => {
+  test('records no filter: a variant names a kind of row, so a write needs where', () => {
     const bugs = tasks.variant('bug');
-    expectTypeOf<CollectionTypeStateOf<typeof bugs>['hasWhere']>().toEqualTypeOf<true>();
+    expectTypeOf<CollectionTypeStateOf<typeof bugs>['hasWhere']>().toEqualTypeOf<boolean>();
+    // @ts-expect-error a variant is not a filter
+    bugs.deleteAll();
+    // @ts-expect-error a variant is not a filter
+    bugs.updateAll({ title: 'x' });
+    bugs.where(all()).deleteAll();
+    bugs.where({ id: 1 }).updateFirst({ title: 'x' });
+    tasks.where({ id: 1 }).variant('bug').deleteAll();
   });
 
   test('on a union of differently ordered collections, the fallback overload drops the order', () => {

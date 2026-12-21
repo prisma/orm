@@ -40,13 +40,15 @@ test('a write with no filter names where(all()) in its error', () => {
   Post.select('id').updateAll({ title: 'x' });
 });
 
-test('every collection known to be filtered satisfies HasWhere, also one from variant or select', () => {
+test('every collection known to be filtered satisfies HasWhere, also one from select; a variant alone does not', () => {
   function accept<C extends HasWhere>(collection: C): C {
     return collection;
   }
   accept(Post.where({ id: 1 }));
   accept(Post.where(all()));
   accept(Post.where({ id: 1 }).select('id'));
+  accept(tasks.variant('bug').where(all()));
+  // @ts-expect-error a variant is not a filter
   accept(tasks.variant('bug'));
   // @ts-expect-error the collection may have no filter
   accept(Post);
