@@ -260,6 +260,7 @@ export function updateFirstGraph(
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: find, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
+  const writesBeforeUpdate = b.graph.writesAnyTable;
   const values = withUpdateDefaults(collection, set, before);
   const owner = { operation: 'updateFirst', modelName: collection.modelName };
   if (Object.keys(values).length === 0 && before.keys.length === 0) {
@@ -278,7 +279,7 @@ export function updateFirstGraph(
 
   b.graph.setResult(
     updateRows(b, model, values, {
-      where,
+      where: writesBeforeUpdate ? undefined : where,
       filters: [{ from: find, columns: sameRowColumns(collection) }],
       links: [],
       payloads: before.keys,
