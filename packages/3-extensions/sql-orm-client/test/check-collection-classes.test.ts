@@ -1,12 +1,21 @@
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { checkCollectionClasses } from '../src/exports/index';
+import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
+  type: 'json',
+};
 import type { TestContract } from './helpers';
-import { buildMixedPolyContract, getTestContext } from './helpers';
+import { getTestContext } from './helpers';
 
 class PostCollection extends Collection<TestContract, 'Post'> {}
 
 const { contract } = getTestContext();
+const poly = new PostgresContractSerializer().deserializeContract<Contract<SqlStorage>>(
+  polyContractJson,
+);
 
 describe('checkCollectionClasses', () => {
   it('returns the classes by model name', () => {
@@ -29,7 +38,6 @@ describe('checkCollectionClasses', () => {
   });
 
   it('rejects a class for a variant model, naming its base', () => {
-    const poly = buildMixedPolyContract();
     expect(() => checkCollectionClasses(poly, { Bug: PostCollection })).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
@@ -37,6 +45,18 @@ describe('checkCollectionClasses', () => {
         why: "A collection class is registered for the base model; a variant is reached through it with variant('bug').",
         fix: "Register the class for 'Task': collections: { Task: ... }.",
         meta: { method: 'orm', argument: 'collections', key: 'Bug', base: 'Task' },
+      }),
+    );
+  });
+
+  it('rejects a class for a variant model of another base the same way', () => {
+    expect(() => checkCollectionClasses(poly, { Admin: PostCollection })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: "'Admin' is a variant of 'User': register the collection class for 'User'",
+        why: "A collection class is registered for the base model; a variant is reached through it with variant('admin').",
+        fix: "Register the class for 'User': collections: { User: ... }.",
+        meta: { method: 'orm', argument: 'collections', key: 'Admin', base: 'User' },
       }),
     );
   });
