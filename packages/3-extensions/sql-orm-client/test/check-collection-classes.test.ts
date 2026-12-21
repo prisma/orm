@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { checkCollectionClasses } from '../src/exports/index';
 import type { TestContract } from './helpers';
-import { buildMixedPolyContract, getTestContext } from './helpers';
+import { buildMixedPolyContract, getTestContext, withPatchedDomainModels } from './helpers';
 
 class PostCollection extends Collection<TestContract, 'Post'> {}
 
@@ -37,6 +37,18 @@ describe('checkCollectionClasses', () => {
         why: "A collection class is registered for the base model; a variant is reached through it with variant('bug').",
         fix: "Register the class for 'Task': collections: { Task: ... }.",
         meta: { method: 'orm', argument: 'collections', key: 'Bug', base: 'Task' },
+      }),
+    );
+  });
+
+  it('reads the variant value from the namespace of the base, and leaves it out when the base is not found there', () => {
+    const poly = withPatchedDomainModels(buildMixedPolyContract(), (models) => ({
+      ...models,
+      Bug: { ...(models['Bug'] as object), base: { model: 'Task', namespace: 'elsewhere' } },
+    }));
+    expect(() => checkCollectionClasses(poly, { Bug: PostCollection })).toThrow(
+      expect.objectContaining({
+        why: 'A collection class is registered for the base model; a variant is reached through it with variant(value).',
       }),
     );
   });

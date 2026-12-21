@@ -274,14 +274,17 @@ export function checkCollectionClasses<
     }
     const base = models[key]?.base;
     if (base !== undefined) {
-      const variantValue = Object.entries(models[base.model]?.variants ?? {}).find(
+      const baseModel = contract.domain.namespaces[base.namespace]?.models[base.model];
+      const variantValue = Object.entries(baseModel?.variants ?? {}).find(
         ([, variant]) => variant.model === key,
       )?.[0];
+      const variantCall =
+        variantValue === undefined ? 'variant(value)' : `variant('${variantValue}')`;
       throw ormError(
         'ORM.ARGUMENT_INVALID',
         `'${key}' is a variant of '${base.model}': register the collection class for '${base.model}'`,
         {
-          why: `A collection class is registered for the base model; a variant is reached through it with variant('${variantValue}').`,
+          why: `A collection class is registered for the base model; a variant is reached through it with ${variantCall}.`,
           fix: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
           meta: { method: 'orm', argument: 'collections', key, base: base.model },
         },
