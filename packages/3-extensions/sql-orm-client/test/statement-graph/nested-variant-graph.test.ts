@@ -349,7 +349,7 @@ describe('a nested create of a variant stored in its own table', () => {
           'n1 Insert tasks',
           'n2 Insert features <- PayloadData n1 (id->id)',
           'n3 Insert task_comments <- PayloadData n1 (id->task_id)',
-          'n4 CrossJoin <- Rows n1, Rows n2',
+          'n4 FindByKeys tasks by (id) for create <- Rows n1',
           'result: n4',
         ].join('\n'),
         nested: [
@@ -375,7 +375,7 @@ describe('a nested create of a variant stored in its own table', () => {
           'n2 Assert <- Rows n1',
           'n3 Insert tasks <- PayloadData n1 (id->project_id)',
           'n4 Insert features <- PayloadData n3 (id->id)',
-          'n5 CrossJoin <- Rows n3, Rows n4',
+          'n5 FindByKeys tasks by (id) for create <- Rows n3',
           'result: n5',
         ].join('\n'),
       );

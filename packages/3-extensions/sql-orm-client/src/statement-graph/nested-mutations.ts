@@ -99,7 +99,6 @@ import {
   mtiCreateContextOf,
   updateDefaultsOf,
   updateValuesOf,
-  type VariantCreateRow,
   variantCreateRowsOf,
   withCreateDefaults,
 } from './storage-rows';
@@ -272,7 +271,7 @@ function addLinkedCreates(
 export interface VariantCreate {
   readonly collection: DescribeCollectionRowsOptions;
   readonly mti: MtiCreateContext;
-  readonly operation: string;
+  readonly operation: 'create' | 'createAll';
 }
 
 export interface VariantInserts {
@@ -304,17 +303,8 @@ export function addVariantCreates(
     root.storage.tableName,
   );
   const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
-  const values = variantCreateRowsOf(
-    collection,
-    mti,
-    variantTable,
-    rows.map((row) => row.scalarData),
-  );
-  rows.forEach(({ relationMutations }, index) => {
-    const row = blindCast<
-      VariantCreateRow,
-      'variantCreateRowsOf returns one pair of rows for each row it is given'
-    >(values[index]);
+  for (const row of variantCreateRowsOf(collection, mti, variantTable, rows)) {
+    const { relationMutations } = row;
     const before = addBeforeWrite(b, model, parent, relationMutations);
     const base = addInsert(b, root, [row.base], {
       conflict: undefined,
@@ -332,7 +322,7 @@ export function addVariantCreates(
     });
     added({ base, variant });
     addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
-  });
+  }
 }
 
 function addVariantInOwnTable(

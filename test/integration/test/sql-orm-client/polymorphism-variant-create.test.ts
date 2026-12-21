@@ -130,6 +130,56 @@ describe('integration/polymorphism-variant-create', () => {
   );
 
   it(
+    'create and updateFirst on a variant in its own table return a selection of only its own fields',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+
+        const created = await featuresOf(runtime)
+          .select('priority')
+          .create({ title: 'Dark mode', priority: 1 });
+        const updated = await featuresOf(runtime)
+          .where({ id: 1 })
+          .select('priority')
+          .updateFirst({ title: 'Darker mode' });
+
+        expect({ created, updated, stored: await storedRows(runtime) }).toEqual({
+          created: { priority: 1 },
+          updated: { priority: 1 },
+          stored: {
+            tasks: [{ id: 1, title: 'Darker mode', type: 'feature' }],
+            features: [{ id: 1, priority: 1 }],
+          },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'create and updateFirst on a variant in its own table return a selection without the key',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+
+        const created = await featuresOf(runtime)
+          .select('title')
+          .create({ title: 'Dark mode', priority: 1 });
+        const updated = await featuresOf(runtime)
+          .where({ id: 1 })
+          .select('title', 'priority')
+          .updateFirst({ title: 'Darker mode' });
+
+        expect({ created, updated }).toEqual({
+          created: { title: 'Dark mode' },
+          updated: { title: 'Darker mode', priority: 1 },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'createAll on a variant in its own table returns only the selected fields of each row',
     async () => {
       await withCollectionRuntime(async (runtime) => {

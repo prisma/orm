@@ -472,7 +472,8 @@ export function createVariantGraph(
   for (const { base } of inserts) {
     addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner);
   }
-  if (state.selectedFields !== undefined || state.includes.length > 0) {
+  const callbacksMayChangeRows = rows.some(({ relationMutations }) => relationMutations.length > 0);
+  if (state.selectedFields !== undefined || state.includes.length > 0 || callbacksMayChangeRows) {
     const key = sameColumns(projectTableColumns(contract, root, keyColumns));
     const written =
       others.length === 0
