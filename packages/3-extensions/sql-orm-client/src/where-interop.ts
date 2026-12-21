@@ -39,6 +39,21 @@ export function normalizeWhereArg(
   return bindWhereExpr(options.contract, expr, options.tables);
 }
 
-function isToWhereExpr(arg: WhereArg): arg is ToWhereExpr {
-  return typeof arg === 'object' && arg !== null && 'toWhereExpr' in arg && !isWhereExpr(arg);
+function isToWhereExpr(arg: unknown): arg is ToWhereExpr {
+  return (
+    typeof arg === 'object' &&
+    arg !== null &&
+    'toWhereExpr' in arg &&
+    typeof arg.toWhereExpr === 'function' &&
+    !isWhereExpr(arg)
+  );
+}
+
+export type WhereDirectInput = WhereArg;
+
+export function isWhereDirectInput(value: unknown): value is WhereDirectInput {
+  return (
+    isToWhereExpr(value) ||
+    (isWhereExpr(value) && 'accept' in value && typeof value.accept === 'function')
+  );
 }

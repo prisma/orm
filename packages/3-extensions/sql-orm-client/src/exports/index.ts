@@ -65,6 +65,7 @@ export type {
   ComparisonMethods,
   Condition,
   CreateInput,
+  CursorValues,
   DefaultCollectionTypeState,
   DefaultModelRow,
   IncludeExpr,
