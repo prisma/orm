@@ -62,7 +62,7 @@ function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineSt
 
 export function compileMongoQuery(
   collection: string,
-  state: MongoCollectionState,
+  state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
   storage: Pick<StorageBase, 'namespaces'>,
