@@ -26,6 +26,7 @@ const fixtureRoots = [
   'test/contract-parity/fixtures',
   'test/mongo/bson-scalars',
   'test/mongo/list-filters',
+  'test/mongo/optional-filters',
   'test/mongo/temporal-generators',
   'test/mongo/convenience-date-time-types',
   'test/mongo/prisma6-source',

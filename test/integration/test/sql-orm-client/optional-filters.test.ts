@@ -13,7 +13,7 @@ import {
   postgresDriver,
   rel,
 } from '@internal/postgres/contract-builder';
-import { all, and, or, orm } from '@internal/sql-orm-client';
+import { all, and, optionalFilters, or, orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
@@ -191,6 +191,32 @@ describe('optional filters with with()', { timeout: timeouts.spinUpPpgDev }, () 
       expect(await byAuthor(undefined)).toEqual([1, 2, 3, 4]);
       expect(await byAuthor(0)).toEqual([3]);
       expect(await byAuthor(null)).toEqual([1]);
+    });
+  });
+
+  it('optionalFilters applies each value that is set, 0, false, null and an empty string included', async () => {
+    await withArticles(async (db) => {
+      const list = (input: {
+        status?: string | undefined;
+        stock?: number | undefined;
+        published?: boolean | undefined;
+        authorId?: number | null | undefined;
+      }) => {
+        const { status, stock, published, authorId } = input;
+        return idsOf(
+          db.Article.where({ tenantId: 7 }).with(
+            optionalFilters({ status, stock, published, authorId }),
+          ),
+        );
+      };
+
+      expect(await list({})).toEqual([1, 2, 3]);
+      expect(await list({ status: 'live' })).toEqual([2, 3]);
+      expect(await list({ status: '' })).toEqual([]);
+      expect(await list({ stock: 0 })).toEqual([1]);
+      expect(await list({ published: false })).toEqual([1]);
+      expect(await list({ authorId: null })).toEqual([1]);
+      expect(await list({ status: 'live', published: true, authorId: 0 })).toEqual([3]);
     });
   });
 

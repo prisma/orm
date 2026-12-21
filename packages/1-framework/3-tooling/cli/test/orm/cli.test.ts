@@ -77,7 +77,7 @@ describe('the orm command family', () => {
     expect(error.docsUrl).toBe(`${DOCS_BASE}/${error.code}`);
   });
 
-  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show and --from, the five removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,
@@ -106,6 +106,16 @@ describe('the orm command family', () => {
         from: 'migration status',
         flag: 'ref',
         replacement: ['{bin} migration status --to <contract>'],
+      },
+      {
+        from: 'db migrate',
+        flag: 'from',
+        replacement: ['{bin} db migrate --dry-run [--to <contract>] --db <url>'],
+      },
+      {
+        from: 'migration status',
+        flag: 'from',
+        replacement: ['{bin} migration status [--to <contract>] --db <url>'],
       },
       {
         from: 'migrate dev',
@@ -359,6 +369,36 @@ describe('a retired invocation', () => {
       ],
     });
   });
+
+  it.each([
+    {
+      argv: ['db', 'migrate', '--dry-run', '--from', 'production'],
+      commands: ['prisma-test db migrate --dry-run [--to <contract>] --db <url>'],
+    },
+    {
+      argv: ['migration', 'status', '--from', '@empty'],
+      commands: ['prisma-test migration status [--to <contract>] --db <url>'],
+    },
+  ])(
+    'answers $argv with commands that read the database, and never runs it',
+    async ({ argv, commands }) => {
+      const loader = recordingLoader();
+
+      const run = await harness(loader.loadConfig).run([...argv, '--json']);
+
+      expect(run.exitCode).toBe(2);
+      expect(loader.asked).toEqual([]);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.COMMAND_MOVED', why: expect.stringContaining('reads') },
+      });
+      expect(
+        run.envelope?.nextActions.map((action) =>
+          action.kind === 'run-command' ? action.command : undefined,
+        ),
+      ).toEqual(commands);
+    },
+  );
 });
 
 /**

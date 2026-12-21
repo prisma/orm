@@ -1559,10 +1559,9 @@ export function errorPathUnreachable(
 
 /**
  * Shared "needs a live database" precondition for read verbs that consult the
- * signature/ledger (`migration log`, `migration status`). A command needs both a
- * connection string and a control-plane driver; either missing yields the same
- * `CONFIG.DB_CONNECTION_REQUIRED` envelope with `meta.missingFlags` (canonical long-form flags
- * per CLI Style Guide §Errors) so callers can react programmatically. Returns
+ * signature/ledger (`migration log`, `migration status`, `db migrate --dry-run`). A missing
+ * connection yields `CONFIG.DB_CONNECTION_REQUIRED` with `meta.missingFlags`; a connection without a
+ * driver yields `CONFIG.DRIVER_REQUIRED`, as a command that changes the database gives. Returns
  * `null` when both are present.
  */
 export function requireLiveDatabase(args: {
@@ -1575,10 +1574,14 @@ export function requireLiveDatabase(args: {
   if (args.dbConnection && args.hasDriver) {
     return null;
   }
-  const missingFlags = args.dbConnection ? [] : ['--db'];
+  if (args.dbConnection) {
+    return errorDriverRequired({
+      why: `Config.driver is required for ${args.commandName ?? 'commands that read the database'}`,
+    });
+  }
   return errorDatabaseConnectionRequired({
     why: args.why,
-    missingFlags,
+    missingFlags: ['--db'],
     ...ifDefined('commandName', args.commandName),
     ...ifDefined('retryCommand', args.retryCommand),
   });

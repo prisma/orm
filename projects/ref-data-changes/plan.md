@@ -12,7 +12,7 @@ Three pull requests. Slices 1 and 3 touch different code and run in parallel. Sl
 
 | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- |
-| 1. Previews read the real database | `db migrate --dry-run` and `migration status` lose `--from` | — | In progress |
+| 1. Previews read the real database | `db migrate --dry-run` and `migration status` lose `--from` | — | Merged (#31522) |
 | 2. Messages about missing data changes are true | `NO_INVARIANT_PATH`, `migration status` and `PLAN_ORIGIN_FORKS` say true things | 1 | Not started |
 | 3. Commands for a ref's ids, and promotion | `ref invariant add/delete`, union on `ref set`, sorted ids | — | Merged (#31519) |
 
@@ -84,6 +84,8 @@ Manual QA of the merge scenario with commands only, close-out, and a mail to ovi
 ## Follow-ups
 
 - `writeRef` has no lock and can reuse its temporary file name, so two ref writers running at once can lose an update. Older than this project and shared by every ref writer; found in slice 3's code review.
+
+- In plain (non-terminal) output of `db migrate --dry-run`, the arrow after the longest migration name is two columns right of the others. Older than this project; found in slice 1's manual QA.
 
 ## Revisions
 

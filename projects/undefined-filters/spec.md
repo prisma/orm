@@ -213,6 +213,8 @@ The cost, in type instantiations with TypeScript 5.9.3:
 | First `where({ … })` on a model | 1,330 | 1,687 |
 | Each further `where({ … })` | 0 | 69 |
 
+In the MongoDB client (slice 4), the first `where({ … })` on a model costs 343 more instantiations than before and each further one 62, and type-checking the `retail-store` example costs 1.7% more (111,296 to 113,233).
+
 Every case of `test/type-perf` stays within its budget on TypeScript 5.9 and 7.0, with no anchor raised, and the cost does not grow with the schema. The demo is cheaper than before because the two relation mutator interfaces now declare their variance; without that it would cost 4.8% more. The type parameter that holds the given object is constrained to `object` and not to the filter type, because TypeScript evaluates the constraint as well, which cost about 4,000 instantiations for each model.
 
 What stops compiling besides a possibly-`undefined` value is listed in the upgrade instruction, for example a generic wrapper around `with` whose result has no constraint, and `prepared[method]()` with a computed method name.
@@ -225,7 +227,7 @@ What the types cannot see, and the run-time check covers: an optional property, 
 
 - A condition is trivially true if it is an `AND` whose parts are all trivially true. That covers `and()`, `all()` and the nothing that `where({})` leaves behind, so a callback that returns `and(...conditions)` with an empty list is refused.
 - `where({ tenantId }).where({}).deleteAll()` runs: the collection holds a real condition, and deletes what that condition names.
-- On MongoDB, `where(all())` does not satisfy `updateFirst` and `deleteFirst`: MongoDB refuses an `orderBy` before them, so they could only pick an arbitrary document.
+- On MongoDB, `where(all())` does not satisfy `updateFirst` and `deleteFirst`: the MongoDB ORM takes no `orderBy` before them (`#rejectWindowing`), so they could only pick an arbitrary document; this can be relaxed if the ORM gains a sort for them.
 - A `variant(...)` condition does not count. A variant names a kind of row, not a filter the caller wrote, so `db.Task.variant('bug').deleteAll()` is refused like `db.Task.deleteAll()`, and deleting every bug is `db.Task.variant('bug').where(all()).deleteAll()`. `variant()` sets no `hasWhere` in the types either, so `variant(...).deleteAll()` is a compile error as well. This change was planned in the polymorphism project; this project makes it, because it must land before the release candidate.
 - The SQL types already refuse a write on a collection that is not known to be filtered. That stays, and this check covers what the types cannot see.
 - The check is one function per collection class, called first by each method. `deleteAll` and `updateAll` throw when called; the others, being async, reject before the ORM call is set up.
@@ -258,7 +260,7 @@ await db.Article.where(all()).updateAll({ archived: true });
 - It is allowed after another `where` or `variant(...)`, where it narrows nothing further: `db.Task.variant('bug').where(all()).deleteAll()` deletes every bug.
 - In SQL it satisfies `updateFirst` and `deleteFirst`, choosing from every row: `Job.where(all()).orderBy((j) => j.createdAt.asc()).deleteFirst()` removes the oldest job.
 - `all()` keeps working inside `or(...)`, as a condition that is always true.
-- On MongoDB, `where(all())` sends the match-all filter the query builder already has (`matchAllFilter`), moved to where both can import it. It does not satisfy `updateFirst` and `deleteFirst` there, because MongoDB refuses an `orderBy` before them, so they could only pick an arbitrary document.
+- On MongoDB, `where(all())` sends `all()`'s own node, `_id $exists: true`, the same filter the query builder's unqualified writes send. It does not satisfy `updateFirst` and `deleteFirst` there, because the MongoDB ORM takes no `orderBy` before them (`#rejectWindowing`), so they could only pick an arbitrary document; this can be relaxed if the ORM gains a sort for them.
 
 **Why not plain `Article.deleteAll()`?** It is the most natural way to write it, and Active Record's way. But a collection whose optional filter was skipped *is* the plain collection, in its type and at run time. Each of these is a compile error today, looks filtered, and would delete every article:
 
