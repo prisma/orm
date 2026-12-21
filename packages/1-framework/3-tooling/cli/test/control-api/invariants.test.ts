@@ -35,6 +35,7 @@ describe('refuseUnknownInvariants', () => {
         graph,
         signatureInvariants: ['inv-live'],
         refInvariants: ['inv-live'],
+        refName: 'production',
       }),
     ).toBeNull();
   });

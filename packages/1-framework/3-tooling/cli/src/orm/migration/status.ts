@@ -659,12 +659,17 @@ export const migrationStatusCommand = defineOrmCommand({
       const activeRefName = toRef?.provenance.kind === 'ref' ? toRef.provenance.refName : undefined;
       const activeRefEntry: RefEntry | undefined =
         activeRefName === undefined ? undefined : refs[activeRefName];
-      if (activeRefEntry !== undefined && activeRefEntry.invariants.length > 0 && liveOrigin) {
+      if (
+        activeRefName !== undefined &&
+        activeRefEntry !== undefined &&
+        activeRefEntry.invariants.length > 0 &&
+        liveOrigin
+      ) {
         const unknown = refuseUnknownInvariants({
           graph: appGraph,
           signatureInvariants: appSignature?.invariants ?? [],
           refInvariants: activeRefEntry.invariants,
-          ...ifDefined('refName', activeRefName),
+          refName: activeRefName,
         });
         if (unknown) {
           return notOk(normalizeError(unknown));

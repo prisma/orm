@@ -9,6 +9,7 @@ export {
   errorInvalidRefName,
   errorNoInvariantPath,
   errorUnknownInvariant,
+  errorUnknownInvariantToAdd,
   MigrationToolsError,
   type NoInvariantPathExtensionSpace,
   type NoInvariantPathStructuralEdge,

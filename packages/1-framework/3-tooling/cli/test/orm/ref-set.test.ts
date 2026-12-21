@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -33,6 +33,7 @@ describe('ref set', () => {
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
       ref: { name: 'staging', hash: HASH_A, invariants: [] },
+      addedInvariants: [],
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -60,6 +61,7 @@ describe('ref set', () => {
     expect(run.exitCode).toBe(0);
     expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
       ref: { name: 'production', hash: HASH_A, invariants: ['split-user-name'], policies },
+      addedInvariants: [],
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -116,6 +118,131 @@ describe('ref set', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toEqual({
       ref: { name: 'staging', hash: HASH_B, invariants: [] },
+      addedInvariants: [],
+    });
+  });
+
+  describe('promoting one ref to another', () => {
+    const policies = { change: ['migrate'] } as const;
+
+    async function projectWithStagingAhead() {
+      const { dir } = await seedRefProject();
+      await writeRef(refsDirIn(dir), 'staging', {
+        hash: HASH_B,
+        invariants: ['split-user-name', 'backfill-user-phone'],
+        policies: { change: ['reconcile'] },
+      });
+      await writeRef(refsDirIn(dir), 'production', {
+        hash: HASH_A,
+        invariants: ['hotfix-null-emails', 'backfill-user-phone'],
+        policies,
+      });
+      return dir;
+    }
+
+    it("writes the other ref's contract and both refs' invariants, sorted, and keeps its own policies", async () => {
+      const dir = await projectWithStagingAhead();
+
+      const run = await harness().run(
+        ['migration', 'ref', 'set', 'production', 'staging', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
+        formatVersion: 1,
+        hash: HASH_B,
+        invariants: ['backfill-user-phone', 'hotfix-null-emails', 'split-user-name'],
+        policies,
+      });
+      expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
+        ref: {
+          name: 'production',
+          hash: HASH_B,
+          invariants: ['backfill-user-phone', 'hotfix-null-emails', 'split-user-name'],
+          policies,
+        },
+        addedInvariants: ['split-user-name'],
+      });
+    });
+
+    it('names the invariants it added', async () => {
+      const dir = await projectWithStagingAhead();
+
+      const run = await harness().run(['migration', 'ref', 'set', 'production', 'staging'], {
+        cwd: dir,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human.at(-1)).toEqual({
+        kind: 'summary',
+        status: 'info',
+        text: 'Added the invariants staging requires: split-user-name.',
+      });
+    });
+
+    it('reports the invariants as it writes them when a ref file lists one twice', async () => {
+      const { dir } = await seedRefProject();
+      await writeRef(refsDirIn(dir), 'staging', { hash: HASH_B, invariants: ['split-user-name'] });
+      await writeFile(
+        refPointerPath(dir, 'production'),
+        JSON.stringify({
+          formatVersion: 1,
+          hash: HASH_A,
+          invariants: ['hotfix-null-emails', 'hotfix-null-emails'],
+        }),
+      );
+
+      const run = await harness().run(
+        ['migration', 'ref', 'set', 'production', 'staging', '--json'],
+        { cwd: dir },
+      );
+      const file = JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'));
+
+      expect(file.invariants).toEqual(['hotfix-null-emails', 'split-user-name']);
+      expect(run.presented?.data).toMatchObject({ ref: { invariants: file.invariants } });
+    });
+
+    it("gives a ref that does not exist yet the other ref's invariants", async () => {
+      const dir = await projectWithStagingAhead();
+
+      const run = await harness().run(['migration', 'ref', 'set', 'preview', 'staging', '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(JSON.parse(await readFile(refPointerPath(dir, 'preview'), 'utf-8'))).toEqual({
+        formatVersion: 1,
+        hash: HASH_B,
+        invariants: ['backfill-user-phone', 'split-user-name'],
+      });
+    });
+
+    it.each([
+      ['a hash', () => HASH_B],
+      ['a migration directory', (secondDirName: string) => secondDirName],
+    ])('keeps the invariants as they are when the contract is %s', async (_name, contractOf) => {
+      const { dir, secondDirName } = await seedRefProject();
+      await writeRef(refsDirIn(dir), 'production', {
+        hash: HASH_A,
+        invariants: ['hotfix-null-emails'],
+      });
+
+      const run = await harness().run(
+        ['migration', 'ref', 'set', 'production', contractOf(secondDirName), '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(run.presented?.data).toEqual({
+        ref: { name: 'production', hash: HASH_B, invariants: ['hotfix-null-emails'] },
+        addedInvariants: [],
+      });
+      expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
+        formatVersion: 1,
+        hash: HASH_B,
+        invariants: ['hotfix-null-emails'],
+      });
     });
   });
 
