@@ -14468,8 +14468,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3614fa9eb8fde277",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "b209b3ddaa3bcab7",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./orm-client",
@@ -18376,6 +18376,24 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "865649017d35cdcd",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionClasses",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3e8932a0012ed480",
+    "reason": "A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "checkCollectionClasses",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f001f50d587f27e1",
+    "reason": "A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./contract-ts/contract-builder",

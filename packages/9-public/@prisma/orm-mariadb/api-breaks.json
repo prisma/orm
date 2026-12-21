@@ -3362,8 +3362,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5473c2132313aaed",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "fingerprint": "428914e3a9981621",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./runtime",
@@ -3436,5 +3436,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `lints` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionClasses",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   }
 ]

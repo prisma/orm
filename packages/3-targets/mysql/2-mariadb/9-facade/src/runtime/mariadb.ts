@@ -24,22 +24,22 @@ export type MariadbOptionsBase = MysqlOptionsBase<MariadbTargetId>;
 
 export type MariadbOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = MysqlOptions<TContract, TCollections, MariadbTargetId>;
 
 export type MariadbClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = MysqlClient<TContract, TCollections, MariadbTargetId>;
 
 export type MariadbOrm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = MysqlOrm<TContract, TCollections>;
 
 export type MariadbQueryMembers<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = MysqlQueryMembers<TContract, TCollections>;
 
 export type MariadbStaticMembers<TContract extends Contract<SqlStorage>> = MysqlStaticMembers<
@@ -49,12 +49,12 @@ export type MariadbStaticMembers<TContract extends Contract<SqlStorage>> = Mysql
 
 export type MariadbTransactionContext<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = MysqlTransactionContext<TContract, TCollections>;
 
 export type MariadbTransactionCallback<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   R,
 > = MysqlTransactionCallback<TContract, TCollections, R>;
 
