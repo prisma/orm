@@ -60,6 +60,7 @@ import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import type { AliasedTable } from './table-scope';
+import { assertOperand, type ComparisonPlace } from './undefined-values';
 
 export interface IncludeScalar<Result> extends HasRow<Result> {
   readonly kind: 'includeScalar';
@@ -580,6 +581,7 @@ function paramList(codec: CodecRef | undefined, values: readonly unknown[]): Lis
 type MethodFactory = (
   left: AnyExpression,
   codec: CodecRef | undefined,
+  place?: ComparisonPlace,
 ) => (...args: never[]) => unknown;
 
 type ComparisonMethodMeta = {
@@ -588,51 +590,55 @@ type ComparisonMethodMeta = {
 };
 
 function scalarComparisonMethod(op: BinaryOp) {
-  return ((left, codec) => (value: unknown) => {
-    if (value === null && (op === 'eq' || op === 'neq')) {
-      return op === 'eq' ? NullCheckExpr.isNull(left) : NullCheckExpr.isNotNull(left);
-    }
-    return predicateComparison(op, left, param(codec, value));
-  }) satisfies MethodFactory;
+  return ((left, codec, place = {}) =>
+    (value: unknown) => {
+      assertOperand(value, op, place);
+      if (value === null && (op === 'eq' || op === 'neq')) {
+        return op === 'eq' ? NullCheckExpr.isNull(left) : NullCheckExpr.isNotNull(left);
+      }
+      return predicateComparison(op, left, param(codec, value));
+    }) satisfies MethodFactory;
 }
 
 function listComparisonMethod(op: BinaryOp) {
-  return ((left, codec) => (values: unknown) => {
-    const list = predicateExpression(values);
-    if (list === undefined) {
-      if (Array.isArray(values)) return predicateComparison(op, left, paramList(codec, values));
-      throw ormError(
-        'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} takes an array of values or a list parameter`,
-        { meta: { op } },
-      );
-    }
-    if (codec?.many === true) {
-      throw ormError(
-        'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} on a list field does not take a list expression; it compares the whole list with each value of a fixed list`,
-        { meta: { op } },
-      );
-    }
-    if (!isExpression(values) || values.returnType.many !== true) {
-      throw ormError(
-        'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} takes an array of values or a list parameter; it was given an expression of one value`,
-        { meta: { op } },
-      );
-    }
-    if (listParameterElementsMayBeNull(values)) {
-      const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
-      const operand =
-        parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
-      throw ormError(
-        'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
-        { meta: { op, ...ifDefined('parameter', parameter) } },
-      );
-    }
-    return predicateComparison(op, left, list);
-  }) satisfies MethodFactory;
+  return ((left, codec, place = {}) =>
+    (values: unknown) => {
+      assertOperand(values, op, place);
+      const list = predicateExpression(values);
+      if (list === undefined) {
+        if (Array.isArray(values)) return predicateComparison(op, left, paramList(codec, values));
+        throw ormError(
+          'ORM.FILTER_UNSUPPORTED',
+          `ORM ${op} takes an array of values or a list parameter`,
+          { meta: { op } },
+        );
+      }
+      if (codec?.many === true) {
+        throw ormError(
+          'ORM.FILTER_UNSUPPORTED',
+          `ORM ${op} on a list field does not take a list expression; it compares the whole list with each value of a fixed list`,
+          { meta: { op } },
+        );
+      }
+      if (!isExpression(values) || values.returnType.many !== true) {
+        throw ormError(
+          'ORM.FILTER_UNSUPPORTED',
+          `ORM ${op} takes an array of values or a list parameter; it was given an expression of one value`,
+          { meta: { op } },
+        );
+      }
+      if (listParameterElementsMayBeNull(values)) {
+        const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+        const operand =
+          parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
+        throw ormError(
+          'ORM.FILTER_UNSUPPORTED',
+          `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
+          { meta: { op, ...ifDefined('parameter', parameter) } },
+        );
+      }
+      return predicateComparison(op, left, list);
+    }) satisfies MethodFactory;
 }
 
 /**

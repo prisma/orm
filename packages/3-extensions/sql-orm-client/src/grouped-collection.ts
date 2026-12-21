@@ -51,6 +51,7 @@ import type {
   HavingComparisonMethods,
   ModelAccessor,
 } from './types';
+import { assertOperand, assertReturnedCondition, type ComparisonPlace } from './undefined-values';
 import { combineWhereExprs } from './where-utils';
 
 const groupedAggregateMethod = 'groupBy.aggregate';
@@ -151,6 +152,7 @@ export class GroupedCollection<
         this.preGroupState.tables.root,
       ),
     );
+    assertReturnedCondition(havingExpr, { model: this.modelName, method: 'having' });
     return this.#clone({ havingFilters: [...this.havingFilters, havingExpr] });
   }
 
@@ -399,6 +401,7 @@ function createHavingBuilder<
             fn: operation,
             column,
           }).codec.codecId,
+        { model: modelName, field, method: 'having' },
       );
     };
   }
@@ -411,8 +414,10 @@ function createHavingBuilder<
 function createHavingComparisonMethods<T extends number | null>(
   metric: AggregateExpr,
   outputCodecId: () => string,
+  place: ComparisonPlace,
 ): HavingComparisonMethods<T> {
   const buildBinaryExpr = (op: BinaryOp, value: unknown): AnyExpression => {
+    assertOperand(value, op, place);
     const expression = predicateExpression(value);
     if (
       expression !== undefined &&

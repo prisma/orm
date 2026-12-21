@@ -18,6 +18,7 @@ import {
   lockOptionCapabilities,
   lockStrengthCapabilities,
   type OrderByItem,
+  type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodReceiver } from '@internal/sql-relational-core/collection-methods';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
@@ -70,7 +71,6 @@ import type {
   IncludeRefinementResult,
   IncludeRefinementValue,
   IsToManyRelation,
-  WhereInput,
   WithVariantState,
   WithWhereState,
 } from './collection-internal-types';
@@ -207,7 +207,7 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
-import { assertFilter, describeGiven } from './undefined-values';
+import { assertFilter, assertReturnedCondition, describeGiven } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
 import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
@@ -494,6 +494,10 @@ export class CollectionBase<
     >,
   ): Filtered<this>;
   where(filter: unknown): Filtered<this> {
+    return this.#filteredBy(filter, 'where');
+  }
+
+  #filteredBy(filter: unknown, method: 'where' | 'first' | 'firstOrThrow'): Filtered<this> {
     const input = blindCast<
       | WhereDirectInput
       | ((
@@ -511,18 +515,7 @@ export class CollectionBase<
     const tables = withScopeCopy(this.state.tables);
     const whereArg =
       typeof input === 'function'
-        ? whereArgOf(
-            input(
-              createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
-                this.ctx.context,
-                this.namespaceId,
-                this.modelName,
-                tables,
-                this.state.variantValue,
-              ),
-              this.#callbackTools(tables),
-            ),
-          )
+        ? this.#conditionOf(input, tables, method)
         : isWhereDirectInput(input)
           ? input
           : shorthandToWhereExpr(
@@ -531,7 +524,7 @@ export class CollectionBase<
               this.modelName,
               input,
               tables.root,
-              'where',
+              method,
             );
     if (isAll(whereArg)) {
       return this.#cloneSelf<HasWhere>({ whereAll: true });
@@ -552,6 +545,28 @@ export class CollectionBase<
       tables,
       filters: [...this.state.filters, condition],
     });
+  }
+
+  #conditionOf(
+    filter: (
+      model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+    ) => WhereCallbackResult<TContract>,
+    tables: CollectionTables,
+    method: 'where' | 'first' | 'firstOrThrow',
+  ): WhereArg {
+    const condition = filter(
+      createModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        tables,
+        this.state.variantValue,
+      ),
+      this.#callbackTools(tables),
+    );
+    assertReturnedCondition(condition, { model: this.modelName, method });
+    return whereArgOf(condition);
   }
 
   /**
@@ -1751,11 +1766,7 @@ export class CollectionBase<
     if (typeof filter !== 'function') {
       assertFilter(filter, { model: this.modelName, method });
     }
-    const given = blindCast<
-      WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
-      'an argument that was passed is a function or a filter object'
-    >(filter);
-    return (typeof given === 'function' ? this.where(given) : this.where(given)).limit(1);
+    return this.#filteredBy(filter, method).limit(1);
   }
 
   #readCall<Result>(

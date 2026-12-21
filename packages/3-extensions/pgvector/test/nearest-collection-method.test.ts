@@ -107,3 +107,25 @@ describe('a nearest-neighbour method', () => {
     );
   });
 });
+
+describe('a nearest-neighbour method given maxDistance', () => {
+  it('refuses one that was passed as undefined, before it adds an order or a filter', () => {
+    const { receiver, steps } = distanceRecorder();
+    const nearest = pgvectorNearestMethods.methodsFor(post)['embedding_nearest'];
+
+    expect(() => nearest?.(receiver, ...([[1, 2, 3], undefined] as never[]))).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot filter Post with embedding_nearest: maxDistance was passed as undefined',
+        fix: 'If there is always a limit, check it before the call. To order by distance without a limit, leave maxDistance out: embedding_nearest(vector). If the limit is optional, write maxDistance === undefined ? q.using.embedding_nearest(vector) : q.using.embedding_nearest(vector, maxDistance).',
+        meta: {
+          model: 'Post',
+          method: 'embedding_nearest',
+          argument: 'maxDistance',
+          problem: 'undefined-comparison-value',
+        },
+      }),
+    );
+    expect(steps).toEqual([]);
+  });
+});

@@ -28,6 +28,7 @@ import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
 import type { ModelCallbackTools, ModelIndexReferences, OrderOptions, OrmFunctions } from './types';
+import { assertBoundOperands, assertConditionPart, assertOperand } from './undefined-values';
 
 /**
  * Refuses a bare value in `fns.raw` when the execution context has no raw codec inferer, as a hand-built context may not.
@@ -98,15 +99,34 @@ function asFunctionArgument<CT extends CodecTypes>(
 }
 
 function logical<CT extends CodecTypes>(
+  method: 'and' | 'or',
   fn: (...conditions: ConditionOperand<CT>[]) => unknown,
   booleanCodecId: BooleanCodecId<CT>,
 ) {
-  return (...conditions: (AnyExpression | ConditionOperand<CT>)[]) =>
-    fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
+  return (...conditions: (AnyExpression | ConditionOperand<CT>)[]) => {
+    for (const condition of conditions) {
+      if (typeof condition !== 'boolean' && condition !== null) {
+        assertConditionPart(condition, method);
+      }
+    }
+    return fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
+  };
 }
+
+const comparisonNames: ReadonlySet<string> = new Set([
+  'eq',
+  'ne',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'in',
+  'notIn',
+]);
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
+  modelName: string | undefined,
 ): OrmFunctions<TContract> {
   type CT = ExtractCodecTypes<TContract>;
   const operations = context.queryOperations;
@@ -122,10 +142,24 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
       get(_target, prop) {
         if (typeof prop !== 'string') return undefined;
         if (prop === 'raw') return raw;
-        if (prop === 'and' || prop === 'or') return logical(fns[prop], booleanCodecId);
+        if (prop === 'and' || prop === 'or') return logical(prop, fns[prop], booleanCodecId);
         const fn: unknown = Reflect.get(fns, prop);
-        if (typeof fn !== 'function' || !operations.byName.has(prop)) return fn;
-        return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));
+        if (typeof fn !== 'function') return fn;
+        if (operations.byName.has(prop)) {
+          return (...args: unknown[]) => {
+            const result: unknown = Reflect.apply(fn, undefined, args);
+            if (isExpression(result)) {
+              assertBoundOperands(result.buildAst(), prop, { model: modelName });
+            }
+            return orderableValue(context, result);
+          };
+        }
+        if (!comparisonNames.has(prop)) return fn;
+        return (left: unknown, right: unknown) => {
+          assertOperand(left, prop, { model: modelName });
+          assertOperand(right, prop, { model: modelName });
+          return Reflect.apply(fn, undefined, [left, right]);
+        };
       },
     },
   );
@@ -141,10 +175,11 @@ export function createCallbackTools<
 >(
   context: ExecutionContext<TContract>,
   indexes: () => Readonly<Record<string, IndexReference>>,
+  modelName?: string,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
   let resolved: Readonly<Record<string, IndexReference>> | undefined;
   return Object.freeze({
-    fns: createOrmFunctions(context),
+    fns: createOrmFunctions(context, modelName),
     get indexes() {
       resolved ??= indexes();
       return blindCast<

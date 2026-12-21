@@ -76,3 +76,26 @@ describe('the Postgres full-text collection methods', () => {
     });
   });
 });
+
+describe('a full-text search given an undefined query', () => {
+  it('is refused before it adds a condition', () => {
+    const tools: CollectionMethodTools = { indexes: {}, fns: {} };
+    const { receiver, calls } = recordingReceiver(tools);
+    const method = postgresFullTextMethods.methodsFor(model('postgres', indexes))['post_search'];
+
+    expect(() => method?.(receiver, undefined as never)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot search Post with using.post_search: the query is undefined',
+        fix: 'If the query is required, check it before the call. If the search is optional, write .with((q) => query !== undefined && q.using.post_search(query)), which matches every row when there is no query.',
+        meta: {
+          model: 'Post',
+          method: 'post_search',
+          argument: 'query',
+          problem: 'undefined-comparison-value',
+        },
+      }),
+    );
+    expect(calls).toEqual([]);
+  });
+});

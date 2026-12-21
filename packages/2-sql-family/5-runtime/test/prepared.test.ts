@@ -360,6 +360,23 @@ describe('runtime.prepare', () => {
     });
   });
 
+  it('throws RUNTIME.PREPARE_MISSING_PARAM when a declared key is bound to undefined, before anything is sent', async () => {
+    const { runtime, driver } = createSetup();
+    const ps = await runtime.prepare({ userId: 'pg/int4@1' as const }, (params) =>
+      buildEqUserIdPlan((params as Params<{ userId: unknown }>).userId),
+    );
+    await expect(
+      ps.query(runtime, { userId: undefined } as unknown as { userId: number }).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.PREPARE_MISSING_PARAM',
+      message: "Prepared statement parameter 'userId' is undefined",
+      details: { name: 'userId', problem: 'undefined-param-value' },
+      fix: "Pass a value for 'userId'. If the value is optional, prepare a second statement without the parameter, and run that one when there is no value.",
+    });
+    expect(driver.__spies.query).not.toHaveBeenCalled();
+    expect(driver.__spies.execute).not.toHaveBeenCalled();
+  });
+
   it("beforeEncode's param mutator can override prepared param values before encode", async () => {
     const captured: unknown[] = [];
     const middleware: readonly SqlMiddleware[] = [

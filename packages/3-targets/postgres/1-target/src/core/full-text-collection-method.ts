@@ -14,6 +14,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import type { TsqueryArgument } from '../types/operation-types';
 import type { ExtractedCodecTypes, Resolve } from './codec-type-map';
+import { postgresError } from './errors';
 import { FULL_TEXT_INDEX_TYPE } from './full-text-index-definition';
 
 /** A `tsquery` expression from a parser or the `tsquery` tag, or a `tsquery` value read back from a query. */
@@ -58,15 +59,34 @@ function indexFunction(
   >(tools.fns[name]);
 }
 
-function fullTextMethod(indexName: string): CollectionMethodBody {
-  return (collection, ...args) =>
-    collection
+function undefinedQuery(modelName: string, indexName: string) {
+  return postgresError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot search ${modelName} with using.${indexName}: the query is undefined`,
+    {
+      why: 'A search with no query would match no row, or rows the search does not name.',
+      fix: `If the query is required, check it before the call. If the search is optional, write .with((q) => query !== undefined && q.using.${indexName}(query)), which matches every row when there is no query.`,
+      meta: {
+        model: modelName,
+        method: indexName,
+        argument: 'query',
+        problem: 'undefined-comparison-value',
+      },
+    },
+  );
+}
+
+function fullTextMethod(modelName: string, indexName: string): CollectionMethodBody {
+  return (collection, ...args) => {
+    if (args[0] === undefined) throw undefinedQuery(modelName, indexName);
+    return collection
       .where((_model, tools) =>
         indexFunction(tools, 'fullTextMatches')(tools.indexes[indexName], ...args),
       )
       .orderBy((_model, tools) =>
         indexFunction(tools, 'fullTextRank')(tools.indexes[indexName], ...args).desc(),
       );
+  };
 }
 
 /** The run-time half of `PostgresFullTextMethods`. */
@@ -76,7 +96,7 @@ export const postgresFullTextMethods: CollectionMethodContribution = {
     Object.fromEntries(
       uniqueIndexNamesOfType(model.table.indexes, FULL_TEXT_INDEX_TYPE).map((name) => [
         name,
-        fullTextMethod(name),
+        fullTextMethod(model.name, name),
       ]),
     ),
 };

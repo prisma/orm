@@ -1,0 +1,202 @@
+import { blindCast } from '@internal/utils/casts';
+import { describe, expect, it } from 'vitest';
+import { and, not, or } from '../src/filters';
+import { createChainingOrm } from './collection-chaining-fixture';
+
+type Filter = Record<string, unknown>;
+type FieldConditions = Record<string, (...operands: unknown[]) => unknown>;
+type Row = Record<string, FieldConditions>;
+type Tools = { readonly fns: FieldConditions };
+type Condition = (row: Row, tools: Tools) => unknown;
+
+interface LooseCollection {
+  where(filter: unknown): LooseCollection;
+  whereUnique(filter: unknown): LooseCollection;
+  first(...args: unknown[]): Promise<unknown>;
+  firstOrThrow(...args: unknown[]): Promise<unknown>;
+  orderBy(order: (row: Row) => unknown): LooseCollection;
+  cursor(values: Filter): LooseCollection;
+  include(name: string, refine: (rows: LooseCollection) => unknown): LooseCollection;
+  groupBy(field: string): { having(predicate: (having: FieldConditions) => unknown): unknown };
+  readonly prepared: {
+    first(filter: unknown): unknown;
+    firstOrThrow(filter: unknown): unknown;
+  };
+  updateFirst(data: Record<string, unknown>): Promise<unknown>;
+  deleteAll(): unknown;
+}
+
+/** The client as a JavaScript caller sees it: no argument is checked. */
+function untyped() {
+  const { plain, runtime } = createChainingOrm();
+  const { Post, User } = blindCast<
+    { Post: LooseCollection; User: LooseCollection },
+    'the calls in this file are the ones the types refuse'
+  >(plain);
+  return { Post, User, runtime };
+}
+
+type Client = ReturnType<typeof untyped>;
+
+async function refusal(call: (client: Client) => unknown) {
+  const client = untyped();
+  let error: unknown;
+  try {
+    await call(client);
+  } catch (caught) {
+    error = caught;
+  }
+  expect(client.runtime.executions).toHaveLength(0);
+  expect(error).toBeInstanceOf(Error);
+  return error;
+}
+
+const undefinedComparison = (meta: Record<string, unknown>) =>
+  expect.objectContaining({
+    code: 'ORM.ARGUMENT_INVALID',
+    meta: expect.objectContaining({ ...meta, problem: 'undefined-comparison-value' }),
+  });
+
+describe('a comparison with an undefined operand', () => {
+  it.each(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'in', 'notIn', 'ilike'])(
+    '%s on a field is refused',
+    async (operator) => {
+      expect(
+        await refusal(({ Post }) =>
+          Post.where((post: Row) => post['title']?.[operator]?.(undefined)),
+        ),
+      ).toEqual(undefinedComparison({ model: 'Post', field: 'title', operator }));
+    },
+  );
+
+  it.each(['in', 'notIn'])('%s refuses a list with an undefined item', async (operator) => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row) => post['id']?.[operator]?.([1, undefined])),
+      ),
+    ).toEqual(undefinedComparison({ model: 'Post', field: 'id', operator }));
+  });
+
+  it.each(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'ilike'])(
+    'fns.%s is refused',
+    async (operator) => {
+      expect(
+        await refusal(({ Post }) =>
+          Post.where((post: Row, { fns }: Tools) => fns[operator]?.(post['title'], undefined)),
+        ),
+      ).toEqual(undefinedComparison({ model: 'Post', operator }));
+    },
+  );
+
+  it('fns.eq refuses an undefined first operand, and fns.in an undefined item', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row, { fns }: Tools) => fns['eq']?.(undefined, post['title'])),
+      ),
+    ).toEqual(undefinedComparison({ operator: 'eq' }));
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row, { fns }: Tools) => fns['in']?.(post['id'], [1, undefined])),
+      ),
+    ).toEqual(undefinedComparison({ operator: 'in' }));
+  });
+
+  it('having refuses it', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.groupBy('userId').having((having) =>
+          blindCast<FieldConditions, 'a metric has comparisons'>(having['sum']?.('views'))['gt']?.(
+            undefined,
+          ),
+        ),
+      ),
+    ).toEqual(undefinedComparison({ model: 'Post', method: 'having', operator: 'gt' }));
+  });
+
+  it('names the field, the operator and the fix', async () => {
+    expect(
+      await refusal(({ Post }) => Post.where((post: Row) => post['title']?.['eq']?.(undefined))),
+    ).toMatchObject({
+      message: 'Cannot compare Post.title with eq: the value is undefined',
+      why: 'A comparison with undefined would match no row, or rows the filter does not name.',
+      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => row.title.eq(value))), which matches more rows when there is no value. To compare with no value, pass null to eq or neq.',
+    });
+  });
+
+  it('a nullish value is still a comparison with null', () => {
+    const { Post } = untyped();
+    expect(() => Post.where((post: Row) => post['title']?.['eq']?.(null))).not.toThrow();
+  });
+});
+
+describe('a callback or a part of a condition that is not a condition', () => {
+  const notACondition = (method: string) =>
+    expect.objectContaining({
+      code: 'ORM.ARGUMENT_INVALID',
+      meta: expect.objectContaining({ method, problem: 'not-a-condition' }),
+    });
+
+  it.each([undefined, null, false, '', 0, {}])('a callback that returns %j', async (returned) => {
+    const condition: Condition = () => returned;
+    expect(await refusal(({ Post }) => Post.where(condition))).toEqual(notACondition('where'));
+    expect(await refusal(({ Post }) => Post.first(condition))).toEqual(notACondition('first'));
+    expect(await refusal(({ Post }) => Post.firstOrThrow(condition))).toEqual(
+      notACondition('firstOrThrow'),
+    );
+    expect(
+      await refusal(({ User }) => User.where((user: Row) => user['posts']?.['some']?.(condition))),
+    ).toEqual(notACondition('some'));
+    expect(await refusal(({ Post }) => Post.groupBy('userId').having(() => returned))).toEqual(
+      notACondition('having'),
+    );
+  });
+
+  it('first does not point to with', async () => {
+    expect(await refusal(({ Post }) => Post.first(() => undefined))).toMatchObject({
+      message:
+        'Cannot filter Post: the function given to first returned undefined, not a condition',
+      fix: 'Return a condition from the function. If its value may be missing, check it before the query: without a condition, first could return any row. To read the first row, call first() without an argument.',
+    });
+  });
+
+  it('a nested write does not point to with', async () => {
+    type Mutator = { where(filter: unknown): { deleteAll(): unknown } };
+    expect(
+      await refusal(({ User }) =>
+        User.where({ id: 1 }).updateFirst({
+          posts: (posts: Mutator) => posts.where(() => undefined).deleteAll(),
+        }),
+      ),
+    ).toMatchObject({
+      meta: { model: 'Post', method: 'where', problem: 'not-a-condition' },
+      fix: 'Return a condition from the function. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.',
+    });
+  });
+
+  it('points to with', async () => {
+    expect(await refusal(({ Post }) => Post.where(() => undefined))).toMatchObject({
+      message:
+        'Cannot filter Post: the function given to where returned undefined, not a condition',
+      fix: expect.stringContaining('.with((q) => value !== undefined && q.where('),
+    });
+  });
+
+  it.each([undefined, null, false, '', 0, {}])('and, or and not refuse %j', (part) => {
+    const condition = blindCast<never, 'a JavaScript caller'>(part);
+    expect(() => and(condition)).toThrow(notACondition('and'));
+    expect(() => or(condition)).toThrow(notACondition('or'));
+    expect(() => not(condition)).toThrow(notACondition('not'));
+  });
+
+  it.each(['and', 'or'])('fns.%s refuses undefined and accepts a boolean', async (method) => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((_post: Row, { fns }: Tools) => fns[method]?.(undefined)),
+      ),
+    ).toEqual(notACondition(method));
+    const { Post } = untyped();
+    expect(() =>
+      Post.where((post: Row, { fns }: Tools) => fns[method]?.(true, post['title']?.['eq']?.('x'))),
+    ).not.toThrow();
+  });
+});

@@ -1,3 +1,6 @@
+import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import { isExpression } from '@internal/sql-relational-core/expression';
+import { isExpressionNode } from '@internal/sql-relational-core/functions';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { ormError } from './orm-errors';
@@ -131,6 +134,145 @@ export function assertFilter(
       why: 'Leaving the field out would match rows the filter does not name.',
       fix: filterFix(place, field),
       meta: { ...meta, field, problem: 'undefined-filter-value' },
+    },
+  );
+}
+
+export interface ComparisonPlace {
+  readonly model?: string | undefined;
+  readonly field?: string | undefined;
+  readonly method?: string;
+}
+
+function undefinedOperand(operator: string, { model, field, method }: ComparisonPlace): Error {
+  const left =
+    model !== undefined && field !== undefined ? `${model}.${field}` : (field ?? 'the operands');
+  const comparison =
+    field === undefined ? `${operator}(…, value)` : `row.${field}.${operator}(value)`;
+  return ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot compare ${left} with ${operator}: the value is undefined`,
+    {
+      why: 'A comparison with undefined would match no row, or rows the filter does not name.',
+      fix:
+        method === 'having'
+          ? 'Check the value before the query, and call having only when there is one.'
+          : `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => ${comparison})), which matches more rows when there is no value. To compare with no value, pass null to eq or neq.`,
+      meta: {
+        ...ifDefined('model', model),
+        ...ifDefined('field', field),
+        ...ifDefined('method', method),
+        operator,
+        problem: 'undefined-comparison-value',
+      },
+    },
+  );
+}
+
+/** Refuses an `undefined` operand of a comparison, and an `undefined` item of a list operand. */
+export function assertOperand(
+  operand: unknown,
+  operator: string,
+  place: ComparisonPlace = {},
+): void {
+  const isUndefined =
+    operand === undefined ||
+    ((operator === 'in' || operator === 'notIn') &&
+      Array.isArray(operand) &&
+      Array.from<unknown>(operand).includes(undefined));
+  if (isUndefined) throw undefinedOperand(operator, place);
+}
+
+/** Refuses an operation whose expression binds a parameter that is `undefined`: an operand that was `undefined`, as an option left out binds no parameter. */
+export function assertBoundOperands(
+  expression: AnyExpression,
+  operator: string,
+  place: ComparisonPlace,
+): void {
+  const unbound = expression
+    .collectParamRefs()
+    .some((ref) => ref.kind === 'param-ref' && ref.value === undefined);
+  if (unbound) throw undefinedOperand(operator, place);
+}
+
+function isCondition(value: unknown): boolean {
+  return (
+    isExpressionNode(value) ||
+    isExpression(value) ||
+    (typeof value === 'object' &&
+      value !== null &&
+      'toWhereExpr' in value &&
+      typeof value.toWhereExpr === 'function')
+  );
+}
+
+export type ConditionCallbackMethod =
+  | 'where'
+  | 'first'
+  | 'firstOrThrow'
+  | 'having'
+  | RelationFilterMethod;
+
+function returnedConditionFix(method: ConditionCallbackMethod, nestedWrite: boolean): string {
+  const returnOne = 'Return a condition from the function.';
+  switch (method) {
+    case 'where':
+      if (nestedWrite) {
+        return `${returnOne} If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.`;
+      }
+      return `${returnOne} If the filter is optional, put the test around the where: .with((q) => value !== undefined && q.where((row) => row.field.eq(value))), which matches more rows when there is no value.`;
+    case 'first':
+    case 'firstOrThrow':
+      return `${returnOne} If its value may be missing, check it before the query: without a condition, ${method} could return any row. To read the first row, call ${method}() without an argument.`;
+    case 'having':
+      return `${returnOne} Call having only when there is a condition.`;
+    case 'some':
+    case 'every':
+    case 'none':
+      return `${returnOne} If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.relation.${method}((r) => r.field.eq(value)))).`;
+    case 'count':
+      return `${returnOne} If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.relation.count((r) => r.field.eq(value)).desc())).`;
+  }
+}
+
+/** Refuses what a filter callback returned when it is not a condition. */
+export function assertReturnedCondition(
+  value: unknown,
+  {
+    model,
+    method,
+    nestedWrite = false,
+  }: {
+    readonly model: string;
+    readonly method: ConditionCallbackMethod;
+    readonly nestedWrite?: boolean;
+  },
+): void {
+  if (isCondition(value)) return;
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot filter ${model}: the function given to ${method} returned ${describeGiven(value)}, not a condition`,
+    {
+      why: 'A function that returns no condition would add none, and the query would match rows it was meant to leave out.',
+      fix: returnedConditionFix(method, nestedWrite),
+      meta: { model, method, problem: 'not-a-condition' },
+    },
+  );
+}
+
+/** Refuses a part of `and`, `or` or `not` that is not a condition. */
+export function assertConditionPart(value: unknown, method: 'and' | 'or' | 'not'): void {
+  if (isCondition(value)) return;
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `${method}() takes conditions, and was given ${describeGiven(value)}`,
+    {
+      why: `A part that is not a condition would change what ${method}() matches.`,
+      fix:
+        method === 'not'
+          ? 'Call not only when there is a condition.'
+          : `Add an optional part only when there is a value: ${method}(...(value !== undefined ? [row.field.eq(value)] : [])).`,
+      meta: { method, problem: 'not-a-condition' },
     },
   );
 }

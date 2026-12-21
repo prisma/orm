@@ -6,12 +6,26 @@ import type { LoweredPreparedStatement } from './prepared-statement';
 /**
  * Resolve a PreparedStatement's slot order to the unencoded values it
  * will carry into encode. Literal slots come from the lowered AST;
- * bind slots are looked up by name on `userParams`. Missing user params
- * surface `RUNTIME.PREPARE_MISSING_PARAM` so the caller cannot silently
- * bind `undefined`.
+ * bind slots are looked up by name on `userParams`. A user param that is
+ * missing or `undefined` surfaces `RUNTIME.PREPARE_MISSING_PARAM` so the
+ * caller cannot silently bind `undefined`.
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function undefinedParam(name: string) {
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.PREPARE_MISSING_PARAM',
+      `Prepared statement parameter '${name}' is undefined`,
+      { name, problem: 'undefined-param-value' },
+    ),
+    {
+      why: 'A parameter bound to undefined has no value to send: in a filter it would match no row, or rows the statement does not name.',
+      fix: `Pass a value for '${name}'. If the value is optional, prepare a second statement without the parameter, and run that one when there is no value.`,
+    },
+  );
 }
 
 export function resolvePreparedSlotValues(
@@ -33,7 +47,9 @@ export function resolvePreparedSlotValues(
         { name: slot.name },
       );
     }
-    return userParams[slot.name];
+    const value = userParams[slot.name];
+    if (value === undefined) throw undefinedParam(slot.name);
+    return value;
   });
 }
 

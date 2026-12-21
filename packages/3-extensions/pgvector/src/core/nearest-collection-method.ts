@@ -9,6 +9,7 @@ import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Vector } from '../types/codec-types';
 import { VECTOR_CODEC_ID } from './constants';
+import { pgVectorError } from './errors';
 
 type VectorFieldNames<Fields> = {
   [Name in keyof Fields]: Fields[Name] extends { readonly many: object }
@@ -66,12 +67,32 @@ function distanceTo(model: unknown, field: string, vector: readonly number[]): D
   return accessor.cosineDistance(vector);
 }
 
-function nearestMethod(field: string): CollectionMethodBody {
+function undefinedMaxDistance(modelName: string, method: string) {
+  return pgVectorError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot filter ${modelName} with ${method}: maxDistance was passed as undefined`,
+    {
+      why: 'Dropping the distance limit would return rows at any distance, which the call did not ask for.',
+      fix: `If there is always a limit, check it before the call. To order by distance without a limit, leave maxDistance out: ${method}(vector). If the limit is optional, write maxDistance === undefined ? q.using.${method}(vector) : q.using.${method}(vector, maxDistance).`,
+      meta: {
+        model: modelName,
+        method,
+        argument: 'maxDistance',
+        problem: 'undefined-comparison-value',
+      },
+    },
+  );
+}
+
+function nearestMethod(modelName: string, field: string): CollectionMethodBody {
   return (collection, ...args) => {
     const [vector, maxDistance] = blindCast<
       readonly [readonly number[], number | undefined],
       'the type half declares a vector and an optional distance'
     >(args);
+    if (args.length > 1 && maxDistance === undefined) {
+      throw undefinedMaxDistance(modelName, `${field}_nearest`);
+    }
     let shared: Distance | undefined;
     const distance = (model: unknown): Distance => {
       shared ??= distanceTo(model, field, vector);
@@ -91,7 +112,7 @@ export const pgvectorNearestMethods: CollectionMethodContribution = {
     Object.fromEntries(
       Object.entries(model.fields).flatMap(([name, field]) =>
         !field.many && field.type.kind === 'scalar' && field.type.codecId === VECTOR_CODEC_ID
-          ? [[`${name}_nearest`, nearestMethod(name)]]
+          ? [[`${name}_nearest`, nearestMethod(model.name, name)]]
           : [],
       ),
     ),

@@ -63,7 +63,13 @@ import {
   type RelationFilterAccessor,
   type VariantAwareModelAccessor,
 } from './types';
-import { assertFilter, type RelationFilterMethod } from './undefined-values';
+import {
+  assertBoundOperands,
+  assertFilter,
+  assertReturnedCondition,
+  type ComparisonPlace,
+  type RelationFilterMethod,
+} from './undefined-values';
 
 type ResolvedModelRelation = ReturnType<typeof resolveModelRelations>[string];
 type ResolvedModelRelationWithThrough = ResolvedModelRelation & {
@@ -137,8 +143,10 @@ function callbackToolsFor<
   modelName: ModelName,
   aliasedTable: AliasedTable,
 ): ModelCallbackTools<TContract, ModelName, NsId> {
-  return createCallbackTools<TContract, ModelName, NsId>(context, () =>
-    indexReferencesOf(context, modelName, aliasedTable),
+  return createCallbackTools<TContract, ModelName, NsId>(
+    context,
+    () => indexReferencesOf(context, modelName, aliasedTable),
+    modelName,
   );
 }
 
@@ -312,6 +320,7 @@ function createModelAccessorInScope<
           traits,
           operations,
           context,
+          { model: modelName, field: prop },
         );
       },
     },
@@ -378,12 +387,13 @@ function createScalarFieldAccessor(
   traits: readonly string[],
   operations: ReadonlyMap<string, SqlOperationEntry>,
   context: ExecutionContext,
+  place: ComparisonPlace,
 ): FieldConditionMethods {
   const column = table.column(columnName);
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
-    const method = meta.create(column, codec);
+    const method = meta.create(column, codec, place);
     const nullability = conditionNullability[name];
     comparisonEntries.push([
       name,
@@ -401,7 +411,7 @@ function createScalarFieldAccessor(
   });
 
   for (const [name, entry] of operations) {
-    accessor[name] = createExtensionMethodFactory(accessor, entry, context);
+    accessor[name] = createExtensionMethodFactory(accessor, name, entry, context, place);
   }
 
   return blindCast<
@@ -412,8 +422,10 @@ function createScalarFieldAccessor(
 
 function createExtensionMethodFactory(
   selfExpr: Expression<ScopeField>,
+  name: string,
   entry: SqlOperationEntry,
   context: ExecutionContext,
+  place: ComparisonPlace,
 ): (...args: unknown[]) => unknown {
   return (...args: unknown[]) => {
     // `entry.impl` is typed `(...args: never[]) => QueryOperationReturn` —
@@ -426,20 +438,21 @@ function createExtensionMethodFactory(
       'registered SQL operation implementations return relational-core expressions at runtime'
     >(entry.impl);
     const result = impl(selfExpr, ...args);
+    const resultAst = result.buildAst();
+    assertBoundOperands(resultAst, name, place);
     const returnCodecId = result.returnType.codecId;
     const returnTraits = codecTraits(context, returnCodecId);
     const isPredicate = returnTraits.includes('boolean');
 
     if (isPredicate) {
-      return result.buildAst();
+      return resultAst;
     }
 
-    const resultAst = result.buildAst();
     const returnCodec: CodecRef = { codecId: returnCodecId };
     const methods: Record<string, unknown> = {};
     for (const [resultMethodName, meta] of Object.entries(COMPARISON_METHODS_META)) {
       if (meta.traits.some((t) => !returnTraits.includes(t))) continue;
-      methods[resultMethodName] = meta.create(resultAst, returnCodec);
+      methods[resultMethodName] = meta.create(resultAst, returnCodec, place);
     }
     return methods;
   };
@@ -600,6 +613,7 @@ function buildRelationCountExpr<TContract extends Contract<SqlStorage>>(
     relation.toNamespace,
     relation.to,
     predicate,
+    'count',
     scope,
     rows.child,
   );
@@ -692,6 +706,7 @@ function buildExistsExpr<TContract extends Contract<SqlStorage>>(
     relation.toNamespace,
     relation.to,
     predicate,
+    mode,
     scope,
     rows.child,
   );
@@ -777,6 +792,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   relatedNamespaceId: string,
   relatedModelName: string,
   predicate: RelationPredicateInput<TContract, string, string> | undefined,
+  method: RelationFilterMethod,
   scope: TableScope,
   table: AliasedTable,
 ): AnyExpression | undefined {
@@ -796,7 +812,9 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   );
 
   if (typeof predicate === 'function') {
-    return conditionExpr(predicate(accessor, callbackToolsFor(context, relatedModelName, table)));
+    const condition = predicate(accessor, callbackToolsFor(context, relatedModelName, table));
+    assertReturnedCondition(condition, { model: relatedModelName, method });
+    return conditionExpr(condition);
   }
 
   // Shorthand object — skip fields without eq
