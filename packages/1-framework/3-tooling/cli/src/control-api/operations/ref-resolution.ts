@@ -46,69 +46,37 @@ export function resolveMigrationRef(
   return result.ok ? ok(result.value) : notOk(mapRefResolutionError(result.failure));
 }
 
-export interface LiveSignatureUse {
-  readonly liveOrigin: boolean;
-  readonly liveTarget: boolean;
-  readonly needsDatabase: boolean;
-}
-
-/** Where `--from`/`--to` read the live signature: an omitted or `@db` origin, and an `@db` target. */
-export function liveSignatureUse(flags: {
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-}): LiveSignatureUse {
-  const liveOrigin = flags.from === undefined || isLiveSignatureRef(flags.from);
-  const liveTarget = isLiveSignatureRef(flags.to);
-  return { liveOrigin, liveTarget, needsDatabase: liveOrigin || liveTarget };
-}
-
-/** The command a missing-connection error suggests: the user's flags as given, plus what the retry needs to run. */
+/** The command a missing-connection error suggests: the user's flags as given, and `--db`. */
 export function retryCommandFor(args: {
   readonly commandName: string;
-  readonly from?: string | undefined;
   readonly to?: string | undefined;
   /** The other flags the user gave, which the retry repeats after `--to`. */
   readonly rerunArgs?: readonly string[] | undefined;
-  /** The command runs without a database when `--from` names a contract. */
-  readonly canRunOffline: boolean;
 }): string {
-  const namesLiveSignature = isLiveSignatureRef(args.from) || isLiveSignatureRef(args.to);
-  const suggestsOffline = args.canRunOffline && args.from === undefined && !namesLiveSignature;
-  const needsConnection = !args.canRunOffline || namesLiveSignature;
   return [
     `{bin} ${args.commandName}`,
-    ...(args.from === undefined ? [] : [`--from ${args.from}`]),
-    ...(suggestsOffline ? ['--from <contract>'] : []),
     ...(args.to === undefined ? [] : [`--to ${args.to}`]),
     ...(args.rerunArgs ?? []),
-    ...(needsConnection ? ['--db $DATABASE_URL'] : []),
+    '--db $DATABASE_URL',
   ].join(' ');
 }
 
-/** The missing-connection error for a command whose `--from`/`--to` read the live signature, or `null`. */
-export function requireDatabaseForLiveSignatureUse(args: {
-  readonly from: string | undefined;
+/** The missing-connection error for a command that reads where the database is, or `null` when it can connect. */
+export function requireDatabaseToRead(args: {
   readonly to: string | undefined;
   readonly dbConnection: unknown;
   readonly hasDriver: boolean;
   readonly commandName: string;
+  /** Why the command reads the database; a `--to @db` gives its own reason. */
+  readonly why: string;
 }): CliStructuredError | null {
-  if (!liveSignatureUse(args).needsDatabase) {
-    return null;
-  }
   return requireLiveDatabase({
     dbConnection: args.dbConnection,
     hasDriver: args.hasDriver,
-    why:
-      isLiveSignatureRef(args.from) || isLiveSignatureRef(args.to)
-        ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection`
-        : `${args.commandName} needs a database connection to read the database's contract signature (or pass --from <contract> to run offline)`,
+    why: isLiveSignatureRef(args.to)
+      ? `${LIVE_SIGNATURE_REF} resolves to the database's contract signature and requires a --db connection`
+      : args.why,
     commandName: args.commandName,
-    retryCommand: retryCommandFor({
-      commandName: args.commandName,
-      from: args.from,
-      to: args.to,
-      canRunOffline: true,
-    }),
+    retryCommand: retryCommandFor({ commandName: args.commandName, to: args.to }),
   });
 }

@@ -145,7 +145,6 @@ function showPresentations(inputs: {
   readonly runList: readonly string[];
   readonly migrationsDir: string;
   readonly database: string | undefined;
-  readonly from: string | undefined;
   readonly to: string | undefined;
   readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
   readonly configuredExtensionIds: ReadonlySet<string>;
@@ -169,7 +168,6 @@ function showPresentations(inputs: {
         rows: [
           { label: 'migrations', value: inputs.migrationsDir },
           ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
-          ...(inputs.from === undefined ? [] : [{ label: 'from', value: inputs.from }]),
           ...(inputs.to === undefined ? [] : [{ label: 'to', value: inputs.to }]),
         ],
       },
@@ -319,7 +317,7 @@ export function createMigrateCommand(
         'migrations in canonical order (extensions alphabetically, then app). It\n' +
         'replays the on-disk migration graph and never invents an edge. Use --to to\n' +
         'target a specific contract and --dry-run for a read-only preview of the route\n' +
-        'it would take.\n' +
+        'it would take from where the database is.\n' +
         `${REF_ADVANCEMENT_HELP}\n` +
         'No ref advances to the empty contract.',
       examples: [
@@ -328,7 +326,7 @@ export function createMigrateCommand(
         'db migrate --no-advance-ref',
         'db migrate --to production',
         'db migrate --dry-run',
-        'db migrate --dry-run --from @contract --to production',
+        'db migrate --dry-run --to production',
       ],
     },
     outputSchema: outputSchemaSpecifier('db migrate'),
@@ -343,10 +341,6 @@ export function createMigrateCommand(
         noAdvanceRef: noAdvanceRefFlag,
         dryRun: flag.boolean({ brief: 'Preview the migration route without applying (read-only)' }),
         permitPolicyChange: permitPolicyChangeFlag,
-        from: flag.string({
-          brief: `From-state for the --dry-run preview (${ALL_CONTRACT_REF_FORMS})`,
-          placeholder: 'contract',
-        }),
       },
     },
     needs: { config: ormConfigSection },
@@ -369,7 +363,6 @@ export function createMigrateCommand(
           createClient,
           ...ifDefined('db', args.flags.db),
           ...ifDefined('to', args.flags.to),
-          ...ifDefined('from', args.flags.from),
           ...(args.flags.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
         });
         if (!planned.ok) {
@@ -414,10 +407,7 @@ export function createMigrateCommand(
               runList: migrateShowRunListRows(plan.migrations, rendering, paint),
               migrationsDir: migrationsRelative,
               database:
-                plan.databaseSignatureHashBySpace !== undefined && typeof dbConnection === 'string'
-                  ? maskConnectionUrl(dbConnection)
-                  : undefined,
-              from: args.flags.from,
+                typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
               to: args.flags.to,
               signaturesToRemove: plan.signaturesToRemove,
             }),
@@ -441,7 +431,6 @@ export function createMigrateCommand(
         retryCommand: retryCommandFor({
           commandName: 'db migrate',
           rerunArgs: rerunFlags(args.flags),
-          canRunOffline: false,
         }),
       });
       if (!prepared.ok) {

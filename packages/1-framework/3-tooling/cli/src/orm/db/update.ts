@@ -447,7 +447,6 @@ export function createDbUpdateCommand(
                 statementFlag,
               ),
             ],
-            canRunOffline: false,
           }),
       });
       if (!prepared.ok) {

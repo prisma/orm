@@ -3,7 +3,6 @@ import {
   errorDatabasePoliciesReadFailed,
   errorSignatureRowCorrupt,
 } from '@internal/errors/execution';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -517,20 +516,7 @@ describe('migration status', () => {
     });
   });
 
-  it('never opens a connection when --from asks for an offline preview', async () => {
-    const project = await projectWithOneMigration();
-    const db = fakeDatabase();
-
-    const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_HEAD, '--json'],
-      { cwd: project.dir },
-    );
-
-    expect(run.exitCode).toBe(0);
-    expect(db.counters.connections).toBe(0);
-  });
-
-  it('errors when no connection is configured and --from is absent', async () => {
+  it('errors when no connection is configured, and names migration graph for the graph alone', async () => {
     const project = await projectWithOneMigration();
     const config = driverConfig(project);
 
@@ -541,8 +527,13 @@ describe('migration status', () => {
     expect(run.exitCode).toBe(2);
     expect(run.envelope).toMatchObject({
       ok: false,
-      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        why: expect.stringContaining('`prisma-test migration graph`'),
+        meta: { missingFlags: ['--db'] },
+      },
     });
+    expect(JSON.stringify(run.envelope)).not.toContain('--from');
   });
 
   it('keeps --to in the retry command it suggests when no connection is configured', async () => {
@@ -562,7 +553,7 @@ describe('migration status', () => {
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining(`migration status --from <contract> --to ${HASH_HEAD}`),
+            label: expect.stringContaining(`migration status --to ${HASH_HEAD} --db $DATABASE_URL`),
           }),
         ],
       },
@@ -616,10 +607,10 @@ describe('migration status', () => {
   it('renders the tree with ASCII glyphs under --ascii', async () => {
     const project = await projectWithOneMigration();
 
-    const run = await harness(driverConfig(project)).run(
-      ['migration', 'status', '--ascii', '--from', EMPTY_CONTRACT_HASH],
-      { cwd: project.dir, isTty: { stdout: true, stderr: true } },
-    );
+    const run = await harness(driverConfig(project)).run(['migration', 'status', '--ascii'], {
+      cwd: project.dir,
+      isTty: { stdout: true, stderr: true },
+    });
     const migrationLine = stripAnsi(run.stderr)
       .split('\n')
       .find((line) => line.includes('20260101T0000_initial'));

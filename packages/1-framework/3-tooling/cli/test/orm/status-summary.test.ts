@@ -81,24 +81,6 @@ describe('buildNoPathSummary', () => {
     );
   });
 
-  it('names the --from contract when the origin is offline', () => {
-    expect(
-      buildNoPathSummary({
-        origin: { kind: 'offline', hash: 'a'.repeat(64) },
-        targetHash: 'b'.repeat(64),
-        target: {
-          kind: 'app',
-          explicitTarget: true,
-          refName: undefined,
-          plan: PLAN,
-          listCommand: LIST,
-        },
-      }),
-    ).toBe(
-      'No migration path from the --from contract (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb). Run `{bin} migration plan --from aaaa --name <name>` to author one, or pass `--to <contract>` to pick a reachable target.',
-    );
-  });
-
   it('names the head of an extension space and leaves out the app remedies', () => {
     expect(
       buildNoPathSummary({

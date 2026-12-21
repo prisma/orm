@@ -906,7 +906,7 @@ interface PlanSpacesInputs {
 }
 
 /** Every contract space's outcome, keyed by space, the application space first. */
-export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePathOutcome> {
+function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePathOutcome> {
   const { aggregate, appTarget } = args;
   return new Map(
     [aggregate.app, ...aggregate.extensions].map((space) => {
@@ -1159,7 +1159,7 @@ export function neverPlannedSpaceFailure(
  * `MIGRATION.PATH_UNREACHABLE` for a space with no path from its signature to its target. The
  * application space is advised to plan the missing migration; an extension space's migrations come
  * with the extension, so its advice is to install a version that has them. `fromHash` is the
- * contract the path would start from: the one the signature names, or an offline `--from`.
+ * contract the path would start from: the one the signature names.
  */
 export function unreachableSpaceFailure(
   space: {

@@ -4,10 +4,7 @@
 
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { ChangeStrategy, LeftoverSignature } from '@internal/framework-components/control';
-import type {
-  AggregateContractSpace,
-  ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate-loading';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   type PerSpacePlan,
   spacesInApplyOrder,
@@ -16,9 +13,9 @@ import {
   contractHashAtSignature,
   signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { readRefs } from '@internal/migration-tools/ref-files';
+import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -46,17 +43,12 @@ import {
   migratePathDecisionOf,
   neverPlannedSpaceFailure,
   planEverySpace,
-  planSpaces,
   refuseForbiddenMigrations,
   type SpacePathOutcome,
   unreachableSpaceFailure,
 } from './migrate';
-import { appSpaceOf, type DatabasePosition, databasePositionOf } from './plan-arguments';
-import {
-  liveSignatureUse,
-  requireDatabaseForLiveSignatureUse,
-  resolveContractRef,
-} from './ref-resolution';
+import { appSpaceOf, databasePositionOf } from './plan-arguments';
+import { requireDatabaseToRead, resolveContractRef } from './ref-resolution';
 import { buildPerSpaceBreakdown } from './run-migration';
 
 /**
@@ -76,7 +68,6 @@ export interface ExecuteMigrateShowPlanOptions {
   readonly cwd: string;
   readonly db?: string;
   readonly to?: string;
-  readonly from?: string;
   /** Consents to the ref's declared policies, as `db migrate --permit-policy-change` would. */
   readonly permitPolicyChange?: boolean;
   /** The command line printed advice repeats. */
@@ -91,7 +82,6 @@ export interface ExecuteMigrateShowPlanOptions {
     readonly configPath: string;
     readonly migrationsRelative: string;
     readonly dbConnection: unknown | undefined;
-    readonly hasExplicitFrom: boolean;
   }) => void;
 }
 
@@ -106,15 +96,15 @@ export interface MigrateShowPlanSuccess {
   /** The storage hash the application space's path ends at. */
   readonly targetHash: string;
   readonly summary: string;
-  /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
-  readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
+  /** The signature hash, or the empty contract, of each space. */
+  readonly databaseSignatureHashBySpace: ReadonlyMap<string, string>;
   /** The signatures of spaces the project no longer has that `db migrate` would remove, when the preview read the database's signatures and the real run would call the runner: migrations would run, or the database's policies would be recorded. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
 /**
  * Computes the path through the SAME seam as `executeMigrate`:
- * - `readAllSignatures()` for the from-state (when no `--from` is given), preserving
+ * - `readAllSignatures()` for where each space starts, preserving
  *   the full signature including `invariants` (not just `storageHash`).
  * - `planSpacePath()` (shared with `executeMigrate`) for per-space path selection,
  *   which feeds `resolveRecordedPath()` with the same target hash, target invariants,
@@ -136,21 +126,20 @@ export async function executeMigrateShowPlan(
 
   const dbConnection = options.db ?? config.db?.connection;
   const driver = config.driver;
-  const hasExplicitFrom = options.from !== undefined;
-  const { liveOrigin, liveTarget, needsDatabase } = liveSignatureUse({
-    from: options.from,
-    to: options.to,
-  });
+  const liveTarget = isLiveSignatureRef(options.to);
 
-  const missingDb = requireDatabaseForLiveSignatureUse({
-    from: options.from,
+  const missingDb = requireDatabaseToRead({
     to: options.to,
     dbConnection,
     hasDriver: driver !== undefined,
     commandName: 'db migrate --dry-run',
+    why: "db migrate --dry-run previews the run from where the database is, so it reads the database's contract signature",
   });
   if (missingDb) {
     return notOk(missingDb);
+  }
+  if (driver === undefined) {
+    throw new InvariantError('A database is required only with a driver configured');
   }
 
   let allRefs: Refs = {};
@@ -209,149 +198,103 @@ export async function executeMigrateShowPlan(
     configPath,
     migrationsRelative,
     dbConnection,
-    hasExplicitFrom,
   });
 
-  // Resolve the from-state.
-  // - Explicit --from other than @db: parse it offline (no connection).
-  // - Omitted or @db: read the live DB signatures via the client's readAllSignatures().
-  //
-  // Full signature records (storageHash + invariants) are preserved so planSpacePath
-  // can feed resolveRecordedPath the complete currentSignature. A stripped { storageHash, invariants: [] }
-  // signature would produce a different `required` set and a different (incorrect) path.
-  type LiveSignature = { readonly storageHash: string; readonly invariants: readonly string[] };
-  const signatureBySpace = new Map<string, LiveSignature | null>();
-  let databaseSignatures: ReadonlyMap<string, LiveSignature> | undefined;
-  const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
-  const planInputs = () => ({
-    aggregate,
-    signatures: signatureBySpace,
-    appTarget: { hash: targetHash, invariants: refInvariants, refName: undefined },
-    storageNameOf,
-    accessChangesOf,
-  });
+  type DatabaseSignature = {
+    readonly storageHash: string;
+    readonly invariants: readonly string[];
+  };
+  let databaseSignatures: ReadonlyMap<string, DatabaseSignature> | undefined;
   let outcomes: ReadonlyMap<string, SpacePathOutcome> | undefined;
-  let offlineFromHash: string | undefined;
-
-  if (options.from !== undefined && !liveOrigin) {
-    const fromResult = resolveContractRef(options.from, refContext);
-    if (!fromResult.ok) {
-      return notOk(fromResult.failure);
-    }
-    // The --from contract carries a hash and no invariants, and applies to the app
-    // space only. Extension spaces stay out of signatureBySpace, so they plan from the
-    // empty contract to their own head.
-    const fromHash = fromResult.value.hash;
-    offlineFromHash = fromHash;
-    const offlineSignature: LiveSignature | null =
-      fromHash === EMPTY_CONTRACT_HASH ? null : { storageHash: fromHash, invariants: [] };
-    signatureBySpace.set(aggregate.app.spaceId, offlineSignature);
-  }
-
   let changeInForce: readonly ChangeStrategy[] | undefined;
   let writesPolicies = false;
-  if (needsDatabase && driver !== undefined) {
-    const client = (options.createClient ?? createControlClient)({
-      family: config.family,
-      target: config.target,
-      adapter: config.adapter,
-      driver,
-      extensions: config.extensions ?? [],
-    });
-    try {
-      await client.connect(dbConnection);
-      const allSignatures = await client.readAllSignatures();
-      databaseSignatures = allSignatures;
-      const appSignature = allSignatures.get(aggregate.app.spaceId);
-      // Store the full signature record (storageHash + invariants) per space.
-      if (liveOrigin) {
-        for (const space of allSpaces) {
-          const signature = allSignatures.get(space.spaceId);
-          signatureBySpace.set(space.spaceId, signature ?? null);
-        }
-      }
-      if (liveTarget) {
-        targetHash = contractHashAtSignature(appSignature);
-      }
-      const inForce = databasePoliciesInForce(
-        await client.readDatabaseConfig(),
-        databaseConfigLocation,
-      );
-      changeInForce = inForce.change;
-      // Whichever end of the preview the database supplies, its signatures are checked against their
-      // graphs exactly as db migrate checks them.
-      const checked = await planEverySpace({
-        ...planInputs(),
-        signatures: allSignatures,
-        migrationsDir,
-        invocation: options.invocation,
-        readLedger: (spaceId) => client.readLedger(spaceId),
-        change: inForce.change,
-      });
-      if (!checked.ok) {
-        return notOk(checked.failure);
-      }
-      // The preview refuses a run the database's policies would refuse, with the same envelope.
-      const permitted = checkRunPolicies({
-        command: 'db migrate',
-        app: appSpaceOf(aggregate),
-        signatures: allSignatures,
-        inForce,
-        ref: namedRef,
-        permitPolicyChange: options.permitPolicyChange ?? false,
-        overrideChangePolicy: false,
-        targetHash,
-        invocation: options.invocation,
-      });
-      if (!permitted.ok) {
-        return notOk(permitted.failure);
-      }
-      writesPolicies = permitted.value.toWrite !== undefined;
-      const forbidden = refuseForbiddenMigrations({
-        appSpaceId: aggregate.app.spaceId,
-        checked: permitted.value,
-        ref: namedRef,
-        outcomes: checked.value,
-        invocation: options.invocation,
-      });
-      if (forbidden !== undefined) {
-        return notOk(forbidden);
-      }
-      if (liveOrigin) {
-        outcomes = checked.value;
-      }
-    } catch (error) {
-      return notOk(
-        errorFromCaught(
-          error,
-          (message) => `Failed to read the database's contract signature: ${message}`,
-          {
-            connection: typeof dbConnection === 'string' ? dbConnection : undefined,
-          },
-        ),
-      );
-    } finally {
-      await closeQuietly(client);
+  const client = (options.createClient ?? createControlClient)({
+    family: config.family,
+    target: config.target,
+    adapter: config.adapter,
+    driver,
+    extensions: config.extensions ?? [],
+  });
+  try {
+    await client.connect(dbConnection);
+    const allSignatures = await client.readAllSignatures();
+    databaseSignatures = allSignatures;
+    const appSignature = allSignatures.get(aggregate.app.spaceId);
+    if (liveTarget) {
+      targetHash = contractHashAtSignature(appSignature);
     }
+    const inForce = databasePoliciesInForce(
+      await client.readDatabaseConfig(),
+      databaseConfigLocation,
+    );
+    changeInForce = inForce.change;
+    // The full signature records (storageHash + invariants) feed the path search, and are checked
+    // against their graphs, exactly as db migrate does.
+    const checked = await planEverySpace({
+      aggregate,
+      appTarget: { hash: targetHash, invariants: refInvariants, refName: undefined },
+      storageNameOf,
+      accessChangesOf,
+      signatures: allSignatures,
+      migrationsDir,
+      invocation: options.invocation,
+      readLedger: (spaceId) => client.readLedger(spaceId),
+      change: inForce.change,
+    });
+    if (!checked.ok) {
+      return notOk(checked.failure);
+    }
+    // The preview refuses a run the database's policies would refuse, with the same envelope.
+    const permitted = checkRunPolicies({
+      command: 'db migrate',
+      app: appSpaceOf(aggregate),
+      signatures: allSignatures,
+      inForce,
+      ref: namedRef,
+      permitPolicyChange: options.permitPolicyChange ?? false,
+      overrideChangePolicy: false,
+      targetHash,
+      invocation: options.invocation,
+    });
+    if (!permitted.ok) {
+      return notOk(permitted.failure);
+    }
+    writesPolicies = permitted.value.toWrite !== undefined;
+    const forbidden = refuseForbiddenMigrations({
+      appSpaceId: aggregate.app.spaceId,
+      checked: permitted.value,
+      ref: namedRef,
+      outcomes: checked.value,
+      invocation: options.invocation,
+    });
+    if (forbidden !== undefined) {
+      return notOk(forbidden);
+    }
+    outcomes = checked.value;
+  } catch (error) {
+    return notOk(
+      errorFromCaught(
+        error,
+        (message) => `Failed to read the database's contract signature: ${message}`,
+        {
+          connection: typeof dbConnection === 'string' ? dbConnection : undefined,
+        },
+      ),
+    );
+  } finally {
+    await closeQuietly(client);
   }
 
-  // Walk the path via planSpacePath — the same helper executeMigrate uses.
-  // planSpacePath feeds resolveRecordedPath identical inputs (targetHash, targetInvariants,
-  // currentSignature with full invariants), so the preview path is always the path migrate runs.
-  //
-  // An offline --from is not a database signature, so a --from outside the graph is a path that does
-  // not exist rather than MIGRATION.SIGNATURE_NOT_IN_GRAPH.
-  const planned = outcomes ?? planSpaces(planInputs());
+  if (outcomes === undefined || databaseSignatures === undefined) {
+    throw new InvariantError('The dry run planned every space from the database it read');
+  }
+  const signatures = databaseSignatures;
+  const planned = outcomes;
   const requestedTarget: MigrateTarget | undefined = targetsEmittedContract
     ? undefined
     : namedRef === undefined
       ? { kind: 'hash', hash: targetHash }
       : { kind: 'ref', ref: namedRef };
-  /** Where a space is by `signatureHash`; the application space under an offline `--from` is at that contract, the empty one included. */
-  const positionOf = (spaceId: string, signatureHash: string | undefined): DatabasePosition =>
-    databasePositionOf(
-      signatureHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
-    );
   const orderedMigrations: MigrateShowMigration[] = [];
   const orderedPlans: { readonly spaceId: string; readonly entry: PerSpacePlan }[] = [];
   for (const space of spacesInApplyOrder(aggregate)) {
@@ -367,7 +310,7 @@ export async function executeMigrateShowPlan(
     if (outcome.kind === 'never-planned') {
       return notOk(
         neverPlannedSpaceFailure(
-          { ...outcome, position: positionOf(outcome.spaceId, outcome.liveSignature?.storageHash) },
+          { ...outcome, position: databasePositionOf(outcome.liveSignature?.storageHash) },
           {
             appSpaceId: aggregate.app.spaceId,
             appSpace: appSpaceOf(aggregate),
@@ -389,8 +332,7 @@ export async function executeMigrateShowPlan(
                 ? outcome.signatureHash
                 : contractHashAtSignature(outcome.liveSignature),
             targetHash: outcome.targetHash,
-            position: positionOf(
-              outcome.spaceId,
+            position: databasePositionOf(
               outcome.kind === 'signature-outside-graph'
                 ? outcome.signatureHash
                 : outcome.liveSignature?.storageHash,
@@ -438,26 +380,16 @@ export async function executeMigrateShowPlan(
       ? 'Already up to date — nothing to run'
       : `${count} migration${count === 1 ? '' : 's'} will run`;
 
-  const spacesUsingSignature = liveOrigin ? allSpaces : [aggregate.app];
-  const databaseSignatureHashBySpace =
-    databaseSignatures === undefined
-      ? undefined
-      : new Map(
-          spacesUsingSignature.map((space) => [
-            space.spaceId,
-            contractHashAtSignature(databaseSignatures.get(space.spaceId)),
-          ]),
-        );
+  const databaseSignatureHashBySpace = new Map(
+    [aggregate.app, ...aggregate.extensions].map((space) => [
+      space.spaceId,
+      contractHashAtSignature(signatures.get(space.spaceId)),
+    ]),
+  );
 
   const signaturesToRemove =
-    liveOrigin && databaseSignatures !== undefined && (count > 0 || writesPolicies)
-      ? (
-          await signaturesOutsideAggregate({
-            aggregate,
-            signatures: databaseSignatures,
-            migrationsDir,
-          })
-        ).leftover
+    count > 0 || writesPolicies
+      ? (await signaturesOutsideAggregate({ aggregate, signatures, migrationsDir })).leftover
       : [];
 
   const appPlan = orderedPlans.find(({ spaceId }) => spaceId === aggregate.app.spaceId)?.entry;
@@ -472,7 +404,7 @@ export async function executeMigrateShowPlan(
     ...ifDefined('pathDecision', pathDecision),
     targetHash,
     summary,
-    ...ifDefined('databaseSignatureHashBySpace', databaseSignatureHashBySpace),
+    databaseSignatureHashBySpace,
     ...(signaturesToRemove.length > 0 ? { signaturesToRemove } : {}),
   });
 }

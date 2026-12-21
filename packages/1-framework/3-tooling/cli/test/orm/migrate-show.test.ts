@@ -17,34 +17,48 @@ import {
   mocks,
   ormConfig,
   pgvectorExtension,
+  recordingHarness,
   removeMigrateShowProjects,
   resetMigrateShowMocks,
   UNKNOWN,
   writePkg,
 } from './fixtures/migrate-show-project';
 
+const READS = new Set([
+  'connect',
+  'readAllSignatures',
+  'readDatabaseConfig',
+  'readLedger',
+  'close',
+]);
+
 afterEach(removeMigrateShowProjects);
 beforeEach(resetMigrateShowMocks);
 
 describe('migrate --dry-run', () => {
-  it('shows nothing to run when the from-state is already the target', async () => {
+  it('shows nothing to run when the database is already at the target', async () => {
     const cwd = await buildProject();
-
-    const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--dry-run', '--from', C2.slice(7, 13), '--json'],
-      { cwd },
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
     );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
+      cwd,
+    });
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({ migrations: [] });
   });
 
-  it('resolves --from and --to given as paths to a migration directory', async () => {
+  it('resolves --to given as a path to a migration directory', async () => {
     const cwd = await buildProject();
     const headDir = `migrations/app/20260101_100000_${C2.slice(7, 13)}`;
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
+    );
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--dry-run', '--from', `${headDir}^`, '--to', headDir, '--json'],
+      ['db', 'migrate', '--dry-run', '--to', headDir, '--json'],
       { cwd },
     );
 
@@ -54,11 +68,14 @@ describe('migrate --dry-run', () => {
     });
   });
 
-  it('errors when no path leads from the from-state to the target', async () => {
+  it('errors when no path leads from the database to the target', async () => {
     const cwd = await buildProject();
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
+    );
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--dry-run', '--from', C2.slice(7, 13), '--to', C1.slice(7, 13), '--json'],
+      ['db', 'migrate', '--dry-run', '--to', C1.slice(7, 13), '--json'],
       { cwd },
     );
 
@@ -66,7 +83,7 @@ describe('migrate --dry-run', () => {
     expect(run.envelope).toMatchObject({ ok: false });
   });
 
-  it('requires a connection when --from is omitted and the live signature must be read', async () => {
+  it('requires a connection, and its retry asks for the database', async () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd, { db: undefined })).run(
@@ -80,31 +97,29 @@ describe('migrate --dry-run', () => {
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         why: expect.stringContaining('db migrate --dry-run'),
-      },
-    });
-  });
-
-  it('requires a connection for --from @db and repeats --from @db in the retry', async () => {
-    const cwd = await buildProject();
-
-    const run = await harness(ormConfig(cwd, { db: undefined })).run(
-      ['db', 'migrate', '--dry-run', '--from', '@db', '--json'],
-      { cwd },
-    );
-
-    expect(run.exitCode).toBe(2);
-    expect(run.envelope).toMatchObject({
-      ok: false,
-      error: {
-        code: 'CONFIG.DB_CONNECTION_REQUIRED',
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining('db migrate --dry-run --from @db --db $DATABASE_URL'),
+            label: expect.stringContaining('db migrate --dry-run --db $DATABASE_URL'),
           }),
         ],
       },
     });
+    expect(JSON.stringify(run.envelope)).not.toContain('--from');
+  });
+
+  it('reads the database and nothing else: it takes no lock and writes nothing', async () => {
+    const cwd = await buildProject();
+    const called = new Set<string>();
+
+    const run = await recordingHarness(called)(ormConfig(cwd)).run(
+      ['db', 'migrate', '--dry-run', '--json'],
+      { cwd },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(called).toContain('readAllSignatures');
+    expect([...called].filter((name) => !READS.has(name))).toEqual([]);
   });
 
   it('previews a ref target whose invariants ride the ref, not the contract head', async () => {
@@ -123,7 +138,7 @@ describe('migrate --dry-run', () => {
     });
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', 'prod', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'prod', '--json'],
       { cwd },
     );
 
@@ -141,7 +156,7 @@ describe('migrate --dry-run', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', C1.slice(7, 13)],
+        ['db', 'migrate', '--dry-run', '--to', C1.slice(7, 13)],
         { cwd, isTty: { stdout: true } },
       );
       const lines = drawingLines(run.presented?.presentation.human ?? []);
@@ -158,7 +173,7 @@ describe('migrate --dry-run', () => {
       await addExtensionSpace(cwd);
 
       const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-        ['db', 'migrate', '--dry-run', '--from', EMPTY],
+        ['db', 'migrate', '--dry-run'],
         { cwd, isTty: { stdout: true } },
       );
       const lines = drawingLines(run.presented?.presentation.human ?? []);
@@ -171,37 +186,7 @@ describe('migrate --dry-run', () => {
   });
 
   describe('the @db ref', () => {
-    it('resolves --to @db to the live signature', async () => {
-      const cwd = await buildProject();
-      mocks.readAllSignatures.mockResolvedValue(
-        new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
-      );
-
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', '@db', '--json'],
-        { cwd },
-      );
-
-      expect(run.exitCode).toBe(0);
-      expect(resultMatchingOutputSchema('db migrate', run.envelope)).toEqual({
-        mode: 'plan',
-        migrations: [expect.objectContaining({ to: C1 })],
-        perSpace: [
-          {
-            spaceId: 'app',
-            kind: 'app',
-            operations: [expect.objectContaining({ id: 'table.users' })],
-          },
-        ],
-        pathDecision: expect.objectContaining({
-          to: C1,
-          selectedPath: [expect.objectContaining({ to: C1, providedInvariants: [] })],
-        }),
-        advancedRef: { name: 'db', hash: C1 },
-      });
-    });
-
-    it('shows nothing to run for --to @db when the from-state is the live signature too', async () => {
+    it('shows nothing to run for --to @db, which is where the database is', async () => {
       const cwd = await buildProject();
       mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
@@ -216,16 +201,16 @@ describe('migrate --dry-run', () => {
       expect(run.presented?.data).toMatchObject({ migrations: [] });
     });
 
-    it('labels the target @db for --from @empty --to @db', async () => {
+    it('labels the target @db', async () => {
       const cwd = await buildProject();
       mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
       );
 
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', '--from', '@empty', '--to', '@db'],
-        { cwd, isTty: { stdout: true } },
-      );
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--to', '@db'], {
+        cwd,
+        isTty: { stdout: true },
+      });
       const dbLines = drawingLines(run.presented?.presentation.human ?? []).filter((line) =>
         line.includes('@db'),
       );
@@ -235,27 +220,26 @@ describe('migrate --dry-run', () => {
       expect(dbLines[0]).toContain(C1.slice(0, 7));
     });
 
-    it.each([
-      { argv: [] },
-      { argv: ['--to', '@db'] },
-      { argv: ['--from', '@empty', '--to', '@db'] },
-    ])('refuses a signature outside the migration graph: $argv', async ({ argv }) => {
-      const cwd = await buildProject();
-      mocks.readAllSignatures.mockResolvedValue(
-        new Map([['app', { storageHash: UNKNOWN, invariants: [], meta: {} }]]),
-      );
+    it.each([{ argv: [] }, { argv: ['--to', '@db'] }])(
+      'refuses a signature outside the migration graph: $argv',
+      async ({ argv }) => {
+        const cwd = await buildProject();
+        mocks.readAllSignatures.mockResolvedValue(
+          new Map([['app', { storageHash: UNKNOWN, invariants: [], meta: {} }]]),
+        );
 
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', ...argv, '--json'],
-        { cwd },
-      );
+        const run = await harness(ormConfig(cwd)).run(
+          ['db', 'migrate', '--dry-run', ...argv, '--json'],
+          { cwd },
+        );
 
-      expect(run.exitCode).toBe(2);
-      expect(run.envelope).toMatchObject({
-        ok: false,
-        error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' },
-      });
-    });
+        expect(run.exitCode).toBe(2);
+        expect(run.envelope).toMatchObject({
+          ok: false,
+          error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' },
+        });
+      },
+    );
 
     it('refuses a signature at the emitted contract when the app space has no migrations', async () => {
       const cwd = await buildProjectWithoutMigrations();
@@ -282,13 +266,9 @@ describe('migrate --dry-run', () => {
       });
     });
 
-    it.each([
-      { argv: ['--from', '@db'], named: true },
-      { argv: ['--from', EMPTY, '--to', '@db'], named: true },
-      { argv: ['--from', EMPTY], named: false },
-    ])(
-      'names the database in the header only when the preview reads it: $argv',
-      async ({ argv, named }) => {
+    it.each([{ argv: [] }, { argv: ['--to', '@db'] }])(
+      'names the database in the header: $argv',
+      async ({ argv }) => {
         const cwd = await buildProject();
         mocks.readAllSignatures.mockResolvedValue(
           new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
@@ -301,7 +281,7 @@ describe('migrate --dry-run', () => {
         const header = run.presented?.presentation.human.find((block) => block.kind === 'fields');
         const labels = header?.kind === 'fields' ? header.rows.map((row) => row.label) : [];
 
-        expect(labels.includes('database')).toBe(named);
+        expect(labels).toContain('database');
       },
     );
 
@@ -309,7 +289,7 @@ describe('migrate --dry-run', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd, { db: undefined })).run(
-        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', '@db', '--json'],
+        ['db', 'migrate', '--dry-run', '--to', '@db', '--json'],
         { cwd },
       );
 
@@ -321,9 +301,7 @@ describe('migrate --dry-run', () => {
           meta: { missingFlags: ['--db'] },
           nextActions: [
             expect.objectContaining({
-              label: expect.stringContaining(
-                `db migrate --dry-run --from ${EMPTY} --to @db --db $DATABASE_URL`,
-              ),
+              label: expect.stringContaining('db migrate --dry-run --to @db --db $DATABASE_URL'),
             }),
           ],
         },
@@ -425,40 +403,23 @@ describe('migrate --dry-run', () => {
       expect(arrowColumns.size).toBe(1);
     });
 
-    it('plans offline when --from names a contract', async () => {
+    it('names the database and the target in the header', async () => {
       const cwd = await buildProject();
-
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', '--from', C1, '--json'],
-        {
-          cwd,
-        },
+      mocks.readAllSignatures.mockResolvedValue(
+        new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
       );
 
-      expect(run.exitCode).toBe(0);
-      expect(mocks.connect).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({
-        migrations: [expect.objectContaining({ from: C1, to: C2 })],
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--to', C2], {
+        cwd,
+        isTty: { stdout: true },
       });
-    });
-
-    it('names the from-state and the target in the header', async () => {
-      const cwd = await buildProject();
-
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--dry-run', '--from', C1, '--to', C2],
-        {
-          cwd,
-          isTty: { stdout: true },
-        },
-      );
 
       expect(run.presented?.presentation.human[0]).toEqual({
         kind: 'fields',
         rail: true,
         rows: [
           { label: 'migrations', value: 'migrations' },
-          { label: 'from', value: C1 },
+          { label: 'database', value: 'postgres://****:****@localhost:5432/appdb' },
           { label: 'to', value: C2 },
         ],
       });
