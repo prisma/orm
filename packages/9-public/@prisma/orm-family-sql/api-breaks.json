@@ -18376,5 +18376,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "7290a69813b04494",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./contract",
+    "export": "CheckExpressionCandidate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd2a3687a7ce0c55",
+    "reason": "Its `kind` is a `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./contract/check-expressions",
+    "export": "CheckExpressionCandidate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd2a3687a7ce0c55",
+    "reason": "Its `kind` is a `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./schema-ir/naming",
+    "export": "CHECK_KINDS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1e642dc8d3defa78",
+    "reason": "It lists every `CheckKind`. `CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./schema-ir/naming",
+    "export": "CheckKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "079d0571fa7b3b32",
+    "reason": "`CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
   }
 ]
