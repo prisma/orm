@@ -4,7 +4,7 @@ import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { col, fk, pk, table } from '../src/factories';
 import type { SqlStorage, StorageColumn } from '../src/types';
-import { validateSqlContractFully } from '../src/validators';
+import { validateSqlContractFully, validateSqlContractShapes } from '../src/validators';
 
 const ns = UNBOUND_NAMESPACE_ID;
 const int4 = () => col('pg/int4', 'pg/int4@1');
@@ -83,10 +83,29 @@ function tasksTable(extra: Record<string, StorageColumn> = {}, withKey = true) {
   );
 }
 
+/** Structural validation, then the checks an application's own contract must pass. */
+function validateSqlContract(contract: ReturnType<typeof contractOf>) {
+  validateSqlContractShapes(validateSqlContractFully(contract));
+}
+
+describe('a migration snapshot, which is history', () => {
+  it('is read with a shape an application contract may not have', () => {
+    const contract = contractOf(
+      { tasks: tasksTable() },
+      {
+        Task: task({ bug: 'Bug' }),
+        Bug: variant('tasks', { title: { column: 'title', codecId: 'pg/int4@1' } }),
+      },
+    );
+    expect(() => validateSqlContractFully(contract)).not.toThrow();
+    expect(() => validateSqlContractShapes(contract)).toThrow(ContractValidationError);
+  });
+});
+
 describe('a field and its column', () => {
   it('validates when the field has its column codec', () => {
     const contract = contractOf({ tasks: tasksTable() }, { Task: modelOf('tasks', taskFields) });
-    expect(() => validateSqlContractFully(contract)).not.toThrow();
+    expect(() => validateSqlContract(contract)).not.toThrow();
   });
 
   it('is refused when the field codec differs from its column codec', () => {
@@ -96,7 +115,7 @@ describe('a field and its column', () => {
         Task: modelOf('tasks', { ...taskFields, title: { column: 'title', codecId: 'pg/int4@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Model "unbound:Task" field "title" has codec "pg/int4@1", but its column "title" of table "unbound.tasks" has codec "pg/text@1". A field has the codec of its column.',
         'storage',
@@ -130,7 +149,7 @@ describe('a field and its column', () => {
         }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).not.toThrow();
+    expect(() => validateSqlContract(contract)).not.toThrow();
   });
 
   it('is refused when the field type parameters differ from its column type parameters', () => {
@@ -143,7 +162,7 @@ describe('a field and its column', () => {
         }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Model "unbound:Task" field "code" has codec "pg/varchar@1" {"length":20}, but its column "code" of table "unbound.tasks" has codec "pg/varchar@1" {"length":10}. A field has the codec of its column.',
         'storage',
@@ -162,7 +181,7 @@ describe('a variant field that restates a base field', () => {
         Bug: variant('tasks', { title: { column: 'title', codecId: 'pg/text@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Variant model "unbound:Bug" field "title" has the name of a field of its base model "unbound:Task". A variant inherits every field of its base; remove the field from the variant.',
         'domain',
@@ -179,7 +198,7 @@ describe('a variant field that restates a base field', () => {
         Bug: variant('tasks', { heading: { column: 'title', codecId: 'pg/text@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Variant model "unbound:Bug" field "heading" maps column "title" of table "unbound.tasks", which field "title" of its base model "unbound:Task" maps. Give the variant field a column of its own.',
         'storage',
@@ -202,7 +221,7 @@ describe('a variant field that restates a base field', () => {
         Feature: variant('features', { heading: { column: 'title', codecId: 'pg/int4@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).not.toThrow();
+    expect(() => validateSqlContract(contract)).not.toThrow();
   });
 });
 
@@ -216,7 +235,7 @@ describe('a column two shared-table variants map', () => {
         Chore: variant('tasks', { note: { column: 'note', codecId: 'pg/text@1', nullable: true } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).not.toThrow();
+    expect(() => validateSqlContract(contract)).not.toThrow();
   });
 
   it('is refused when the variants give it different codecs, naming both', () => {
@@ -228,7 +247,7 @@ describe('a column two shared-table variants map', () => {
         Chore: variant('tasks', { remark: { column: 'note', codecId: 'pg/int4@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Variant models "unbound:Bug" and "unbound:Chore" share table "unbound.tasks" and give its column "note" different types: field "note" has codec "pg/text@1", and field "remark" has codec "pg/int4@1". A column has one type.',
         'storage',
@@ -250,7 +269,7 @@ describe('a variant with its own table', () => {
         Feature: variant('features', { priority: { column: 'priority', codecId: 'pg/int4@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Variant model "unbound:Feature" has table "unbound.features" of its own, but table "unbound.tasks" of its base model "unbound:Task" has no primary key to join its rows on.',
         'storage',
@@ -279,7 +298,7 @@ describe('autoincrement on a shared-table variant', () => {
         Bug: variant('tasks', { seq: { column: 'seq', codecId: 'pg/int4@1' } }),
       },
     );
-    expect(() => validateSqlContractFully(contract)).toThrow(
+    expect(() => validateSqlContract(contract)).toThrow(
       new ContractValidationError(
         'Variant model "unbound:Bug" field "seq" maps column "seq" of table "unbound.tasks", which it shares with its base model "unbound:Task", and the column has an autoincrement() default. The column holds null for the rows of other variants, which a sequence-backed column cannot; declare the field on the base model, or give the variant a table of its own.',
         'storage',

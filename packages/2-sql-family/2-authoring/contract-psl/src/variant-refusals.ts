@@ -3,12 +3,20 @@ import {
   type FieldSymbol,
   type ModelSymbol,
   nodePslSpan,
+  nodeSourceText,
   type PslDiagnostic,
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
+import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { getAttribute } from './psl-attribute-parsing';
+
+/** Where the schema writes a constraint, index or relation of a model, and the attribute that writes it. */
+export interface WrittenSite {
+  readonly label: string;
+  readonly location: ReturnType<ReturnType<typeof diagnosticSource>['at']>;
+}
 
 /** A model declaring `@@base`, with its base, as the refusals below read them. */
 export interface VariantDeclaration {
@@ -40,6 +48,7 @@ function valueObjectOf(field: ModelField): string | undefined {
 export function variantRefusals(
   declarations: readonly VariantDeclaration[],
   sources: PslSources,
+  siteOf: (node: object) => WrittenSite | undefined,
 ): VariantRefusals {
   const diagnostics: PslDiagnostic[] = [];
   const refusedVariants = new Set<ModelSymbol>();
@@ -63,9 +72,15 @@ export function variantRefusals(
       const own = variantNode.fields.find((candidate) => candidate.fieldName === field.name);
       const inherited = baseNode.fields.find((candidate) => candidate.fieldName === field.name);
       if (own === undefined || inherited === undefined) {
+        const restates =
+          inherited !== undefined
+            ? `restates field "${field.name}" of base model "${base.name}" as a relation`
+            : own !== undefined
+              ? `restates relation field "${field.name}" of base model "${base.name}" as a scalar field`
+              : `restates relation field "${field.name}" of base model "${base.name}"`;
         refuse(variant, {
           code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
-          message: `Field "${variant.name}.${field.name}" restates relation field "${field.name}" of base model "${base.name}". A variant inherits its base's relations; remove "${field.name}" from "${variant.name}".`,
+          message: `Field "${variant.name}.${field.name}" ${restates}. A variant inherits its base's fields and relations; remove "${field.name}" from "${variant.name}", or give it another name.`,
           ...at(field),
         });
         continue;
@@ -83,6 +98,17 @@ export function variantRefusals(
     }
 
     if (!sharesTable) {
+      for (const refusal of usesOfRestatedFields(variantNode, baseNode, restated)) {
+        const symbol = variant.fields[refusal.fieldName];
+        if (symbol === undefined) continue;
+        const site = siteOf(refusal.node);
+        const listedBy = site === undefined ? `its ${refusal.what}` : `its ${site.label}`;
+        refuse(variant, {
+          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: `Field "${variant.name}.${refusal.fieldName}" restates field "${refusal.fieldName}" of base model "${base.name}", so "${variant.name}" inherits it, but ${listedBy} uses it, and the table of "${variant.name}" has no column for an inherited field. Declare the ${refusal.what} on "${base.name}", or use a field of "${variant.name}" of its own.`,
+          ...(site?.location ?? at(symbol)),
+        });
+      }
       if (baseNode.id === undefined || baseNode.id.columns.length === 0) {
         const map = getAttribute(variant.attributes, 'map');
         refuse(variant, {
@@ -129,7 +155,7 @@ export function variantRefusals(
       if (columnTypeKey(earlier.field) === columnTypeKey(field)) continue;
       refuse(variant, {
         code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
-        message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}" as ${describeColumnType(field)}, but field "${earlier.variant.name}.${earlier.field.fieldName}" maps it as ${describeColumnType(earlier.field)}. "${earlier.variant.name}" and "${variant.name}" share the table of "${base.name}" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.`,
+        message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}" as ${writtenType(symbol, sources)}, but field "${earlier.variant.name}.${earlier.field.fieldName}" maps it as ${writtenTypeOf(earlier.variant, earlier.field.fieldName, sources)}. "${earlier.variant.name}" and "${variant.name}" share the table of "${base.name}" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.`,
         ...at(symbol),
       });
     }
@@ -155,15 +181,59 @@ function nonEmpty(params: Record<string, unknown> | undefined) {
   return params !== undefined && Object.keys(params).length > 0 ? params : undefined;
 }
 
-function describeColumnType(field: ModelField): string {
-  const params = nonEmpty(field.descriptor.typeParams);
-  const type =
-    params === undefined
-      ? `"${field.descriptor.codecId}"`
-      : `"${field.descriptor.codecId}" ${canonicalStringify(params)}`;
-  const valueObject = valueObjectOf(field);
-  const named = valueObject === undefined ? type : `value object "${valueObject}" in ${type}`;
-  return field.many === true ? `a list of ${named}` : named;
+/** A field's type as the schema writes it, without the `?` of an optional field, which does not change the column's type. */
+function writtenType(field: FieldSymbol, sources: PslSources): string {
+  const annotation = field.node.typeAnnotation();
+  const written =
+    annotation === undefined ? field.typeName : nodeSourceText(annotation, { sources });
+  return `"${written.replace(/\?$/, '')}"`;
+}
+
+function writtenTypeOf(model: ModelSymbol, fieldName: string, sources: PslSources): string {
+  const field = model.fields[fieldName];
+  return field === undefined ? `"${fieldName}"` : writtenType(field, sources);
+}
+
+interface RestatedFieldUse {
+  readonly fieldName: string;
+  readonly what: string;
+  readonly node: object;
+}
+
+/** The primary key beyond the base's join key, uniques, indexes and foreign keys of a variant with a table of its own that use a field it restates, which its table has no column for. */
+function usesOfRestatedFields(
+  variant: ModelNode,
+  base: ModelNode,
+  restated: ReadonlySet<string>,
+): readonly RestatedFieldUse[] {
+  const fieldOfColumn = new Map(
+    variant.fields
+      .filter((field) => restated.has(field.fieldName))
+      .map((field) => [field.columnName, field.fieldName]),
+  );
+  if (fieldOfColumn.size === 0) return [];
+  const joinKey = new Set(base.id?.columns ?? []);
+  const uses: RestatedFieldUse[] = [];
+  const check = (node: object, what: string, columns: readonly string[]) => {
+    const used = columns.find((column) => fieldOfColumn.has(column));
+    const fieldName = used === undefined ? undefined : fieldOfColumn.get(used);
+    if (fieldName !== undefined) uses.push({ fieldName, what, node });
+  };
+  if (variant.id !== undefined) {
+    check(
+      variant.id,
+      'primary key',
+      variant.id.columns.filter((column) => !joinKey.has(column)),
+    );
+  }
+  for (const unique of variant.uniques ?? []) check(unique, 'unique constraint', unique.columns);
+  for (const index of variant.indexes ?? []) {
+    check(index, 'index', (index.columns ?? []).map(indexColumnName));
+  }
+  for (const foreignKey of variant.foreignKeys ?? []) {
+    check(foreignKey, 'relation', foreignKey.columns);
+  }
+  return uses;
 }
 
 /** A variant's fields without those it restates exactly as its base declares them. */

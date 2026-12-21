@@ -3017,7 +3017,9 @@ export function interpretPslDocumentToSqlContract(
       sharesTable: stiVariantKeys.has(variantKey),
     });
   }
-  const refusedVariants = variantRefusals(variantDeclarations, input.sources);
+  const refusedVariants = variantRefusals(variantDeclarations, input.sources, (node) =>
+    constraintSites.get(node),
+  );
   for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
 
   const { modelNodes: mtiLinkedModelNodes, syntheticPkFieldsByVariant } =

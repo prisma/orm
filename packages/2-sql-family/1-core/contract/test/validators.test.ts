@@ -8,6 +8,7 @@ import {
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { computeCheckContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
+import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { composeSqlEntityKinds } from '../src/entity-kinds';
@@ -28,7 +29,6 @@ import {
   validateStorage,
   validateStorageSemantics,
 } from '../src/validators';
-import { createContract } from './contract-with-column-codecs';
 
 /** Routes a stored (flat) index entry through the contract-JSON hydrator. */
 function serializedIndex(flat: SerializedIndex): Index {

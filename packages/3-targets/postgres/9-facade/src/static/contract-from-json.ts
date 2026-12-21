@@ -26,7 +26,7 @@ const validator = `${postgresTarget.targetId}@${version}`;
  */
 export function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract {
   return validateContractOnce(json, validator, (input) =>
-    serializer.deserializeContract<TContract>(input),
+    serializer.deserializeApplicationContract<TContract>(input),
   );
 }
 
@@ -35,7 +35,7 @@ export function validatePostgresContract<TContract extends Contract<SqlStorage>>
   contract: TContract,
 ): TContract {
   return validateContractOnce(contract, validator, () =>
-    serializer.deserializeContract<TContract>(
+    serializer.deserializeApplicationContract<TContract>(
       isContractBuiltInMemory(contract) ? serializer.serializeContract(contract) : contract,
     ),
   );

@@ -18,12 +18,12 @@ export function createMysqlContractValidation(targetId: string): MysqlContractVa
   return {
     contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract {
       return validateContractOnce(json, validator, (input) =>
-        serializer.deserializeContract<TContract>(input),
+        serializer.deserializeApplicationContract<TContract>(input),
       );
     },
     validateContract<TContract extends Contract<SqlStorage>>(contract: TContract): TContract {
       return validateContractOnce(contract, validator, () =>
-        serializer.deserializeContract<TContract>(
+        serializer.deserializeApplicationContract<TContract>(
           isContractBuiltInMemory(contract) ? serializer.serializeContract(contract) : contract,
         ),
       );

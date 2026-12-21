@@ -164,6 +164,31 @@ describe('a variant with a table of its own', () => {
     ).not.toThrow();
   });
 
+  it.each([
+    [
+      'unique constraint',
+      (model: ModelNode): ModelNode => ({ ...model, uniques: [{ columns: ['title'] }] }),
+    ],
+    [
+      'foreign key',
+      (model: ModelNode): ModelNode => ({
+        ...model,
+        foreignKeys: [
+          ...(model.foreignKeys ?? []),
+          { columns: ['title'], references: { model: 'Task', table: 'tasks', columns: ['id'] } },
+        ],
+      }),
+    ],
+  ] as const)('is refused when its %s uses a field it restates exactly', (what, using) => {
+    const definition = definitionOf([task(), using(linked([field('title', 'pg/text@1')]))]);
+    expect(() => build(definition)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: `Model "Feature" restates field "title" of its base model "Task", so it inherits the field, but its ${what} uses it, and its table "features" has no column for an inherited field. Declare the ${what} on the base model, or use a field of the variant's own.`,
+      }),
+    );
+  });
+
   it('is refused when a field restates a base field differently', () => {
     expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(
       expect.objectContaining({

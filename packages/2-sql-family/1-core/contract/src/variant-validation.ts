@@ -73,7 +73,7 @@ function scalarTypeOf(model: ContractModel, fieldName: string): ScalarFieldType 
 /**
  * Every scalar field has the codec of the column it maps, and the column's type parameters when it states any, so what the client decodes is what the column stores. A field that states none, such as an enum field whose values its value set holds, takes the column's. Throws `ContractValidationError` on the first field that differs.
  */
-export function validateFieldCodecsMatchColumns(contract: Contract<SqlStorage>): void {
+function validateFieldCodecsMatchColumns(contract: Contract<SqlStorage>): void {
   for (const entry of modelEntries(contract)) {
     for (const fieldName of Object.keys(entry.model.fields)) {
       const type = scalarTypeOf(entry.model, fieldName);
@@ -98,7 +98,7 @@ export function validateFieldCodecsMatchColumns(contract: Contract<SqlStorage>):
 /**
  * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on. Throws `ContractValidationError` on the first.
  */
-export function validateVariantStorage(contract: Contract<SqlStorage>): void {
+function validateVariantStorage(contract: Contract<SqlStorage>): void {
   const entries = modelEntries(contract);
   const entryOf = (namespaceId: string, modelName: string) =>
     entries.find((entry) => entry.namespaceId === namespaceId && entry.modelName === modelName);
@@ -183,4 +183,12 @@ export function validateVariantStorage(contract: Contract<SqlStorage>): void {
       );
     }
   }
+}
+
+/**
+ * What an application's own contract must hold beyond its structure: the polymorphic storage it can honour, and each field with its column's codec. A contract source refuses these as it builds the contract, and the runtime checks a `contract.json` it loads. A migration snapshot is not checked: it records a contract that was valid when it was written, and the migration tools read it to plan the change that fixes it. Throws `ContractValidationError` on the first.
+ */
+export function validateSqlContractShapes(contract: Contract<SqlStorage>): void {
+  validateVariantStorage(contract);
+  validateFieldCodecsMatchColumns(contract);
 }

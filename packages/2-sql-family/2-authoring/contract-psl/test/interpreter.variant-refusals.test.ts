@@ -130,10 +130,91 @@ model Bug {
       expect.objectContaining({
         code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
         message:
-          'Field "Bug.owner" restates relation field "owner" of base model "Task". A variant inherits its base\'s relations; remove "owner" from "Bug".',
+          'Field "Bug.owner" restates relation field "owner" of base model "Task". A variant inherits its base\'s fields and relations; remove "owner" from "Bug", or give it another name.',
         span: at(schema, 'owner   Person?', schema.indexOf('model Bug')),
       }),
     ]);
+  });
+
+  it('is refused when a relation field restates a scalar base field, saying which side is the relation', () => {
+    const schema = `model Person {
+  id   Int  @id
+  bugs Bug[]
+}
+
+${task('  owner Int?\n')}
+
+model Bug {
+  owner   Person? @relation(fields: [ownerId], references: [id])
+  ownerId Int?
+
+  @@base(Task, "bug")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Field "Bug.owner" restates field "owner" of base model "Task" as a relation. A variant inherits its base\'s fields and relations; remove "owner" from "Bug", or give it another name.',
+      }),
+    ]);
+  });
+
+  describe('a field restated exactly that the own-table variant also uses', () => {
+    const feature = (body: string) => `model Feature {
+  title String${body}
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    const usesMessage = (listedBy: string, what: string) =>
+      `Field "Feature.title" restates field "title" of base model "Task", so "Feature" inherits it, but its ${listedBy} uses it, and the table of "Feature" has no column for an inherited field. Declare the ${what} on "Task", or use a field of "Feature" of its own.`;
+
+    it('is refused when the variant declares it unique, at @unique', () => {
+      const schema = `${task()}\n\n${feature(' @unique')}`;
+      expect(diagnosticsOf(schema)).toEqual([
+        expect.objectContaining({
+          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: usesMessage('@unique', 'unique constraint'),
+          span: at(schema, '@unique'),
+        }),
+      ]);
+    });
+
+    it('is refused when the variant indexes it, at @@index', () => {
+      const schema = `${task()}\n\n${feature('\n  @@index([title])')}`;
+      expect(diagnosticsOf(schema)).toEqual([
+        expect.objectContaining({
+          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: usesMessage('@@index', 'index'),
+          span: at(schema, '@@index([title])'),
+        }),
+      ]);
+    });
+
+    it('is refused when a relation of the variant uses it, with a diagnostic', () => {
+      const schema = `model Person {
+  id       Int       @id
+  features Feature[]
+}
+
+${task('  ownerId Int?\n')}
+
+model Feature {
+  ownerId Int?
+  boss    Person? @relation(fields: [ownerId], references: [id])
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+      expect(diagnosticsOf(schema)).toEqual([
+        expect.objectContaining({
+          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: expect.stringContaining(
+            'Field "Feature.ownerId" restates field "ownerId" of base model "Task", so "Feature" inherits it, but its',
+          ),
+        }),
+      ]);
+    });
   });
 
   it('is refused when a shared-table variant field is stored in the column of a base field', () => {
@@ -203,7 +284,7 @@ model Chore {
       expect.objectContaining({
         code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
         message:
-          'Field "Chore.remark" maps column "note" as "pg/int4@1", but field "Bug.note" maps it as "pg/text@1". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
+          'Field "Chore.remark" maps column "note" as "Int", but field "Bug.note" maps it as "String". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
         span: at(schema, 'remark Int'),
       }),
     ]);
@@ -227,7 +308,7 @@ model Chore {
       expect.objectContaining({
         code: 'PSL_VARIANT_COLUMN_TYPE_CONFLICT',
         message:
-          'Field "Chore.tags" maps column "tags" as "pg/text@1", but field "Bug.tags" maps it as a list of "pg/text@1". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
+          'Field "Chore.tags" maps column "tags" as "String", but field "Bug.tags" maps it as "String[]". "Bug" and "Chore" share the table of "Task" (single-table inheritance), and a column has one type. Give one of the fields a column of its own with @map, or give both the same type.',
       }),
     ]);
   });

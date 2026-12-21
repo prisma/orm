@@ -1,3 +1,4 @@
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -182,6 +183,36 @@ export function modelsWithoutRestatedBaseFields(
       }
       return false;
     });
-    return fields.length === model.fields.length ? model : { ...model, fields };
+    if (fields.length === model.fields.length) return model;
+    const kept = new Set(fields.map((field) => field.columnName));
+    const dropped = model.fields.filter((field) => !kept.has(field.columnName));
+    const uses: readonly (readonly [string, readonly string[]])[] = [
+      ['primary key', linkColumns.filter((column) => !baseKey.includes(column))],
+      ...(model.uniques ?? []).map((unique) => ['unique constraint', unique.columns] as const),
+      ...(model.indexes ?? []).map(
+        (index) => ['index', (index.columns ?? []).map(indexColumnName)] as const,
+      ),
+      ...(model.foreignKeys ?? []).map(
+        (foreignKey) => ['foreign key', foreignKey.columns] as const,
+      ),
+    ];
+    for (const [what, columns] of uses) {
+      const used = dropped.find((field) => columns.includes(field.columnName));
+      if (used === undefined) continue;
+      throw contractError(
+        'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        `Model "${model.modelName}" restates field "${used.fieldName}" of its base model "${base.modelName}", so it inherits the field, but its ${what} uses it, and its table "${model.tableName}" has no column for an inherited field. Declare the ${what} on the base model, or use a field of the variant's own.`,
+        {
+          meta: {
+            modelName: model.modelName,
+            baseModelName: base.modelName,
+            namespaceId,
+            tableName: model.tableName,
+            fieldName: used.fieldName,
+          },
+        },
+      );
+    }
+    return { ...model, fields };
   });
 }
