@@ -321,6 +321,39 @@ model Chore {
   });
 });
 
+describe('an own-table variant field on the base key column under another name', () => {
+  it('is refused at the field when its type differs from the base key', () => {
+    const schema = `${task()}
+
+model Feature {
+  key String @id @map("id")
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(diagnosticsOf(schema)).toEqual([
+      expect.objectContaining({
+        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message:
+          'Field "Feature.key" maps column "id", which holds the key of base model "Task" that its table joins on, but with a different type than "Task.id". Give "key" the type of "Task.id", or remove it from the variant.',
+        span: at(schema, 'key String'),
+      }),
+    ]);
+  });
+
+  it('is accepted with the type of the base key', () => {
+    const schema = `${task()}
+
+model Feature {
+  key Int @id @map("id")
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+    expect(interpret(schema).ok).toBe(true);
+  });
+});
+
 describe('a variant with its own table', () => {
   it('is refused when its base has no primary key, at @@map', () => {
     const schema = `model Task {

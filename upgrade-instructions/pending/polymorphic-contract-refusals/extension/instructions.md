@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.deserializeContract\s*[<(]'
+        - '\.deserializeContract\b(?!AndCheckStorage)'
 ---
 
 ## `sql-target-loads-contract-with-storage-checks`
