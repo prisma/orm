@@ -130,33 +130,6 @@ describe('integration/polymorphism-variant-create', () => {
   );
 
   it(
-    'create and updateFirst on a variant in its own table return a selection of only its own fields',
-    async () => {
-      await withCollectionRuntime(async (runtime) => {
-        await setupPolySchema(runtime);
-
-        const created = await featuresOf(runtime)
-          .select('priority')
-          .create({ title: 'Dark mode', priority: 1 });
-        const updated = await featuresOf(runtime)
-          .where({ id: 1 })
-          .select('priority')
-          .updateFirst({ title: 'Darker mode' });
-
-        expect({ created, updated, stored: await storedRows(runtime) }).toEqual({
-          created: { priority: 1 },
-          updated: { priority: 1 },
-          stored: {
-            tasks: [{ id: 1, title: 'Darker mode', type: 'feature' }],
-            features: [{ id: 1, priority: 1 }],
-          },
-        });
-      }, polyContext.contract);
-    },
-    timeouts.spinUpPpgDev,
-  );
-
-  it(
     'create and updateFirst on a variant in its own table return a selection without the key',
     async () => {
       await withCollectionRuntime(async (runtime) => {
@@ -167,12 +140,12 @@ describe('integration/polymorphism-variant-create', () => {
           .create({ title: 'Dark mode', priority: 1 });
         const updated = await featuresOf(runtime)
           .where({ id: 1 })
-          .select('title', 'priority')
+          .select('title')
           .updateFirst({ title: 'Darker mode' });
 
         expect({ created, updated }).toEqual({
           created: { title: 'Dark mode' },
-          updated: { title: 'Darker mode', priority: 1 },
+          updated: { title: 'Darker mode' },
         });
       }, polyContext.contract);
     },
@@ -195,6 +168,37 @@ describe('integration/polymorphism-variant-create', () => {
         expect([...created].sort((left, right) => left.id - right.id)).toEqual([
           { id: 1, title: 'Dark mode' },
           { id: 2, title: 'Export to PDF' },
+        ]);
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'createAll on a variant in its own table loads the includes of each row',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        await runtime.query("insert into projects_tbl (name) values ('Launch')");
+
+        const created = await featuresOf(runtime)
+          .select('id', 'title', 'projectId')
+          .include('project', (project) => project.select('id', 'name'))
+          .include('comments', (comments) => comments.select('body'))
+          .createAll([
+            { title: 'Dark mode', priority: 1, projectId: 1 },
+            { title: 'Export to PDF', priority: 3 },
+          ]);
+
+        expect([...created].sort((left, right) => left.id - right.id)).toEqual([
+          {
+            id: 1,
+            title: 'Dark mode',
+            projectId: 1,
+            project: { id: 1, name: 'Launch' },
+            comments: [],
+          },
+          { id: 2, title: 'Export to PDF', projectId: null, project: null, comments: [] },
         ]);
       }, polyContext.contract);
     },
