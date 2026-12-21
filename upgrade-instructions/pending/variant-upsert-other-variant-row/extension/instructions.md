@@ -18,7 +18,7 @@ The variants of a polymorphic model share its key, so the conflict values of an 
 - **With `where()` or `whereUnique()`**, the read before the upsert that finds the row its conflict values match rejects, before anything is written. A row of the variant outside the filter is still refused with `ORM.ARGUMENT_INVALID` (`problem: 'existing-row-outside-filter'`), as `creates-honor-where` describes.
 - **`upsert()` on a variant stored in its own table** is refused with `ORM.OPERATION_UNSUPPORTED`, as before.
 
-Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant`:
+Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant` (with a filter, the filtered collection's refusals apply, without `meta.variant`):
 
 - with `ORM.CAPABILITY_MISSING` on a contract that does not require `conn.interactiveTransactions`; add it to the contract's required capabilities. The facades' drivers provide it.
 - with `ORM.OPERATION_UNSUPPORTED` (`reason: 'null-conflict-value'`) on a contract without `db.returning`, when a conflict value is null: the row cannot be read back by a null. Give the conflict column a value. An `upsert()` on a variant through a queryable built by hand without `transaction` is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'no-transaction'`) before it writes; give the queryable a `transaction`.
