@@ -734,20 +734,25 @@ function addCheck(
   if (!interactiveTransactionsAvailable(context.contract)) {
     throw refusals.capabilityMissing();
   }
-  const identityRead = (
+  const keys = projectTableColumns(context.contract, root, keyColumns);
+  const keyRead = (
     rows: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
-  ): SelectAst => selectAstOf(context, model, { ...emptyState(model.tables), ...rows }, 'identity');
-  const mappings = projectTableColumns(context.contract, root, keyColumns).map(
-    (column): ColumnMapping => [column, column],
-  );
+  ): SelectAst =>
+    selectAstOf(
+      context,
+      model,
+      { ...emptyState(model.tables), ...rows },
+      'identity',
+    ).withProjection(keys);
+  const mappings = keys.map((column): ColumnMapping => [column, column]);
   const check = new WrittenRowCheck(
-    identityRead(condition),
+    keyRead(condition),
     mappings,
     owner,
     refusals,
     otherVariant === undefined
       ? undefined
-      : { ast: identityRead(otherVariant.condition), refusal: otherVariant.refusal },
+      : { ast: keyRead(otherVariant.condition), refusal: otherVariant.refusal },
   );
   b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
 }

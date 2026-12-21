@@ -12,6 +12,7 @@ import {
 import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
 import type { Graph } from '../../src/statement-graph/graph';
 import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
+import { WrittenRowCheck } from '../../src/statement-graph/written-row-check';
 import type { RelationMutator } from '../../src/types';
 import { createCollectionFor, relatedCollectionOf } from '../collection-fixtures';
 import { defineContract, field, model } from '../contract-builder';
@@ -282,5 +283,40 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
         meta: { method: 'upsert()', model: 'Shipment', reason: 'null-conflict-value' },
       }),
     );
+  });
+});
+
+describe('a filtered upsert on a model without an identity', () => {
+  const Reading = model('Reading', {
+    fields: {
+      sensor: field.column(int4Column).optional().unique(),
+      batch: field.column(int4Column),
+    },
+  });
+  const defined = defineContract({ models: { Reading } });
+  const readings = withCapabilities(defined, [
+    ...defined.requiredCapabilities,
+    'conn.interactiveTransactions',
+  ]);
+
+  it('selects the conflict columns it reads the row back by', () => {
+    const context = buildTestContextFromContract(readings);
+    const collection = createCollectionFor('Reading' as never, readings).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ batch: 1 }).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'Reading', namespaceId: 'public' },
+      { sensor: 5, batch: 1 },
+      { batch: 1 },
+      ['sensor'],
+    );
+
+    const checks = graph
+      .nodes()
+      .flatMap(([, node]) => (node instanceof WrittenRowCheck ? [node] : []));
+    expect(checks.map((check) => check.ast.projection.map((item) => item.alias))).toEqual([
+      ['sensor'],
+    ]);
   });
 });
