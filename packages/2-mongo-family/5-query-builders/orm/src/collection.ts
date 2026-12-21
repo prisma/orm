@@ -167,7 +167,7 @@ export interface MongoCollection<
    * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
    */
   where<Given>(
-    filter: CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
+    filter: MongoFilterExpr | CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
   ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
   /**
    * Calls `fn` with this collection and returns what it returns. When it returns `undefined`, `null`, `false` or `''`, returns this collection unchanged, so an optional filter is written `.with((q) => status !== undefined && q.where({ status }))`. Any other result must be an object, such as a collection or a promise; a number or `true` throws `ORM.ARGUMENT_INVALID`.

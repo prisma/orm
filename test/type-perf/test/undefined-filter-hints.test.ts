@@ -21,9 +21,9 @@ const hint = {
   firstFilter:
     'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
   callback:
-    'the function must return a condition; for an optional filter, move the test into with()',
+    'the function must return a condition; if the filter is optional, move the test into with()',
   operand:
-    'this value may be undefined; check it before the query, or put the whole where inside with()',
+    'if this value may be undefined, check it before the query, or put the whole where inside with()',
 };
 
 const calls = {
@@ -55,6 +55,9 @@ const calls = {
   'orm.Task0.where((task) => search && task.title.ilike(search))': hint.callback,
   'orm.Task0.where((task) => task.createdAt.gte(since))': hint.operand,
   'orm.Task0.where((task) => task.title.eq(title))': hint.operand,
+  "orm.Task0.where((task) => task.createdAt.gte('2024-01-01'))": hint.operand,
+  'orm.Task0.where((task) => task.title.like(title))': hint.operand,
+  'orm.Task0.where((task) => task.title.in([title]))': hint.operand,
 } as const;
 
 /** Calls that must compile on both compilers. */

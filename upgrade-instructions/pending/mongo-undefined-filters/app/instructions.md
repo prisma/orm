@@ -43,7 +43,7 @@ The compiler reports a value that may be `undefined` in a `where` object with a 
 
 An `undefined` item of a list, such as `where({ tags: [tag, other] })` or `MongoFieldFilter.in('status', statuses)` with an `undefined` in `statuses`, is refused too: remove such items before the call, as in `statuses.filter((s) => s !== undefined)`.
 
-A type written as `Parameters<typeof collection.where>[0]` now names a parameter that `where` checks against the argument it is given, so on its own it reads as a hint, not a filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
+A type written as `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, because `where` checks an object against the argument it is given, so it does not name the object filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
 
 `where` given `undefined`, `null`, a number, a string, an array or a promise is refused with `ORM.ARGUMENT_INVALID`. A number or a promise used to add no condition; `undefined` and `null` threw a `TypeError`, and a string or an array filtered on fields named `0`, `1`, …
 

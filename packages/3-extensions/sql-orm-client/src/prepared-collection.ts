@@ -90,7 +90,7 @@ export interface PreparedCollection<
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
       ) =>
         | WhereCallbackResult<TContract>
-        | 'the function must return a condition; for an optional filter, move the test into with()'
+        | 'the function must return a condition; if the filter is optional, move the test into with()'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
@@ -154,7 +154,7 @@ export interface PreparedCollection<
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
       ) =>
         | WhereCallbackResult<TContract>
-        | 'the function must return a condition; for an optional filter, move the test into with()'
+        | 'the function must return a condition; if the filter is optional, move the test into with()'
     >,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row>>;

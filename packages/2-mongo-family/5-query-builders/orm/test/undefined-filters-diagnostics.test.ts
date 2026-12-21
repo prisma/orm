@@ -98,9 +98,17 @@ function messagesOnTypeScript7(): ReadonlyMap<string, readonly string[]> {
         files: [fixtureFile],
       }),
     );
-    const { stdout } = spawnSync(process.execPath, [tsc, '-p', project, '--pretty', 'false'], {
-      encoding: 'utf8',
-    });
+    const { stdout, stderr, status, error } = spawnSync(
+      process.execPath,
+      [tsc, '-p', project, '--pretty', 'false'],
+      { encoding: 'utf8', timeout: timeouts.typeScriptCompilation },
+    );
+    // tsc exits with 1 or 2 when it reports errors, which every call in the fixture has.
+    if (error !== undefined || (status !== 1 && status !== 2)) {
+      throw new Error(
+        `TypeScript 7 exited with ${status ?? 'no status'}${error ? ` (${error.message})` : ''}:\n${stderr}\n${stdout}`,
+      );
+    }
     const errors = new Map<string, string[][]>();
     let current: string[] = [];
     for (const line of stdout.split('\n')) {

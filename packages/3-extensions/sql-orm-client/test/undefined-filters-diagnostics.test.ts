@@ -31,6 +31,10 @@ const calls = [
   'Post.first((post) => title && post.title.eq(title))',
   'Post.where((post) => post.views.gte(views))',
   'Post.where((post) => post.title.eq(title))',
+  "Post.where((post) => post.views.eq('100'))",
+  'Post.where((post) => post.title.like(title))',
+  'Post.where((post) => post.title.in([title]))',
+  'Post.where((post) => post.title.notIn([title]))',
   'Post.with(optionalFilters({ title, bogus: 1 }))',
   'Post.with(optionalFilters({ views: title }))',
   'Post.with(optionalFilters({ title })).deleteAll()',
@@ -88,9 +92,9 @@ function messages(): ReadonlyMap<string, readonly string[]> {
 }
 
 const callbackHint =
-  'the function must return a condition; for an optional filter, move the test into with()';
+  'the function must return a condition; if the filter is optional, move the test into with()';
 const operandHint =
-  'this value may be undefined; check it before the query, or put the whole where inside with()';
+  'if this value may be undefined, check it before the query, or put the whole where inside with()';
 const skipHint =
   'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …';
 
@@ -139,6 +143,10 @@ describe('the compile errors for a filter that may be lost', () => {
         'Post.first((post) => title && post.title.eq(title))': callbackHint,
         'Post.where((post) => post.views.gte(views))': operandHint,
         'Post.where((post) => post.title.eq(title))': operandHint,
+        "Post.where((post) => post.views.eq('100'))": operandHint,
+        'Post.where((post) => post.title.like(title))': operandHint,
+        'Post.where((post) => post.title.in([title]))': operandHint,
+        'Post.where((post) => post.title.notIn([title]))': operandHint,
         'Post.with(optionalFilters({ title, bogus: 1 }))':
           'optionalFilters: bogus is not a field of Post',
         'Post.with(optionalFilters({ views: title }))':
