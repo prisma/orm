@@ -283,6 +283,20 @@ import type { OperationTypes, QueryOperationTypes } from '@internal/extension-po
 // Geometry<4326> is the SRID-branded form rendered into contract.d.ts.
 ```
 
+## Not supported yet
+
+- Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype.
+- List columns of geometries (`geometry[]`). PostGIS separates the elements of a geometry array with a colon, and the Postgres target writes and reads arrays with commas.
+
+## Testing
+
+PGlite has no PostGIS, so the tests named `*.postgis.integration.test.ts` run against a PostGIS server that `POSTGIS_URL` names. Each test file creates a database of its own on that server. In CI the package tests run against `postgis/postgis:15-3.5` and fail when `POSTGIS_URL` is not set; elsewhere they skip. To run them locally:
+
+```bash
+docker run -d --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5
+POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm test
+```
+
 ## Demo
 
 The end-to-end demo in [`examples/prisma-8-postgis-demo`](../../../examples/prisma-8-postgis-demo) walks through:

@@ -3707,12 +3707,18 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/2-adapter
+      '@internal/driver-postgres':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../3-targets/postgres/3-driver
       '@internal/operations':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/operations
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade
+      '@internal/postgres-codec-testkit':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../3-targets/postgres/4-codec-testkit
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils
