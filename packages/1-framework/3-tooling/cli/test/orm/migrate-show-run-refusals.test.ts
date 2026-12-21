@@ -49,6 +49,56 @@ describe('db migrate --dry-run refuses what db migrate refuses before it runs an
     });
   });
 
+  it('refuses an emitted contract the family cannot read', async () => {
+    const cwd = await buildProject();
+    const config = ormConfig(cwd);
+    const family = config['family'] as Record<string, unknown>;
+    const refusing = {
+      ...config,
+      family: {
+        ...family,
+        create: () => ({
+          deserializeContract: () => {
+            throw new Error('not a contract this family reads');
+          },
+          storageNameOf: () => '',
+          accessChangesOf: () => [],
+        }),
+      },
+    };
+
+    expect(await runAndDryRun(cwd, [], refusing)).toEqual({
+      run: { exitCode: 2, code: 'CONTRACT.VALIDATION_FAILED' },
+      dryRun: { exitCode: 2, code: 'CONTRACT.VALIDATION_FAILED' },
+      migrated: 0,
+    });
+  });
+
+  it('refuses a target without migrations', async () => {
+    const cwd = await buildProject();
+    const config = ormConfig(cwd);
+    const { migrations: _, ...target } = config['target'] as Record<string, unknown>;
+
+    expect(await runAndDryRun(cwd, [], { ...config, target })).toEqual({
+      run: { exitCode: 2, code: 'MIGRATION.TARGET_UNSUPPORTED' },
+      dryRun: { exitCode: 2, code: 'MIGRATION.TARGET_UNSUPPORTED' },
+      migrated: 0,
+    });
+  });
+
+  it('asks for a database before it reads the contract, as the run does', async () => {
+    const cwd = await buildProject();
+    const config = ormConfig(cwd);
+    const { migrations: _, ...target } = config['target'] as Record<string, unknown>;
+    const { db: __, ...withoutDatabase } = config;
+
+    expect(await runAndDryRun(cwd, [], { ...withoutDatabase, target })).toEqual({
+      run: { exitCode: 2, code: 'CONFIG.DB_CONNECTION_REQUIRED' },
+      dryRun: { exitCode: 2, code: 'CONFIG.DB_CONNECTION_REQUIRED' },
+      migrated: 0,
+    });
+  });
+
   it('refuses a migration whose files disagree with each other', async () => {
     const cwd = await buildProject();
     const appDir = join(cwd, 'migrations', 'app');
@@ -88,10 +138,9 @@ describe('db migrate --dry-run refuses what db migrate refuses before it runs an
     const { typesModule: _, ...contract } = config['contract'] as Record<string, unknown>;
     const withoutTypesModule = { ...config, contract };
 
-    const outcome = await runAndDryRun(cwd, ['--advance-ref', 'db'], withoutTypesModule);
-    expect(outcome).toEqual({
-      run: { exitCode: 2, code: outcome.run.code },
-      dryRun: { exitCode: 2, code: outcome.run.code },
+    expect(await runAndDryRun(cwd, ['--advance-ref', 'db'], withoutTypesModule)).toEqual({
+      run: { exitCode: 2, code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING' },
+      dryRun: { exitCode: 2, code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING' },
       migrated: 0,
     });
   });

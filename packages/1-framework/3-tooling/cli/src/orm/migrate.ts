@@ -42,6 +42,7 @@ import { planEverySpace } from '../control-api/operations/migrate';
 import {
   executeMigrateShowPlan,
   type MigrateShowMigration,
+  refuseDryRunWithoutDatabase,
 } from '../control-api/operations/migrate-show';
 import type { RefPointerWriter } from '../control-api/operations/ref-advancement';
 import {
@@ -204,7 +205,7 @@ async function previewRefAdvancement(args: {
 }): Promise<Result<void, CliStructuredError>> {
   const { config } = args;
   if (config.driver === undefined) {
-    throw new InvariantError('A dry run reads the database only with a driver configured');
+    throw new InvariantError('The dry run has a driver, as reading the database required');
   }
   const client = args.createClient({
     family: config.family,
@@ -483,19 +484,32 @@ export function createMigrateCommand(
           return contract;
         }
         const { contractJson, contractPath } = contract.value;
-        const familyInstance = ctx.config.family.create(createControlStack(ctx.config));
-        const deserialized = deserializeRunContract(familyInstance, contractJson, contractPath);
-        if (!deserialized.ok) {
-          return deserialized;
+        const dryRunInvocation = {
+          ...cliInvocation(ctx, args.flags.db),
+          rerunArgs: rerunFlags(args.flags),
+        };
+        const missingDb = refuseDryRunWithoutDatabase({
+          config: ctx.config,
+          invocation: dryRunInvocation,
+          ...ifDefined('db', args.flags.db),
+          ...ifDefined('to', args.flags.to),
+        });
+        if (missingDb) {
+          return notOk(normalizeError(missingDb));
         }
         const unsupported = refuseTargetWithoutMigrations(ctx.config);
         if (unsupported !== undefined) {
           return notOk(unsupported);
         }
+        const familyInstance = ctx.config.family.create(createControlStack(ctx.config));
+        const deserialized = deserializeRunContract(familyInstance, contractJson, contractPath);
+        if (!deserialized.ok) {
+          return deserialized;
+        }
         const planned = await executeMigrateShowPlan({
           config: ctx.config,
           cwd: ctx.cwd,
-          invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: rerunFlags(args.flags) },
+          invocation: dryRunInvocation,
           createClient,
           ...ifDefined('db', args.flags.db),
           ...ifDefined('to', args.flags.to),

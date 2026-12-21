@@ -48,19 +48,18 @@ import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import { refuseUnknownInvariants } from './invariants';
 import {
-  leavesUnmarkedSpaceUntouched,
   migratePathDecisionOf,
   neverPlannedSpaceFailure,
   planEverySpace,
-  planRequiresExecution,
   refuseForbiddenMigrations,
   refuseMigrationsThatCannotApply,
+  runnerScheduleOf,
   type SpacePathOutcome,
   unreachableSpaceFailure,
 } from './migrate';
 import { appSpaceOf, databasePositionOf } from './plan-arguments';
 import { requireDatabaseToRead, resolveContractRef } from './ref-resolution';
-import { buildPerSpaceBreakdown } from './run-migration';
+import { buildPerSpaceBreakdown, collectOrdered } from './run-migration';
 
 /**
  * One migration that will run in a `migrate --dry-run` preview, in execution order.
@@ -115,6 +114,20 @@ export interface MigrateShowPlanSuccess {
   readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
+/** Refuses a dry run with no database to read, or no driver to read it with. */
+export function refuseDryRunWithoutDatabase(
+  options: Pick<ExecuteMigrateShowPlanOptions, 'config' | 'db' | 'to' | 'invocation'>,
+): CliStructuredError | null {
+  return requireDatabaseToRead({
+    to: options.to,
+    dbConnection: options.db ?? options.config.db?.connection,
+    hasDriver: options.config.driver !== undefined,
+    commandName: 'db migrate --dry-run',
+    rerunArgs: options.invocation.rerunArgs,
+    why: "db migrate --dry-run previews the run from where the database is, so it reads the database's contract signature.",
+  });
+}
+
 /**
  * Computes the path through the SAME seam as `executeMigrate`:
  * - `readAllSignatures()` for where each space starts, preserving
@@ -141,14 +154,7 @@ export async function executeMigrateShowPlan(
   const driver = config.driver;
   const liveTarget = isLiveSignatureRef(options.to);
 
-  const missingDb = requireDatabaseToRead({
-    to: options.to,
-    dbConnection,
-    hasDriver: driver !== undefined,
-    commandName: 'db migrate --dry-run',
-    rerunArgs: options.invocation.rerunArgs,
-    why: "db migrate --dry-run previews the run from where the database is, so it reads the database's contract signature.",
-  });
+  const missingDb = refuseDryRunWithoutDatabase(options);
   if (missingDb) {
     return notOk(missingDb);
   }
@@ -417,11 +423,14 @@ export async function executeMigrateShowPlan(
     }
   }
 
-  const toRun = orderedPlans.filter(({ entry }) => !leavesUnmarkedSpaceUntouched(entry));
-  if (toRun.some(({ entry }) => planRequiresExecution(entry))) {
+  const schedule = runnerScheduleOf(
+    aggregate,
+    new Map(orderedPlans.map(({ spaceId, entry }) => [spaceId, entry])),
+  );
+  if (schedule.hasPendingWork) {
     const applicable = await refuseMigrationsThatCannotApply({
       storing: storing.value,
-      resolutions: toRun,
+      resolutions: collectOrdered(schedule.applyOrder, schedule.perSpacePlans),
       migrationsDir,
       verifySnapshotContent,
       onUnrecordedSnapshot: undefined,

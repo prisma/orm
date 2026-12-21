@@ -286,11 +286,10 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   }
   const policiesToWrite = checkedPolicies.value.toWrite;
   const allSpaces: ReadonlyArray<AggregateContractSpace> = [aggregate.app, ...aggregate.extensions];
-  const perSpacePlans = new Map<string, PerSpacePlan>();
-  // An empty-graph space already at its target, or a space with no signature
-  // whose plan moves nothing. The runner would write a signature for each, so
-  // they stay out of its schedule; the success envelope still lists them.
-  const plansKeptFromRunner = new Map<string, PerSpacePlan>();
+  const movingPlans = new Map<string, PerSpacePlan>();
+  // An empty-graph space already at its target is kept from the runner, which would write a
+  // signature for it; the success envelope still lists it.
+  const plansAtHead = new Map<string, PerSpacePlan>();
   for (const space of allSpaces) {
     const outcome = planned.value.get(space.spaceId);
     if (outcome === undefined) {
@@ -298,7 +297,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     }
 
     if (outcome.kind === 'at-head') {
-      plansKeptFromRunner.set(space.spaceId, outcome.plan);
+      plansAtHead.set(space.spaceId, outcome.plan);
       continue;
     }
     if (outcome.kind === 'never-planned') {
@@ -353,24 +352,15 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       });
     }
 
-    if (leavesUnmarkedSpaceUntouched(outcome.plan)) {
-      plansKeptFromRunner.set(space.spaceId, outcome.plan);
-    } else {
-      perSpacePlans.set(space.spaceId, outcome.plan);
-    }
+    movingPlans.set(space.spaceId, outcome.plan);
   }
 
-  const canonicalOrder = spacesInApplyOrder(aggregate).map((space) => space.spaceId);
-  const applyOrder = canonicalOrder.filter((spaceId) => perSpacePlans.has(spaceId));
+  const schedule = runnerScheduleOf(aggregate, movingPlans);
+  const { perSpacePlans, canonicalOrder, applyOrder, hasPendingWork } = schedule;
+  const plansKeptFromRunner = new Map([...plansAtHead, ...schedule.keptFromRunner]);
 
   // Short-circuit when no space has work. `perSpace[]` still lists every
-  // loaded space, including those kept from the runner. A zero-op plan
-  // counts as work when it advances a signature (declared-state resolution for
-  // an all-external extension space).
-  const hasPendingWork = applyOrder.some((spaceId) => {
-    const entry = perSpacePlans.get(spaceId);
-    return entry !== undefined && planRequiresExecution(entry);
-  });
+  // loaded space, including those kept from the runner.
   if (!hasPendingWork && policiesToWrite !== undefined) {
     return runPolicyOnly({
       ...options,
@@ -553,6 +543,38 @@ function recordedOperations(
       label: operation.label,
     };
   });
+}
+
+/** The plans `db migrate` hands to its runner, and those it keeps from it. */
+export interface RunnerSchedule {
+  readonly perSpacePlans: ReadonlyMap<string, PerSpacePlan>;
+  /** A space with no signature whose plan moves nothing: the runner would write a signature for it. */
+  readonly keptFromRunner: ReadonlyMap<string, PerSpacePlan>;
+  /** Every loaded space, in the order the runner applies spaces. */
+  readonly canonicalOrder: readonly string[];
+  /** The spaces of {@link perSpacePlans}, in that order. */
+  readonly applyOrder: readonly string[];
+  /** Whether a plan for the runner runs operations or advances a signature, as a zero-op plan for an all-external extension space does. */
+  readonly hasPendingWork: boolean;
+}
+
+/** Chooses, from the plans of the spaces not already at their target, what `db migrate` hands to its runner; its dry run checks the same plans. */
+export function runnerScheduleOf(
+  aggregate: ContractSpaceAggregate,
+  plans: ReadonlyMap<string, PerSpacePlan>,
+): RunnerSchedule {
+  const perSpacePlans = new Map<string, PerSpacePlan>();
+  const keptFromRunner = new Map<string, PerSpacePlan>();
+  for (const [spaceId, plan] of plans) {
+    (leavesUnmarkedSpaceUntouched(plan) ? keptFromRunner : perSpacePlans).set(spaceId, plan);
+  }
+  const canonicalOrder = spacesInApplyOrder(aggregate).map((space) => space.spaceId);
+  const applyOrder = canonicalOrder.filter((spaceId) => perSpacePlans.has(spaceId));
+  const hasPendingWork = applyOrder.some((spaceId) => {
+    const entry = perSpacePlans.get(spaceId);
+    return entry !== undefined && planRequiresExecution(entry);
+  });
+  return { perSpacePlans, keptFromRunner, canonicalOrder, applyOrder, hasPendingWork };
 }
 
 /**
@@ -1034,7 +1056,7 @@ function buildAtHeadResolution(args: {
 }
 
 /** Handing this plan to the runner would write a signature the database never had. */
-export function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
+function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
   return !entry.plan.origin && !planRequiresExecution(entry);
 }
 
@@ -1043,7 +1065,7 @@ export function leavesUnmarkedSpaceUntouched(entry: PerSpacePlan): boolean {
  * space's signature (a declared-state resolution has zero operations but a
  * destination hash the live signature doesn't carry yet).
  */
-export function planRequiresExecution(entry: PerSpacePlan): boolean {
+function planRequiresExecution(entry: PerSpacePlan): boolean {
   if (entry.plan.operations.length > 0) return true;
   return contractHashAtSignature(entry.plan.origin) !== entry.plan.destination.storageHash;
 }
