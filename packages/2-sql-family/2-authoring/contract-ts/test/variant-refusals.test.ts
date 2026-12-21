@@ -340,6 +340,12 @@ describe('a variant with a table of its own', () => {
     );
   });
 
+  it('is refused when the base key column has another type, though the variant declares no primary key', () => {
+    expect(() =>
+      build(definitionOf([task(), ownTable([field('taskId', 'pg/text@1', { columnName: 'id' })])])),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE' }));
+  });
+
   it('is refused when a field restates a base field differently', () => {
     expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(
       expect.objectContaining({

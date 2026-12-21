@@ -250,8 +250,7 @@ export function modelsWithoutRestatedBaseFields(
     const baseFields = base.fields.filter((field) => !variantColumns.has(field.columnName));
     const joinKeyFields: string[] = [];
     const fields = model.fields.filter((field) => {
-      const joinsOnBaseKey =
-        baseKey.includes(field.columnName) && linkColumns.includes(field.columnName);
+      const joinsOnBaseKey = baseKey.includes(field.columnName);
       const keyField = joinsOnBaseKey
         ? baseFields.find((candidate) => candidate.columnName === field.columnName)
         : undefined;

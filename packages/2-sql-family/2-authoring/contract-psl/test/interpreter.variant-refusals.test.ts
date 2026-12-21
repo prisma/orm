@@ -187,6 +187,20 @@ model Bug {
       ]);
     });
 
+    it('is accepted when the variant indexes the base key it restates, which its table joins on', () => {
+      const schema = `${task()}
+
+model Feature {
+  id       Int @id @default(autoincrement())
+  priority Int
+
+  @@index([priority, id])
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+      expect(interpret(schema).ok).toBe(true);
+    });
+
     it('is refused when the variant indexes it, at @@index', () => {
       const schema = `${task()}\n\n${feature('\n  @@index([title])')}`;
       expect(diagnosticsOf(schema)).toEqual([

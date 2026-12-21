@@ -269,19 +269,19 @@ interface RestatedFieldUse {
   readonly node: object;
 }
 
-/** The primary key beyond the base's join key, uniques, indexes and foreign keys of a variant with a table of its own that use a field it restates, which its table has no column for. */
+/** The primary key beyond the base's join key, uniques, indexes and foreign keys of a variant with a table of its own that use a field it restates, which its table has no column for. The base's key columns are left out: the variant's table gets them back to join on. */
 function usesOfRestatedFields(
   variant: ModelNode,
   base: ModelNode,
   restated: ReadonlySet<string>,
 ): readonly RestatedFieldUse[] {
+  const joinKey = new Set(base.id?.columns ?? []);
   const fieldOfColumn = new Map(
     variant.fields
-      .filter((field) => restated.has(field.fieldName))
+      .filter((field) => restated.has(field.fieldName) && !joinKey.has(field.columnName))
       .map((field) => [field.columnName, field.fieldName]),
   );
   if (fieldOfColumn.size === 0) return [];
-  const joinKey = new Set(base.id?.columns ?? []);
   const uses: RestatedFieldUse[] = [];
   const check = (node: object, what: string, columns: readonly string[]) => {
     const used = columns.find((column) => fieldOfColumn.has(column));
