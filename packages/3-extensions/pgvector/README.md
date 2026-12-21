@@ -4,13 +4,13 @@ PostgreSQL pgvector extension pack for Prisma 8.
 
 ## Overview
 
-This extension pack adds support for the `vector` data type and vector similarity operations (e.g., cosine distance) for PostgreSQL databases with the pgvector extension installed.
+This extension pack adds support for the `vector` data type, pgvector's distances and functions, and nearest-neighbour search, for PostgreSQL databases with the pgvector extension installed.
 
 ## Responsibilities
 
 - **Vector Codec**: Provides codec for `pg/vector@1` mapping to `number[]` at runtime, and a `Vector<N>` type for dimensioned typing in `contract.d.ts`
-- **Vector Operations**: Registers vector similarity operations (e.g., `cosineDistance`) for use in queries
-- **Collection Methods**: Contributes `<field>_nearest(vector, maxDistance?)` to the ORM client for each vector field
+- **Vector Operations**: Registers pgvector's distances and functions on `vector` fields, and `avg` and `sum` over them (see [Operations](#operations))
+- **Collection Methods**: Contributes `<field>_nearest(vector, maxDistanceOrOptions?)` to the ORM client for each vector field
 - **Index Types**: Registers `hnsw` and `ivfflat`, written as expression indexes with an operator class (see [Indexes](#indexes))
 - **CLI Integration**: Provides extension descriptor for `prisma.config.ts` configuration
 - **Runtime Extension**: Registers codecs and operations at runtime for vector column operations
@@ -115,40 +115,50 @@ const db = postgres({ contract, url, extensions: [pgvector] });
 
 ### Query Usage
 
-Use vector similarity operations in your queries:
+Each operation is a method of a vector field in the ORM client, and a function of `fns` in the query builder and in ORM `where` and `orderBy` callbacks. [Operations](#operations) lists them.
+
+In the query builder:
 
 ```typescript
-import { sql, tables } from '../prisma/query';
-import { param } from '@internal/sql-query/param';
-import type { ResultType } from '@internal/sql-query/types';
-
-const queryVector = [0.1, 0.2, 0.3, /* ... */];
-
-const plan = sql
-  .from(tables.post)
-  .select({
-    id: tables.post.columns.id,
-    title: tables.post.columns.title,
-    distance: tables.post.columns.embedding.cosineDistance(param('queryVector')),
-  })
-  .orderBy(tables.post.columns.embedding.cosineDistance(param('queryVector')).asc())
+const plan = db.sql.public.item
+  .select('id')
+  .select('distance', (f, fns) => fns.l2Distance(f.embedding, queryVector))
+  .orderBy((f, fns) => fns.l2Distance(f.embedding, queryVector), { direction: 'asc' })
   .limit(10)
-  .build({ params: { queryVector } });
-
-type Row = ResultType<typeof plan>;
+  .build();
+const rows = await db.query(plan);
 ```
+
+In the ORM client:
+
+```typescript
+await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
+await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(2)).select('id').all();
+```
+
+In the ORM client the result of an operation offers only comparisons and ordering (`lt`, `gt`, `asc`, `desc` and the rest). To select an operation's value, or to pass it to another operation, use `fns` in the query builder: `fns.l2Distance(fns.l2Normalize(f.embedding), queryVector)`.
 
 ### Nearest-neighbour search in the ORM
 
-The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest` ([ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)). It orders the rows by cosine distance to the vector, nearest first:
+The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest` ([ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)). It orders the rows by distance to the vector, nearest first. The distance is cosine distance unless the options name another:
 
 ```typescript
 const db = postgres({ contract, extensions: [pgvector] });
 
-await db.orm.public.Post.using.embedding_nearest(queryVector, 0.5).limit(10).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, 0.5).limit(10).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l2', maxDistance: 2 }).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l1', precision: 'half' }).all();
 ```
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined` throws `ORM.ARGUMENT_INVALID`, so a missing limit is not dropped silently: pass it only when there is one.
+The second argument is a maximum distance, or an object with these options:
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `distance` | `'cosine'` (the default), `'l2'`, `'innerProduct'`, `'l1'` | The distance to order by. `'innerProduct'` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. |
+| `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
+| `precision` | `'half'` | Compare at half precision, so the query uses a `halfvec` index (see [Half precision](#half-precision)). |
+
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws, so a missing limit is not dropped silently: pass it only when there is one.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -194,16 +204,35 @@ Each option is a positive whole number. PSL writes every option as a string, `m:
 
 ### Pick the operator class of the distance you query
 
-Postgres uses the index only for a query that orders by the distance of its operator class, with a `LIMIT`. This package's `cosineDistance`, `cosineSimilarity` and `<field>_nearest` use cosine distance, so their index is `vector_cosine_ops`.
+Postgres uses the index only for a query that orders by the distance of its operator class, with a `LIMIT`. Each distance of this package, and each `distance` of `<field>_nearest`, has its operator class:
 
-| Operator class | Distance | Operator | `hnsw` | `ivfflat` |
-| --- | --- | --- | --- | --- |
-| `vector_cosine_ops` | cosine | `<=>` | yes | yes |
-| `vector_l2_ops` | Euclidean | `<->` | yes | yes |
-| `vector_ip_ops` | negative inner product | `<#>` | yes | yes |
-| `vector_l1_ops` | taxicab | `<+>` | yes | no |
+| Operation | `_nearest` distance | Operator | Operator class | Half-precision operator class | `hnsw` | `ivfflat` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `cosineDistance`, `cosineSimilarity` | `'cosine'` | `<=>` | `vector_cosine_ops` | `halfvec_cosine_ops` | yes | yes |
+| `l2Distance` | `'l2'` | `<->` | `vector_l2_ops` | `halfvec_l2_ops` | yes | yes |
+| `negativeInnerProduct`, `innerProduct` | `'innerProduct'` | `<#>` | `vector_ip_ops` | `halfvec_ip_ops` | yes | yes |
+| `l1Distance` | `'l1'` | `<+>` | `vector_l1_ops` | `halfvec_l1_ops` | yes | no |
+
+An index serves an ascending order of the operator's value. `cosineSimilarity` and `innerProduct` order the other way, so order by `cosineDistance` ascending or `negativeInnerProduct` ascending when you want the index; `<field>_nearest` does that for you.
 
 On a small table Postgres may still choose to read the whole table, because that is cheaper.
+
+### Half precision
+
+A `halfvec` index stores each dimension in 2 bytes instead of 4, so it is half the size, and it can index up to 4,000 dimensions where a `vector` index stops at 2,000. Declare it on the column cast to `halfvec` with the column's dimension:
+
+```prisma
+@@index(expression: sql`("embedding"::halfvec(3)) halfvec_cosine_ops`, type: "hnsw", name: "item_half_cosine")
+```
+
+Then query with `{ precision: 'half' }`, on a distance or on `<field>_nearest`. It casts both vectors to `halfvec(n)`, with `n` the column's dimension, which is the expression the index covers:
+
+```typescript
+fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
+// ("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)
+```
+
+The column keeps full precision; only the comparison is rounded. For a column declared without a dimension, `vector()`, the cast is to `halfvec` with no dimension, which no index of this form covers.
 
 ### What to know about this form
 
@@ -255,42 +284,69 @@ import type { CodecTypes, Vector } from '@internal/extension-pgvector/codec-type
 
 ### Operation Types
 
-The extension provides an `OperationTypes` export for vector operations:
-
-```typescript
-import type { OperationTypes } from '@internal/extension-pgvector/operation-types';
-
-// OperationTypes['pg/vector@1']['cosineDistance'] = (rhs: number[] | vector) => number
-// OperationTypes['pg/vector@1']['cosineSimilarity'] = (rhs: number[] | vector) => number
-```
+The `/operation-types` entry exports `QueryOperationTypes`, which emitted contracts name, and `VectorDistanceOptions`, the options of a distance.
 
 ## Operations
 
-### cosineDistance
+Every operation is a method of a vector field (`p.embedding.l2Distance(v)`) and a function of `fns` (`fns.l2Distance(f.embedding, v)`). In the examples `v` is a vector of the field's length.
 
-Computes the cosine distance between two vectors.
+### Distances
 
-**Signature**: `cosineDistance(rhs: number[] | vector): number`
+Each returns a `number` and takes `{ precision: 'half' }` as an optional last argument (see [Half precision](#half-precision)).
 
-**SQL**: Uses the pgvector `<=>` operator: `vector1 <=> vector2`
+| Operation | SQL | Meaning |
+| --- | --- | --- |
+| `cosineDistance(v)` | `a <=> b` | Cosine distance, from 0 to 2. |
+| `cosineSimilarity(v)` | `1 - (a <=> b)` | Cosine similarity, from -1 to 1. |
+| `l2Distance(v)` | `a <-> b` | Euclidean distance. |
+| `negativeInnerProduct(v)` | `a <#> b` | The inner product, negated: the value pgvector orders by and indexes. |
+| `innerProduct(v)` | `(a <#> b) * -1` | The inner product. |
+| `l1Distance(v)` | `a <+> b` | Taxicab distance. |
 
-**Example**:
 ```typescript
-const distance = tables.post.columns.embedding.cosineDistance(param('queryVector'));
+await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
+await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector).desc()).select('id').all();
+await db.orm.public.Item.orderBy((p) => p.embedding.l1Distance(queryVector, { precision: 'half' }).asc()).all();
 ```
 
-### cosineSimilarity
+### Functions
 
-Computes the cosine similarity between two vectors (1 minus cosine distance).
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. |
+| `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. |
+| `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. |
+| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, a `number[]`. |
+| `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. |
 
-**Signature**: `cosineSimilarity(rhs: number[] | vector): number`
-
-**SQL**: Uses the pgvector `<=>` operator: `1 - (vector1 <=> vector2)`
-
-**Example**:
 ```typescript
-const similarity = tables.post.columns.embedding.cosineSimilarity(param('queryVector'));
+await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(2)).select('id').all();
+
+const plan = db.sql.public.item
+  .select('dims', (f, fns) => fns.vectorDims(f.embedding))
+  .select('normalized', (f, fns) => fns.l2Normalize(f.embedding))
+  .select('tail', (f, fns) => fns.subvector(f.embedding, 2, 2))
+  .select('bits', (f, fns) => fns.binaryQuantize(f.embedding))
+  .build();
 ```
+
+### Aggregates
+
+`avg` and `sum` over a vector field are the element-wise mean and sum, a `number[]`, or `null` over no rows:
+
+```typescript
+await db.orm.public.Item.aggregate((aggregate) => ({
+  mean: aggregate.avg('embedding'),
+  total: aggregate.sum('embedding'),
+}));
+```
+
+In the query builder they are `fns.avg(f.embedding)` and `fns.sum(f.embedding)`.
+
+### Not covered
+
+- `halfvec`, `sparsevec` and `bit` columns, and Hamming and Jaccard distances on `bit`. A distance has one name on one column type, so these need a change to how packages declare operations.
+- Session settings such as `hnsw.ef_search` and `ivfflat.probes`. Set them with raw SQL in a transaction, for example `SET LOCAL hnsw.ef_search = 100`.
 
 ## Capabilities
 

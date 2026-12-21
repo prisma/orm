@@ -20,4 +20,4 @@ pnpm add @prisma/orm-extension-pgvector
 
 ## Responsibilities
 
-Variable or fixed-dimension vector storage and search: the `pg/vector@1` codec (`number[]` at runtime; in `contract.d.ts`, `Vector<N>` for `vector(n)` and `number[]` for `vector()`), similarity operations such as `cosineDistance`, and a baseline migration that runs `CREATE EXTENSION IF NOT EXISTS vector` when the pack is composed into an application.
+Variable or fixed-dimension vector storage and search: the `pg/vector@1` codec (`number[]` at runtime; in `contract.d.ts`, `Vector<N>` for `vector(n)` and `number[]` for `vector()`), pgvector's distances (`cosineDistance`, `l2Distance`, `innerProduct`, `l1Distance` and more) and functions (`vectorNorm`, `l2Normalize`, `subvector` and more), `avg` and `sum` over vectors, nearest-neighbour search with `<field>_nearest`, and the `hnsw` and `ivfflat` index types. The application declares the `vector` extension in its contract, for example `extension vector {}`.
