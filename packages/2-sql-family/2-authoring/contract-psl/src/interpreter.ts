@@ -1144,6 +1144,20 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
             { meta: { attribute: modelAttribute.name, modelName: model.name } },
           );
         }
+        const contributedNullsRefusals = contributedIndexNullsPlacementDiagnostics(
+          lowered.index.columns ?? [],
+          model.name,
+          (columnName) =>
+            Object.values(model.fields).find(
+              (field) => storageName(field, input.physicalNames) === columnName,
+            )?.name ?? columnName,
+          input.capabilities,
+          source.at(modelAttribute.span),
+        );
+        if (contributedNullsRefusals.length > 0) {
+          diagnostics.push(...contributedNullsRefusals);
+          continue;
+        }
         indexNodes.push(
           sited(lowered.index, {
             label: `@@${modelAttribute.name}`,
@@ -3297,6 +3311,27 @@ function indexNullsPlacementDiagnostics(
             code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
             message: indexNullsOrderUnavailableMessage(modelName, indexFieldName(element)),
             ...source.at(element.span),
+          },
+        ],
+  );
+}
+
+function contributedIndexNullsPlacementDiagnostics(
+  columns: readonly IndexColumn[],
+  modelName: string,
+  fieldNameOfColumn: (columnName: string) => string,
+  capabilities: readonly string[] | undefined,
+  site: Pick<PslDiagnostic, 'filename' | 'range'>,
+): readonly PslDiagnostic[] {
+  if (capabilities === undefined || capabilities.includes(`${DATABASE}.indexNullsOrder`)) return [];
+  return columns.flatMap((column) =>
+    typeof column === 'string' || column.nulls === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, fieldNameOfColumn(column.name)),
+            ...site,
           },
         ],
   );
