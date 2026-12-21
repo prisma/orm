@@ -49,7 +49,7 @@ Production declares which data invariants it requires by listing them on the ref
 
 `migrate --to prod` then routes through a path that provides the named invariant — applying the schema change *and* the backfill — and records `backfill-user-phone` on the contract signature on success. A second `migrate --to prod` against the same database short-circuits to a structural BFS, because signature subtraction empties the effective required set.
 
-If the ref names an invariant that no migration in the graph provides *and* the signature has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH` and shows the structural fallback path so the author can see why.
+If the ref names an invariant that no migration in the graph provides *and* the signature has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH`, names the migrations that provide each id no route provides, and shows the structural fallback path so the author can see why. Its advice is to add a migration on the route that provides the id, never to change the ref: the ref names what the author wants.
 
 ## Decision
 
@@ -84,7 +84,7 @@ The aggregate is part of the manifest's content-addressed hash ([ADR 169](./ADR%
 | `unreachable` | No structural path `from → to` exists in the graph. |
 | `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics) and `missing` (required ids not covered on that fallback). |
 
-The pathfinder owns the structural-fallback BFS for the unsatisfiable case. Callers consume `outcome.missing` and `outcome.structuralPath` directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second BFS.
+The pathfinder owns the structural-fallback BFS for the unsatisfiable case. `outcome.missing` lists the required ids that fallback path does not cover, which includes ids a migration on another route provides. `MIGRATION.NO_INVARIANT_PATH` reports only the ids no route from the database's contract to the target provides, so the CLI builds it in one place ([`no-invariant-path.ts`](../../../packages/1-framework/3-tooling/cli/src/control-api/operations/no-invariant-path.ts)) from the graph, not from `outcome.missing`, for `db migrate`, its dry run and `migration status` alike.
 
 ### Contract signature: applied-at-least-once, not currently true
 
@@ -120,9 +120,9 @@ effectiveRequired = ref.invariants − signature.invariants
 
 The pathfinder receives `effectiveRequired`, not `ref.invariants`. When all of a ref's invariants are already in the signature, `effectiveRequired` is empty and routing falls through to the structural BFS — second applies are byte-identical to non-invariant-aware behaviour.
 
-### `MIGRATION.INVARIANTS_PENDING` covers the in-between
+### `MIGRATION.MISSING_INVARIANTS` covers the in-between
 
-A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to` surfaces this as an info diagnostic with code `MIGRATION.INVARIANTS_PENDING` rather than reporting "up to date" — the user is not at the desired state.
+A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to <ref>` surfaces this as a `warn` diagnostic with code `MIGRATION.MISSING_INVARIANTS`, whose next action is `db migrate --to <ref>`, and its headline says the data changes are pending and gives the same command rather than reporting "up to date" — the user is not at the desired state. (An earlier version of this record called it an info diagnostic named `MIGRATION.INVARIANTS_PENDING`; the code is `MIGRATION.MISSING_INVARIANTS`, and until December 2026 the headline still said "Up to date".)
 
 ### `providedInvariants` flows through the plan envelope
 

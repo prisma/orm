@@ -2309,7 +2309,7 @@ A contract-space id (e.g. via `--space` or in planner input) does not match the 
 
 ### MIGRATION.MISSING_INVARIANTS
 
-A diagnostic in `migration status`: the active ref requires data invariants that the database's contract signature does not record as provided. If no path through the graph can supply them, status escalates to `MIGRATION.NO_INVARIANT_PATH`. Payload: `ref` (`{ name }`, when a ref is active), `invariants` (the missing ids).
+A `warn` diagnostic in `migration status`: the active ref requires data invariants that the database's contract signature does not record as provided. Its next action is `db migrate --to <ref>`, which runs the migrations that provide them. When the database is already at the ref's contract, the headline says `Data changes pending: <ids>` and gives the same command, never `Up to date`. If no route through the graph can supply them, status refuses with `MIGRATION.NO_INVARIANT_PATH` instead. Payload: `ref` (`{ name }`, when a ref is active), `invariants` (the missing ids).
 
 ### MIGRATION.MYSQL_CONTROL_STACK_MISSING
 
@@ -2325,7 +2325,7 @@ MySQL twin of `MIGRATION.POSTGRES_CONTROL_STACK_MISSING`: a `MysqlMigration` ope
 
 ### MIGRATION.NO_INVARIANT_PATH
 
-The target (or named ref) requires data invariants, and no path through the migration graph from the current state covers all of them. Add a migration on the path that runs a `dataTransform` with each missing `invariantId`, or retarget the ref. Payload: `required`, `missing`, `structuralPath` (edges: `dirName`, `migrationHash`, `from`, `to`, `invariants`), `ref` (`{ name }`, when applicable). Also raised per space by `db migrate` in show/plan mode when a space's path requires invariants not available on disk; that site's meta is `spaceId`, `missing`. `db init` and `db update` raise it for an extension space whose migrations reach its head ref but not through the migrations that provide the invariants it requires; the message names the space, the advice is to install a version of the extension that provides them, and the payload adds `spaceId`.
+The target (or named ref) requires data changes (invariants) the database's contract signature does not record, and no route through the migration graph from the contract the database is at to the target provides them. `db migrate`, `db migrate --dry-run` and `migration status --to <ref>` report the same error for the same database and files. The `why` names each id no route provides and the migrations that do provide it, which are off every such route; when each id is on some route but no one route provides them all, it names each id with its migrations instead. The `fix` says to add a migration on the route that runs a `dataTransform` with each such `invariantId`, and names one that is on every route: a migration from the target's contract to itself, written with `migration new --from <target hash>` (when the target is not the emitted contract, it says to emit the target first and emit the contract back after), then run with `node`, then applied with the `db migrate` that was run (from `migration status`, `db migrate --to <ref>`). The advice never suggests changing the ref: the ref names the contract and the data changes the user wants. Payload: `spaceId`, `fromHash` (the contract the database is at, or the empty contract's hash), `targetHash`, `required` (the ids the target requires that the signature does not record, sorted), `missing` (the ids of `required` no route provides; empty when each is on some route but no one route provides them all), `providedBy` (for each id the `why` names, `{ invariantId, migrations }`: the directory names of the migrations that provide it), `structuralPath` (the route `db migrate` takes when invariants are ignored; edges: `dirName`, `migrationHash`, `from`, `to`, `invariants`), `ref` (`{ name }`, when a ref was named). For an extension space (`db migrate`, `db init`, `db update`), whose migrations reach its head ref but not through the migrations that provide the invariants it requires, the message names the space, the advice is to install a version of the extension that provides them, and the payload is the same.
 
 ### MIGRATION.NO_MIGRATIONS
 
@@ -2443,7 +2443,7 @@ An authored migration's `operations` getter returned something other than an arr
 
 ### MIGRATION.PLAN_ORIGIN_FORKS
 
-A `warn` diagnostic of `migration plan`: no `--from` was given, and the default origin ref (`db`) points at a contract that already has a migration leading away from it, so the planned migration forks the migration graph. Pass `--from` to choose the origin. Payload: `ref` (`name` and `hash`, the default origin ref and the contract it names) and `outgoingTo` (the storage hashes the migrations leaving that contract lead to).
+A `warn` diagnostic of `migration plan`: no `--from` was given, and the default origin ref (`db`) points at a contract that already has a migration leading away from it to another contract, so the planned migration forks the migration graph. A data-only migration, which starts and ends at that contract, does not count. Pass `--from` to choose the origin. Payload: `ref` (`name` and `hash`, the default origin ref and the contract it names) and `outgoingTo` (the other contracts the migrations leaving that contract lead to).
 
 ### MIGRATION.PLAN_ORIGIN_UNKNOWN
 

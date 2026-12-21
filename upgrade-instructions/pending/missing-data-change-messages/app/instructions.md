@@ -1,0 +1,32 @@
+---
+changes:
+  - id: no-invariant-path-payload
+    summary: |
+      `MIGRATION.NO_INVARIANT_PATH` has one payload from `prisma db migrate`, `prisma db migrate --dry-run` and `prisma migration status --to <ref>`: `spaceId`, `fromHash`, `targetHash`, `required`, `missing`, `providedBy`, `structuralPath` and `ref`. `missing` now lists only the data changes no route to the target provides; it used to list every one the route `db migrate` would take lacked. `required` lists only those the database has not had. The dry run used to give only `spaceId` and `missing`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
+      matches: "NO_INVARIANT_PATH"
+  - id: status-data-changes-pending
+    summary: |
+      `prisma migration status --to <ref>`, on a database at the ref's contract that has not had a data change the ref requires, prints `Data changes pending: <ids>` and `db migrate --to <ref>` instead of `Up to date`. The `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
+      matches: "Up to date|MISSING_INVARIANTS"
+---
+
+# Messages about missing data changes
+
+## `no-invariant-path-payload`
+
+A ref names the contract a database must reach and the data changes (the `invariantId`s of `dataTransform`s) it must have had on the way. When no route from the database's contract to the ref's contract passes through the migrations that provide them, `db migrate`, its dry run and `migration status --to <ref>` now refuse with the same error. Its advice is to add a migration on the route that provides each missing data change; it no longer suggests changing the ref.
+
+For code that reads the error's `meta`:
+
+1. Read `missing` as the data changes no route provides. A data change a migration on the route provides is no longer listed there, so code that treated every id in `missing` as unreachable needs no change; code that compared `missing` with the ids the route lacks should compare with `required` minus the `invariants` of the edges in `structuralPath`.
+2. Read `required` as the data changes the database has not had, not every id the ref lists.
+3. Read `providedBy` (`[{ invariantId, migrations }]`, by migration directory name) to find the migrations that provide each id the error names. When `missing` is empty, each id is on some route but no one route provides them all, and `providedBy` names each one.
+4. If you read the dry run's error, it now has the same fields as the run's; `meta.spaceId` and `meta.missing` are still there.
+
+## `status-data-changes-pending`
+
+Scripts that read `migration status` output and treat `Up to date` as "nothing to deploy" keep working: a database that still needs a data change no longer prints it. To act on it, run the command the status prints, `prisma db migrate --to <ref>`. In `--json`, read the `MIGRATION.MISSING_INVARIANTS` diagnostic, whose next action is that command.
