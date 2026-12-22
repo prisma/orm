@@ -991,9 +991,10 @@ A variant model restates a field of its base model, and the two cannot both hold
 
 - A variant with a table of its own has a field with the name of a base field that differs from it: another column, type, optionality, list shape, default or generated value. A field restated exactly is inherited, so the variant's table gets no column for it; the base's key fields the table carries to join on stay in the table and are left out of the variant's domain, which lists only its own fields. The PSL source reports this at the field as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`.
 - A variant with a table of its own has a field for the base key its table joins on, whose column type (codec, type parameters or list shape) differs from the base key's. The PSL source reports this at the field as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`, whether the field has the base key field's name or maps its column under another name.
+- A variant's relation has the name of a base field or relation, a variant's field has the name of a base relation, or a single-table variant's field has the name of a base field stored in another column. A variant inherits its base's fields and relations, so the name is taken. The PSL source reports this at the field as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`.
 - A single-table variant's field gives a column of the base table another type than the table declares. The PSL source reports this as `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE` when the field has the base field's name, and as `PSL_DUPLICATE_STORED_NAME` when it has another name and `@map`s onto the base field's column.
 
-The shared-table case keeps this code rather than one of its own: it is a variant field that differs from the base's column, and PSL names it by how it was written. The fix is to restate the field exactly, or remove it from the variant. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
+The shared-table case keeps this code rather than one of its own: it is a variant field that differs from the base's column, and PSL names it by how it was written. The fix is to restate the field exactly, remove it from the variant, or give it another name. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
 
 ### CONTRACT.VARIANT_SHARED_AUTOINCREMENT
 

@@ -346,6 +346,47 @@ describe('a variant with a table of its own', () => {
     ).toThrow(expect.objectContaining({ code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE' }));
   });
 
+  it('is refused when the base key column has another type, though a single-table sibling maps that column', () => {
+    expect(() =>
+      build(
+        definitionOf([
+          task(),
+          sharing('Bug', [field('bugId', 'pg/int4@1', { columnName: 'id' })]),
+          ownTable([field('taskId', 'pg/text@1', { columnName: 'id' })]),
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: expect.stringContaining('but its field "taskId" stores it as "pg/text@1"'),
+      }),
+    );
+  });
+
+  it.each([
+    ['a default', { default: { kind: 'literal', value: 5 } }],
+    ['a generated value', { executionDefaults: { onCreate: { kind: 'generator', id: 'uuidv4' } } }],
+  ] as const)(
+    'is refused when it restates the base key with %s the base does not have',
+    (_what, extra) => {
+      expect(() =>
+        build(
+          definitionOf([
+            task(),
+            { ...linked([]), fields: [field('id', 'pg/int4@1', extra), field('priority')] },
+          ]),
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+          message: expect.stringContaining(
+            'restates field "id" of its base model "Task" differently.',
+          ),
+        }),
+      );
+    },
+  );
+
   it('is refused when a field restates a base field differently', () => {
     expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(
       expect.objectContaining({
@@ -361,5 +402,68 @@ describe('a variant with a table of its own', () => {
         },
       }),
     );
+  });
+});
+
+describe('a variant field or relation with the name of one its base declares', () => {
+  const nullableInt = (name: string) => field(name, 'pg/int4@1', { nullable: true });
+  const user: ModelNode = {
+    modelName: 'User',
+    tableName: 'users',
+    fields: [field('id')],
+    id: { columns: ['id'] },
+  };
+  const toUser = (fieldName: string, parentTable: string, parentColumn: string) => ({
+    fieldName,
+    toModel: 'User',
+    toTable: 'users',
+    cardinality: 'N:1' as const,
+    nullable: true,
+    on: {
+      parentTable,
+      parentColumns: [parentColumn],
+      childTable: 'users',
+      childColumns: ['id'],
+    },
+  });
+  const reviewerId = nullableInt('reviewerId');
+  const base = {
+    ...task([nullableInt('ownerId'), reviewerId]),
+    relations: [toUser('owner', 'tasks', 'ownerId')],
+  };
+  const bug = (relation: string) => ({
+    ...sharing('Bug', [reviewerId]),
+    relations: [toUser(relation, 'tasks', 'reviewerId')],
+  });
+  const feature = (relation: string) =>
+    ownTable([nullableInt('approverId')], {
+      relations: [toUser(relation, 'features', 'approverId')],
+    });
+
+  it.each([
+    ['a shared-table relation and a base relation', 'owner', bug('owner')],
+    ['a shared-table relation and a base field', 'title', bug('title')],
+    [
+      'a shared-table field and a base field in another column',
+      'title',
+      sharing('Bug', [{ ...reviewerId, fieldName: 'title' }]),
+    ],
+    ['an own-table relation and a base relation', 'owner', feature('owner')],
+    ['an own-table relation and a base field', 'title', feature('title')],
+    ['an own-table field and a base relation', 'owner', ownTable([field('owner', 'pg/text@1')])],
+  ])('is refused: %s', (_what, name, variant) => {
+    expect(() => build(definitionOf([user, base, variant]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+        message: `Model "${variant.modelName}" declares "${name}", which is the name of a field or relation of its base model "Task". A variant inherits its base's fields and relations; remove "${name}" from "${variant.modelName}", or give it another name.`,
+      }),
+    );
+  });
+
+  it.each([
+    ['shared-table', bug('reviewer')],
+    ['own-table', feature('approver')],
+  ])('accepts another name on a %s variant', (_what, variant) => {
+    expect(() => accepted(definitionOf([user, base, variant]))).not.toThrow();
   });
 });

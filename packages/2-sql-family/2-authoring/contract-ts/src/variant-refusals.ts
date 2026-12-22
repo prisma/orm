@@ -199,6 +199,71 @@ function assertNoRelationOverInheritedField(
   }
 }
 
+/** The fields a base model keeps: as in the table merge, a base column a single-table variant maps is that variant's, not a base field. */
+function fieldsKeptByBase(base: ModelNode, definition: ContractDefinition): readonly ModelField[] {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  const baseNamespaceId = modelNamespaceId(base, defaultNamespaceId);
+  const variantColumns = new Set(
+    definition.models
+      .filter(
+        (candidate) =>
+          candidate.sharesBaseTable === true &&
+          ((candidate.base?.model === base.modelName &&
+            candidate.base.namespace === baseNamespaceId) ||
+            (candidate.tableName === base.tableName &&
+              modelNamespaceId(candidate, defaultNamespaceId) === baseNamespaceId)),
+      )
+      .flatMap((candidate) => candidate.fields.map((field) => field.columnName)),
+  );
+  return base.fields.filter((field) => !variantColumns.has(field.columnName));
+}
+
+/**
+ * Refuses a variant field or relation with the name of a base field or relation, which the variant inherits. A field of a variant with a table of its own may have the name of a base field: it restates that field.
+ */
+function assertNoNameOfBase(
+  variant: ModelNode,
+  base: ModelNode,
+  baseFields: readonly ModelField[],
+  namespaceId: string,
+): void {
+  const fieldNames = new Set(baseFields.map((field) => field.fieldName));
+  const relationNames = new Set((base.relations ?? []).map((relation) => relation.fieldName));
+  const restatable = variant.sharesBaseTable !== true;
+  const fieldName =
+    variant.fields.find(
+      (field) =>
+        relationNames.has(field.fieldName) || (!restatable && fieldNames.has(field.fieldName)),
+    )?.fieldName ??
+    (variant.relations ?? []).find(
+      (relation) => relationNames.has(relation.fieldName) || fieldNames.has(relation.fieldName),
+    )?.fieldName;
+  if (fieldName === undefined) return;
+  throw contractError(
+    'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+    `Model "${variant.modelName}" declares "${fieldName}", which is the name of a field or relation of its base model "${base.modelName}". A variant inherits its base's fields and relations; remove "${fieldName}" from "${variant.modelName}", or give it another name.`,
+    {
+      meta: {
+        modelName: variant.modelName,
+        baseModelName: base.modelName,
+        namespaceId,
+        tableName: variant.tableName,
+        fieldName,
+      },
+    },
+  );
+}
+
+/** Whether a field for the base key a variant's table joins on states a default or generated value the base key does not have. A key field that states none takes the base's value. */
+function keyDefaultDiffers(own: ModelField, inherited: ModelField): boolean {
+  const differs = (stated: unknown, base: unknown) =>
+    stated !== undefined && canonicalStringify(stated) !== canonicalStringify(base ?? null);
+  return (
+    differs(own.default, inherited.default) ||
+    differs(own.executionDefaults, inherited.executionDefaults)
+  );
+}
+
 /** A model of a definition as the build describes it, with the fields of a variant's table that hold the base's key to join on, which the variant's domain leaves out: its domain lists only its own fields. */
 export interface ModelToDescribe {
   readonly model: ModelNode;
@@ -206,17 +271,14 @@ export interface ModelToDescribe {
 }
 
 /**
- * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. As in the table merge, a base column a single-table variant maps is that variant's, not a base field. Refuses such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, and a field that restates a base field differently. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
+ * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. Refuses a variant field or relation that takes the name of a base field or relation it inherits. Refuses also such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, and a field that restates a base field differently. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
  */
 export function modelsWithoutRestatedBaseFields(
   definition: ContractDefinition,
 ): readonly ModelToDescribe[] {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   return definition.models.map((model): ModelToDescribe => {
-    if (model.sharesBaseTable === true) {
-      assertNoRelationOverInheritedField(model, definition);
-      return { model, joinKeyFields: [] };
-    }
+    if (model.sharesBaseTable === true) assertNoRelationOverInheritedField(model, definition);
     if (model.base === undefined) return { model, joinKeyFields: [] };
     const { base: baseRef } = model;
     const base = definition.models.find(
@@ -226,6 +288,9 @@ export function modelsWithoutRestatedBaseFields(
     );
     if (base === undefined) return { model, joinKeyFields: [] };
     const namespaceId = modelNamespaceId(model, defaultNamespaceId);
+    const baseFields = fieldsKeptByBase(base, definition);
+    assertNoNameOfBase(model, base, baseFields, namespaceId);
+    if (model.sharesBaseTable === true) return { model, joinKeyFields: [] };
     const baseKey = base.id?.columns ?? [];
     if (baseKey.length === 0) {
       throw contractError(
@@ -235,24 +300,11 @@ export function modelsWithoutRestatedBaseFields(
       );
     }
     const linkColumns = model.id?.columns ?? [];
-    const variantColumns = new Set(
-      definition.models
-        .filter(
-          (candidate) =>
-            candidate.sharesBaseTable === true &&
-            ((candidate.base?.model === base.modelName &&
-              candidate.base.namespace === baseRef.namespace) ||
-              (candidate.tableName === base.tableName &&
-                modelNamespaceId(candidate, defaultNamespaceId) === baseRef.namespace)),
-        )
-        .flatMap((candidate) => candidate.fields.map((field) => field.columnName)),
-    );
-    const baseFields = base.fields.filter((field) => !variantColumns.has(field.columnName));
     const joinKeyFields: string[] = [];
     const fields = model.fields.filter((field) => {
       const joinsOnBaseKey = baseKey.includes(field.columnName);
       const keyField = joinsOnBaseKey
-        ? baseFields.find((candidate) => candidate.columnName === field.columnName)
+        ? base.fields.find((candidate) => candidate.columnName === field.columnName)
         : undefined;
       if (keyField !== undefined && !sameStoredType(field, keyField)) {
         throw contractError(
@@ -271,7 +323,11 @@ export function modelsWithoutRestatedBaseFields(
       }
       const inherited = baseFields.find((candidate) => candidate.fieldName === field.fieldName);
       if (inherited === undefined) return true;
-      if (joinsOnBaseKey && field.columnName === inherited.columnName) {
+      if (
+        joinsOnBaseKey &&
+        field.columnName === inherited.columnName &&
+        !keyDefaultDiffers(field, inherited)
+      ) {
         joinKeyFields.push(field.fieldName);
         return true;
       }
