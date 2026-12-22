@@ -408,6 +408,13 @@ describe('checkPackage, with the release treated as GA', () => {
       { path: '.', name: 'preview_format', test: 'value', failsRun: false },
     ]);
   });
+
+  it('fails on a break in a preview_ export that is kept for an extension of ours', () => {
+    const keptExports = [{ path: '.', name: 'preview_format' }];
+    deepStrictEqual(brokenExports(check('preview-narrowed', { keptExports })), [
+      { path: '.', name: 'preview_format', test: 'value', failsRun: true },
+    ]);
+  });
 });
 
 describe('checkPackage on a prefixed name the release also exports under an unprefixed one', () => {

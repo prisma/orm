@@ -14,12 +14,12 @@ changes:
     summary: |
       A CI check that every `@prisma/orm-*` entry is one exact version, such as the one-line `node -e` check of the extension upgrade reference, fails on the new ranges. Remove it.
     detection:
-      glob: "{**/{package.json,*.yml,*.yaml,*.sh},.github/workflows/*.{yml,yaml}}"
+      glob: "{**/{package.json,*.yml,*.yaml,*.sh},.github/workflows/*.{yml,yaml},.gitlab-ci.yml,.circleci/*.{yml,yaml},.buildkite/*.{yml,yaml}}"
       matches:
         - 'belongs in peerDependencies, or in devDependencies alone'
   - id: extension-version-follows-the-release
     summary: |
-      Publish the extension built on release 8.0 with a version of its own that starts at `8.0`, if it follows the recommended numbering. An application on release 8.0 cannot use a version that lists an exact release candidate.
+      Publish the extension built on release 8.0 with a version of its own that starts at `8.0`, if it follows the recommended numbering. In an application on release 8.0, a version that lists an exact release candidate does not fit: npm refuses the install, and pnpm, Yarn and Bun install it with a peer dependency warning.
 ---
 
 # 8.0.0-rc.30 → 8.0 — Extension upgrade instructions
@@ -65,7 +65,7 @@ A PostgreSQL extension, for example:
 - Write `~8.0.1-ea.0` for a package at Early Access, under both keys. Your extension then needs a new version for each Prisma release, because that range accepts no later one.
 - Write a tilde, `~8.0.1`, on a GA package too, under `peerDependencies`, if the extension uses anything of it whose name starts with `ea_`, `preview_` or `rc_` (for a type or class, `Ea_`, `Preview_` or `Rc_`): the next release may change it.
 - Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates.
-- If the extension lists `prisma` under `devDependencies`, write exactly the highest `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. If there is none yet, the upgrade reference says what to do until there is.
+- If the extension lists `prisma` under `devDependencies`, write exactly the highest `prisma` version with no `-dev.` in it whose `@prisma/orm-toolchain` dependency is `8.0.1`. If there is none yet, the upgrade reference says what to do until there is.
 - If this is not the last step of your upgrade, because you are going on to 8.1 or later, the peer ranges can stay as they are here: the later steps say when they must change.
 
 ## `exact-pin-check-removed`

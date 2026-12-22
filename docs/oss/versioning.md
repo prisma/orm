@@ -156,7 +156,7 @@ A PostgreSQL application can use an extension that is still below GA, such as `@
 "@prisma/orm-extension-supabase": "~8.3.0-ea.0"
 ```
 
-Your other lines keep their carets, and you update as usual. This works where the SQLite case above does not, because an extension accepts every later release of the GA packages it is built on. After an update to 8.4 you still have the extension's 8.3 version, and it still works. To get its 8.4 version, edit that one line.
+Your other lines keep their carets, and you update as usual. This works where the SQLite case above does not, because an extension accepts every later release of the GA packages it is built on. After an update to 8.4 you still have the extension's 8.3 version, and it still works: everything our own extensions use of the GA packages keeps working for the whole major version, even a function whose name says it is below GA. To get its 8.4 version, edit that one line.
 
 ### The `prisma` command-line tool
 

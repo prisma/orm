@@ -14,7 +14,7 @@ changes:
     summary: |
       A command that names a release candidate, such as `npx prisma@8.0.0-rc.46 db migrate` in a CI workflow, a script or a Dockerfile, runs a toolchain other than the application's, and stops with `CLI.SECOND_PACKAGE_COPY`. Run the `prisma` installed in the project instead.
     detection:
-      glob: "{**/{package.json,Dockerfile,*.yml,*.yaml,*.sh,Makefile},.github/workflows/*.{yml,yaml}}"
+      glob: "{**/{package.json,Dockerfile*,*.yml,*.yaml,*.sh,Makefile},.github/workflows/*.{yml,yaml},.gitlab-ci.yml,.circleci/*.{yml,yaml},.buildkite/*.{yml,yaml}}"
       matches:
         - '(?:^|[\s"''/])prisma@[~^]?8\.0\.0-rc\.\d+'
         - '@prisma/orm-[a-z0-9-]+@[~^]?8\.0\.0-rc\.\d+'
@@ -44,7 +44,7 @@ Coming from an earlier release candidate, do the steps up to `8.0.0-rc.30` first
 
 The bump step of the upgrade reference writes these entries. This section shows the result, so you can check it. If this is not the last step of your upgrade, because you are going on to 8.1 or later, follow the bump step instead: it writes a tilde where this section has a caret, and `prisma`, the toolchain and the framework exactly.
 
-First find `prisma`: the highest version whose `@prisma/orm-toolchain` dependency is `8.0.1` (`pnpm view prisma versions --json`, then `pnpm view prisma@<version> dependencies`). If there is none yet, stop: `prisma` is published after the ORM. Stay on the version you have and come back later. The examples use `8.0.1`; write the version you found.
+First find `prisma`: the highest version with no `-dev.` in it whose `@prisma/orm-toolchain` dependency is `8.0.1` (`pnpm view prisma versions --json`, then `pnpm view prisma@<version> dependencies`). If there is none yet, stop: `prisma` is published after the ORM. Stay on the version you have and come back later. The examples use `8.0.1`; write the version you found.
 
 These packages are at Early Access, so their version is `8.0.1-ea.0`:
 
@@ -94,7 +94,7 @@ Every other `@prisma/orm-*` package released with the ORM is GA, at `8.0.1`. An 
 
 A GA extension or `@prisma/orm-better-auth` in such a project gets a tilde too: `~8.0.1`.
 
-**With Prisma Composer** (`package.json` lists `@prisma/composer` or a package whose name starts with `@prisma/composer-`), every Prisma entry exactly, whatever the database: `8.0.1`, `8.0.1-ea.0` for a package at Early Access, `prisma` at the version you found, and each Composer package at the version that `prisma` depends on.
+**With Prisma Composer** (`package.json` lists `@prisma/composer` or a package whose name starts with `@prisma/composer-`), every Prisma entry exactly, whatever the database: `8.0.1`, `8.0.1-ea.0` for a package at Early Access, `prisma` at the version you found, and each Composer package at the version that `prisma` depends on. Composer has breaking changes of its own: read its [release notes](https://github.com/prisma/composer/releases) for every version crossed, and tell the user about them before the deploy.
 
 **Then:**
 

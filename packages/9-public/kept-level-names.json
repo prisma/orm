@@ -1,0 +1,57 @@
+{
+  "$comment": "Names below GA in GA packages that an extension of ours uses. Each keeps working until the next major version, because the extension accepts later releases of those packages with a caret (ADR 330). They stay below GA for everyone else. The API compatibility job fails on a break in one, and scripts/public-api/kept-level-names.test.mjs checks that the list is complete.",
+  "names": [
+    {
+      "package": "@prisma/orm-family-sql",
+      "path": "./runtime",
+      "usedBy": "@prisma/orm-extension-supabase",
+      "exports": [
+        "Ea_PreparedStatementExecuteTarget",
+        "Ea_PreparedStatementQueryTarget",
+        "Ea_TransactionStartTarget",
+        "ea_createTransactionStart",
+        "ea_preparedStatementExecute",
+        "ea_preparedStatementQuery",
+        "ea_transactionStart"
+      ],
+      "members": {
+        "SqlRuntimeBase": [
+          "ea_acquireRawConnection",
+          "ea_beginTransactionOn",
+          "ea_connectionActivitySource",
+          "ea_executeStatisticsAgainstQueryable",
+          "ea_planContentHashFor",
+          "ea_preparedStatementExecute",
+          "ea_preparedStatementQuery",
+          "ea_queryAgainstQueryable",
+          "ea_runPreparedExecuteAgainstQueryable",
+          "ea_runPreparedQueryAgainstQueryable",
+          "ea_startActivityOnRoute"
+        ]
+      }
+    },
+    {
+      "package": "@prisma/orm-postgres",
+      "path": "./runtime",
+      "usedBy": "@prisma/orm-extension-supabase",
+      "exports": [
+        "Ea_PostgresBindingRules",
+        "Ea_PostgresRuntimeImpl",
+        "ea_buildPostgresQueryMembers",
+        "ea_connectWithBinding",
+        "ea_resolveOptionalPostgresBinding",
+        "ea_toDriverCursorOptions",
+        "ea_validateCursorOptions",
+        "ea_validateTransactionOptions"
+      ],
+      "members": {}
+    },
+    {
+      "package": "@prisma/orm-postgres",
+      "path": "./static",
+      "usedBy": "@prisma/orm-extension-supabase",
+      "exports": ["ea_buildPostgresStaticContext", "ea_validatePostgresContract"],
+      "members": {}
+    }
+  ]
+}

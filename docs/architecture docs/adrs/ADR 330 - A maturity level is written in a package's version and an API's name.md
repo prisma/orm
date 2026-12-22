@@ -221,7 +221,13 @@ The release scripts compute these ranges, and a check before publishing refuses 
 | An extension | a GA package | That release or any later one: `^8.3.0` | An application can move to `8.6` and keep an extension built for `8.3`. An extension maintained outside this repository is not published with our releases at all. |
 | An extension | a package below GA | The same minor: `~8.3.0-ea.0` | A package below GA may change in the next minor, so the extension cannot promise to work with it. |
 
-The third row assumes the extension uses only the GA functions of that package. For an extension or a library integration in this repository that is a rule: none of them, whatever its own level, uses an API below GA of a GA package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. No check enforces the rule; reviewers do. An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
+The third row assumes the extension uses only the GA functions of that package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. So for an extension or a library integration in this repository, whatever its own level, there is a rule: **it uses an API below GA of a GA package only when that API is on a list of names we keep.** The list is [`kept-level-names.json`](../../../packages/9-public/kept-level-names.json). A name on it does not break within the major version: we add beside it and deprecate it, and remove it only in the next major version. It is still below GA for everyone else.
+
+Today only `@prisma/orm-extension-supabase` needs the list. Its runtime extends the PostgreSQL client's runtime class and uses the `ea_` members of the class below it. The names are ours and so is the extension, so keeping them costs us one commitment on a known list. A tilde instead would cost its users: an application with a caret on its other lines would get a mismatch at every new minor, and would have to move to tildes and give up automatic updates of its GA packages for as long as the extension is below GA.
+
+Two checks hold the rule. `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list, or when the list holds one that is not used or not published. The API compatibility job fails on a break in a listed export, as it does for a GA one. Before a name goes on the list, ask whether we already know we must change it; if so, give the extension a GA API instead.
+
+An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
 
 ## What goes in an application's package.json
 
@@ -280,7 +286,7 @@ The cost falls on users of a database below GA. To move to `8.4`, they edit all 
 
 ### An extension below GA in a GA application
 
-A PostgreSQL application can add an extension that is still at Early Access. Its line gets a tilde on the extension's own version, `~8.3.0-ea.0`, and the other lines keep their carets. After an update to `8.4` the application keeps working with the extension's `8.3` version. To get the extension's `8.4` version, the user edits that one line.
+A PostgreSQL application can add an extension that is still at Early Access. Its line gets a tilde on the extension's own version, `~8.3.0-ea.0`, and the other lines keep their carets. After an update to `8.4` the application keeps working with the extension's `8.3` version, because the names below GA that an extension of ours uses are kept for the whole major version ([above](#which-versions-of-each-other-our-packages-accept)). To get the extension's `8.4` version, the user edits that one line.
 
 ### A project that already lists a facade
 

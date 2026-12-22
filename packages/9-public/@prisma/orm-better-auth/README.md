@@ -287,4 +287,4 @@ The package imports only published entrypoints, so it works outside the Prisma r
 
 ## Where this package lives
 
-The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository for now. The plan is to move it to its own repository when Prisma 8 reaches general availability, and not before: until then the Prisma 8 packages change in ways that the adapter has to follow in the same pull request, and its tests run against the unreleased packages in this repository. The package name, `@prisma/orm-better-auth`, stays the same after the move.
+The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository, and its tests run against the unreleased packages there.

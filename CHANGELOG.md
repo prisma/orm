@@ -16,7 +16,7 @@ This is release 8.0, the first stable release of Prisma 8. It is published as `8
 **Coming from `8.0.0-rc.29` or earlier?** Most projects are, because `8.0.0-rc.30` came out just before this release. Upgrade in this order:
 
 1. Before you change anything, have `8.0.0-rc.29` deployed to every database, with no pending migration left. If you are on an earlier release, follow each guide up to `8.0.0-rc.29` first, in order ([app](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/app/upgrades), [extension](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/extension/upgrades)). A database that skips this can refuse later migrations.
-2. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Install every `@prisma/orm-*` package released with the ORM at exactly `8.0.0-rc.30`, and the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`. This is the step that changes code. Do not deploy yet.
+2. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Install every `@prisma/orm-*` package released with the ORM at exactly `8.0.0-rc.30`, and the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`. If you use Prisma Composer, move it to the version that `prisma` depends on, as [below](#with-prisma-composer). This is the step that changes code. Do not deploy yet.
 3. Follow the guide to 8.0: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.30-to-8.0/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/).
 4. Deploy, and do for each database what "[Deploy and sign every database](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md#deploy-and-sign-every-database)" in the guide to `8.0.0-rc.30` says. The commands depend on whether your project keeps migrations.
 
@@ -24,7 +24,7 @@ This is release 8.0, the first stable release of Prisma 8. It is published as `8
 
 The breaking changes since `8.0.0-rc.29` are listed in the [v8.0.0-rc.30 release notes](https://github.com/prisma/orm/releases/tag/v8.0.0-rc.30). The `prisma-8` agent skill, which ships inside the Prisma packages, applies the guides for you: ask your agent to upgrade Prisma to 8.0.
 
-The ORM commands of this release need a `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. The first is published shortly after this release. `pnpm view prisma versions --json` lists the versions, and `pnpm view prisma@<version> dependencies` shows what one depends on. If none depends on `8.0.1` yet, wait before you upgrade.
+The ORM commands of this release need a `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. The first is published shortly after this release. `pnpm view prisma versions --json` lists the versions, and `pnpm view prisma@<version> dependencies` shows what one depends on. Leave out the versions with `-dev.` in them, which are development builds. If none depends on `8.0.1` yet, wait before you upgrade.
 
 ## Maturity levels
 
@@ -106,8 +106,8 @@ An application that lists `@prisma/composer`, or a package whose name starts wit
 "@prisma/orm-family-sql":        "8.0.1",
 "@prisma/orm-target-postgres":   "8.0.1",
 "@prisma/orm-toolchain":         "8.0.1",
-"@prisma/composer":              "<the version prisma depends on>",
-"@prisma/composer-prisma-cloud": "<the version prisma depends on>",
+"@prisma/composer":              "0.47.0",
+"@prisma/composer-prisma-cloud": "0.47.0",
 "prisma":                        "8.0.1"
 ```
 
@@ -117,7 +117,7 @@ Composer moves in both steps, to `8.0.0-rc.30` and to 8.0: each time, to the ver
 
 ### In an extension you maintain
 
-Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on each Early Access one, `"~8.0.1-ea.0"`. If you use anything of a GA package whose name starts with `ea_`, `preview_` or `rc_`, write a tilde on that package too, `"~8.0.1"`, because the next release may change it. Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates. An application on release 8.0 cannot use a version of your extension that lists an exact release candidate, so publish one built on 8.0. The [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/) has the rest.
+Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on each Early Access one, `"~8.0.1-ea.0"`. If you use anything of a GA package whose name starts with `ea_`, `preview_` or `rc_`, write a tilde on that package too, `"~8.0.1"`, because the next release may change it. Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates. In an application on release 8.0, a version of your extension that lists an exact release candidate does not fit: npm refuses the install, and pnpm, Yarn and Bun install it with a peer dependency warning. So publish one built on 8.0. The [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/) has the rest.
 
 ## v8.0.0-rc.29
 
