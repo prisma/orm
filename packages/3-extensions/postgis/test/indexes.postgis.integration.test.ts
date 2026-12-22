@@ -4,7 +4,6 @@
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Contract } from '@internal/contract/types';
 import {
   defineContract,
@@ -17,6 +16,7 @@ import { createPostgresControlClient } from '@internal/postgres/control';
 import postgres from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { timeouts, withClient } from '@repo/test-utils';
+import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { encodeEWKT } from '../src/core/ewkb';
 import type { Geometry } from '../src/core/geojson';

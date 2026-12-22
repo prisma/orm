@@ -119,7 +119,10 @@ describe('the SQL of the PostGIS operations', () => {
 
 describe('the SQL of the PostGIS aggregates', () => {
   it.each([
-    ['extent', 'CAST(ST_Extent("place"."location") AS geometry)'],
+    [
+      'extent',
+      'ST_SetSRID(CAST(ST_Extent("place"."location") AS geometry), MAX(ST_SRID("place"."location")))',
+    ],
     ['union', 'ST_Union("place"."location")'],
     ['collect', 'ST_Collect("place"."location")'],
   ] as const)('%s aggregates the geometries', (name, rendered) => {

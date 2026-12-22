@@ -115,9 +115,9 @@ import { db } from './prisma/db';
 
 const ferryBuilding = point(-122.3937, 37.7955, 4326);
 
-// Five nearest cafes, with their distance in metres.
+// Five nearest cafes, with their distance in metres. For an order a GiST index serves, see "Nearest first" below.
 const closest = await db.query(
-  db.sql.cafe
+  db.sql.public.cafe
     .select('id', 'name')
     .select('meters', (f, fns) => fns.distanceSphere(f.location, ferryBuilding))
     .orderBy((f, fns) => fns.distanceSphere(f.location, ferryBuilding), { direction: 'asc' })
@@ -294,15 +294,23 @@ await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326
   .all();
 ```
 
+That example filters in metres but orders by planar distance in degrees. Away from the equator a degree of longitude is shorter than a degree of latitude, so this order can differ from the order in metres. For the exact order in metres, sort by `distanceMeters`, which no index serves:
+
+```typescript
+await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
+  .orderBy((p) => p.location.distanceMeters(point(2, 2, 4326)).asc())
+  .all();
+```
+
 ### Aggregates
 
 | Aggregate | SQL | Returns |
 | --- | --- | --- |
-| `extent` | `ST_Extent(x)::geometry` | the bounding box, as a polygon (a point or line when the input is degenerate) |
+| `extent` | `ST_SetSRID(ST_Extent(x)::geometry, MAX(ST_SRID(x)))` | the bounding box, as a polygon (a point or line when the input is degenerate), with the column's SRID |
 | `union` | `ST_Union(x)` | the union of the geometries |
 | `collect` | `ST_Collect(x)` | a Multi-\* geometry of the inputs |
 
-They are ORM aggregates, include reducers and `fns` in an aggregate position of the SQL query builder. They are available in a projection only, not in `having` or `orderBy`.
+They are ORM aggregates, include reducers and `fns` in an aggregate position of the SQL query builder. They are available in a projection only, not in `having` or `orderBy`. An aggregate cannot be passed to another function either: `fns.area(fns.collect(f.location))` throws when the query is built.
 
 ```typescript
 await db.orm.public.Region.aggregate((aggregate) => ({ union: aggregate.union('boundary') }));
@@ -310,12 +318,12 @@ await db.orm.public.Region.select('id').include('places', (places) => places.col
 await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent: aggregate.extent('location') }));
 ```
 
-- `extent` returns SRID 0, because PostGIS's bounding box keeps no SRID. Restore it with `setSrid` in the SQL query builder: `fns.setSrid(fns.extent(f.location), 4326)`.
+- `extent` keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs.
 - `collect` of geometries of different types, and `union` of some mixes, return a GeometryCollection, which the codec does not read yet: the query fails with a decode error.
 
 ## Indexes
 
-GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves `<field>_nearest`, `dwithin`, `intersectsBbox` and the predicates. For `dwithinMeters`, index the column cast to `geography`, as an expression index. The PSL comes from `test/indexes.postgis.integration.test.ts`:
+GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves `<field>_nearest`, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. The PSL comes from `test/indexes.postgis.integration.test.ts`:
 
 ```prisma
 model Place {

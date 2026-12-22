@@ -10,9 +10,12 @@ const call =
   ({ expr }) =>
     FunctionCallExpr.of(fn, expr === undefined ? [] : [expr]);
 
-/** `ST_Extent` returns a `box2d`, which no codec reads, so its result is cast to `geometry`. The box keeps no SRID, so the result has SRID 0. */
+/** `ST_Extent` returns a `box2d`, which no codec reads and which keeps no SRID, so its result is cast to `geometry` and given the inputs' SRID back. */
 const extentAsGeometry: SqlAggregateLowering = (context) =>
-  CastExpr.as(call('ST_Extent')(context), 'geometry');
+  FunctionCallExpr.of('ST_SetSRID', [
+    CastExpr.as(call('ST_Extent')(context), 'geometry'),
+    FunctionCallExpr.of('MAX', [call('ST_SRID')(context)]),
+  ]);
 
 const overGeometry = <const Operation extends string>(
   operation: Operation,

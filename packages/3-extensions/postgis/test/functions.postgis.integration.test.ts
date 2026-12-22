@@ -63,6 +63,23 @@ const across: Geometry = {
   srid: 4326,
 };
 
+type Position = readonly number[];
+
+const byCoordinates = (a: Position, b: Position) => a[0]! - b[0]! || a[1]! - b[1]!;
+
+/** Each polygon's distinct vertices, sorted, so a result can be compared whatever ring start, orientation and polygon order PostGIS chose. */
+const polygonVertices = (geometry: Geometry | null) => {
+  if (geometry?.type !== 'MultiPolygon') return geometry;
+  const vertices = geometry.coordinates
+    .map((rings) =>
+      [...new Map(rings.flat().map((position) => [position.join(','), position])).values()].sort(
+        byCoordinates,
+      ),
+    )
+    .sort((a, b) => byCoordinates(a[0]!, b[0]!));
+  return { type: geometry.type, vertices, srid: geometry.srid };
+};
+
 const places = [
   { id: 1, name: 'corner', regionId: 1, location: point(0, 0, 4326) },
   { id: 2, name: 'inside', regionId: 1, location: point(3, 4, 4326) },
@@ -252,6 +269,7 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       .query(
         db.sql.public.place
           .select('extent', (f, fns) => fns.extent(f.location))
+          .select('united', (f, fns) => fns.union(f.location))
           .select('collected', (f, fns) => fns.collect(f.location))
           .where((f, fns) => fns.eq(f.regionId, 1))
           .build(),
@@ -259,13 +277,24 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       .toArray();
     expect(rows).toEqual([
       {
-        extent: polygon([
-          [0, 0],
-          [0, 4],
-          [3, 4],
-          [3, 0],
-          [0, 0],
-        ]),
+        extent: polygon(
+          [
+            [0, 0],
+            [0, 4],
+            [3, 4],
+            [3, 0],
+            [0, 0],
+          ],
+          4326,
+        ),
+        united: {
+          type: 'MultiPoint',
+          coordinates: [
+            [0, 0],
+            [3, 4],
+          ],
+          srid: 4326,
+        },
         collected: {
           type: 'MultiPoint',
           coordinates: [
@@ -290,8 +319,27 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       extent: aggregate.extent('location'),
     }));
 
-    expect({ totals, regions, extents }).toEqual({
-      totals: { union: { type: 'MultiPolygon', coordinates: expect.any(Array), srid: 4326 } },
+    expect({ totals: { union: polygonVertices(totals.union) }, regions, extents }).toEqual({
+      totals: {
+        union: {
+          type: 'MultiPolygon',
+          vertices: [
+            [
+              [0, 0],
+              [0, 10],
+              [10, 0],
+              [10, 10],
+            ],
+            [
+              [20, 20],
+              [20, 22],
+              [22, 20],
+              [22, 22],
+            ],
+          ],
+          srid: 4326,
+        },
+      },
       regions: [
         {
           id: 1,
@@ -310,8 +358,20 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
         },
       ],
       extents: expect.arrayContaining([
-        { regionId: 1, extent: expect.objectContaining({ type: 'Polygon' }) },
-        { regionId: 2, extent: point(20, 20) },
+        {
+          regionId: 1,
+          extent: polygon(
+            [
+              [0, 0],
+              [0, 4],
+              [3, 4],
+              [3, 0],
+              [0, 0],
+            ],
+            4326,
+          ),
+        },
+        { regionId: 2, extent: point(20, 20, 4326) },
       ]),
     });
   });
@@ -335,6 +395,15 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       .using.location_nearest(point(2, 2, 4326))
       .select('name')
       .all();
-    expect(withinMetres.map((row) => row.name)).toEqual(['inside', 'corner']);
+    const byMetres = await db.orm.public.Place.where((p) =>
+      p.location.dwithinMeters(point(2, 2, 4326), 400_000),
+    )
+      .orderBy((p) => p.location.distanceMeters(point(2, 2, 4326)).asc())
+      .select('name')
+      .all();
+    expect({ withinMetres, byMetres }).toEqual({
+      withinMetres: [{ name: 'inside' }, { name: 'corner' }],
+      byMetres: [{ name: 'inside' }, { name: 'corner' }],
+    });
   });
 });
