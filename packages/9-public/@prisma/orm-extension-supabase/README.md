@@ -2,11 +2,13 @@
 
 Supabase's own database schema, its platform roles, and a role-binding runtime for Prisma 8.
 
-> **Maturity level: Early Access.** This package is published so that you can try it. It may have known failures, and any new version may change it. To move to a new release of it, you edit its line in your `package.json` by hand. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
+> **Maturity level: Early Access.** This package is published so that you can try it. It may have known failures, and any new version may change it. To move to a new release of it, you edit its line in your `package.json` by hand. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 ```bash
-pnpm add @prisma/orm-extension-supabase
+pnpm add "@prisma/orm-extension-supabase@~8.0.1-ea.0"
 ```
+
+The command is written for release 8.0. For a later release, such as 8.3, write `8.3.0` in place of `8.0.1`.
 
 `pg` and `@types/pg` are peer dependencies, as they are of `@prisma/orm-postgres`: the `pg.Pool` an application passes to `supabase({ pg })` is the application's own.
 

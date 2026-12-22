@@ -1,0 +1,85 @@
+[
+  {
+    "id": "schema.audit",
+    "label": "Create schema \"audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"audit\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"audit\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.audit_event",
+    "label": "Create table \"audit_event\"",
+    "summary": "Creates table \"audit_event\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "audit",
+        "objectType": "table",
+        "name": "audit_event"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"audit_event\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"audit\".\"audit_event\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"audit_event\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"audit_event\"",
+        "sql": "CREATE TABLE \"audit\".\"audit_event\" (\n  \"action\" text NOT NULL,\n  \"actor\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"audit_event\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"audit\".\"audit_event\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"audit_event\""
+        }
+      }
+    ]
+  }
+]

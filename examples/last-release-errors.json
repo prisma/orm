@@ -12309,7 +12309,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -12319,7 +12319,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12329,7 +12329,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12339,7 +12339,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12349,7 +12349,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12359,7 +12359,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12369,7 +12369,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12379,7 +12379,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12389,7 +12389,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12399,7 +12399,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12409,7 +12409,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12419,7 +12419,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12429,7 +12429,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12439,7 +12439,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12449,7 +12449,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12459,7 +12459,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12469,7 +12469,7 @@
     "message": "Type 'Promise<ClientRuntime>' is not assignable to type 'Promise<Runtime>'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12479,7 +12479,7 @@
     "message": "Type 'Promise<Runtime> | undefined' is not assignable to type 'Promise<Runtime>'. Type 'undefined' is not assignable to type 'Promise<Runtime>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the error above it in the same file: the cached `db.connect()` promise is typed `Promise<Runtime>`, which a client's `ClientRuntime` no longer fills, so the narrowing that removed `undefined` is lost; the app now types it `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "Follows from the error above it in the same file: the cached `db.connect()` promise is typed `Promise<Runtime>`, which a client's `ClientRuntime` no longer fills, so the narrowing that removed `undefined` is lost; the app now types it `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12489,7 +12489,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12499,7 +12499,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo-mariadb",
@@ -12589,7 +12589,7 @@
     "message": "Type '{ kind: \"near\"; rows: { id: NonNullable<Char<36>>; name: string; meters: unknown; }[]; }' is not assignable to type 'ActiveResult'. Types of property 'rows' are incompatible. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }[]' is not assignable to type 'NearRow[]'. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }' is not assignable to type 'NearRow'. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }' is not assignable to type '{ meters: number; }'. Types of property 'meters' are incompatible. Type 'unknown' is not assignable to type 'number'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12599,7 +12599,7 @@
     "message": "Property 'intersectsBbox' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stIntersectsBbox'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12609,7 +12609,7 @@
     "message": "Property 'within' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stWithin'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12619,7 +12619,7 @@
     "message": "Property 'distanceSphere' does not exist on type 'AggregateFunctions<ContractToQC<Contract, \"public\", \"cafe\">>'. Did you mean 'stDistanceSphere'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12629,7 +12629,7 @@
     "message": "Property 'distanceSphere' does not exist on type 'Functions<ContractToQC<Contract, \"public\", \"cafe\">>'. Did you mean 'stDistanceSphere'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12639,7 +12639,7 @@
     "message": "Property 'distanceSphere' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stDistanceSphere'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12649,7 +12649,7 @@
     "message": "Property 'distanceSphere' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stDistanceSphere'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12659,7 +12659,7 @@
     "message": "Property 'contains' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stContains'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12669,7 +12669,7 @@
     "message": "Property 'intersects' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stIntersects'?",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12679,7 +12679,7 @@
     "message": "'m' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12689,7 +12689,7 @@
     "message": "'a' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12699,6 +12699,6 @@
     "message": "'b' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/pending/postgis-st-operation-names)."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   }
 ]

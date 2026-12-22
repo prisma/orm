@@ -265,7 +265,7 @@ Key points:
 - Core owns contracts, plan model, and a target-agnostic runtime kernel.
 - Family packages (e.g., `sql/`) contain family-specific contract types/emitter hooks, lanes, and runtime implementation. Concrete adapters and targets live in the `targets/` domain.
 - CLI is family-agnostic: framework CLI reads config and calls family-provided helpers; pack assembly logic lives in family packages, not the framework CLI.
-- No long-lived transitional shims are maintained; there are no external consumers. Short-lived internal bridges are allowed only during migration.
+- A replaced Generally Available API keeps working, deprecated, until the next major version. Internal code and anything below that level is changed outright, with no shims ([rule](../.agents/rules/no-backward-compatibility.mdc)).
 
 Example layout (with numbered prefixes for visual hierarchy):
 

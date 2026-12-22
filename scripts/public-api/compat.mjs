@@ -854,12 +854,14 @@ export function checkPackage({
   records,
   version,
   ownNames,
+  keptExports = [],
   mustFail = true,
   budgetMs = 600_000,
 }) {
   const started = performance.now();
   const deadline = started + budgetMs;
   const own = new Set(ownNames);
+  const kept = new Set(keptExports.map((each) => `${each.path}\0${each.name}`));
   const generated = generateTests({
     releaseDir,
     currentDir,
@@ -1258,7 +1260,10 @@ export function checkPackage({
     counts: { ...generated.counts, notCompared: allNotCompared.length },
     breaks: unrecorded.map((each) => ({
       ...each,
-      failsRun: !isExemptExport(each.name) || generated.heldToGa.has(`${each.path}\0${each.name}`),
+      failsRun:
+        !isExemptExport(each.name) ||
+        generated.heldToGa.has(`${each.path}\0${each.name}`) ||
+        kept.has(`${each.path}\0${each.name}`),
     })),
     undecided,
     notCompared: allNotCompared,

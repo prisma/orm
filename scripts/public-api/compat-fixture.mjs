@@ -29,6 +29,7 @@ export function fixtureCheck(work) {
       dependencies = [],
       installed = [],
       own = [],
+      keptExports,
       mustFail,
       budgetMs,
       twinDeclarations,
@@ -76,6 +77,7 @@ export function fixtureCheck(work) {
       records,
       version,
       ownNames,
+      keptExports,
       mustFail,
       budgetMs,
     });

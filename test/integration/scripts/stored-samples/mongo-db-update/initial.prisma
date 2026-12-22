@@ -1,0 +1,8 @@
+// use prisma-8
+
+model Note {
+  id    ObjectId @id @map("_id")
+  title String
+
+  @@map("notes")
+}

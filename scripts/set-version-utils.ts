@@ -203,3 +203,18 @@ export function restampExtensionVersion(artefact: string, from: string, to: stri
   );
   return artefact.replace(json, `$1${to}$2`).replace(dts, `$1${to}$2`);
 }
+
+/**
+ * What `set-version` writes for the tracked artefact at `path`. A migration snapshot is
+ * content-addressed, and what an earlier release stored is evidence of what it wrote
+ * (`test/integration/scripts/save-stored-samples.ts`), so both stay as they are.
+ */
+export function restampTrackedArtefact(
+  path: string,
+  artefact: string,
+  from: string,
+  to: string,
+): string {
+  if (/(^|\/)(migrations\/snapshots|stored-by-release)\//.test(path)) return artefact;
+  return restampExtensionVersion(artefact, from, to);
+}
