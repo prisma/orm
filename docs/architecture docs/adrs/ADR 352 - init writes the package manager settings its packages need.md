@@ -43,7 +43,7 @@ Four limits apply:
 
 **Skipping is safe to decide for the project, and allowing is not.** pnpm's check protects the project from code that runs during an install. Recording "skipped" lets no code run, so the protection stays. The risk is that a package does not work without its script, and for a package Prisma brings, that is something we can test. esbuild's program comes in a separate package for each platform, and we checked that esbuild transforms and bundles code with its script skipped. Allowing a script would let code run on the user's machine, and that decision stays with the project's owner.
 
-**The setting cannot be avoided by dropping esbuild.** Two packages that `prisma` depends on, Prisma Composer and the Compute SDK, use esbuild to bundle code. `esbuild-wasm`, which has no build script, took about 1.2 seconds for a small bundle that esbuild finishes in about 0.1.
+**Keeping esbuild and writing the setting is better than replacing esbuild.** Two packages that `prisma` depends on, Prisma Composer and the Compute SDK, use esbuild to bundle code. Other bundlers have no build script, so replacing esbuild would also make the install pass. We chose to keep it, because Composer relies on how esbuild treats an import it cannot find: it stops with an error. [The alternatives](#alternatives-considered) say what each replacement would cost.
 
 ## Consequences
 
@@ -60,6 +60,7 @@ No revisit-if condition is recorded.
 - **Leave the setting to the user,** as ADR 323 did for every command. The project's owner makes the decision, but the first command of every new project on pnpm 11 or later fails, over a package the user did not choose.
 - **Allow the script.** The install succeeds and esbuild's script runs, but `init` would then be approving code to run on the user's machine.
 - **Turn pnpm's check off,** with `strictDepBuilds: false`. It would hide the same question for every other package in the project.
-- **Replace esbuild in the packages that bring it.** This avoids the setting, at the cost of a bundler that took about ten times as long on a small build, for users of every package manager.
+- **Replace esbuild with Rolldown** in the packages that bring it. Rolldown has no build script, Composer already installs it through Alchemy, the tool it deploys with, and in a small test it did both packages' work at a similar speed. But by default it only warns about an import it cannot find, and carries on. Composer bundled with it before, and a deploy that reported success shipped a service that failed when it started. Composer would also be tied to the version of Rolldown that Alchemy uses, and would gain nothing else from the change.
+- **Replace esbuild with `esbuild-wasm`,** the same bundler compiled to WebAssembly, which has no build script. It took about 1.2 seconds for a small bundle that esbuild finishes in about 0.1, and users of every package manager would pay for that.
 - **Pass `--allow-build=!esbuild` on the install command.** pnpm 11 and 12 then record the same line. pnpm 9 refuses the option and pnpm 10 records an entry that does nothing, so `init` would have to know the version all the same, and `--skip-install` runs no install to pass it to.
 - **Have pnpm write the setting,** with `pnpm config set --location=project`. On pnpm 11 this reindents the file and moves some of its comments, and it writes out in full a setting shared through a YAML anchor or alias. pnpm also does not say which file it wrote, so `init` would still have to work that out to report it.
