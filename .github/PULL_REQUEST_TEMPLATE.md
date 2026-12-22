@@ -26,7 +26,7 @@ Before you submit:
 - [ ] **Change to undocumented detail**: changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.
 - [ ] **Security fix**: fixes a vulnerability. Tick it instead of Breaking change, even when the fix changes behaviour the reference documentation describes.
 - [ ] **Dropped support**: drops a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it. Tick it instead of Breaking change.
-- [ ] **Breaking change**: changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only before release 8.0, in a new major version, or to something below GA.
+- [ ] **Breaking change**: changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only in a new major version, or to something below GA.
 
 Also tick this when it applies:
 

@@ -15,7 +15,7 @@ CI checks every pull request for changes that would break code written against t
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
 | [An error code is no longer in the published code](#an-error-code-is-no-longer-in-the-published-code) | `API compatibility` (`pnpm api:compat:error-codes`) | Every error code that appears in the last release's published code still appears in the build's |
 
-Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. From release 8.0 a package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`. The report names the package's version beside it where it differs. A break is allowed only when you [record it](#recording-a-break-you-mean) as deliberate. A check that could not compare at all, for example because the registry was unreachable, also fails.
+Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. A package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`. The report names the package's version beside it where it differs. A break is allowed only when you [record it](#recording-a-break-you-mean) as deliberate. A check that could not compare at all, for example because the registry was unreachable, also fails.
 
 ## `api.txt` is out of date
 
@@ -221,7 +221,7 @@ The check also fails on:
 
 To a user, "internal" says "not for you", but every published name is promised until the next major version like any other. So `pnpm api:internal-names` fails on an import path, an exported name or a member of an exported declaration whose name contains the word. It reads each package's `package.json` and committed `api.txt`. It does not read parameter names, string literal types, declarations that are not exported, or the properties of an object type written in a type alias: a user cannot import any of those by its name.
 
-Give the export a name that says what it is, such as `InvariantError` for the error a broken invariant throws, or stop publishing it. Before release 8.0 a rename is a break you record, as below.
+Give the export a name that says what it is, such as `InvariantError` for the error a broken invariant throws, or stop publishing it.
 
 ## Recording a break you mean
 
@@ -278,7 +278,7 @@ api:compat:error-codes: 421 error codes appear in the published code of the last
 
 The check finds a code wherever its text appears, which includes places that only compare a code, such as a `case 'MIGRATION.REF_NOT_RESOLVABLE':` in the command-line tool. So if you delete the place that raises a code while a comparison with it remains, the check still passes. Codes form one space across all packages, so a code that moves from one package to another passes too.
 
-Within a major version, removing or renaming a code is a breaking change, which the [compatibility policy](oss/versioning.md#what-stays-compatible) does not allow, even in a security fix. If you did not mean to remove the code, put it back. The record exists for a deliberate break, as `api-breaks.json` does: before release 8.0.0, or in a new major version. To record one, copy the printed record into `packages/9-public/removed-error-codes.json`, a JSON array, and replace the `…` in `reason` with why. Set `replacedBy` to the code that takes its place, or leave it `null` when no code replaces it. Name the code in your description's `## API changes` section, as the `API changes named` job requires, and in the release notes.
+Within a major version, removing or renaming a code is a breaking change, which the [compatibility policy](oss/versioning.md#what-stays-compatible) does not allow, even in a security fix. If you did not mean to remove the code, put it back. The record exists for a deliberate break in a new major version, as `api-breaks.json` does. To record one, copy the printed record into `packages/9-public/removed-error-codes.json`, a JSON array, and replace the `…` in `reason` with why. Set `replacedBy` to the code that takes its place, or leave it `null` when no code replaces it. Name the code in your description's `## API changes` section, as the `API changes named` job requires, and in the release notes.
 
 A record fails the job when:
 

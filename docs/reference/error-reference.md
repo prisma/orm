@@ -265,10 +265,10 @@ The code was raised by the commander `orm init` (deleted in the S5 cutover), who
 
 `prisma orm init --skip-install` found every package the database package requires, but one of them is installed at a version that the database package, or another of those packages, does not accept. Init checks the `@prisma/orm-*` packages, and any other package that is required at one exact version. Init stops before it loads the database package, and changes nothing.
 
-How strict the requirement is depends on the release:
+How strict the requirement is depends on the database package's version:
 
-- Until release 8.0 the database package requires an exact version, such as `8.0.0-rc.25`. Any other version is refused.
-- From release 8.0 it requires a range, such as `~8.1.0`. A version from another release, such as `8.2.0`, is refused.
+- A release requires a range, such as `~8.1.0`. A version from another release, such as `8.2.0`, is refused.
+- A development build, and a release candidate from before release 8.0, requires an exact version, such as `8.1.0-dev.4`. Any other version is refused.
 
 The error lists each such package, with the version found and the version required. The fix depends on that package's line in `package.json`:
 
@@ -886,7 +886,7 @@ The contract signature row exists but its column values fail schema validation: 
 
 ### CONTRACT.SOURCE_IMPORT_DISALLOWED
 
-The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `allowlist`, `disallowed`.
+The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `allowlist`, `disallowed`.
 
 ### CONTRACT.SOURCE_DIAGNOSTIC
 
@@ -1783,9 +1783,9 @@ Retired. 8.0.0-rc.22 raised this when Prisma ORM was loaded from more than one f
 Two copies still do not work together. The framework does not accept a value that another copy of itself created, and the error it then gives does not name the cause ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). To have one copy of each package:
 
 - List the database package, such as `@prisma/orm-postgres`, and every `@prisma/orm-*` package it requires, in the application's `package.json`. `prisma orm init` writes these lines.
-- Keep them on one release: one exact `8.0.0-rc.N` until release 8.0, and from release 8.0 the lines that [Versions and support](../oss/versioning.md#what-an-application-writes) shows.
+- Keep them on one release, with the lines that [Versions and support](../oss/versioning.md#what-an-application-writes) shows.
 - When you add an extension, also add any package it requires that `package.json` does not list yet.
-- Install the `prisma` CLI in the application, at a version that depends on the same versions of the ORM packages as the application lists, so that the package manager installs one copy for both. A `prisma` installed globally has a copy of its own. From `prisma` 8.0.0-rc.37, it stops ORM commands in that case with `CLI.SECOND_PACKAGE_COPY`; earlier releases fail later with an error that names no versions. From release 8.0 the CLI's major and minor are the ORM's; its release candidates before that are numbered on their own. Either way, check which ORM version it carries when an ORM command fails after you update it.
+- Install the `prisma` CLI in the application, at a version that depends on the same versions of the ORM packages as the application lists, so that the package manager installs one copy for both. A `prisma` installed globally has a copy of its own. From `prisma` 8.0.0-rc.37, it stops ORM commands in that case with `CLI.SECOND_PACKAGE_COPY`; earlier releases fail later with an error that names no versions. The CLI's major and minor are the ORM's, except on its release candidates from before release 8.0, which are numbered on their own. Check which ORM version it carries when an ORM command fails after you update it.
 
 A monorepo whose applications are on different Prisma releases can still get two copies under npm workspaces and under Bun's hoisted linker. Keep its applications on one release, or use pnpm, Yarn or Bun's isolated linker.
 
@@ -2331,7 +2331,7 @@ The `migration.ts` in a package directory does not default-export a valid migrat
 
 ### MIGRATION.INVALID_DEST_NAME
 
-A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `destName`.
+A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `destName`.
 
 ### MIGRATION.INVALID_INVARIANT_ID
 
