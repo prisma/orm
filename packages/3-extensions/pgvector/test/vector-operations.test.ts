@@ -338,10 +338,10 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
   it.each([
     ['NaN', Number.NaN, Number.NaN, 'NaN', {}],
     [
-      'Infinity in the options',
-      { maxDistance: Number.POSITIVE_INFINITY },
-      Number.POSITIVE_INFINITY,
-      'Infinity',
+      'NaN in the options',
+      { maxDistance: Number.NaN },
+      Number.NaN,
+      'NaN',
       { field: 'maxDistance' },
     ],
     ['a string in the options', { maxDistance: '0.5' }, '0.5', '"0.5"', { field: 'maxDistance' }],
@@ -349,7 +349,7 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
     expect(() => nearest(q, argument as unknown as number)).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
-        message: `Cannot call embedding_nearest on Item: maxDistance ${shown} is not a finite number`,
+        message: `Cannot call embedding_nearest on Item: maxDistance ${shown} is not a number`,
         meta: {
           model: 'Item',
           method: 'embedding_nearest',
@@ -360,6 +360,13 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
         },
       }),
     );
+  });
+
+  it('accepts Infinity as a maxDistance, as before', () => {
+    expect(nearest(q, Number.POSITIVE_INFINITY)).toMatchObject({
+      sql: expect.stringContaining('WHERE ("item"."embedding" <=> $1::vector) < $2'),
+      params: [expect.anything(), Number.POSITIVE_INFINITY],
+    });
   });
 
   it('refuses a second argument that is neither a number nor an options object', () => {

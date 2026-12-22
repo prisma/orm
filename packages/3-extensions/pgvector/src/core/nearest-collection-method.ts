@@ -89,7 +89,7 @@ interface Call {
 }
 
 const optionsFix =
-  "Pass distance as 'cosine', 'l2', 'innerProduct' or 'l1', precision as 'half', and maxDistance as a number, or leave an option out.";
+  "Pass distance as 'cosine', 'l2', 'innerProduct' or 'l1', precision as 'half', and maxDistance as a number (Infinity for no limit), or leave an option out.";
 
 function invalidOption(
   { model, method }: Call,
@@ -115,8 +115,8 @@ function shown(value: unknown): string {
 }
 
 function checkedMaxDistance(call: Call, field: string | undefined, value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw invalidOption(call, field, `maxDistance ${shown(value)} is not a finite number`, value);
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    throw invalidOption(call, field, `maxDistance ${shown(value)} is not a number`, value);
   }
   return value;
 }
