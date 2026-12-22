@@ -3,9 +3,7 @@ import type { MigrationStatusOutput } from '../../src/orm/output/migration';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
-  addAllExternalSpace,
   driverConfig,
-  EXTERNAL_SPACE,
   fakeDatabase,
   HASH_BASE,
   HASH_HEAD,
@@ -14,7 +12,6 @@ import {
   projectWithOneMigration,
   projectWithTwoMigrations,
   signaturesAt,
-  withAllExternalExtension,
 } from './fixtures/status-database';
 
 afterEach(removeOfflineProjects);
@@ -79,30 +76,6 @@ describe('migration status origin and state', () => {
       origin: 'signature-not-in-graph',
       state: 'no-path',
       currentContract: HASH_UNKNOWN,
-    });
-  });
-
-  it('starts from the contract --from names', async () => {
-    const project = await projectWithTwoMigrations();
-
-    expect(await spaceOf('app', driverConfig(project), ['--from', HASH_BASE], project.dir)).toEqual(
-      {
-        origin: 'given',
-        state: 'pending',
-        currentContract: HASH_BASE,
-      },
-    );
-  });
-
-  it('is unknown, with no state and no currentContract, for an extension space when --from names the application contract', async () => {
-    const project = await projectWithOneMigration();
-    await addAllExternalSpace(project);
-    const config = withAllExternalExtension({ ...driverConfig(project), db: undefined });
-
-    expect(await spaceOf(EXTERNAL_SPACE, config, ['--from', HASH_HEAD], project.dir)).toEqual({
-      origin: 'unknown',
-      state: undefined,
-      currentContract: undefined,
     });
   });
 });

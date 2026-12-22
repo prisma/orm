@@ -26,7 +26,7 @@ changes:
 
 ## `write-with-an-empty-filter-is-refused`
 
-In every file matched by `detection`, look at the writes of the SQL ORM client. `detection` also matches the MongoDB ORM, which is unchanged, and the query builders, whose `update()` and `delete()` are not these methods.
+In every file matched by `detection`, look at the writes of the SQL ORM client. `detection` also matches the MongoDB ORM, which the `mongo-undefined-filters` instructions cover, and the query builders, whose `update()` and `delete()` are not these methods.
 
 For each write, follow its collection back to the `where` calls that filter it. The write is now refused when none of them adds a condition:
 

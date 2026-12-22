@@ -80,7 +80,7 @@ So both commands always read the real database. Details:
 - The dry run writes nothing and takes no locks, so CI can run it with a read-only role.
 - `migration plan --from` and `migration new --from` stay. There `--from` says where a new migration starts, which is about files, not a database.
 
-To preview a deploy before merging, CI runs `db migrate --dry-run --to production` with a read-only connection to production. It exits 2 if the deploy would be refused. Without that connection there is no preview: offline, nothing knows the contract production is at or the data changes it has had, so nothing can say whether its deploy will succeed. The deploy itself then is the check, and it refuses without changing production.
+To preview a deploy before merging, CI runs `db migrate --dry-run --to production` with a read-only connection to production. It exits 2 if the deploy would be refused before it runs any operation. Without that connection there is no preview: offline, nothing knows the contract production is at or the data changes it has had, so nothing can say whether its deploy will succeed. The deploy itself then is the check: it refuses, before it runs any operation and so without changing production, everything the dry run would refuse. A data check or a database error can still stop it partway, after earlier migrations have been applied.
 
 ### 5. Messages tell the truth
 

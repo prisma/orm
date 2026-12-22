@@ -32,6 +32,7 @@ import {
   type SubLibrary,
   searched,
   type TaskLibrary,
+  titledIfSet,
   titleSummary,
   unexpired,
   unexpiredPosts,
@@ -205,6 +206,10 @@ export function queryFragments(now: Temporal.Instant) {
   users.with(unexpired(now));
   expectTypeOf(posts.with(firstPage)).toEqualTypeOf<PostLibrary>();
   expectTypeOf(posts.maybeTitled('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.optionallyTitled('x')).toEqualTypeOf<PostLibrary>();
+  expectTypeOf(posts.with(titledIfSet('x'))).toEqualTypeOf<PostLibrary>();
+  // @ts-expect-error User has no title field
+  users.with(titledIfSet('x'));
   expectTypeOf(optionalChain('x')).toEqualTypeOf<PostLibrary>();
   expectTypeOf(posts.everyPost()).toEqualTypeOf<Filtered<PostLibrary>>();
   // @ts-expect-error the title may be undefined

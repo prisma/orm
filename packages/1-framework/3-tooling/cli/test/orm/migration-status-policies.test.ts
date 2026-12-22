@@ -252,19 +252,6 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     ]);
   });
 
-  it('names no unreadable policies in --json when it reads no database', async () => {
-    const project = await projectWithOneMigration();
-
-    const run = await harness(driverConfig(project)).run(
-      ['migration', 'status', '--from', '@empty', '--json'],
-      { cwd: project.dir },
-    );
-
-    const result = resultMatchingOutputSchema('migration status', run.envelope);
-    expect(result).not.toHaveProperty('policies');
-    expect(result).not.toHaveProperty('policiesUnreadable');
-  });
-
   it("shows the database's policies, defaults filled in, in --json", async () => {
     const run = await statusAgainst({
       policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },

@@ -755,7 +755,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           "ADMIN",
           "a@example.com",
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1 AND \`User\`.\`email\` = ?2)",
       },
       {
         "params": [

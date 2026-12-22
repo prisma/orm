@@ -162,4 +162,5 @@ export function decodeSqliteSignatureRow(row: unknown): unknown {
   return { ...withUpdatedAt, invariants: parsed };
 }
 
+export type SqliteSignatureDriver = ContractSignatureDriver;
 export type SqliteSignatureWriteDriver = SqlControlDriverInstance<'sqlite'>;

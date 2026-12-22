@@ -77,7 +77,7 @@ It does no I/O. It is `async`, so a future async `beforeCompile` fits without an
 `handle.query(target, params, options?)`:
 
 1. Finds the internal bridge on `target`.
-2. Checks `params`. A missing name throws `RUNTIME.PREPARE_MISSING_PARAM` with `{ name }`; `params` that is not an object throws the same code with no details, because no single name is missing. Extra names are ignored.
+2. Checks `params`. A missing name throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta: { name }`, and a name whose value is `undefined` throws it with `meta: { name, problem: 'undefined-param-value' }`, because the driver would send `undefined` as `null`, which in a filter also matches documents that do not have the field. `params` that is not an object throws the same code with no `meta`, because no single name is missing. Extra names are ignored.
 3. Binds the draft. Each placeholder becomes one `MongoParamRef(value, { name, codecId, nullable })`, placed at every position the placeholder holds. A placeholder used twice is one parameter in two places, so `beforeEncode`'s `entries()` lists it twice and one `replaceValue` changes both.
 4. Continues as an ad-hoc run does after structural lowering: the statement activity, `beforeEncode`, a check of every `$limit` and `$skip` value, `resolveParams`, the driver, and row decoding with the result shape kept from `prepare`. Ad-hoc and prepared runs share this code.
 
@@ -169,7 +169,7 @@ SQL raises `RUNTIME.CODEC_DESCRIPTOR_MISSING` at the first run. MongoDB raises i
 | Placeholder in an ORM `where` whose codec or nullability does not fit the field | `ORM.ARGUMENT_INVALID` | when the `where` is built |
 | Placeholder anywhere else in an ORM `where`, in a value-object literal, or in an ORM write | `ORM.ARGUMENT_INVALID` | when the `where` is built, or when the write is called |
 | `firstOrThrow()` read that matches nothing | `RUNTIME.NO_ROWS` | run |
-| Name missing at run, or params not an object | `RUNTIME.PREPARE_MISSING_PARAM` | run, before the activity |
+| Name missing or `undefined` at run, or params not an object | `RUNTIME.PREPARE_MISSING_PARAM` | run, before the activity |
 | `$limit` value not a positive integer, or `$skip` value not a non-negative integer | `ORM.ARGUMENT_INVALID` | run, after `beforeEncode` |
 | Target without the bridge | invariant error | run |
 | Plan with a placeholder run without `prepare` | `RUNTIME.PREPARE_BIND_ON_ADHOC` | ad-hoc run |

@@ -96,19 +96,12 @@ describe('db migrate --dry-run with no path to the target', () => {
       hash: C1,
       invariants: [],
     });
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
+    );
 
     const run = await harness(ormConfig(cwd)).run(
-      [
-        'db',
-        'migrate',
-        '--dry-run',
-        '--from',
-        C2,
-        '--to',
-        'production',
-        '--permit-policy-change',
-        '--json',
-      ],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--permit-policy-change', '--json'],
       { cwd },
     );
 

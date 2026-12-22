@@ -301,6 +301,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/prisma-tables.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/psl-build.ts",
       "domain": "sql",
       "layer": "family",

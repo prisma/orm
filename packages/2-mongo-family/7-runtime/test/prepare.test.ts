@@ -259,6 +259,50 @@ describe('running a prepared statement', () => {
     ]);
   });
 
+  it('reads each param once, and binds the value it checked', async () => {
+    const { runtime, resolvedDrafts } = preparedRuntime();
+    const statement = await runtime.prepare({ email: 'test/string@1' }, byEmail);
+    const reads = ['a', undefined];
+    const params = {
+      get email() {
+        return reads.shift();
+      },
+    };
+    await statement.query(runtime, params as { email: string }).toArray();
+    expect(reads).toEqual([undefined]);
+    expect(pipelineOf(resolvedDrafts[0] ?? draftMissing())[0]).toEqual({
+      $match: { email: { $eq: expect.objectContaining({ value: 'a' }) } },
+    });
+  });
+
+  it('reads a param once when two placeholders share its name', async () => {
+    const { runtime, resolvedDrafts } = preparedRuntime();
+    const statement = await runtime.prepare({ email: 'test/string@1' }, (p) =>
+      aggregatePlan(
+        new MongoMatchStage(MongoFieldFilter.eq('email', p.email)),
+        new MongoMatchStage(
+          MongoFieldFilter.neq(
+            'backupEmail',
+            new MongoPreparedParamRef('email', 'test/string@1', false),
+          ),
+        ),
+      ),
+    );
+    const reads = ['a', 'b'];
+    const params = {
+      get email() {
+        return reads.shift();
+      },
+    };
+    await statement.query(runtime, params as { email: string }).toArray();
+    expect(reads).toEqual(['b']);
+    expect(
+      [...flattenMongoDraftLeaves(resolvedDrafts[0] ?? draftMissing())].map(
+        (leaf) => (leaf as MongoParamRef).value,
+      ),
+    ).toEqual(['a', 'a']);
+  });
+
   it('refuses a missing param before the activity starts', async () => {
     const activityStarted = vi.fn(async () => {});
     const { runtime, driver } = preparedRuntime({
@@ -269,9 +313,26 @@ describe('running a prepared statement', () => {
       {
         code: 'RUNTIME.PREPARE_MISSING_PARAM',
         message: "Prepared statement is missing parameter 'email'",
-        details: { name: 'email' },
+        meta: { name: 'email' },
       },
     );
+    expect(activityStarted).not.toHaveBeenCalled();
+    expect(driver.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses a param bound to undefined before the activity starts', async () => {
+    const activityStarted = vi.fn(async () => {});
+    const { runtime, driver } = preparedRuntime({
+      middleware: [{ name: 'observer', activityStarted }],
+    });
+    const statement = await runtime.prepare({ email: 'test/string@1' }, byEmail);
+    await expect(
+      statement.query(runtime, { email: undefined } as unknown as { email: string }).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.PREPARE_MISSING_PARAM',
+      message: "Prepared statement parameter 'email' is undefined",
+      meta: { name: 'email', problem: 'undefined-param-value' },
+    });
     expect(activityStarted).not.toHaveBeenCalled();
     expect(driver.execute).not.toHaveBeenCalled();
   });
@@ -443,7 +504,7 @@ describe('running a prepared statement', () => {
       await expect(update.execute(runtime, {} as { status: string })).rejects.toMatchObject({
         code: 'RUNTIME.PREPARE_MISSING_PARAM',
         message: "Prepared statement is missing parameter 'status'",
-        details: { name: 'status' },
+        meta: { name: 'status' },
       });
       expect(driver.execute).not.toHaveBeenCalled();
     });

@@ -305,6 +305,13 @@ withTempDir(({ createTempDir }) => {
         // P.03: declare a ref requiring an id no migration provides.
         writeRefFile(ctx, 'prod', c2Hash, ['typo-no-migration-declares-this']);
 
+        // the dry run refuses the same ref with the same code.
+        const dryRunFail = await runMigrate(ctx, ['--dry-run', '--to', 'prod', '--json']);
+        expect(dryRunFail.exitCode, 'P.04: dry run exits 2').toBe(2);
+        expect(engineError(dryRunFail)?.code, 'P.04: dry run error code').toBe(
+          'MIGRATION.UNKNOWN_INVARIANT',
+        );
+
         // apply --to prod fails fast with UNKNOWN_INVARIANT, signature untouched.
         const applyFail = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(applyFail.exitCode, 'P.04: apply exits 2').toBe(2);
@@ -320,13 +327,13 @@ withTempDir(({ createTempDir }) => {
           INVARIANT_ID,
         ]);
 
-        // P.05: signature still at C1 — UNKNOWN_INVARIANT fired before any DB write.
+        // P.05: signature still at C1 — neither the dry run nor the apply wrote anything.
         // Querying via the CLI status path (without --to so the pre-check doesn't
         // fire) is the cleanest cross-DB-family way to read the signature.
-        const statusOffline = await runMigrationStatus(ctx, ['--json']);
-        expect(statusOffline.exitCode, 'P.05: status exit').toBe(0);
-        const offlineState = migrationStatusAppSpace(parseMigrationStatusJson(statusOffline));
-        expect(offlineState.currentContract, 'P.05: signature did not advance to C2').not.toBe(
+        const statusAfter = await runMigrationStatus(ctx, ['--json']);
+        expect(statusAfter.exitCode, 'P.05: status exit').toBe(0);
+        const stateAfter = migrationStatusAppSpace(parseMigrationStatusJson(statusAfter));
+        expect(stateAfter.currentContract, 'P.05: signature did not advance to C2').not.toBe(
           c2Hash,
         );
 

@@ -12,7 +12,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 
 | Slice | State |
 | --- | --- |
-| Step 0 | Finishing #31105, #31117 and #31118 ourselves, credited to their author |
+| Step 0 | Merged (#31105, #31117, #31118) |
 | 1 | Merged (#31520) |
 | 2, 2b, 4, 3 | Not started (after step 0) |
 | 3a | Merged (#31516) |
