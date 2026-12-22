@@ -1360,6 +1360,32 @@
       "id": "pgvector",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "avg",
+            "output": {
+              "kind": "self"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "sum",
+            "output": {
+              "kind": "self"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     }
   },

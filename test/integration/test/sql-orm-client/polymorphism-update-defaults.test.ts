@@ -90,6 +90,24 @@ describe('integration/polymorphism-update-defaults', () => {
   );
 
   it(
+    'a create gives two fields whose columns share a name each its own value',
+    async () => {
+      await withTasks(async (runtime) => {
+        const labels = tasksOf(runtime).variant('feature').select('title', 'label');
+        const row = { title: 'Export', label: 'io', priority: 3, estimate: 8 };
+        expect([
+          await labels.create({ id: 7, ...row }),
+          ...(await labels.createAll([{ id: 8, ...row }]).toArray()),
+        ]).toEqual([
+          { title: 'Export', label: 'io' },
+          { title: 'Export', label: 'io' },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     "a value may read another field of the variant's own table",
     async () => {
       await withTasks(async (runtime) => {

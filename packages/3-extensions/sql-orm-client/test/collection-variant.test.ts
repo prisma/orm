@@ -144,7 +144,8 @@ describe('Collection.variant()', () => {
         meta: {
           method: 'variant',
           model: 'User',
-          variant: 'Admin',
+          variant: 'admin',
+          variantModel: 'Admin',
           selectedValue: 'admin',
           reason: 'variant-already-selected',
         },
@@ -609,9 +610,18 @@ describe('MTI variant mutation guards', () => {
   it('createAndCount() throws for MTI variants', async () => {
     const { collection } = createReturningMixedPolyCollection();
     const narrowed = collection.variant('feature' as never) as typeof collection;
-    await expect(narrowed.createAndCount([{ title: 'X', priority: 1 } as never])).rejects.toThrow(
-      /createAndCount\(\) is not supported for MTI variant/,
-    );
+    await expect(
+      narrowed.createAndCount([{ title: 'X', priority: 1 } as never]),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/createAndCount\(\) is not supported for MTI variant/),
+      meta: {
+        method: 'createAndCount()',
+        model: 'Task',
+        variant: 'feature',
+        variantModel: 'Feature',
+        reason: 'mti-variant',
+      },
+    });
   });
 
   it('create() and createAll() of a variant stored in its own table name themselves without returning', async () => {
@@ -664,20 +674,9 @@ describe('MTI variant mutation guards', () => {
       }),
     );
   });
-
-  it('upsert() throws for MTI variants', async () => {
-    const { collection } = createReturningMixedPolyCollection();
-    const narrowed = collection.variant('feature' as never) as typeof collection;
-    await expect(
-      narrowed.upsert({
-        create: { title: 'X', priority: 1 } as never,
-        update: {},
-      }),
-    ).rejects.toThrow(/upsert\(\) is not supported for MTI variant/);
-  });
 });
 
-describe('STI variant upsert (discriminator auto-injection)', () => {
+describe('variant upsert', () => {
   it('checks a filter added before the variant, so it needs a transaction', async () => {
     const { collection, runtime } = createReturningMixedPolyCollection();
     const narrowed = collection
@@ -692,6 +691,25 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it("on a variant with its own table, gives the filter's refusal when a filtered upsert cannot open a transaction", async () => {
+    const { collection, runtime } = createReturningMixedPolyCollection();
+    const features = collection.variant('feature' as never) as typeof collection;
+
+    await expect(
+      features.where({ title: 'Dark mode' } as never).upsert({
+        create: { title: 'Dark mode', priority: 1 } as never,
+        update: { priority: 2 } as never,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        message: expect.stringContaining('through a filtered collection needs a transaction'),
         meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
       }),
     );
@@ -741,7 +759,12 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     const collection = new Collection({ runtime: txRuntime, context }, 'Task', {
       namespaceId: 'public',
     });
-    return { bugs: collection.variant('bug' as never) as typeof collection, runtime, settled };
+    return {
+      bugs: collection.variant('bug' as never) as typeof collection,
+      features: collection.variant('feature' as never) as typeof collection,
+      runtime,
+      settled,
+    };
   }
 
   it('refuses without a transaction, which rolls the upsert back when a row of another variant holds its key', async () => {
@@ -831,6 +854,36 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     });
     expect(settled).toEqual(['rolled back']);
   });
+
+  it.each([
+    { filter: 'without where()', where: {}, read: [], reads: [] },
+    {
+      filter: 'with where(), when the row appears after the read before the upsert',
+      where: { title: 'Dark mode' },
+      read: [[]],
+      reads: ['select'],
+    },
+  ])(
+    "on a variant with its own table, refuses another variant's row before it writes the variant table, $filter",
+    async ({ where, read, reads }) => {
+      const { features, runtime, settled } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([...read, [{ id: 1, title: 'Dark mode', type: 'bug' }], []]);
+
+      await expect(
+        features.where(where as never).upsert({
+          create: { id: 1, title: 'Dark mode', priority: 1 } as never,
+          update: { priority: 2 } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.VARIANT_KEY_CONFLICT',
+        meta: { method: 'upsert()', model: 'Task', variant: 'feature' },
+      });
+      expect({
+        statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+        settled,
+      }).toEqual({ statements: [...reads, 'insert', 'select'], settled: ['rolled back'] });
+    },
+  );
 
   it('is refused on a contract that does not require conn.interactiveTransactions, before any statement', async () => {
     const { bugs, runtime } = createTransactionalMixedPolyCollection(['interactiveTransactions']);
