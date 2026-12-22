@@ -17,7 +17,13 @@
 (not exported) const CITEXT_CODEC_ID: "pg/citext@1"
 (not exported) const citextPackMetaBase: { readonly kind: "extension"; readonly id: "citext"; readonly familyId: "sql"; readonly targetId: "postgres"; readonly version: "0.0.1"; readonly authoring: { readonly type: { readonly citext: { readonly Citext: { readonly kind: "typeConstructor"; readonly inferred: true; readonly documentation: "Text that PostgreSQL compares without regard to case, stored as citext."; readonly output: { readonly codecId: "pg/citext@1"; }; }; }; }; }; readonly dataTypes: readonly DataType[]; readonly types: { readonly codecTypes: { readonly codecDescriptors: CodecDescriptor<unknown>[]; readonly import: { readonly package: `${string}/codec-types`; readonly named: "CodecTypes"; readonly alias: "CitextTypes"; }; }; }; }
 (not exported) const codecDescriptorMap: { readonly citext: CitextDescriptor; }
+(not exported) const pgTrgmPackMetaBase: { readonly kind: "extension"; readonly id: "pg_trgm"; readonly familyId: "sql"; readonly targetId: "postgres"; readonly version: "0.0.1"; readonly types: { readonly queryOperationTypes: { readonly import: { readonly package: `${string}/operation-types`; readonly named: "QueryOperationTypes"; readonly alias: "PgTrgmQueryOperationTypes"; }; }; }; }
 (not exported) type CodecTypes_2 = ExtractCodecTypes<typeof codecDescriptorMap>
+(not exported) type Measure<CT extends CodecTypesBase> = TextualOperation<CT, 'pg/float4@1'>
+(not exported) type Predicate<CT extends CodecTypesBase> = TextualOperation<CT, 'pg/bool@1'>
+(not exported) type TextualOperand<CT extends CodecTypesBase> = Extract<TraitExpression<readonly ['textual'], boolean, CT>, { buildAst(): unknown; }> | TraitExpression<readonly ['textual'], false, CT>
+(not exported) type TextualOperation<CT extends CodecTypesBase, Result extends string> = { readonly self: TextualSelfSpec; readonly impl: (self: TextualOperand<CT>, other: TextualOperand<CT>) => Expression<{ codecId: Result; nullable: false; }>; }
+(not exported) type TextualSelfSpec = { readonly traits: readonly ['textual']; }
 ./citext/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./citext/codec-types: type CodecTypes = CodecTypes_2
@@ -37,3 +43,20 @@
 ./citext/runtime: export default = const citextRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./citext/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./pg_trgm/control: const pgTrgmExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
+./pg_trgm/control: export default = const pgTrgmExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
+./pg_trgm/control: export type FutureCase from @prisma/orm-framework/utils/types
+./pg_trgm/control: export type NonExhaustive from @prisma/orm-framework/utils/types
+./pg_trgm/operation-types: export type FutureCase from @prisma/orm-framework/utils/types
+./pg_trgm/operation-types: export type NonExhaustive from @prisma/orm-framework/utils/types
+./pg_trgm/operation-types: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
+./pg_trgm/operation-types: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
+./pg_trgm/operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly trgmSimilarity: Measure<CT>; readonly trgmWordSimilarity: Measure<CT>; readonly trgmStrictWordSimilarity: Measure<CT>; readonly trgmSimilar: Predicate<CT>; readonly trgmWordSimilar: Predicate<CT>; readonly trgmStrictWordSimilar: Predicate<CT>; readonly trgmDistance: Measure<CT>; readonly trgmWordDistance: Measure<CT>; readonly trgmStrictWordDistance: Measure<CT>; }>
+./pg_trgm/pack: export default = const pgTrgmPackMeta: typeof pgTrgmPackMetaBase & { readonly __queryOperationTypes?: QueryOperationTypesForCodecs; }
+./pg_trgm/pack: export type FutureCase from @prisma/orm-framework/utils/types
+./pg_trgm/pack: export type NonExhaustive from @prisma/orm-framework/utils/types
+./pg_trgm/pack: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
+./pg_trgm/pack: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
+./pg_trgm/runtime: export default = const pgTrgmRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
+./pg_trgm/runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./pg_trgm/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types

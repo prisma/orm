@@ -153,6 +153,10 @@ describe('publicShells', () => {
       './citext/control',
       './citext/pack',
       './citext/runtime',
+      './pg_trgm/control',
+      './pg_trgm/operation-types',
+      './pg_trgm/pack',
+      './pg_trgm/runtime',
       './package.json',
     ]);
   });
