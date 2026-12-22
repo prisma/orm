@@ -1,30 +1,31 @@
 # @internal/extension-pgvector
 
-PostgreSQL pgvector extension pack for Prisma 8.
+PostgreSQL pgvector extension pack for Prisma 8, published as `@prisma/orm-extension-pgvector`. The sections from Installation to Operations are repeated in the published package's README (`packages/9-public/@prisma/orm-extension-pgvector/README.md`), and a test keeps the two equal: change both.
 
 ## Overview
 
-This extension pack adds support for the `vector` data type and vector similarity operations (e.g., cosine distance) for PostgreSQL databases with the pgvector extension installed.
+This extension pack adds support for the `vector` data type, pgvector's distances and functions, and nearest-neighbour search, for PostgreSQL databases with the pgvector extension installed.
 
 ## Responsibilities
 
 - **Vector Codec**: Provides codec for `pg/vector@1` mapping to `number[]` at runtime, and a `Vector<N>` type for dimensioned typing in `contract.d.ts`
-- **Vector Operations**: Registers vector similarity operations (e.g., `cosineDistance`) for use in queries
-- **Collection Methods**: Contributes `<field>_nearest(vector, maxDistance?)` to the ORM client for each vector field
+- **Vector Operations**: Registers pgvector's distances and functions on `vector` fields, and `avg` and `sum` over them (see [Operations](#operations))
+- **Collection Methods**: Contributes `<field>_nearest(vector, maxDistanceOrOptions?)` to the ORM client for each vector field
 - **Index Types**: Registers `hnsw` and `ivfflat`, written as expression indexes with an operator class (see [Indexes](#indexes))
 - **CLI Integration**: Provides extension descriptor for `prisma.config.ts` configuration
 - **Runtime Extension**: Registers codecs and operations at runtime for vector column operations
 - **Pack Ref Export**: Ships a pure `/pack` entrypoint for TypeScript contract authoring without runtime filesystem access
-
 ## Installation
 
 ```bash
-pnpm add @internal/extension-pgvector
+pnpm add @prisma/orm-extension-pgvector
 ```
 
 ## Database Setup
 
 The package brings the `vector` type; it does not declare or create the `vector` PostgreSQL extension. Your contract declares it, for example `extension vector {}`.
+
+The database needs pgvector 0.7.0 or later: `l1Distance` (`<+>`), half precision (`halfvec`) and `binaryQuantize` arrived in 0.7.0.
 
 `prisma db init`, `prisma db update` and `prisma db migrate` create the extension before the tables whose columns use its type, and `prisma db sign` and `prisma db verify` check it is installed where the contract says. Without the declaration, the first `CREATE TABLE` with a `vector` column fails with PostgreSQL's `type "vector" does not exist`, and the apply rolls back.
 
@@ -43,68 +44,24 @@ import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
 // entities: [extension('vector', { namespace: 'extensions' })] schema extensions
 // entities: [extension('vector', { namespace: unbound })]      wherever the search path finds it
 ```
-
 ## Configuration
 
-Add the extension to your `prisma.config.ts`:
+Add the control descriptor to `extensions` in `prisma.config.ts`:
 
 ```typescript
-import { defineConfig } from '@internal/postgres/config';
-import pgvector from '@internal/extension-pgvector/control';
+import { definePrismaConfig } from 'prisma/config';
+import pgvector from '@prisma/orm-extension-pgvector/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
-export default defineConfig({
-  contract: './prisma/schema.prisma',
-  extensions: [pgvector],
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgvector],
+  }),
 });
 ```
 
-The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`, as `prisma orm init` writes it:
-
-```prisma
-// use prisma-8
-
-capabilities {
-  +postgres18
-  +postgresDriver
-}
-```
-
-## Usage
-
-### Contract Definition
-
-Add vector columns to your contract and enable the namespace via pack refs:
-
-```typescript
-import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
-import sqlFamily from '@internal/family-sql/pack';
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
-import { vector } from '@internal/extension-pgvector/column-types';
-import pgvector from '@internal/extension-pgvector/pack';
-import postgres from '@internal/target-postgres/pack';
-
-export const contract = defineContract({
-  family: sqlFamily,
-  target: postgres,
-  extensions: { pgvector },
-  models: {
-    Post: model('Post', {
-      fields: {
-        id: field.column(int4Column).id(),
-        title: field.column(textColumn),
-        // Dimensioned vector — `field.embedding` resolves to `Vector<1536>`.
-        embedding: field.column(vector(1536)).optional(),
-      },
-    }).sql({ table: 'post' }),
-  },
-});
-```
-
-The `vector(N?)` factory is registered through the unified `CodecDescriptor<{ length?: number }>` shape — `paramsSchema` validates the dimension at the contract boundary when specified, and the curried `factory` materializes the runtime codec at context construction. A `vector(N)` column's TypeScript type, `Vector<N>`, comes from the `ParameterizedOutputTypesForTypeParams` type function the `codec-types` entry exports; both `defineContract` and the emitted `contract.d.ts` apply it. See [ADR 208 — Higher-order codecs for parameterized types](../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) for the descriptor model. A column declared with `vector()` (in PSL, `pgvector.Vector`) is the PostgreSQL type `vector`, which holds vectors of different lengths; it reads as `number[]`. The codec checks that a `vector(N)` value has exactly N finite numbers and a `vector()` value 1 to 16,000. PostgreSQL's distance operators require two vectors of equal length. [ADR 212 — AST-bound codec resolution](../../../docs/architecture%20docs/adrs/ADR%20212%20-%20AST-bound%20codec%20resolution.md#honest-descriptor-signatures) describes how both forms retain explicit codec identity.
-
-### Runtime Setup
-
-Register the extension when creating the client:
+Register the runtime extension when you create the client. Without it the client has no `<field>_nearest` methods and no vector operations:
 
 ```typescript
 import postgres from '@prisma/orm-postgres/runtime';
@@ -113,42 +70,110 @@ import pgvector from '@prisma/orm-extension-pgvector/runtime';
 const db = postgres({ contract, url, extensions: [pgvector] });
 ```
 
-### Query Usage
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `codec-types` and `operation-types`.
 
-Use vector similarity operations in your queries:
+## Usage
+
+### Contract Definition
+
+In a Prisma schema, a vector field is `pgvector.Vector(n)`, with `n` its dimension:
+
+```prisma
+extension vector {}
+
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+  @@map("item")
+}
+```
+
+`pgvector.Vector(length: 3)` is the same. `pgvector.Vector` with no dimension is the PostgreSQL type `vector`, which holds vectors of different lengths.
+
+In a TypeScript contract, register the pack in `extensions`:
 
 ```typescript
-import { sql, tables } from '../prisma/query';
-import { param } from '@internal/sql-query/param';
-import type { ResultType } from '@internal/sql-query/types';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgvector from '@prisma/orm-extension-pgvector/pack';
 
-const queryVector = [0.1, 0.2, 0.3, /* ... */];
-
-const plan = sql
-  .from(tables.post)
-  .select({
-    id: tables.post.columns.id,
-    title: tables.post.columns.title,
-    distance: tables.post.columns.embedding.cosineDistance(param('queryVector')),
-  })
-  .orderBy(tables.post.columns.embedding.cosineDistance(param('queryVector')).asc())
-  .limit(10)
-  .build({ params: { queryVector } });
-
-type Row = ResultType<typeof plan>;
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pgvector },
+  },
+  ({ field, model, type }) => ({
+    entities: [extension('vector')],
+    models: {
+      Item: model('Item', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          embedding: field.column(type.pgvector.Vector(3)),
+        },
+      }).sql({ table: 'item' }),
+    },
+  }),
+);
 ```
+
+A `vector(n)` field reads as `Vector<n>`, a `number[]` typed with its length; a `vector()` field reads as `number[]`. The codec checks that a `vector(n)` value has exactly n finite numbers and a `vector()` value 1 to 16,000. PostgreSQL's distance operators require two vectors of equal length.
+
+### Query Usage
+
+Each operation is a method of a vector field in the ORM client, and a function of `fns`. In the query builder `fns` is the second argument of a callback, `(f, fns) => …`; in an ORM `where` or `orderBy` callback it is a property of the second argument, `(p, { fns }) => …`. [Operations](#operations) lists them.
+
+In the query builder:
+
+```typescript
+const plan = db.sql.public.item
+  .select('id')
+  .select('distance', (f, fns) => fns.l2Distance(f.embedding, queryVector))
+  .orderBy((f, fns) => fns.l2Distance(f.embedding, queryVector), { direction: 'asc' })
+  .limit(10)
+  .build();
+const rows = await db.query(plan);
+```
+
+In the ORM client:
+
+```typescript
+await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
+await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(1)).select('id').all();
+```
+
+In the ORM client the result of a field method offers only comparisons and ordering (`lt`, `gt`, `asc`, `desc` and the rest). To pass one operation's result to another, use the `fns` the callback receives, and compare with `fns.lt` and the other comparisons of `fns`:
+
+```typescript
+await db.orm.public.Item.where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), queryVector), 1)).select('id').all();
+```
+
+To select an operation's value, use the query builder.
 
 ### Nearest-neighbour search in the ORM
 
-The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest` ([ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)). It orders the rows by cosine distance to the vector, nearest first:
+The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest`. It orders the rows by distance to the vector, nearest first. The distance is cosine distance unless the options name another:
 
 ```typescript
 const db = postgres({ contract, extensions: [pgvector] });
 
-await db.orm.public.Post.using.embedding_nearest(queryVector, 0.5).limit(10).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, 0.5).limit(10).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l2', maxDistance: 2 }).all();
+await db.orm.public.Item.using.embedding_nearest(queryVector, { distance: 'l1', precision: 'half' }).all();
 ```
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined` throws `ORM.ARGUMENT_INVALID`, so a missing limit is not dropped silently: pass it only when there is one.
+The second argument is a maximum distance, or an object with these options:
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `distance` | `'cosine'` (the default), `'l2'`, `'innerProduct'`, `'l1'` | The distance to order by. `'innerProduct'` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. |
+| `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
+| `precision` | `'half'` | Compare at half precision, which lets Postgres use a matching `halfvec` index when there is one (see [Half precision](#half-precision)). |
+
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders. Rows whose vector is null come back last, but only when Postgres does not use a vector index: pgvector does not index null vectors, so a search through the index leaves those rows out. To get the same rows either way, filter them out: `where((p) => p.embedding.isNotNull())`. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN`, not a number, or negative for any distance but `'innerProduct'`, throws the same code with `problem: 'option-invalid'`.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -195,16 +220,35 @@ Each option is a whole number. PSL writes every option as a string, `m: "16"`; T
 
 ### Pick the operator class of the distance you query
 
-Postgres uses the index only for a query that orders by the distance of its operator class, ascending, with a `LIMIT`. This package's `<field>_nearest` and `cosineDistance` use cosine distance, so their index is `vector_cosine_ops`. To use the index, order by `cosineDistance` ascending, not by `cosineSimilarity` descending: `cosineSimilarity` is `1 - cosineDistance`, and Postgres reads the whole table to order by it.
+Postgres uses the index only for a query that orders by the distance of its operator class, ascending, with a `LIMIT`. Each distance of this package, and each `distance` of `<field>_nearest`, has its operator class:
 
-| Operator class | Distance | Operator | `hnsw` | `ivfflat` |
-| --- | --- | --- | --- | --- |
-| `vector_cosine_ops` | cosine | `<=>` | yes | yes |
-| `vector_l2_ops` | Euclidean | `<->` | yes | yes |
-| `vector_ip_ops` | negative inner product | `<#>` | yes | yes |
-| `vector_l1_ops` | taxicab | `<+>` | yes | no |
+| Operation | `_nearest` distance | Operator | Operator class | Half-precision operator class | `hnsw` | `ivfflat` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `cosineDistance`, `cosineSimilarity` | `'cosine'` | `<=>` | `vector_cosine_ops` | `halfvec_cosine_ops` | yes | yes |
+| `l2Distance` | `'l2'` | `<->` | `vector_l2_ops` | `halfvec_l2_ops` | yes | yes |
+| `negativeInnerProduct`, `innerProduct` | `'innerProduct'` | `<#>` | `vector_ip_ops` | `halfvec_ip_ops` | yes | yes |
+| `l1Distance` | `'l1'` | `<+>` | `vector_l1_ops` | `halfvec_l1_ops` | yes | no |
+
+An index serves an ascending order of the operator's value. `cosineSimilarity` and `innerProduct` order the other way, so order by `cosineDistance` ascending or `negativeInnerProduct` ascending when you want the index; `<field>_nearest` does that for you.
 
 On a small table Postgres may still choose to read the whole table, because that is cheaper.
+
+### Half precision
+
+A `halfvec` index stores each dimension in 2 bytes instead of 4, so it is half the size, and it can index up to 4,000 dimensions where a `vector` index stops at 2,000. Declare it on the column cast to `halfvec` with the column's dimension:
+
+```prisma
+@@index(expression: sql`("embedding"::halfvec(3)) halfvec_cosine_ops`, type: "hnsw", name: "item_half_cosine")
+```
+
+Then query with `{ precision: 'half' }`, on a distance or on `<field>_nearest`. It casts both vectors to `halfvec(n)`, with `n` the column's dimension, which is the expression the index covers:
+
+```typescript
+fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
+// (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))
+```
+
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, when the first vector is a column declared as `vector()`, the result of `subvector`, whose length depends on the data, or a plain array. So write the column first: `fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })`.
 
 ### What to know about this form
 
@@ -238,7 +282,7 @@ For `lists`, pgvector suggests the number of rows divided by 1000, up to a milli
 @@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
 ```
 
-That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. What happens next depends on who created the index:
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`. What happens next depends on who created the index:
 
 - **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
 
@@ -248,6 +292,8 @@ That contract matches the database it was read from, and migrations plan nothing
 
   That gives the same name, so nothing is rebuilt and the next plan is empty.
 - **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` compares the contract with the database, so it drops the old index and creates the new one, once. `prisma migration plan` compares two contracts and does not read the database, so its migration drops the old index only if the contract it starts from records that index, as the inferred contract does. `db init` only adds. Where the old index is left in place, drop it yourself.
+
+  Building the new index reads the whole table, and `CREATE INDEX` blocks writes to the table until it finishes. An HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`). On a busy table, create the index yourself first with `CREATE INDEX CONCURRENTLY` under the name Prisma would give it (the `name:` with its hash, which the plan shows), and the migration then has nothing to build.
 
 ## Types
 
@@ -259,7 +305,7 @@ The extension provides:
 - `Vector<N>` type for dimensioned vector typing in emitted `contract.d.ts` and schema result types when the contract includes dimension metadata
 
 ```typescript
-import type { CodecTypes, Vector } from '@internal/extension-pgvector/codec-types';
+import type { CodecTypes, Vector } from '@prisma/orm-extension-pgvector/codec-types';
 
 // CodecTypes['pg/vector@1']['output'] = number[]
 // Vector<1536> is a branded number[] type used for dimensioned typing
@@ -267,42 +313,69 @@ import type { CodecTypes, Vector } from '@internal/extension-pgvector/codec-type
 
 ### Operation Types
 
-The extension provides an `OperationTypes` export for vector operations:
-
-```typescript
-import type { OperationTypes } from '@internal/extension-pgvector/operation-types';
-
-// OperationTypes['pg/vector@1']['cosineDistance'] = (rhs: number[] | vector) => number
-// OperationTypes['pg/vector@1']['cosineSimilarity'] = (rhs: number[] | vector) => number
-```
+The `/operation-types` entry exports `QueryOperationTypes`, which emitted contracts name, and `VectorDistanceOptions`, the options of a distance. The `/runtime` entry exports `NearestOptions`, the options of `<field>_nearest`, and `NearestDistance`, the distances it accepts, for code that builds those options.
 
 ## Operations
 
-### cosineDistance
+Every operation is a method of a vector field (`p.embedding.l2Distance(v)`) and a function of `fns` (`fns.l2Distance(f.embedding, v)`). In the examples `v` is a vector of the field's length.
 
-Computes the cosine distance between two vectors.
+### Distances
 
-**Signature**: `cosineDistance(rhs: number[] | vector): number`
+Each returns a `number` and takes `{ precision: 'half' }` as an optional last argument (see [Half precision](#half-precision)).
 
-**SQL**: Uses the pgvector `<=>` operator: `vector1 <=> vector2`
+| Operation | SQL | Meaning | ORM client |
+| --- | --- | --- | --- |
+| `cosineDistance(v)` | `a <=> b` | Cosine distance, from 0 to 2. | `orderBy((p) => p.embedding.cosineDistance(v).asc())` |
+| `cosineSimilarity(v)` | `1 - (a <=> b)` | Cosine similarity, from -1 to 1. | `orderBy((p) => p.embedding.cosineSimilarity(v).desc())` |
+| `l2Distance(v)` | `a <-> b` | Euclidean distance. | `orderBy((p) => p.embedding.l2Distance(v).asc())` |
+| `negativeInnerProduct(v)` | `a <#> b` | The inner product, negated: the value pgvector orders by and indexes. | `orderBy((p) => p.embedding.negativeInnerProduct(v).asc())` |
+| `innerProduct(v)` | `(a <#> b) * -1` | The inner product. | `orderBy((p) => p.embedding.innerProduct(v).desc())` |
+| `l1Distance(v)` | `a <+> b` | Taxicab distance. | `orderBy((p) => p.embedding.l1Distance(v).asc())` |
 
-**Example**:
+At half precision:
+
 ```typescript
-const distance = tables.post.columns.embedding.cosineDistance(param('queryVector'));
+await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector, { precision: 'half' }).desc()).select('id').all();
 ```
 
-### cosineSimilarity
+### Functions
 
-Computes the cosine similarity between two vectors (1 minus cosine distance).
+| Operation | SQL | Returns | ORM client |
+| --- | --- | --- | --- |
+| `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. | `where((p) => p.embedding.vectorDims().eq(3))` |
+| `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. | `where((p) => p.embedding.vectorNorm().gt(1))` |
+| `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. | `where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), v), 1))` |
+| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, or fewer when the range runs past the end, a `number[]`. | `orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc())` |
+| `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. | `where((p) => p.embedding.binaryQuantize().eq('110'))` |
 
-**Signature**: `cosineSimilarity(rhs: number[] | vector): number`
+In the query builder:
 
-**SQL**: Uses the pgvector `<=>` operator: `1 - (vector1 <=> vector2)`
-
-**Example**:
 ```typescript
-const similarity = tables.post.columns.embedding.cosineSimilarity(param('queryVector'));
+const plan = db.sql.public.item
+  .select('dims', (f, fns) => fns.vectorDims(f.embedding))
+  .select('normalized', (f, fns) => fns.l2Normalize(f.embedding))
+  .select('tail', (f, fns) => fns.subvector(f.embedding, 2, 2))
+  .select('bits', (f, fns) => fns.binaryQuantize(f.embedding))
+  .build();
 ```
+
+### Aggregates
+
+`avg` and `sum` over a vector field are the element-wise mean and sum, a `number[]`, or `null` over no rows:
+
+```typescript
+await db.orm.public.Item.aggregate((aggregate) => ({
+  mean: aggregate.avg('embedding'),
+  total: aggregate.sum('embedding'),
+}));
+```
+
+In the query builder they are `fns.avg(f.embedding)` and `fns.sum(f.embedding)`.
+
+### Not covered
+
+- `halfvec`, `sparsevec` and `bit` columns, and Hamming and Jaccard distances on `bit`. A distance has one name on one column type, so these need a change to how packages declare operations.
+- Session settings such as `hnsw.ef_search` and `ivfflat.probes`. Set them with raw SQL in a transaction, for example `SET LOCAL hnsw.ef_search = 100`.
 
 ## Capabilities
 
@@ -314,5 +387,9 @@ The extension declares no capabilities. Its operations are available wherever th
 - [Prisma 8 Architecture Overview](../../../docs/Architecture%20Overview.md)
 - [Extension Packs Guide](../../../docs/reference/Extension-Packs-Naming-and-Layout.md)
 - [ADR 312 — A Postgres extension is a contract entity](../../../docs/architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)
+
+## Contributing
+
+The `vector(N?)` factory is registered through the unified `CodecDescriptor<{ length?: number }>` shape — `paramsSchema` validates the dimension at the contract boundary when specified, and the curried `factory` materializes the runtime codec at context construction. A `vector(N)` column's TypeScript type, `Vector<N>`, comes from the `ParameterizedOutputTypesForTypeParams` type function the `codec-types` entry exports; both `defineContract` and the emitted `contract.d.ts` apply it. See [ADR 208 — Higher-order codecs for parameterized types](../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) for the descriptor model.
 
 Pack refs (`@internal/extension-pgvector/pack`) are pure data objects generated from the hydrated manifest (`src/core/manifest.ts`), so TypeScript contract builders can enable the pgvector namespace in both emit and no-emit workflows without touching the filesystem.
