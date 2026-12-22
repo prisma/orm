@@ -44,10 +44,11 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { RELEASE_TAG } from './determine-version-utils.ts';
-import { classifyPublishResult, publishTagFor, releaseTagsFor } from './publish-packages-utils.mjs';
+import { publishTagFor, publishUntilSettled, releaseTagsFor } from './publish-packages-utils.mjs';
 
 const args = process.argv.slice(2);
 let tag;
@@ -148,13 +149,7 @@ async function worker() {
   for (;;) {
     const pkg = queue.shift();
     if (!pkg) return;
-    let result = await publishOne(pkg);
-    let classification = classifyPublishResult(result);
-    if (!classification.ok && classification.retryable) {
-      console.log(`retrying ${result.name} after transient publish failure (exit ${result.code})`);
-      result = await publishOne(pkg);
-      classification = classifyPublishResult(result);
-    }
+    const { result, classification } = await publishUntilSettled(() => publishOne(pkg), sleep);
     const { ok, alreadyPublished } = classification;
     completed += 1;
     if (alreadyPublished) alreadyPublishedCount += 1;
