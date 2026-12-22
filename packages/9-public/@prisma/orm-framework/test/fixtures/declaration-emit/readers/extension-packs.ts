@@ -1,5 +1,5 @@
 import postgres from '@prisma/orm-postgres/runtime';
-import { contract } from './extension-packs.js';
+import { contract } from '../declared/extension-packs.js';
 
 const db = postgres({ contract, url: 'postgres://localhost/app' });
 

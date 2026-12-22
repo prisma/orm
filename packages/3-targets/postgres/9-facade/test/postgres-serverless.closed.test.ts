@@ -221,7 +221,7 @@ describe('an unawaited started query that fails for its own reason', () => {
   });
 });
 
-const ada = { email: 'ada@example.com', name: 'Ada' };
+const ada = { id: 1, email: 'ada@example.com', name: 'Ada' };
 const adaRow = { id: 1, email: 'ada@example.com', name: 'Ada', invitedById: null };
 
 async function countUsers(db: Connection): Promise<number> {

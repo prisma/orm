@@ -171,12 +171,9 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
           ).toBe(true);
 
           // Distances are non-negative and non-decreasing (ORDER BY distance ASC).
-          for (const row of results) {
-            expect(row.distance).toBeGreaterThanOrEqual(0);
-          }
-          for (let i = 1; i < results.length; i++) {
-            expect(results[i]!.distance).toBeGreaterThanOrEqual(results[i - 1]!.distance);
-          }
+          const distances = results.map((row) => row.distance ?? Number.NaN);
+          expect(distances.every((distance) => distance >= 0)).toBe(true);
+          expect(distances).toEqual([...distances].sort((a, b) => a - b));
 
           // 2 Alice posts × 3 Bob posts × 2 join orderings = 12 cross-author pairs.
           expect(results).toHaveLength(12);

@@ -57,7 +57,7 @@ describe('a condition in the query builder on Postgres', () => {
       expectTypeOf(fns.in(f.id, intIds)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.notIn(f.id, maybeIntIds)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.in(f.id, wideIntIds)).toEqualTypeOf<Condition<true>>();
-      expectTypeOf(fns.in(f.id, intIdsWithNulls)).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.in(f.id, intIdsWithNulls)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.eq(intIds, intIds)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.ne(intIds, maybeIntIds)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.eq(intIds, wideIntIds)).toEqualTypeOf<Condition<true>>();

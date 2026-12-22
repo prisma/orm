@@ -104,8 +104,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "2ad5ddd317f02a16",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "2da42adaf2847515",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./operation-types",
@@ -113,8 +113,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "85b997dbf608ec51",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "482d7307cb66881f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./pack",
@@ -122,8 +122,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "85b997dbf608ec51",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "482d7307cb66881f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./pack",
@@ -131,8 +131,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "961fc2966a6f0132",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "6129cd2c136d807b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`, and the pack's `types` gains `aggregateDescriptors`. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./runtime",

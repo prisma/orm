@@ -1,6 +1,7 @@
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { flag } from '@prisma/cli-engine';
-import type { NextAction } from '@prisma/cli-engine/protocol';
+import type { CliStructuredError, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
@@ -29,6 +30,13 @@ import {
   PROVIDED_BY_CLI,
   writeDependencyLines,
 } from './init-packages';
+import {
+  type BuildScriptSettingWrite,
+  type LocateBuildScriptSetting,
+  locateBuildScriptSetting,
+  planBuildScriptSetting,
+  writeBuildScriptSetting,
+} from './init-pnpm-build-script';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliDependencies,
@@ -40,8 +48,8 @@ import {
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
-import { catalogWarnings, type InitWarning } from './init-warnings';
-import { isCliError, normalizeError } from './normalize-error';
+import { catalogWarnings, type InitNote, type InitWarning } from './init-warnings';
+import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
 import { type ImportFromProject, importFromProject } from './project-modules';
@@ -164,6 +172,7 @@ function causeMessage(error: unknown): string {
 export interface InitCommandDependencies {
   readonly emitScaffoldedContract: typeof emitScaffoldedContract;
   readonly importFromProject: ImportFromProject;
+  readonly locateBuildScriptSetting: LocateBuildScriptSetting;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
   /** The versions released with this toolchain, which init installs our packages at. */
@@ -242,10 +251,38 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       const warn = ({ code, summary }: InitWarning): void => {
         run.add({ code, severity: 'warn', summary, nextActions: [] });
       };
+      const note = ({ code, summary }: InitNote): void => {
+        run.add({ code, severity: 'info', summary, nextActions: [] });
+      };
+
+      /** A refusal with what the run reported before it, such as a setting it already changed. */
+      const refusal = (error: unknown): CliStructuredError => {
+        const refused = normalizeError(error);
+        return run.failure(refused, (finding) => finding.code !== refused.code);
+      };
+      /** An invariant error and a cancellation are not refusals, and pass through as they are. */
+      const passesThrough = (error: unknown): boolean =>
+        isInvariantError(error) || (ctx.signal.aborted && error === ctx.signal.reason);
+      const reportingRefusal = <T>(step: () => T): T => {
+        try {
+          return step();
+        } catch (error) {
+          throw passesThrough(error) ? error : refusal(error);
+        }
+      };
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       const runningCli = `prisma@${ctx.cli.version}`;
+      const planBuildScript = async (): Promise<BuildScriptSettingWrite | undefined> => {
+        if (packageManager !== 'pnpm') return undefined;
+        const file = await injected.locateBuildScriptSetting(ctx.cwd, ctx.signal);
+        const plan = planBuildScriptSetting(ctx.cwd, file);
+        if (plan.kind === 'warn') warn(plan.warning);
+        return plan.kind === 'write' ? plan.write : undefined;
+      };
+      const filesWrittenBefore: string[] = [];
       let inputs: ResolvedInitInputs;
+      let buildScriptSetting: BuildScriptSettingWrite | undefined;
       try {
         inputs = await resolveInitInputs({
           cwd: ctx.cwd,
@@ -257,6 +294,12 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             packages: ctx.packages,
             packageManager,
             install: !args.flags.skipInstall,
+            beforeInstall: async () => {
+              const settings = await planBuildScript();
+              if (settings === undefined) return;
+              note(writeBuildScriptSetting(settings, NO_FILES_CHANGED));
+              filesWrittenBefore.push(settings.name);
+            },
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             signal: ctx.signal,
@@ -279,23 +322,33 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
           }),
         });
+        if (!inputs.install) buildScriptSetting = await planBuildScript();
       } catch (error) {
-        if (isCliError(error)) {
-          const refusal = normalizeError(error);
-          throw run.failure(refusal, (finding) => finding.code !== refusal.code);
-        }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
-          throw error;
+          throw passesThrough(error) ? error : refusal(error);
         }
-        return notOk(run.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
+        return notOk(
+          run.failure(
+            installFailedError(
+              error.failure,
+              { ...NO_FILES_CHANGED, filesWritten: filesWrittenBefore },
+              'not-written',
+            ),
+          ),
+        );
       }
 
-      const scaffold = scaffoldProject({ cwd: ctx.cwd, inputs, packageManager });
+      const scaffold = reportingRefusal(() =>
+        scaffoldProject({ cwd: ctx.cwd, inputs, packageManager, filesWrittenBefore }),
+      );
       for (const warning of scaffold.warnings) {
         warn(warning);
       }
-      for (const { code, summary } of scaffold.notes) {
-        run.add({ code, severity: 'info', summary, nextActions: [] });
+      for (const scaffoldNote of scaffold.notes) note(scaffoldNote);
+      if (buildScriptSetting !== undefined) {
+        const setting = buildScriptSetting;
+        note(reportingRefusal(() => writeBuildScriptSetting(setting, scaffold)));
+        scaffold.filesWritten.push(setting.name);
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -427,7 +480,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          return notOk(run.failure(installFailedError(installFailure, scaffold)));
+          return notOk(run.failure(installFailedError(installFailure, scaffold, 'written')));
         }
         const declared = declaredPackages(ctx.cwd);
         const cliVersion = installedCliVersion(ctx.cwd);
@@ -489,6 +542,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
+                  'written',
                   linesStillWritten(ctx.cwd, writes.written) ? wanted : undefined,
                 ),
               ),
@@ -554,7 +608,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         }
         if (probe.fatal !== undefined) {
           return notOk(
-            normalizeError(
+            refusal(
               errorInitProbeFailed({ cause: probe.fatal, filesWritten: scaffold.filesWritten }),
             ),
           );
@@ -568,6 +622,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
 export const initCommand = createInitCommand({
   emitScaffoldedContract,
   importFromProject,
+  locateBuildScriptSetting,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
   releaseVersions: RELEASE_VERSIONS,

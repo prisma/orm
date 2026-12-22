@@ -63,11 +63,6 @@ function conformsToProtocol(error: unknown): error is CliStructuredError {
   return error instanceof CliStructuredError;
 }
 
-/** Whether `error` is a structured error, in the engine's protocol or raised by a domain package. */
-export function isCliError(error: unknown): boolean {
-  return conformsToProtocol(error) || isRaisedError(error);
-}
-
 /**
  * Turns the transitional `fix` prose into typed actions. A multi-line fix is
  * several pieces of advice, so it becomes one action per line. A line keeps its

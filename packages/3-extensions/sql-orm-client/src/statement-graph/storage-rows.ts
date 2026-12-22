@@ -9,8 +9,6 @@ import { callerColumn } from '../collection-column-mapping';
 import {
   columnOfCallerField,
   getModelAndVariantFieldColumns,
-  getModelFieldColumns,
-  getOwnFieldColumns,
   type PolymorphismInfo,
   type PolymorphismVariantInfo,
   resolvePolymorphismInfo,
@@ -20,19 +18,21 @@ import { mapModelDataToStorageRow } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import type { ParsedMutationInput } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
+import {
+  assertCreatesThroughVariant,
+  assertRequiredVariantFields,
+  type CreateMethod,
+} from '../write-guards';
 import type { Model } from './model-statements';
 import type { BeforeWrite } from './nested-mutations';
 
 type ModelData = Readonly<Record<string, unknown>>;
 
-type MtiVariantInfo = Simplify<PolymorphismVariantInfo & { readonly strategy: 'mti' }>;
+type OwnTableVariantInfo = Simplify<PolymorphismVariantInfo & { readonly strategy: 'mti' }>;
 
-export interface MtiCreateContext {
+export interface OwnTableVariant {
   readonly polyInfo: PolymorphismInfo;
-  readonly variant: MtiVariantInfo;
-  readonly baseFieldToColumn: Readonly<Record<string, string>>;
-  readonly variantFieldToColumn: Readonly<Record<string, string>>;
-  readonly mergedFieldToColumn: Readonly<Record<string, string>>;
+  readonly variant: OwnTableVariantInfo;
 }
 
 export interface VariantCreateRow {
@@ -51,11 +51,19 @@ export function modelOf(collection: DescribeCollectionRowsOptions): Model {
 export function createRowsOf(
   collection: DescribeCollectionRowsOptions,
   rows: readonly ModelData[],
+  method: CreateMethod,
 ): Record<string, unknown>[] {
   const model = modelOf(collection);
   const defaultValueCache = new Map<string, unknown>();
   return rows.map((row) =>
-    createRowOf(collection.context, model, collection.state.variantValue, row, defaultValueCache),
+    createRowOf(
+      collection.context,
+      model,
+      collection.state.variantValue,
+      row,
+      defaultValueCache,
+      method,
+    ),
   );
 }
 
@@ -65,13 +73,14 @@ export function createRowOf(
   variantValue: string | undefined,
   row: ModelData,
   defaultValueCache: Map<string, unknown> | undefined,
+  method: CreateMethod,
 ): Record<string, unknown> {
   const { namespaceId, tableName } = model.tables.root.storage;
   return withCreateDefaults(
     context,
     namespaceId,
     tableName,
-    mappedCreateRow(context.contract, model, variantValue, row),
+    mappedCreateRow(context.contract, model, variantValue, row, method),
     defaultValueCache,
   );
 }
@@ -101,8 +110,10 @@ function mappedCreateRow(
   model: Model,
   variantValue: string | undefined,
   row: ModelData,
+  method: CreateMethod,
 ): Record<string, unknown> {
   const { namespaceId, modelName } = model;
+  assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
   const polyInfo =
     variantValue === undefined
       ? undefined
@@ -130,13 +141,14 @@ function mappedCreateRow(
       )
     ] = value;
   }
+  assertRequiredVariantFields(contract, modelName, variant, row, method);
   mapped[polyInfo.discriminatorColumn] = variant.value;
   return mapped;
 }
 
-export function mtiCreateContextOf(
+export function ownTableVariantOf(
   collection: DescribeCollectionRowsOptions,
-): MtiCreateContext | undefined {
+): OwnTableVariant | undefined {
   const { context, modelName, namespaceId, state } = collection;
   const { contract } = context;
   const { variantValue } = state;
@@ -146,85 +158,67 @@ export function mtiCreateContextOf(
   if (!polyInfo) return undefined;
 
   const variant = polyInfo.variants.get(variantValue);
-  if (!isMtiVariantInfo(variant)) return undefined;
+  if (!isOwnTableVariantInfo(variant)) return undefined;
 
-  return {
-    polyInfo,
-    variant,
-    baseFieldToColumn: getModelFieldColumns(contract, namespaceId, modelName),
-    variantFieldToColumn: getOwnFieldColumns(contract, variant.namespaceId, variant.modelName),
-    mergedFieldToColumn: getModelAndVariantFieldColumns(
-      contract,
-      namespaceId,
-      modelName,
-      variant.value,
-    ),
-  };
+  return { polyInfo, variant };
 }
 
-function isMtiVariantInfo(variant: PolymorphismVariantInfo | undefined): variant is MtiVariantInfo {
+function isOwnTableVariantInfo(
+  variant: PolymorphismVariantInfo | undefined,
+): variant is OwnTableVariantInfo {
   return variant?.strategy === 'mti';
 }
 
 export function variantCreateRowsOf(
   collection: DescribeCollectionRowsOptions,
-  mti: MtiCreateContext,
+  ownTableVariant: OwnTableVariant,
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
+  method: CreateMethod,
 ): VariantCreateRow[] {
-  const { context, namespaceId, state } = collection;
-  const { contract } = context;
-  const { polyInfo, variant, baseFieldToColumn, variantFieldToColumn, mergedFieldToColumn } = mti;
-  const baseFieldColumns = new Set(Object.values(baseFieldToColumn));
-  const variantFieldColumns = new Set(Object.values(variantFieldToColumn));
   const defaultValueCache = new Map<string, unknown>();
-  const base = state.tables.root.storage;
+  return rows.map(({ scalarData, relationMutations }) => ({
+    ...variantCreateRowOf(
+      collection,
+      ownTableVariant,
+      variantTable,
+      scalarData,
+      defaultValueCache,
+      method,
+    ),
+    relationMutations,
+  }));
+}
 
-  return rows.map(({ scalarData, relationMutations }) => {
-    const allMapped: Record<string, unknown> = {};
-    for (const [fieldName, value] of Object.entries(scalarData)) {
-      if (value === undefined) continue;
-      allMapped[
-        columnOfCallerField(
-          contract,
-          namespaceId,
-          mergedFieldToColumn,
-          variant.modelName,
-          fieldName,
-        )
-      ] = value;
-    }
-    allMapped[polyInfo.discriminatorColumn] = variant.value;
-
-    const baseRow: Record<string, unknown> = {};
-    const variantRow: Record<string, unknown> = {};
-    for (const [column, value] of Object.entries(allMapped)) {
-      if (baseFieldColumns.has(column) || column === polyInfo.discriminatorColumn) {
-        baseRow[column] = value;
-      }
-      if (variantFieldColumns.has(column)) {
-        variantRow[column] = value;
-      }
-    }
-
-    return {
-      base: withCreateDefaults(
-        context,
-        base.namespaceId,
-        base.tableName,
-        baseRow,
-        defaultValueCache,
-      ),
-      variant: withCreateDefaults(
-        context,
-        variantTable.storage.namespaceId,
-        variantTable.storage.tableName,
-        variantRow,
-        defaultValueCache,
-      ),
-      relationMutations,
-    };
-  });
+export function variantCreateRowOf(
+  collection: DescribeCollectionRowsOptions,
+  { polyInfo, variant }: OwnTableVariant,
+  variantTable: AliasedTable,
+  data: ModelData,
+  defaultValueCache: Map<string, unknown>,
+  method: CreateMethod,
+): Pick<VariantCreateRow, 'base' | 'variant'> {
+  const { context, modelName, namespaceId, state } = collection;
+  const { root } = state.tables;
+  const baseRow: Record<string, unknown> = {};
+  const variantRow: Record<string, unknown> = {};
+  for (const [fieldName, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    const { table, column } = callerColumn(
+      context.contract,
+      namespaceId,
+      modelName,
+      state.tables,
+      variant.value,
+      fieldName,
+    );
+    (table === root ? baseRow : variantRow)[column] = value;
+  }
+  assertRequiredVariantFields(context.contract, modelName, variant, data, method);
+  baseRow[polyInfo.discriminatorColumn] = variant.value;
+  const withDefaults = ({ storage }: AliasedTable, row: ModelData) =>
+    withCreateDefaults(context, storage.namespaceId, storage.tableName, row, defaultValueCache);
+  return { base: withDefaults(root, baseRow), variant: withDefaults(variantTable, variantRow) };
 }
 
 /** The values an update writes: to the base table, and to the own table of the variant the collection is narrowed to, which is empty for a variant that shares the base table. */

@@ -233,6 +233,8 @@ const downtownViewport = bboxPolygon([-122.425, 37.775, -122.4, 37.8], 4326);
 For `LineString`, `MultiPoint`, `MultiLineString`, and `MultiPolygon`, build the object literally:
 
 ```typescript
+import type { Geometry } from '@prisma/orm-extension-postgis/geojson';
+
 const route: Geometry = {
   type: 'LineString',
   coordinates: [[-122.4194, 37.7749], [-122.4106, 37.7765]],
@@ -277,6 +279,8 @@ User-supplied geometries are bound as parameters, not interpolated. The codec en
 
 On a field and in `fns`, the field is the first argument of the `fns` form.
 
+The three distances are always typed `number | null`. Every other result is null only when the geometry or another argument is. `fns` types it so; as a method of a required field, a result is typed as if it could be null.
+
 | Method | SQL | Returns |
 | --- | --- | --- |
 | `setSrid(srid)` | `ST_SetSRID(self, srid)` | geometry |
@@ -284,9 +288,9 @@ On a field and in `fns`, the field is the first argument of the `fns` form.
 | `area()` | `ST_Area(self)` | `float8` |
 | `length()` | `ST_Length(self)` | `float8` |
 | `perimeter()` | `ST_Perimeter(self)` | `float8` |
-| `distance(other)` | `self <-> other` | `float8`, in the SRID's units; the same value as `ST_Distance`, and a GiST index serves an order by it |
-| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere |
-| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid |
+| `distance(other)` | `self <-> other` | `float8`, in the SRID's units, or null when either geometry is empty; the same value as `ST_Distance`, and a GiST index serves an order by it |
+| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere, or null when either geometry is empty |
+| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid, or null when either geometry is empty |
 | `dwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` |
 | `dwithinMeters(other, metres)` | `ST_DWithin(self::geography, other::geography, metres)` | `boolean` |
 | `contains(other)` | `ST_Contains(self, other)` | `boolean` |

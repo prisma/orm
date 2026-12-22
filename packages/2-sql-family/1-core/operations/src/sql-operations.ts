@@ -130,7 +130,22 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'trgmWordSimilarity',
     ]),
   ],
-  ['pgvector', new Set(['cosineDistance', 'cosineSimilarity'])],
+  [
+    'pgvector',
+    new Set([
+      'binaryQuantize',
+      'cosineDistance',
+      'cosineSimilarity',
+      'innerProduct',
+      'l1Distance',
+      'l2Distance',
+      'l2Normalize',
+      'negativeInnerProduct',
+      'subvector',
+      'vectorDims',
+      'vectorNorm',
+    ]),
+  ],
   [
     'postgis',
     new Set([
