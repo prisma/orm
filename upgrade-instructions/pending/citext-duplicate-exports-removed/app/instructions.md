@@ -34,6 +34,8 @@ import { citext } from '@prisma/orm-postgres-contrib/citext/column-types';
 email: field.column(citext()),
 ```
 
+If the file already uses the name `citext`, for example for the pack, rename one of the two imports, such as `import citextPack from '@prisma/orm-postgres-contrib/citext/pack'`.
+
 ## `citext-extension-descriptor-removed`
 
 ```typescript
