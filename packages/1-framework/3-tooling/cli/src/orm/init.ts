@@ -29,6 +29,13 @@ import {
   PROVIDED_BY_CLI,
   writeDependencyLines,
 } from './init-packages';
+import {
+  type BuildScriptSettingWrite,
+  type LocateBuildScriptSetting,
+  locateBuildScriptSetting,
+  planBuildScriptSetting,
+  writeBuildScriptSetting,
+} from './init-pnpm-build-script';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliDependencies,
@@ -44,13 +51,6 @@ import { catalogWarnings, type InitNote, type InitWarning } from './init-warning
 import { isCliError, normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
-import {
-  type FindPnpmSettingsFile,
-  findPnpmSettingsFile,
-  type PnpmSettingsWrite,
-  planEsbuildScriptSkipped,
-  writePnpmSettings,
-} from './pnpm-settings';
 import { type ImportFromProject, importFromProject } from './project-modules';
 import {
   type LookUpRegistryKeywords,
@@ -171,7 +171,7 @@ function causeMessage(error: unknown): string {
 export interface InitCommandDependencies {
   readonly emitScaffoldedContract: typeof emitScaffoldedContract;
   readonly importFromProject: ImportFromProject;
-  readonly findPnpmSettingsFile: FindPnpmSettingsFile;
+  readonly locateBuildScriptSetting: LocateBuildScriptSetting;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
   /** The versions released with this toolchain, which init installs our packages at. */
@@ -256,15 +256,16 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       const runningCli = `prisma@${ctx.cli.version}`;
-      const planPnpmSettings = async (): Promise<PnpmSettingsWrite | undefined> => {
+      const planBuildScript = async (): Promise<BuildScriptSettingWrite | undefined> => {
         if (packageManager !== 'pnpm') return undefined;
-        const file = await injected.findPnpmSettingsFile(ctx.cwd, ctx.signal);
-        const plan = planEsbuildScriptSkipped(ctx.cwd, file);
+        const file = await injected.locateBuildScriptSetting(ctx.cwd, ctx.signal);
+        const plan = planBuildScriptSetting(ctx.cwd, file);
         if (plan.kind === 'warn') warn(plan.warning);
         return plan.kind === 'write' ? plan.write : undefined;
       };
       const filesWrittenBefore: string[] = [];
       let inputs: ResolvedInitInputs;
+      let buildScriptSetting: BuildScriptSettingWrite | undefined;
       try {
         inputs = await resolveInitInputs({
           cwd: ctx.cwd,
@@ -277,9 +278,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             packageManager,
             install: !args.flags.skipInstall,
             beforeInstall: async () => {
-              const settings = await planPnpmSettings();
+              const settings = await planBuildScript();
               if (settings === undefined) return;
-              note(writePnpmSettings(settings, NO_FILES_CHANGED));
+              note(writeBuildScriptSetting(settings, NO_FILES_CHANGED));
               filesWrittenBefore.push(settings.name);
             },
             importFromProject: injected.importFromProject,
@@ -304,6 +305,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
           }),
         });
+        if (!inputs.install) buildScriptSetting = await planBuildScript();
       } catch (error) {
         if (isCliError(error)) {
           const refusal = normalizeError(error);
@@ -323,7 +325,6 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         );
       }
 
-      const pnpmSettings = inputs.install ? undefined : await planPnpmSettings();
       const scaffold = scaffoldProject({
         cwd: ctx.cwd,
         inputs,
@@ -334,9 +335,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         warn(warning);
       }
       for (const scaffoldNote of scaffold.notes) note(scaffoldNote);
-      if (pnpmSettings !== undefined) {
-        note(writePnpmSettings(pnpmSettings, scaffold));
-        scaffold.filesWritten.push(pnpmSettings.name);
+      if (buildScriptSetting !== undefined) {
+        note(writeBuildScriptSetting(buildScriptSetting, scaffold));
+        scaffold.filesWritten.push(buildScriptSetting.name);
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -610,7 +611,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
 export const initCommand = createInitCommand({
   emitScaffoldedContract,
   importFromProject,
-  findPnpmSettingsFile,
+  locateBuildScriptSetting,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
   releaseVersions: RELEASE_VERSIONS,

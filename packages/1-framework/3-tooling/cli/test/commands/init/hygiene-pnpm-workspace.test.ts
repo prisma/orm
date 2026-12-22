@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   PnpmWorkspaceParseError,
-  skipEsbuildBuildScript,
+  planEsbuildSkip,
 } from '../../../src/commands/init/hygiene-pnpm-workspace';
 
 const SKIPPED = 'allowBuilds:\n  esbuild: false\n';
 
-describe('skipEsbuildBuildScript', () => {
+describe('planEsbuildSkip', () => {
   it.each([
     ['no file', undefined, SKIPPED],
     ['an empty file', '', SKIPPED],
@@ -48,7 +48,7 @@ describe('skipEsbuildBuildScript', () => {
     [
       'a null allowBuilds with a comment',
       'allowBuilds: null # none yet\n',
-      'allowBuilds:  # none yet\n  esbuild: false\n',
+      'allowBuilds: # none yet\n  esbuild: false\n',
     ],
     [
       'no value for esbuild, with a comment',
@@ -67,12 +67,22 @@ describe('skipEsbuildBuildScript', () => {
     ],
     ['the check left on', 'strictDepBuilds: true\n', `strictDepBuilds: true\n${SKIPPED}`],
     [
+      'an empty allowBuilds in braces, leaving the rest of the file alone',
+      'packages:\n- a\nallowBuilds: {}\nlimit: 0x1F\n',
+      'packages:\n- a\nallowBuilds:\n  esbuild: false\nlimit: 0x1F\n',
+    ],
+    [
+      'an empty allowBuilds in braces, with a comment',
+      'allowBuilds: {} # none yet\n',
+      'allowBuilds: # none yet\n  esbuild: false\n',
+    ],
+    [
       'an allowBuilds in braces',
       '# ours\nallowBuilds: { sharp: true }\n',
       '# ours\nallowBuilds: { sharp: true, esbuild: false }\n',
     ],
   ])('skips the script given %s', (_, existing, expected) => {
-    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'edit', content: expected });
+    expect(planEsbuildSkip(existing)).toEqual({ kind: 'edit', content: expected });
   });
 
   it.each([
@@ -86,7 +96,7 @@ describe('skipEsbuildBuildScript', () => {
     'dangerouslyAllowAllBuilds: true\nallowBuilds:\n  sharp: true\n',
     "allowBuilds:\n  esbuild: true\n  'esbuild@0.28.2': false\n",
   ])('leaves a decision the project made: %j', (existing) => {
-    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'decided' });
+    expect(planEsbuildSkip(existing)).toEqual({ kind: 'decided' });
   });
 
   it.each([
@@ -95,11 +105,11 @@ describe('skipEsbuildBuildScript', () => {
     'allowBuilds: &a\n  sharp: true\nother: *a\n',
     'allowBuilds: &n\nother: *n\n',
   ])('leaves an allowBuilds that other values share: %j', (existing) => {
-    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'shared' });
+    expect(planEsbuildSkip(existing)).toEqual({ kind: 'shared' });
   });
 
   it('edits an allowBuilds whose anchor nothing uses', () => {
-    expect(skipEsbuildBuildScript('allowBuilds: &a\n  sharp: true\n')).toEqual({
+    expect(planEsbuildSkip('allowBuilds: &a\n  sharp: true\n')).toEqual({
       kind: 'edit',
       content: 'allowBuilds: &a\n  sharp: true\n  esbuild: false\n',
     });
@@ -107,7 +117,7 @@ describe('skipEsbuildBuildScript', () => {
 
   it('names the entries when only versions are decided', () => {
     expect(
-      skipEsbuildBuildScript(
+      planEsbuildSkip(
         'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n  esbuild@0.20.0: false\n  esbuild: later\n',
       ),
     ).toEqual({
@@ -122,7 +132,7 @@ describe('skipEsbuildBuildScript', () => {
     ['- a\n', /top level is not a mapping/],
     ['allowBuilds:\n  - esbuild\n', /`allowBuilds` is not a mapping/],
   ])('refuses %j', (existing, message) => {
-    expect(() => skipEsbuildBuildScript(existing)).toThrow(PnpmWorkspaceParseError);
-    expect(() => skipEsbuildBuildScript(existing)).toThrow(message);
+    expect(() => planEsbuildSkip(existing)).toThrow(PnpmWorkspaceParseError);
+    expect(() => planEsbuildSkip(existing)).toThrow(message);
   });
 });

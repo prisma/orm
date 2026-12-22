@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -18,9 +19,10 @@ import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import {
   type AskPnpm,
-  createFindPnpmSettingsFile,
-  type PnpmSettingsFile,
-} from '../../src/orm/pnpm-settings';
+  type BuildScriptSettingLocation,
+  createLocateBuildScriptSetting,
+  type LocateBuildScriptSetting,
+} from '../../src/orm/init-pnpm-build-script';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarningDiagnostics } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
@@ -30,7 +32,7 @@ vi.mock('node:child_process', { spy: true });
 // Test files share loaded modules, so an earlier one may have loaded this module without the mock.
 vi.resetModules();
 const { exec } = await import('node:child_process');
-const { askPnpm } = await import('../../src/orm/pnpm-settings');
+const { askPnpm } = await import('../../src/orm/init-pnpm-build-script');
 afterAll(() => vi.resetModules());
 
 const SETTINGS = 'pnpm-workspace.yaml';
@@ -47,6 +49,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -63,7 +66,7 @@ function settingsIn(dir: string): string | undefined {
 /** A pnpm at `version` that prints `rootModules` for a member of a workspace, or says the project is in none. */
 function pnpmAt(version: string | undefined, rootModules?: string) {
   const ask: AskPnpm = async (query) => (query === 'pnpm --version' ? version : rootModules);
-  return createFindPnpmSettingsFile(ask)(projectDir, new AbortController().signal);
+  return createLocateBuildScriptSetting(ask)(projectDir, new AbortController().signal);
 }
 
 describe('the file pnpm reads its build script settings from', () => {
@@ -104,18 +107,17 @@ describe('the file pnpm reads its build script settings from', () => {
   });
 });
 
+function pnpmOnPath(script: string): void {
+  const bin = join(root, 'bin');
+  write(join(bin, 'pnpm'), `#!/bin/sh\n${script}\n`);
+  chmodSync(join(bin, 'pnpm'), 0o755);
+  vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`);
+}
+
 describe('askPnpm', () => {
   const ask = () => askPnpm('pnpm --version', projectDir, new AbortController().signal);
 
-  function pnpmOnPath(script: string): void {
-    const bin = join(root, 'bin');
-    write(join(bin, 'pnpm'), `#!/bin/sh\n${script}\n`);
-    chmodSync(join(bin, 'pnpm'), 0o755);
-    vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`);
-  }
-
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.mocked(exec).mockClear();
   });
 
@@ -172,10 +174,14 @@ describe('orm init under pnpm 11 and later', () => {
     {
       settingsDir = projectDir,
       settingsFile = { kind: 'file', path: join(settingsDir, SETTINGS) },
+      locate = async () => settingsFile,
       packageManager = 'pnpm',
+      abort = new AbortController().signal,
     }: {
       settingsDir?: string;
-      settingsFile?: PnpmSettingsFile;
+      settingsFile?: BuildScriptSettingLocation;
+      locate?: LocateBuildScriptSetting;
+      abort?: AbortSignal;
       packageManager?: PackageManagerId;
     } = {},
   ) {
@@ -185,7 +191,7 @@ describe('orm init under pnpm 11 and later', () => {
         'orm init': createInitCommand({
           emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
           importFromProject: async () => ({ kind: 'loaded', module: { default: contribution } }),
-          findPnpmSettingsFile: async () => settingsFile,
+          locateBuildScriptSetting: locate,
           lookUpRegistryKeywords: noRegistryLookup,
           lookUpRegistryPeers: noRegistryPeersLookup,
           releaseVersions: RELEASE_VERSIONS,
@@ -205,6 +211,7 @@ describe('orm init under pnpm 11 and later', () => {
       {
         cwd: projectDir,
         env: { npm_config_user_agent: `${packageManager}/12.30.1` },
+        abort,
       },
     );
   }
@@ -282,21 +289,21 @@ describe('orm init under pnpm 11 and later', () => {
       name: 'a decision for some versions only',
       extra: [],
       settings: 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n',
-      code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
+      code: 'CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED',
       says: 'only for `esbuild@0.25.11 || 0.27.2`',
     },
     {
       name: 'a decision for some versions only, under --skip-install',
       extra: ['--skip-install'],
       settings: 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n',
-      code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
+      code: 'CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED',
       says: 'only for `esbuild@0.25.11 || 0.27.2`',
     },
     {
       name: 'an allowBuilds other values share',
       extra: [],
       settings: 'x: &a\n  sharp: true\nallowBuilds: *a\n',
-      code: 'CLI.INIT_PNPM_ALLOW_BUILDS_SHARED',
+      code: 'CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED',
       says: 'add `esbuild: false` to allowBuilds in pnpm-workspace.yaml',
     },
   ])(
@@ -327,7 +334,7 @@ describe('orm init under pnpm 11 and later', () => {
       expect(settingsIn(projectDir)).toBeUndefined();
       expect(pnpmWarnings(run)).toEqual([
         {
-          code: 'CLI.INIT_PNPM_VERSION_UNREAD',
+          code: 'CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED',
           summary: expect.stringContaining('add `esbuild: false` under `allowBuilds`'),
         },
       ]);
@@ -350,9 +357,13 @@ describe('orm init under pnpm 11 and later', () => {
     { name: 'installing', extra: [] },
     { name: '--skip-install', extra: ['--skip-install'] },
   ])(
-    'stops on a file it cannot parse, with the project untouched: $name',
+    'stops on a file it cannot parse, with the project untouched and the earlier warnings kept: $name',
     async ({ extra }) => {
       write(join(projectDir, SETTINGS), 'allowBuilds: [oops\n');
+      write(
+        join(projectDir, 'prisma/schema.prisma'),
+        'datasource db {\n  provider = "mongodb"\n}\n',
+      );
 
       const run = await init(extra);
 
@@ -360,10 +371,46 @@ describe('orm init under pnpm 11 and later', () => {
         ok: false,
         error: { code: 'CLI.INIT_INVALID_PNPM_WORKSPACE', meta: { path: SETTINGS } },
       });
+      expect(initWarningDiagnostics(run).map(({ code }) => code)).toEqual([
+        'CLI.INIT_PRISMA6_CLI_BROKEN',
+      ]);
       expect(run.exitCode).toBe(2);
       expect(settingsIn(projectDir)).toBe('allowBuilds: [oops\n');
       expect(settingsAtInstall).toEqual([]);
       expect(existsSync(join(projectDir, 'prisma.config.ts'))).toBe(false);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it.each([
+    { question: '--version', extra: [] },
+    { question: '--version', extra: ['--skip-install'] },
+    { question: 'root', extra: [] },
+    { question: 'root', extra: ['--skip-install'] },
+  ])(
+    'writes nothing when cancelled while pnpm answers $question $extra',
+    async ({ question, extra }) => {
+      write(join(root, SETTINGS), 'packages:\n  - apps/*\n');
+      const asked = join(root, 'asked');
+      pnpmOnPath(
+        `if [ "$1" = ${question} ]; then touch '${asked}'; exec sleep 2; fi\necho 12.30.1`,
+      );
+      const before = readdirSync(projectDir, { recursive: true });
+      const controller = new AbortController();
+      const cancelOnceAsked = vi
+        .waitUntil(() => existsSync(asked), { timeout: timeouts.default, interval: 10 })
+        .then(() => controller.abort());
+
+      const run = await init(extra, {
+        locate: createLocateBuildScriptSetting(askPnpm),
+        abort: controller.signal,
+      });
+      await cancelOnceAsked;
+
+      expect(run.exitCode).toBe(130);
+      expect(settingsAtInstall).toEqual([]);
+      expect(settingsIn(root)).toBe('packages:\n  - apps/*\n');
+      expect(readdirSync(projectDir, { recursive: true })).toEqual(before);
     },
     timeouts.coldTransformImport,
   );

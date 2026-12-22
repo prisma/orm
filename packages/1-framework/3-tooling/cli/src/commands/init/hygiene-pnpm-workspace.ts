@@ -20,7 +20,7 @@ export class PnpmWorkspaceParseError extends Error {
   }
 }
 
-export type EsbuildScriptSkip =
+export type EsbuildSkipPlan =
   /** The project already allows or skips the script, or turned pnpm's check off. */
   | { readonly kind: 'decided' }
   /** Only `entries`, such as `esbuild@0.25.11`, decide, so another version still fails the install. */
@@ -43,7 +43,7 @@ type Values = Readonly<Record<string, unknown>>;
  *
  * @throws PnpmWorkspaceParseError when the text cannot be edited.
  */
-export function skipEsbuildBuildScript(existing: string | undefined): EsbuildScriptSkip {
+export function planEsbuildSkip(existing: string | undefined): EsbuildSkipPlan {
   const text = existing ?? '';
   const document = parseWorkspace(text);
   const values = valuesOf(document);
@@ -132,9 +132,11 @@ function editText(
   }
 
   const { value } = pair;
-  if (isScalar(value) && value.range) {
+  const isEmpty = isScalar(value) || (isMap(value) && value.flow && value.items.length === 0);
+  if (isEmpty && value.range) {
     const [start, end] = value.range;
-    return insertLineAfter(`${text.slice(0, start)}${text.slice(end)}`, start, line, eol);
+    const before = start === end ? text.slice(0, start) : text.slice(0, start).trimEnd();
+    return insertLineAfter(`${before}${text.slice(end)}`, before.length, line, eol);
   }
   if (!isMap(value) || value.flow) return undefined;
 

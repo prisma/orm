@@ -160,7 +160,7 @@ function targetSpecifier(packageName: string, releaseVersions: ReleaseVersions):
  * packages its list entry names, leaving out those the project already declares, then loads the
  * package's init contribution from the project. A package in no list must first list the Prisma 8
  * keyword. Under `--skip-install` the package must already be installed. Each refusal happens
- * before any file is written.
+ * before any scaffold file is written.
  */
 export function createTargetPackagePreparation(ctx: {
   readonly cwd: string;
