@@ -62,7 +62,10 @@ const runtimeMembers: ReadonlyArray<readonly [string, (db: Client) => PromiseLik
   ['transaction', (db) => db.transaction(async () => undefined)],
   ['orm all', (db) => db.orm.public.User.all()],
   ['orm first', (db) => db.orm.public.User.first()],
-  ['orm create', (db) => db.orm.public.User.create({ email: 'ada@example.com', name: 'Ada' })],
+  [
+    'orm create',
+    (db) => db.orm.public.User.create({ id: 1, email: 'ada@example.com', name: 'Ada' }),
+  ],
 ];
 
 const members: ReadonlyArray<readonly [string, (db: Client) => PromiseLike<unknown>]> = [

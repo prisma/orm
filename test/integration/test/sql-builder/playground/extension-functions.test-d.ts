@@ -11,7 +11,7 @@ test('extension function in select expression', () => {
     .select('distance', (f, fns) => fns.cosineDistance(f.embedding, f.embedding))
     .build();
 
-  expectTypeOf(withDistance).toEqualTypeOf<SqlQueryPlan<{ id: number; distance: number }>>();
+  expectTypeOf(withDistance).toEqualTypeOf<SqlQueryPlan<{ id: number; distance: number | null }>>();
 });
 
 test('extension function in orderBy', () => {
@@ -30,6 +30,79 @@ test('extension function composed with builtins in where', () => {
     .build();
 
   expectTypeOf(filtered).toEqualTypeOf<SqlQueryPlan<{ id: number; title: string }>>();
+});
+
+test('a result is nullable when an operand is, and only then', () => {
+  type VectorOf<N extends boolean> = Expression<{ codecId: 'pg/vector@1'; nullable: N }>;
+  const required = null as unknown as VectorOf<false>;
+  const optional = null as unknown as VectorOf<true>;
+  const unknownNullability = null as unknown as VectorOf<boolean>;
+
+  db.public.documents.select('id').where((f, fns) => {
+    expectTypeOf(
+      fns.cosineDistance(required, [1, 2, 3]).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    expectTypeOf(fns.cosineDistance(required, required).returnType.nullable).toEqualTypeOf<false>();
+    expectTypeOf(fns.cosineDistance(optional, [1, 2, 3]).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.cosineDistance(required, optional).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.cosineDistance(required, null).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(
+      fns.cosineDistance(unknownNullability, required).returnType.nullable,
+    ).toEqualTypeOf<true>();
+    expectTypeOf(fns.ilike(f.title, '%a%').returnType.nullable).toEqualTypeOf<false>();
+    expectTypeOf(fns.ilike(f.body, '%a%').returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.ilike(f.title, f.body).returnType.nullable).toEqualTypeOf<true>();
+    const pattern = null as unknown as Expression<{ codecId: 'pg/text@1'; nullable: boolean }>;
+    expectTypeOf(fns.ilike(f.title, pattern).returnType.nullable).toEqualTypeOf<true>();
+    return fns.ilike(f.body, '%a%');
+  });
+});
+
+test('a full-text result is nullable only for one nullable column', () => {
+  const documents = db.public.documents;
+  const q = tsquery`${'zeb'}:*`;
+  type OneColumnIndex<N extends boolean> = {
+    readonly type: 'fullText';
+    readonly options: {
+      readonly language: 'english';
+      readonly weightGroups: readonly [readonly ['body']];
+    };
+    readonly columns: { readonly body: Expression<{ codecId: 'pg/text@1'; nullable: N }> };
+  };
+  const requiredIndex = null as unknown as OneColumnIndex<false>;
+  const optionalIndex = null as unknown as OneColumnIndex<true>;
+
+  documents.select('id').where((f, fns) => {
+    expectTypeOf(fns.fullTextRank(f.title, q).returnType.nullable).toEqualTypeOf<false>();
+    expectTypeOf(fns.fullTextRank(f.body, q).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.fullTextHeadline(f.body, q).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.fullTextRank(requiredIndex, q).returnType.nullable).toEqualTypeOf<false>();
+    expectTypeOf(fns.fullTextRank(optionalIndex, q).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(
+      fns.fullTextRank(documents.indexes.documents_search, q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([[f.body, f.subtitle]]), q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([f.body, f.subtitle]), q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([f.body]), q).returnType.nullable,
+    ).toEqualTypeOf<true>();
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([[f.title]]), q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    const requiredColumns = [f.title];
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([requiredColumns]), q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    const someOptionalColumns = [f.title, f.body];
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([someOptionalColumns]), q).returnType.nullable,
+    ).toEqualTypeOf<true>();
+    return fns.fullTextMatches(f.body, q);
+  });
 });
 
 test('ilike filters text fields in where', () => {

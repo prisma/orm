@@ -20,6 +20,7 @@ describe('fuzzystrmatch operation types', () => {
         soundex: fns.fuzzySoundex(f.name),
         difference: fns.fuzzyDifference(f.name, 'Jon'),
         metaphone: fns.fuzzyMetaphone(f.name, 4),
+        nullableMetaphone: fns.fuzzyMetaphone(f.nickname, 4),
         dmetaphone: fns.fuzzyDmetaphone(f.nickname),
         dmetaphoneAlt: fns.fuzzyDmetaphoneAlt('Schmidt'),
       }))
@@ -27,11 +28,12 @@ describe('fuzzystrmatch operation types', () => {
 
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
       levenshtein: number;
-      levenshteinLessEqual: number;
+      levenshteinLessEqual: number | null;
       soundex: string;
       difference: number;
       metaphone: string;
-      dmetaphone: string;
+      nullableMetaphone: string | null;
+      dmetaphone: string | null;
       dmetaphoneAlt: string;
     }>();
   });

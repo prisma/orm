@@ -1,4 +1,5 @@
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import hstore from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -102,5 +103,48 @@ describe('the SQL each hstore function renders', () => {
     };
     expect(db.toSql(method.prepared.all().plan)).toEqual(expected);
     expect(db.toSql(fn.prepared.all().plan)).toEqual(expected);
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    hasKey: 2,
+    hasAllKeys: 2,
+    hasAnyKeys: 2,
+    contains: 2,
+    containedIn: 2,
+    keys: 1,
+    values: 1,
+    toJsonb: 1,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/hstore@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/hstore@1' } }),
+  });
+  const resultNullable = (name: string, count: number, nullableIndex: number) => {
+    const impl = hstore.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    return Reflect.apply(
+      impl,
+      undefined,
+      Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+    ).returnType.nullable;
+  };
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(hstore.queryOperations?.() ?? {}).sort()).toEqual(
+      [...Object.keys(operandCounts), 'get'].sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    expect({
+      noneNullable: resultNullable(name, count, -1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(name, count, index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
+  });
+
+  it('get is always nullable, as it is null for a missing key', () => {
+    expect(resultNullable('get', 2, -1)).toBe(true);
   });
 });

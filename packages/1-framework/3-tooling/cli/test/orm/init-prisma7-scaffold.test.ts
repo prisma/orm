@@ -155,6 +155,7 @@ function scaffold(overrides: Partial<ResolvedInitInputs> = {}) {
     cwd: projectDir,
     inputs: prisma7Inputs(overrides),
     packageManager: 'pnpm',
+    filesWrittenBefore: [],
   });
 }
 

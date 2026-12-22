@@ -25,6 +25,7 @@ import type {
 } from './types';
 import { assertFilter, describeGiven, isPromise, markNestedWrite } from './undefined-values';
 import { isWhereDirectInput } from './where-interop';
+import { assertCreatesThroughVariant } from './write-guards';
 
 export interface RelationCollection<
   TContract extends Contract<SqlStorage>,
@@ -119,24 +120,34 @@ export function createRelationMutator<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
 >(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
+  type CreateRow =
+    | MutationCreateInput<TContract, ModelName>
+    | ConflictRowCreateInput<TContract, ModelName>;
+  const createMutation = (
+    data: CreateRow | readonly CreateRow[],
+    options: NestedCreateOptions<TContract, ModelName> | undefined,
+    variant: string | undefined,
+  ) =>
+    ({
+      kind: 'create',
+      data: Array.isArray(data) ? [...data] : [data],
+      ...ifDefined('options', options),
+      ...ifDefined('variant', variant),
+    }) as RelationMutationCreate<TContract, ModelName>;
   const mutator = {
     ...createFilteredRelationMutator<TContract, ModelName>(related),
     create(
-      data:
-        | MutationCreateInput<TContract, ModelName>
-        | ConflictRowCreateInput<TContract, ModelName>
-        | readonly (
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-          )[],
+      data: CreateRow | readonly CreateRow[],
       options?: NestedCreateOptions<TContract, ModelName>,
     ) {
-      const rows = Array.isArray(data) ? [...data] : [data];
-      return {
-        kind: 'create',
-        data: rows,
-        ...ifDefined('options', options),
-      } as RelationMutationCreate<TContract, ModelName>;
+      const { modelName, namespaceId, state } = related;
+      const { variantValue } = state;
+      assertCreatesThroughVariant(
+        related.ctx.context.contract,
+        { modelName, namespaceId, variantValue },
+        'create',
+      );
+      return createMutation(data, options, variantValue);
     },
     variant(value: string) {
       const variantCollection = related.variant(value);
@@ -145,18 +156,10 @@ export function createRelationMutator<
       return {
         ...createFilteredRelationMutator<TContract, ModelName>(variantCollection),
         create: (
-          data:
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-            | readonly (
-                | MutationCreateInput<TContract, ModelName>
-                | ConflictRowCreateInput<TContract, ModelName>
-              )[],
+          data: CreateRow | readonly CreateRow[],
           options?: NestedCreateOptions<TContract, ModelName>,
-        ): RelationMutationCreate<TContract, ModelName> => ({
-          ...mutator.create(data, options),
-          ...ifDefined('variant', variantValue),
-        }),
+        ): RelationMutationCreate<TContract, ModelName> =>
+          createMutation(data, options, variantValue),
         connect: (
           criteria: Record<string, unknown> | readonly Record<string, unknown>[],
         ): RelationMutationConnect<TContract, ModelName> => ({

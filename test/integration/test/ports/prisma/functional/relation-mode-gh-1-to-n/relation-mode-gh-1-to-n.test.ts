@@ -166,15 +166,13 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
       }
 
       // Upstream: `[create] child with undefined parent should throw with type error`
-      // (passes `authorId: undefined` behind a `@ts-expect-error`). Prisma 8's
-      // create input accepts omitting the FK scalar `authorId` at the TYPE level
-      // (it can be supplied via the `author`/`posts` relation), so there is no
-      // compile-time type error to assert — that half of the upstream subject is
-      // not reproducible. The runtime NOT NULL / FK violation IS reproduced.
+      // (passes `authorId: undefined` behind a `@ts-expect-error`). Here too the type
+      // needs `authorId` or an `author` callback, and the database refuses the row.
       it(
         '[create] child with missing required FK throws at runtime',
         () =>
           run(CASCADE.plain, async (ctx) => {
+            // @ts-expect-error authorId is required
             await expect(ctx.db.public.PostOneToMany.create({ id: '1' })).rejects.toThrow();
           }),
         timeouts.spinUpPpgDev,

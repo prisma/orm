@@ -1061,7 +1061,7 @@ Every operation applies to hstore fields. An hstore argument is an object or ano
 | `values()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `keys()` |
 | `toJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
 
-Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored.
+Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored. In types, the result of `get` can always be `null`, and the others can when the field or the argument can.
 
 In the ORM, each operation is a method of an hstore field and is also in `fns`, in `where` and `orderBy`:
 

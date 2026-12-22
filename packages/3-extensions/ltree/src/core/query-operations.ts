@@ -1,6 +1,7 @@
 import {
   buildOperation,
   type CodecTypesBase,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import { PG_BOOL_CODEC_ID, PG_INT4_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -25,7 +26,7 @@ function operation<Result extends string>(
   return buildOperation({
     method,
     args: [toExpr(self, LTREE_REF), ...args.map(({ ref, value }) => toExpr(value, ref))],
-    returns: { codecId: result, nullable: false },
+    returns: returnsNullOnNullInput(result, [self, ...args.map(({ value }) => value)]),
     lowering: { targetFamily: 'sql', template },
   });
 }
@@ -55,11 +56,11 @@ export function ltreeQueryOperations<CT extends CodecTypesBase>(): QueryOperatio
     matchesLtxtquery: predicate('matchesLtxtquery', '@', LTXTQUERY_REF),
     nlevel: {
       self: SELF,
-      impl: (self) => operation('nlevel', 'nlevel({{self}})', PG_INT4_CODEC_ID, [], self),
+      impl: (self: unknown) => operation('nlevel', 'nlevel({{self}})', PG_INT4_CODEC_ID, [], self),
     },
     subpath: {
       self: SELF,
-      impl: (self, offset, length) => {
+      impl: (self: unknown, offset: unknown, length?: unknown) => {
         const args = [offset, ...(length === undefined ? [] : [length])];
         return operation(
           'subpath',
@@ -72,7 +73,7 @@ export function ltreeQueryOperations<CT extends CodecTypesBase>(): QueryOperatio
     },
     subltree: {
       self: SELF,
-      impl: (self, start, end) =>
+      impl: (self: unknown, start: unknown, end: unknown) =>
         operation(
           'subltree',
           'subltree({{self}}, {{arg0}}, {{arg1}})',

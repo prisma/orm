@@ -23,15 +23,15 @@ describe('hstore types', () => {
     expectTypeOf(rows).toEqualTypeOf<{ attributes: Hstore; overrides: Hstore | null }[]>();
   });
 
-  test('the SQL query builder types each operation', () => {
+  test('the SQL query builder types each result of operands that cannot be null', () => {
     const plan = db.sql.public.product
       .select((f, fns) => ({
         value: fns.get(f.attributes, 'colour'),
         key: fns.hasKey(f.attributes, 'colour'),
         all: fns.hasAllKeys(f.attributes, ['colour']),
-        any: fns.hasAnyKeys(f.attributes, fns.keys(f.overrides)),
+        any: fns.hasAnyKeys(f.attributes, fns.keys(f.attributes)),
         contains: fns.contains(f.attributes, { colour: null }),
-        within: fns.containedIn(f.attributes, f.overrides),
+        within: fns.containedIn(f.attributes, {}),
         keys: fns.keys(f.attributes),
         values: fns.values(f.attributes),
         json: fns.toJsonb(f.attributes),
@@ -50,6 +50,57 @@ describe('hstore types', () => {
       values: (string | null)[];
     }>();
     expectTypeOf<Row['json']>().not.toBeAny();
+  });
+
+  test('the SQL query builder types each result of an operand that can be null as nullable', () => {
+    const plan = db.sql.public.product
+      .select((f, fns) => ({
+        key: fns.hasKey(f.overrides, 'colour'),
+        nullKey: fns.hasKey(f.attributes, null),
+        all: fns.hasAllKeys(f.overrides, ['colour']),
+        any: fns.hasAnyKeys(f.attributes, fns.keys(f.overrides)),
+        contains: fns.contains(f.attributes, f.overrides),
+        within: fns.containedIn(f.overrides, {}),
+        keys: fns.keys(f.overrides),
+        values: fns.values(f.overrides),
+      }))
+      .build();
+
+    expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
+      key: boolean | null;
+      nullKey: boolean | null;
+      all: boolean | null;
+      any: boolean | null;
+      contains: boolean | null;
+      within: boolean | null;
+      keys: string[] | null;
+      values: (string | null)[] | null;
+    }>();
+    db.sql.public.product.select('id').where((f, fns) => {
+      expectTypeOf(fns.toJsonb(f.attributes).returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(fns.toJsonb(f.overrides).returnType.nullable).toEqualTypeOf<true>();
+      return fns.hasKey(f.overrides, 'colour');
+    });
+  });
+
+  test('the ORM offers each operation as a method of a nullable hstore field', () => {
+    db.orm.public.Product.where((c) => c.overrides.hasKey('colour'))
+      .where((c) => c.overrides.hasAllKeys(['colour']))
+      .where((c) => c.overrides.hasAnyKeys(['colour']))
+      .where((c) => c.overrides.contains(c.attributes))
+      .where((c) => c.overrides.containedIn(c.overrides))
+      .where((c) => c.overrides.get('colour').eq('red'))
+      .where((c) => c.overrides.keys().isNull())
+      .where((c) => c.overrides.values().isNull())
+      .where((c) => c.overrides.toJsonb().isNull());
+  });
+
+  test('the ORM fns types a result by the nullability of the field', () => {
+    db.orm.public.Product.where((c, { fns }) => {
+      expectTypeOf(fns.hasKey(c.attributes, 'colour').returnType.nullable).toEqualTypeOf<false>();
+      expectTypeOf(fns.hasKey(c.overrides, 'colour').returnType.nullable).toEqualTypeOf<true>();
+      return fns.hasKey(c.overrides, 'colour');
+    });
   });
 
   test('the ORM offers each operation as a method of an hstore field, and through fns', () => {

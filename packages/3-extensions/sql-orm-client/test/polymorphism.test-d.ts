@@ -79,12 +79,13 @@ test('Collection default Row for non-polymorphic model equals DefaultModelRow', 
 });
 
 // ---------------------------------------------------------------------------
-// Write gating: polymorphic base create = never, variant create excludes discriminator
+// Write gating: polymorphic base create takes no row, variant create excludes discriminator
 // ---------------------------------------------------------------------------
 
-test('ResolvedCreateInput for polymorphic base (no variant) is never', () => {
+test('ResolvedCreateInput for a polymorphic base without a variant takes no row', () => {
   type BaseCreate = ResolvedCreateInput<PolyContract, 'Task', undefined>;
-  expectTypeOf<BaseCreate>().toBeNever();
+  expectTypeOf<BaseCreate[keyof BaseCreate]>().toBeNever();
+  expectTypeOf<{ id: number; title: string; type: 'bug' }>().not.toExtend<BaseCreate>();
 });
 
 test('CreateInput for non-polymorphic model is unchanged', () => {

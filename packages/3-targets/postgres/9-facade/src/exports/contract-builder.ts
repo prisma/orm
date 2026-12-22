@@ -66,6 +66,7 @@ export type {
   FullTextIndexReference,
   FullTextMatchesOptions,
   FullTextRankOptions,
+  QueryOperationTypes,
   TsqueryArgument,
 } from '@internal/target-postgres/operation-types';
 export type { BigNumber } from '@internal/type-implementations/big-number';

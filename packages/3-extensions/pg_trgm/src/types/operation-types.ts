@@ -9,22 +9,28 @@ import type {
 /** The operands are a text expression of any nullability, such as a column, or a text value that is not `null`. */
 type TextualOperation<CT extends CodecTypesBase, Result extends string> = {
   readonly self: { readonly traits: readonly ['textual'] };
-  readonly impl: (
-    self:
-      | Expression<{
-          codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
-          nullable: boolean;
-          many?: never;
-        }>
-      | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
-    other:
-      | Expression<{
-          codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
-          nullable: boolean;
-          many?: never;
-        }>
-      | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
-  ) => Expression<{ codecId: Result; nullable: false }>;
+  readonly impl: {
+    (
+      self: CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+      other: CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+    ): Expression<{ codecId: Result; nullable: false }>;
+    (
+      self:
+        | Expression<{
+            codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
+            nullable: boolean;
+            many?: never;
+          }>
+        | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+      other:
+        | Expression<{
+            codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
+            nullable: boolean;
+            many?: never;
+          }>
+        | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+    ): Expression<{ codecId: Result; nullable: true }>;
+  };
 };
 
 type Measure<CT extends CodecTypesBase> = TextualOperation<CT, 'pg/float4@1'>;
