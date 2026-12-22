@@ -7,9 +7,9 @@ export function decodeUtf8(text): string {
 }
 
 export function uint8Array(text): Uint8Array {
-  return Uint8Array.from(bytes(text))
-}
-
-function bytes(text): number[] {
-  return text.split('').map((c) => c.charCodeAt(0))
+  const result = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) {
+    result[i] = text.charCodeAt(i)
+  }
+  return result
 }
