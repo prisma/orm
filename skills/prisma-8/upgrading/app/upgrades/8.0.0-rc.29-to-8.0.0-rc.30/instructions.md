@@ -292,6 +292,14 @@ changes:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: relation-write-keeps-the-variant
+    summary: |
+      In the SQL ORM client, when the discriminator of a polymorphic model is also a foreign key, a relation callback can no longer give a row another variant. A `create` or `connect` on that relation, or from the row it points to, that would store another discriminator throws `ORM.FIELD_IMMUTABLE`, and the write is rolled back. It used to store the row as another variant.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.\s*(?:connect|create)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:connect|create)[''"]\]'
   - id: own-table-variant-missing-row
     summary: |
       Earlier releases could leave a row in a base model's table whose discriminator names a variant stored in its own table, with no row in the variant's table. Deleting through the variant's collection (`db.orm.public.Feature.deleteAll()`) or through a relation to it deleted only the variant's row, and creating on the base model without `variant(value)` wrote only the base row. Adding `@@map` to a variant planned an empty table and did not move its rows. The variant's collection does not show such rows, so check for them once after upgrading.
@@ -1531,6 +1539,29 @@ When both columns are nullable, compare them with `is not distinct from` instead
 
 A row in the result is only a candidate: the two fields may have been given the same value on purpose. In a damaged row the value is right for one of the two fields and wrong for the other, and the database does not say which. A row that was damaged and later updated is not listed. The lost value is not in the database, so do not change these rows yourself. Show the user the list with both fields, and ask which field each value belongs to and where the other value can come from, such as a backup, a log or another system.
 
+## `relation-write-keeps-the-variant`
+
+This applies only when a polymorphic model's discriminator is a foreign key: the field that `@@discriminator(...)` names is also in the `fields` of a `@relation`. If the schema has no such model, there is nothing to do. In this example `Event.type` is the discriminator and points to `EventType.name`:
+
+```ts
+// Before: stored a row of type "rollback" from a create of a deploy
+await db.orm.public.Deploy.create({
+  target: 'eu',
+  eventType: (eventType) => eventType.connect({ name: 'rollback' }),
+});
+
+// After: the variant sets the discriminator, which is the key
+await db.orm.public.Deploy.create({ target: 'eu' });
+```
+
+The compiler reports nothing. In the files matched by `detection`, find the writes that use that relation, from either side, and change them:
+
+- In a create through a variant, leave the relation out. A callback that connects or creates the variant's own value still works: keep a `create` where the call has to store that row, such as the event type `deploy`, first.
+- In an update of the polymorphic model without `variant(...)`, any `connect` or `create` on the relation throws. Call `variant(value)` first if it links the row to its own type, and otherwise remove it: a row cannot change its variant this way.
+- In a write from the other side, such as an `updateFirst` of `EventType` with `events: (events) => events.connect(...)`, call `events.variant(value)` with the value of the row being updated. Without `variant(...)`, or with another value, it throws.
+
+Rows stored as the wrong variant before the upgrade stay as they are. If the application used such a call, tell the user, so that they can look for rows whose discriminator does not match their other fields, or rows of a variant's own table whose base row has another discriminator. Look for them before you fill in a null or a missing row for `required-variant-field-check`, `own-table-variant-missing-row` or `shared-table-variant-null-in-required-field`: such a row belongs to another variant, so ask the user which variant it should be.
+
 ## `own-table-variant-missing-row`
 
 This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, which stores its fields in a table of its own. In this schema, a feature is one row in `tasks` and one in `features`:
@@ -1562,9 +1593,10 @@ left join features f on f.id = t.id
 where t.type = 'feature' and f.id is null;
 ```
 
-If the query returns no rows, there is nothing to do. Otherwise the database does not say which of three things happened to a row, so show the user the list and ask, for each row:
+If the query returns no rows, there is nothing to do. Otherwise the database does not say which of four things happened to a row, so show the user the list and ask, for each row:
 
 - **The variant gained its own `@@map` on an earlier release.** That plan created an empty table and did not move the rows, so most or all of the variant's older rows are listed. Do not delete them. Look for their values in the base table's old columns, if the migration did not drop them, or in a backup from before that migration, and complete the rows from there, as for a row created without its variant's values. The migration history shows whether this happened: look for the migration that created the variant's table. `variant-storage-move-check` in this upgrade describes how such a change is planned now.
+- **It was created as another variant.** This is possible only where the discriminator is also a foreign key: a relation callback could then overwrite it (`relation-write-keeps-the-variant`). The row then has its values in the columns or the table of the variant it was created as. Do not delete it or add a row for it: ask the user which variant it should be.
 - **It was deleted, and the base row was left behind.** Delete the base row: `await db.orm.public.Task.where({ id }).deleteAll()`. First check which other tables reference it, because a foreign key with a cascading delete removes those rows too.
 - **It was created without its variant's values.** Ask the user for those values, then add the missing row. An `upsert` keeps the base row as it is and creates only the variant's row:
 
@@ -1606,7 +1638,7 @@ model Bug {
 
 On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table whose control policy is not `managed`: `managed` is the default, unless `@@control(...)` or the project's default control policy sets another. On SQLite, MySQL and MariaDB, always do it. There, the database accepts a bug with no severity.
 
-Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
+Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Where the discriminator is also a foreign key, it can also be a row of another variant (`relation-write-keeps-the-variant`): do not fill that one in. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
 
 List the rows, once for each required field of each such variant. Use the names of the base table, the discriminator column and the field's column in the database, which `@@map` and `@map` give, and the variant's discriminator value from `@@base(...)`:
 

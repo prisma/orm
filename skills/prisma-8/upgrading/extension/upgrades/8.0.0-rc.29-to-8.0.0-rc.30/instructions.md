@@ -478,6 +478,14 @@ changes:
         - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
         - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
         - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: relation-write-keeps-the-variant
+    summary: |
+      In the SQL ORM client, when the discriminator of a polymorphic model is also a foreign key, a relation callback can no longer give a row another variant. A `create` or `connect` on that relation, or from the row it points to, that would store another discriminator throws `ORM.FIELD_IMMUTABLE`, and the write is rolled back. It used to store the row as another variant.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.\s*(?:connect|create)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:connect|create)[''"]\]'
   - id: create-needs-foreign-key-or-callback
     summary: |
       In the SQL ORM client, `create()` with a row that leaves out a required field a relation uses as its key no longer compiles unless the row has a relation callback. Such a field is a foreign key, as `authorId`, or a field that another model's relation points to, as an `id` without a default. It used to compile, and the database refused the row. This applies to every model, polymorphic or not.
@@ -1422,6 +1430,29 @@ await db.orm.public.Project.create({
 ## `variant-create-needs-required-fields`
 
 In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. The compiler reports nothing in plain JavaScript, or where the data is cast or typed `any`, so there compare the row with the variant's required fields in the schema. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
+
+## `relation-write-keeps-the-variant`
+
+This applies only when a polymorphic model's discriminator is a foreign key: the field that `@@discriminator(...)` names is also in the `fields` of a `@relation`. If the schema has no such model, there is nothing to do. In this example `Event.type` is the discriminator and points to `EventType.name`:
+
+```ts
+// Before: stored a row of type "rollback" from a create of a deploy
+await db.orm.public.Deploy.create({
+  target: 'eu',
+  eventType: (eventType) => eventType.connect({ name: 'rollback' }),
+});
+
+// After: the variant sets the discriminator, which is the key
+await db.orm.public.Deploy.create({ target: 'eu' });
+```
+
+The compiler reports nothing. In the files matched by `detection`, find the writes that use that relation, from either side, and change them:
+
+- In a create through a variant, leave the relation out. A callback that connects or creates the variant's own value still works: keep a `create` where the call has to store that row, such as the event type `deploy`, first.
+- In an update of the polymorphic model without `variant(...)`, any `connect` or `create` on the relation throws. Call `variant(value)` first if it links the row to its own type, and otherwise remove it: a row cannot change its variant this way.
+- In a write from the other side, such as an `updateFirst` of `EventType` with `events: (events) => events.connect(...)`, call `events.variant(value)` with the value of the row being updated. Without `variant(...)`, or with another value, it throws.
+
+Rows stored as the wrong variant before the upgrade stay as they are. If the application used such a call, tell the user, so that they can look for rows whose discriminator does not match their other fields, or rows of a variant's own table whose base row has another discriminator.
 
 ## `create-needs-foreign-key-or-callback`
 
