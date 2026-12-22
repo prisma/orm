@@ -120,12 +120,13 @@ After each dispatch the workspace compiles, every gate passes, and the orchestra
 - **Hands to:** Every condition an ORM callback can build, except through the exported `and`, `or`, `not`, a relation filter and `having`, is a Boolean field.
 - **Focus:** `relational-core/src/functions.ts` (types only), the ORM's `types.ts` and `callback-tools.ts`, and their tests, written first. Nothing the relational core does at run time changes. A result of `fns` whose codec is not the boolean codec is unchanged. If the SQL query builder's types change in any way a test or `api.txt` shows, stop and report.
 
-### Dispatch 8: The exported `and`, `or` and `not` return a field built from an operand
+### Dispatch 8: The exported `and`, `or` and `not` are left as they are
 
-- **Outcome:** With operands that are all expressions and of which at least one is a field, the exported `and`, `or` and `not` return a field built from the first operand that is one, in their types and at run time; a field's ability to build another is not visible in its keys. With typed operands of which none is a field they return the expression without methods they return today, and with a node operand or none a node. Type tests and unit tests show each case, a nullable and a non-null one, and `not(p.views.gt(10)).isNull()`. A Postgres integration test runs the four `where` calls the slice spec's done conditions name. `api.txt` is regenerated.
-- **Builds on:** Dispatch 6's function that builds a field from a node; the slice spec's paragraph "The exported `and`, `or` and `not`".
+- **History:** Rounds 1 and 2 built the result from the first operand that is a field. Round 1's type mechanism broke the declarations of `examples/prisma-8-demo`, round 2's resolved to `never`. The operator withdrew the design on 2026-12-22.
+- **Outcome:** `filters.ts` and the types and the run-time value of the exported `and`, `or` and `not` are what they are on `7c7a68bd71b12`. No field has a hidden property or a type-only member that names the contract. Type tests and unit tests show that the three functions accept Boolean fields and return an expression of the boolean codec without methods. Kept from round 1: the fixes of D7-1, D7-2 and D7-3, `scalar-field.ts` and the absence of an import cycle between `callback-tools.ts` and `model-accessor.ts`, and the Postgres integration test with three `where` calls. `examples/prisma-8-demo` compiles. `api.txt` is regenerated.
+- **Builds on:** Dispatch 7; the slice spec's paragraph "The exported `and`, `or` and `not`".
 - **Hands to:** The source and the tests of the widened slice, complete.
-- **Focus:** `filters.ts`, the mechanism in `model-accessor.ts` and the field types in `types.ts`, and their tests, written first. What the three functions accept does not change. `and(p.views, p.likes)` is not refused (slice 13). The implementer reports which of the two type mechanisms the spec names they used and why.
+- **Focus:** Removal. No new design.
 
 ### Dispatch 9: The record of the widened slice
 

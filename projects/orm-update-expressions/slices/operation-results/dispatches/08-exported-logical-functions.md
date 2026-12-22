@@ -79,3 +79,39 @@ type ContractOfField<T> = T extends { isNull(): infer F }
 - If TypeScript infers the contract this way: every type test of round 1 passes unchanged with its exact types, `examples/prisma-8-demo` compiles, and the typecheck cost of the ORM client and of `prisma-8-demo` is reported before and after. Then finish the dispatch: all gates, `api.txt`, the "Completed when" list.
 - A comparison in `having` (the node form, whose `isNull()` returns a node) and a typed expression without methods must give `never`, so their results are what they are today. Show both in a type test.
 - If TypeScript does not infer it, infers a wider type, or the cost grows noticeably: stop, leave the head as it is, and report exactly what the type resolves to and what you tried. Do not move to a string-named member or to a method's overloads; that choice is the operator's.
+
+## Round 3, 2026-12-22: the design is withdrawn, the three functions are left as they are
+
+Round 2 resolved to `never`. The operator decided on 2026-12-22 that the exported `and`, `or` and `not` keep the types and the run-time result they have on `7c7a68bd71b12`: an expression of the operands' codec without methods for expression operands, a node for a node operand or none. Read the rewritten paragraph "The exported `and`, `or` and `not`" of the slice spec first. This round replaces the task and every scope line above that says the three functions return a field.
+
+**Remove:**
+
+- `FieldContract`, `FieldOfContract`, `ContractOfField` and their use in `CodecField`, `CodecListField`, the model accessor's field types and the exports.
+- `Combined`'s field case, `FirstField`, `CombinedOf` and any overload added in round 1, so that the signatures of `and`, `or` and `not` are those of `7c7a68bd71b12`.
+- The property under the symbol on every field, `fieldFrom`, and the `blindCast` that reads it. `combined` in `filters.ts` is what it is on `7c7a68bd71b12`. If `filters.ts` then has no difference from `7c7a68bd71b12` except imports that moved, say so.
+
+**Keep:**
+
+- D7-1, D7-2, D7-3 as fixed.
+- `scalar-field.ts` with what `model-accessor.ts` and `callback-tools.ts` both need, and no import between those two for it. `filters.ts` no longer imports it.
+- The Postgres integration test "filters by a comparison on a condition", without the `not(...).isNull()` call: three `where` calls, the SQL of the first, the whole rows of all three.
+
+**Tests, changed before the source:**
+
+- Type tests (`filters.types.test-d.ts`): `and`, `or` and `not` with Boolean field operands, from field comparisons and from `fns`, return exactly `Expression<{ codecId: 'pg/bool@1'; nullable: N }>`, a nullable and a non-null case each; `not(p.views.gt(10)).isNull()` and `and(a, b).eq(false)` are compile errors (negative type tests); a node operand gives a node; a spread of `Condition<Contract>[]` gives what it gives on `7c7a68bd71b12`. The test that records the type of `and(post.views, post.id)` states the type it has now.
+- Unit tests (`filters.test.ts`): with Boolean field operands the result has exactly the keys an `ExpressionImpl` has, the `returnType` and the node; `Object.getOwnPropertySymbols` of a field from the model accessor is empty.
+- Every test of round 1 that states a field result for the three functions is rewritten to state the expression in full. None is weakened or deleted except the `not(...).isNull()` call of the integration test. List each.
+
+**Stop and report, without choosing another design:**
+
+- A test or an example needs a method on the result of the exported three to pass.
+- Removing the symbol property changes anything dispatches 6 or 7 delivered (a test of theirs fails).
+
+**Completed when:**
+
+- [ ] `grep -rn "FieldContract\|FieldOfContract\|ContractOfField\|fieldFrom\|FirstField" packages` shows nothing.
+- [ ] `git diff 7c7a68bd71b12..HEAD -- packages/3-extensions/sql-orm-client/src/filters.ts` shows no change to a signature or to `combined`.
+- [ ] `pnpm typecheck:examples` passes for `prisma-8-demo`.
+- [ ] Every gate of the plan passes, the 108 files of `test/sql-orm-client` included, run after your last change. Output in `wip/d8r3-gate-*.log`.
+- [ ] `api.txt` is regenerated and `pnpm api:check` passes. Report whether `api.txt` still differs from `7c7a68bd71b12` for `and`, `or`, `not`, `CodecField` and `CodecListField` beyond what dispatches 6 and 7 changed.
+- [ ] The report gives the ORM client's typecheck instantiations and `git diff --shortstat origin/main...HEAD -- . ':!projects' ':!**/api.txt' ':!**/api-breaks.json'`. Use the merge base, not the tip of `origin/main`, which is 102 commits ahead; do not rebase and do not push.
