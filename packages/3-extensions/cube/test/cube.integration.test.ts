@@ -245,11 +245,17 @@ describe('cube against a database', {
   it('keeps a value with more dimensions than the box outside it, unless the extra ones are 0', async () => {
     const plan = db.sql.public.place
       .select('id')
-      .select((f, fns) => ({ inside: fns.containedIn(f.position, { from: [0], to: [2] }) }))
+      .select((f, fns) => ({
+        extraOne: fns.containedIn(f.position, { from: [0], to: [2] }),
+        extraZero: fns.containedIn(fns.raw`'(1, 0)'::cube`.returns('pg/cube@1'), {
+          from: [0],
+          to: [2],
+        }),
+      }))
       .where((f, fns) => fns.eq(f.id, 1))
       .build();
 
-    expect(await db.query(plan).toArray()).toEqual([{ id: 1, inside: false }]);
+    expect(await db.query(plan).toArray()).toEqual([{ id: 1, extraOne: false, extraZero: true }]);
   });
 
   it('keeps the grouping of raw SQL given as either operand, and of a result used inside raw SQL', async () => {

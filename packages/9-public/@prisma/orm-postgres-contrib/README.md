@@ -1021,7 +1021,7 @@ PostgreSQL keeps a box's corners as you wrote them, and compares and measures th
 
 A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `distance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
 
-A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` fails its precheck and changes nothing. Add the field as optional, set the values, then make it required.
+A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` and `db migrate` fail the precheck and change nothing. Add the field as optional, set the values, then make it required; or, with migrations, plan with `--backfill Place.position` and write the value.
 
 A column declared as ``Raw(sql`cube`)`` can switch to `cube.Cube` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Cube`.
 
