@@ -5,6 +5,7 @@ namespace shop {
   model Order {
     id    Int    @id
     items Item[]
+    agreements Agreement[]
 
     @@map("orders")
   }
@@ -19,6 +20,16 @@ namespace shop {
     @@map("items")
   }
 
+  model Agreement {
+    id      Int    @id @default(autoincrement())
+    kind    String
+    orderId Int    @map("order_id")
+    order   Order  @relation(fields: [orderId], references: [id])
+
+    @@discriminator(kind)
+    @@map("agreements")
+  }
+
   model Note {
     id     Int  @id @default(autoincrement())
     itemId Int  @map("item_id")
@@ -29,6 +40,22 @@ namespace shop {
 }
 
 namespace library {
+  model Member {
+    id   Int    @id
+    name String
+
+    @@map("members")
+  }
+
+  // A variant whose base is in the other namespace, with a required key of its own.
+  model Rental {
+    memberId Int    @map("member_id")
+    member   Member @relation(fields: [memberId], references: [id])
+
+    @@base(shop.Agreement, "rental")
+    @@map("rentals")
+  }
+
   model Shelf {
     id    Int    @id
     items Item[]

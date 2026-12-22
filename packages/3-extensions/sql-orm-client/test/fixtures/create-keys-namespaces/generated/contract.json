@@ -4,8 +4,16 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
+    "agreements": {
+      "model": "Agreement",
+      "namespace": "shop"
+    },
     "library.items": {
       "model": "Item",
+      "namespace": "library"
+    },
+    "members": {
+      "model": "Member",
       "namespace": "library"
     },
     "notes": {
@@ -87,6 +95,79 @@
               "table": "items"
             }
           },
+          "Member": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                }
+              },
+              "namespaceId": "library",
+              "table": "members"
+            }
+          },
+          "Rental": {
+            "base": {
+              "model": "Agreement",
+              "namespace": "shop"
+            },
+            "fields": {
+              "memberId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "memberId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Member",
+                  "namespace": "library"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "memberId": {
+                  "column": "member_id"
+                }
+              },
+              "namespaceId": "library",
+              "table": "rentals"
+            }
+          },
           "Shelf": {
             "fields": {
               "id": {
@@ -128,6 +209,73 @@
       },
       "shop": {
         "models": {
+          "Agreement": {
+            "discriminator": {
+              "field": "kind"
+            },
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "orderId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "order": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "shop"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "orderId": {
+                  "column": "order_id"
+                }
+              },
+              "namespaceId": "shop",
+              "table": "agreements"
+            },
+            "variants": {
+              "rental": {
+                "model": "Rental",
+                "namespace": "library"
+              }
+            }
+          },
           "Item": {
             "fields": {
               "id": {
@@ -260,6 +408,21 @@
               }
             },
             "relations": {
+              "agreements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "Agreement",
+                  "namespace": "shop"
+                }
+              },
               "items": {
                 "cardinality": "1:N",
                 "on": {
@@ -355,6 +518,99 @@
               },
               "uniques": []
             },
+            "members": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "rentals": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "member_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "rentals_member_id_idx_10d5a0e2"
+                  },
+                  "source": {
+                    "columns": [
+                      "member_id"
+                    ],
+                    "namespaceId": "library",
+                    "tableName": "rentals"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "library",
+                    "tableName": "members"
+                  }
+                },
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "library",
+                    "tableName": "rentals"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "shop",
+                    "tableName": "agreements"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "member_id"
+                  ],
+                  "name": "rentals_member_id_idx_10d5a0e2",
+                  "prefix": "rentals_member_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "shelves": {
               "columns": {
                 "id": {
@@ -387,6 +643,79 @@
       "shop": {
         "entries": {
           "table": {
+            "agreements": {
+              "checks": [
+                {
+                  "expression": "\"kind\" IN ('rental')",
+                  "name": "agreements_kind_check_461d53f5",
+                  "prefix": "agreements_kind_check"
+                }
+              ],
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Agreement.kind",
+                    "namespaceId": "shop",
+                    "plane": "storage"
+                  }
+                },
+                "order_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "agreements_order_id_idx_39ad19ad"
+                  },
+                  "source": {
+                    "columns": [
+                      "order_id"
+                    ],
+                    "namespaceId": "shop",
+                    "tableName": "agreements"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "shop",
+                    "tableName": "orders"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "order_id"
+                  ],
+                  "name": "agreements_order_id_idx_39ad19ad",
+                  "prefix": "agreements_order_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "items": {
               "columns": {
                 "id": {
@@ -519,13 +848,21 @@
               },
               "uniques": []
             }
+          },
+          "valueSet": {
+            "Agreement.kind": {
+              "kind": "valueSet",
+              "values": [
+                "rental"
+              ]
+            }
           }
         },
         "id": "shop",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2d51ea9a26cdaffe06e41cc26949098564efe4252bda05d7634bb7542391a53a"
+    "storageHash": "0522306745780056e332d513f225b225cdf50398e42195f8ddacb4590370cc5a"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

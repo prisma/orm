@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'f9f70cfd2df1bcddabdfcbcefc5f8bf9450707d0e3dc519c339f8c378e0858cb'>;
+  StorageHashBase<'03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -294,7 +294,12 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
-      readonly Event: { readonly type: { readonly output: 'deploy'; readonly input: 'deploy' } };
+      readonly Event: {
+        readonly type: {
+          readonly output: 'audit' | 'deploy' | 'rollback';
+          readonly input: 'audit' | 'deploy' | 'rollback';
+        };
+      };
       readonly Ledger: { readonly kind: { readonly output: 'invoice'; readonly input: 'invoice' } };
       readonly Page: { readonly kind: { readonly output: 'article'; readonly input: 'article' } };
       readonly Task: {
@@ -324,7 +329,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
-    readonly events: { readonly type: { readonly output: 'deploy'; readonly input: 'deploy' } };
+    readonly events: {
+      readonly type: {
+        readonly output: 'audit' | 'deploy' | 'rollback';
+        readonly input: 'audit' | 'deploy' | 'rollback';
+      };
+    };
     readonly ledgers: { readonly kind: { readonly output: 'invoice'; readonly input: 'invoice' } };
     readonly pages: { readonly kind: { readonly output: 'article'; readonly input: 'article' } };
     readonly tasks: {
@@ -374,6 +384,15 @@ export namespace Models {
     person: public_Person;
     project: public_Project;
     readonly [RelationKeys]?: 'person' | 'project';
+  };
+  export type public_Audit = {
+    id: FieldOutputTypes['public']['Event']['id'];
+    projectId: FieldOutputTypes['public']['Event']['projectId'];
+    type: 'audit';
+    auditor: FieldOutputTypes['public']['Audit']['auditor'];
+    eventType: public_EventType;
+    project: public_Project;
+    readonly [RelationKeys]?: 'eventType' | 'project';
   };
   export type public_Badge = {
     id: FieldOutputTypes['public']['Badge']['id'];
@@ -465,7 +484,7 @@ export namespace Models {
   export type public_Event = {
     id: FieldOutputTypes['public']['Event']['id'];
     projectId: FieldOutputTypes['public']['Event']['projectId'];
-    type: 'deploy';
+    type: 'audit' | 'deploy' | 'rollback';
     eventType: public_EventType;
     project: public_Project;
     readonly [RelationKeys]?: 'eventType' | 'project';
@@ -586,6 +605,42 @@ export namespace Models {
     profile: public_Profile | null;
     readonly [RelationKeys]?: 'assignments' | 'badges' | 'profile';
   };
+  export type public_Posting = {
+    accountId: FieldOutputTypes['public']['Posting']['accountId'];
+    id: FieldOutputTypes['public']['Posting']['id'];
+    key1: FieldOutputTypes['public']['Posting']['key1'];
+    key10: FieldOutputTypes['public']['Posting']['key10'];
+    key2: FieldOutputTypes['public']['Posting']['key2'];
+    key3: FieldOutputTypes['public']['Posting']['key3'];
+    key4: FieldOutputTypes['public']['Posting']['key4'];
+    key5: FieldOutputTypes['public']['Posting']['key5'];
+    key6: FieldOutputTypes['public']['Posting']['key6'];
+    key7: FieldOutputTypes['public']['Posting']['key7'];
+    key8: FieldOutputTypes['public']['Posting']['key8'];
+    key9: FieldOutputTypes['public']['Posting']['key9'];
+    label: FieldOutputTypes['public']['Posting']['label'];
+    slot1: public_Slot;
+    slot10: public_Slot;
+    slot2: public_Slot;
+    slot3: public_Slot;
+    slot4: public_Slot;
+    slot5: public_Slot;
+    slot6: public_Slot;
+    slot7: public_Slot;
+    slot8: public_Slot;
+    slot9: public_Slot;
+    readonly [RelationKeys]?:
+      | 'slot1'
+      | 'slot10'
+      | 'slot2'
+      | 'slot3'
+      | 'slot4'
+      | 'slot5'
+      | 'slot6'
+      | 'slot7'
+      | 'slot8'
+      | 'slot9';
+  };
   export type public_Profile = {
     bio: FieldOutputTypes['public']['Profile']['bio'];
     personId: FieldOutputTypes['public']['Profile']['personId'];
@@ -597,8 +652,18 @@ export namespace Models {
     id: FieldOutputTypes['public']['Project']['id'];
     name: FieldOutputTypes['public']['Project']['name'];
     assignments: public_Assignment[];
+    events: public_AnyEvent[];
     tasks: public_AnyTask[];
-    readonly [RelationKeys]?: 'assignments' | 'tasks';
+    readonly [RelationKeys]?: 'assignments' | 'events' | 'tasks';
+  };
+  export type public_Rollback = {
+    id: FieldOutputTypes['public']['Event']['id'];
+    projectId: FieldOutputTypes['public']['Event']['projectId'];
+    type: 'rollback';
+    reason: FieldOutputTypes['public']['Rollback']['reason'];
+    eventType: public_EventType;
+    project: public_Project;
+    readonly [RelationKeys]?: 'eventType' | 'project';
   };
   export type public_Share = {
     accountNumber: FieldOutputTypes['public']['Share']['accountNumber'];
@@ -614,6 +679,11 @@ export namespace Models {
     id: FieldOutputTypes['public']['Sheet']['id'];
     document: public_Document;
     readonly [RelationKeys]?: 'document';
+  };
+  export type public_Slot = {
+    accountId: FieldOutputTypes['public']['Slot']['accountId'];
+    number: FieldOutputTypes['public']['Slot']['number'];
+    readonly [RelationKeys]?: never;
   };
   export type public_Task = {
     id: FieldOutputTypes['public']['Task']['id'];
@@ -677,7 +747,7 @@ export namespace Models {
     watcher: public_Person;
     readonly [RelationKeys]?: 'assignee' | 'project' | 'watcher';
   };
-  export type public_AnyEvent = public_Deploy;
+  export type public_AnyEvent = public_Audit | public_Deploy | public_Rollback;
   export type public_AnyLedger = public_Invoice;
   export type public_AnyPage = public_Article;
   export type public_AnyTask = public_Bug | public_Feature | public_Incident | public_Milestone;
@@ -688,6 +758,7 @@ export declare const models: {
     Account: Models.public_Account;
     Article: Models.public_Article;
     Assignment: Models.public_Assignment;
+    Audit: Models.public_Audit;
     Badge: Models.public_Badge;
     Bug: Models.public_Bug;
     Category: Models.public_Category;
@@ -705,10 +776,13 @@ export declare const models: {
     Milestone: Models.public_Milestone;
     Page: Models.public_Page;
     Person: Models.public_Person;
+    Posting: Models.public_Posting;
     Profile: Models.public_Profile;
     Project: Models.public_Project;
+    Rollback: Models.public_Rollback;
     Share: Models.public_Share;
     Sheet: Models.public_Sheet;
+    Slot: Models.public_Slot;
     Task: Models.public_Task;
     TaskComment: Models.public_TaskComment;
     TenKeys: Models.public_TenKeys;
@@ -885,6 +959,39 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'projects';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly audits: {
+              columns: {
+                readonly auditor: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'audits';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'events';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1395,6 +1502,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly target: {
@@ -1932,6 +2045,278 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly postings: {
+              columns: {
+                readonly account_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly key1: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key10: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key2: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key3: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key4: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key5: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key6: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key7: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key8: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key9: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'postings_account_id_key10_idx_26a5a67b';
+                  readonly prefix: 'postings_account_id_key10_idx';
+                  readonly columns: readonly ['account_id', 'key10'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key1_idx_3ebdc810';
+                  readonly prefix: 'postings_account_id_key1_idx';
+                  readonly columns: readonly ['account_id', 'key1'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key2_idx_197f3222';
+                  readonly prefix: 'postings_account_id_key2_idx';
+                  readonly columns: readonly ['account_id', 'key2'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key3_idx_b16ed1c4';
+                  readonly prefix: 'postings_account_id_key3_idx';
+                  readonly columns: readonly ['account_id', 'key3'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key4_idx_4d49e130';
+                  readonly prefix: 'postings_account_id_key4_idx';
+                  readonly columns: readonly ['account_id', 'key4'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key5_idx_5c24d726';
+                  readonly prefix: 'postings_account_id_key5_idx';
+                  readonly columns: readonly ['account_id', 'key5'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key6_idx_bf56a7fa';
+                  readonly prefix: 'postings_account_id_key6_idx';
+                  readonly columns: readonly ['account_id', 'key6'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key7_idx_c6121c74';
+                  readonly prefix: 'postings_account_id_key7_idx';
+                  readonly columns: readonly ['account_id', 'key7'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key8_idx_270ff709';
+                  readonly prefix: 'postings_account_id_key8_idx';
+                  readonly columns: readonly ['account_id', 'key8'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'postings_account_id_key9_idx_9dbed648';
+                  readonly prefix: 'postings_account_id_key9_idx';
+                  readonly columns: readonly ['account_id', 'key9'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key10'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key1'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key2'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key3'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key4'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key5'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key6'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key7'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key8'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'postings';
+                    readonly columns: readonly ['account_id', 'key9'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'slots';
+                    readonly columns: readonly ['account_id', 'number'];
+                  };
+                },
+              ];
+            };
             readonly profiles: {
               columns: {
                 readonly bio: {
@@ -2102,6 +2487,26 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly slots: {
+              columns: {
+                readonly account_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['account_id', 'number'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly task_comments: {
               columns: {
@@ -2617,7 +3022,7 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly 'Event.type': {
               readonly kind: 'valueSet';
-              readonly values: readonly ['deploy'];
+              readonly values: readonly ['audit', 'deploy', 'rollback'];
             };
             readonly 'Ledger.kind': {
               readonly kind: 'valueSet';
@@ -2664,10 +3069,12 @@ type ContractBase = Omit<
     readonly ledgers: { readonly namespace: 'public' & NamespaceId; readonly model: 'Ledger' };
     readonly pages: { readonly namespace: 'public' & NamespaceId; readonly model: 'Page' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
+    readonly postings: { readonly namespace: 'public' & NamespaceId; readonly model: 'Posting' };
     readonly profiles: { readonly namespace: 'public' & NamespaceId; readonly model: 'Profile' };
     readonly projects: { readonly namespace: 'public' & NamespaceId; readonly model: 'Project' };
     readonly shares: { readonly namespace: 'public' & NamespaceId; readonly model: 'Share' };
     readonly sheets: { readonly namespace: 'public' & NamespaceId; readonly model: 'Sheet' };
+    readonly slots: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
     readonly task_comments: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'TaskComment';
@@ -2801,6 +3208,21 @@ type ContractBase = Omit<
                 readonly role: { readonly column: 'role' };
               };
             };
+          };
+          readonly Audit: {
+            readonly fields: {
+              readonly auditor: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'audits';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly auditor: { readonly column: 'auditor' } };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
           };
           readonly Badge: {
             readonly fields: {
@@ -3270,9 +3692,17 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
+              readonly audit: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Audit';
+              };
               readonly deploy: {
                 readonly namespace: 'public' & NamespaceId;
                 readonly model: 'Deploy';
+              };
+              readonly rollback: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Rollback';
               };
             };
           };
@@ -3747,6 +4177,173 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Posting: {
+            readonly fields: {
+              readonly accountId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key1: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key10: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key2: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key3: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key4: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key5: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key6: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key7: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key8: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key9: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly slot1: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key1'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot10: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key10'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot2: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key2'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot3: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key3'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot4: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key4'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot5: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key5'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot6: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key6'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot7: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key7'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot8: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key8'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+              readonly slot9: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Slot' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['accountId', 'key9'];
+                  readonly targetFields: readonly ['accountId', 'number'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'postings';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly accountId: { readonly column: 'account_id' };
+                readonly id: { readonly column: 'id' };
+                readonly key1: { readonly column: 'key1' };
+                readonly key10: { readonly column: 'key10' };
+                readonly key2: { readonly column: 'key2' };
+                readonly key3: { readonly column: 'key3' };
+                readonly key4: { readonly column: 'key4' };
+                readonly key5: { readonly column: 'key5' };
+                readonly key6: { readonly column: 'key6' };
+                readonly key7: { readonly column: 'key7' };
+                readonly key8: { readonly column: 'key8' };
+                readonly key9: { readonly column: 'key9' };
+                readonly label: { readonly column: 'label' };
+              };
+            };
+          };
           readonly Profile: {
             readonly fields: {
               readonly bio: {
@@ -3815,6 +4412,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['projectId'];
                 };
               };
+              readonly events: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Event';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['projectId'];
+                };
+              };
               readonly tasks: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
                 readonly cardinality: '1:N';
@@ -3832,6 +4440,21 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
               };
             };
+          };
+          readonly Rollback: {
+            readonly fields: {
+              readonly reason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'events';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly reason: { readonly column: 'reason' } };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
           };
           readonly Share: {
             readonly fields: {
@@ -3920,6 +4543,27 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly documentId: { readonly column: 'document_id' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly Slot: {
+            readonly fields: {
+              readonly accountId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'slots';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly accountId: { readonly column: 'account_id' };
+                readonly number: { readonly column: 'number' };
               };
             };
           };

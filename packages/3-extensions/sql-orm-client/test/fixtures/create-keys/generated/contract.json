@@ -56,6 +56,10 @@
       "model": "Person",
       "namespace": "public"
     },
+    "postings": {
+      "model": "Posting",
+      "namespace": "public"
+    },
     "profiles": {
       "model": "Profile",
       "namespace": "public"
@@ -70,6 +74,10 @@
     },
     "sheets": {
       "model": "Sheet",
+      "namespace": "public"
+    },
+    "slots": {
+      "model": "Slot",
       "namespace": "public"
     },
     "task_comments": {
@@ -276,6 +284,31 @@
               },
               "namespaceId": "public",
               "table": "assignments"
+            }
+          },
+          "Audit": {
+            "base": {
+              "model": "Event",
+              "namespace": "public"
+            },
+            "fields": {
+              "auditor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "auditor": {
+                  "column": "auditor"
+                }
+              },
+              "namespaceId": "public",
+              "table": "audits"
             }
           },
           "Badge": {
@@ -986,8 +1019,16 @@
               "table": "events"
             },
             "variants": {
+              "audit": {
+                "model": "Audit",
+                "namespace": "public"
+              },
               "deploy": {
                 "model": "Deploy",
+                "namespace": "public"
+              },
+              "rollback": {
+                "model": "Rollback",
                 "namespace": "public"
               }
             }
@@ -1697,6 +1738,328 @@
               "table": "people"
             }
           },
+          "Posting": {
+            "fields": {
+              "accountId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key1": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key10": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key2": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key3": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key4": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key5": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key6": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key7": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key8": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key9": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "slot1": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key1"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot10": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key10"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot2": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key2"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot3": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key3"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot4": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key4"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot5": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key5"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot6": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key6"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot7": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key7"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot8": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key8"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              },
+              "slot9": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "accountId",
+                    "key9"
+                  ],
+                  "targetFields": [
+                    "accountId",
+                    "number"
+                  ]
+                },
+                "to": {
+                  "model": "Slot",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "accountId": {
+                  "column": "account_id"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "key1": {
+                  "column": "key1"
+                },
+                "key10": {
+                  "column": "key10"
+                },
+                "key2": {
+                  "column": "key2"
+                },
+                "key3": {
+                  "column": "key3"
+                },
+                "key4": {
+                  "column": "key4"
+                },
+                "key5": {
+                  "column": "key5"
+                },
+                "key6": {
+                  "column": "key6"
+                },
+                "key7": {
+                  "column": "key7"
+                },
+                "key8": {
+                  "column": "key8"
+                },
+                "key9": {
+                  "column": "key9"
+                },
+                "label": {
+                  "column": "label"
+                }
+              },
+              "namespaceId": "public",
+              "table": "postings"
+            }
+          },
           "Profile": {
             "fields": {
               "bio": {
@@ -1793,6 +2156,21 @@
                   "namespace": "public"
                 }
               },
+              "events": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "projectId"
+                  ]
+                },
+                "to": {
+                  "model": "Event",
+                  "namespace": "public"
+                }
+              },
               "tasks": {
                 "cardinality": "1:N",
                 "on": {
@@ -1820,6 +2198,31 @@
               },
               "namespaceId": "public",
               "table": "projects"
+            }
+          },
+          "Rollback": {
+            "base": {
+              "model": "Event",
+              "namespace": "public"
+            },
+            "fields": {
+              "reason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "reason": {
+                  "column": "reason"
+                }
+              },
+              "namespaceId": "public",
+              "table": "events"
             }
           },
           "Share": {
@@ -1956,6 +2359,37 @@
               },
               "namespaceId": "public",
               "table": "sheets"
+            }
+          },
+          "Slot": {
+            "fields": {
+              "accountId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "number": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "accountId": {
+                  "column": "account_id"
+                },
+                "number": {
+                  "column": "number"
+                }
+              },
+              "namespaceId": "public",
+              "table": "slots"
             }
           },
           "Task": {
@@ -2722,6 +3156,49 @@
               },
               "uniques": []
             },
+            "audits": {
+              "columns": {
+                "auditor": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "audits"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "events"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "badges": {
               "columns": {
                 "id": {
@@ -3354,8 +3831,8 @@
                   "prefix": "events_target_required"
                 },
                 {
-                  "expression": "\"type\" IN ('deploy')",
-                  "name": "events_type_check_7c3e3b98",
+                  "expression": "\"type\" IN ('audit', 'deploy', 'rollback')",
+                  "name": "events_type_check_88201673",
                   "prefix": "events_type_check"
                 }
               ],
@@ -3373,6 +3850,11 @@
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "target": {
                   "codecId": "pg/text@1",
@@ -4096,6 +4578,389 @@
               },
               "uniques": []
             },
+            "postings": {
+              "columns": {
+                "account_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "key1": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key10": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key2": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key3": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key4": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key5": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key6": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key7": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key8": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key9": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "postings_account_id_key10_idx_26a5a67b"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key10"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key1_idx_3ebdc810"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key1"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key2_idx_197f3222"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key2"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key3_idx_b16ed1c4"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key3"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key4_idx_4d49e130"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key4"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key5_idx_5c24d726"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key5"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key6_idx_bf56a7fa"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key6"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key7_idx_c6121c74"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key7"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key8_idx_270ff709"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key8"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "postings_account_id_key9_idx_9dbed648"
+                  },
+                  "source": {
+                    "columns": [
+                      "account_id",
+                      "key9"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "postings"
+                  },
+                  "target": {
+                    "columns": [
+                      "account_id",
+                      "number"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "slots"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "account_id",
+                    "key10"
+                  ],
+                  "name": "postings_account_id_key10_idx_26a5a67b",
+                  "prefix": "postings_account_id_key10_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key1"
+                  ],
+                  "name": "postings_account_id_key1_idx_3ebdc810",
+                  "prefix": "postings_account_id_key1_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key2"
+                  ],
+                  "name": "postings_account_id_key2_idx_197f3222",
+                  "prefix": "postings_account_id_key2_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key3"
+                  ],
+                  "name": "postings_account_id_key3_idx_b16ed1c4",
+                  "prefix": "postings_account_id_key3_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key4"
+                  ],
+                  "name": "postings_account_id_key4_idx_4d49e130",
+                  "prefix": "postings_account_id_key4_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key5"
+                  ],
+                  "name": "postings_account_id_key5_idx_5c24d726",
+                  "prefix": "postings_account_id_key5_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key6"
+                  ],
+                  "name": "postings_account_id_key6_idx_bf56a7fa",
+                  "prefix": "postings_account_id_key6_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key7"
+                  ],
+                  "name": "postings_account_id_key7_idx_c6121c74",
+                  "prefix": "postings_account_id_key7_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key8"
+                  ],
+                  "name": "postings_account_id_key8_idx_270ff709",
+                  "prefix": "postings_account_id_key8_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "account_id",
+                    "key9"
+                  ],
+                  "name": "postings_account_id_key9_idx_9dbed648",
+                  "prefix": "postings_account_id_key9_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "profiles": {
               "columns": {
                 "bio": {
@@ -4309,6 +5174,29 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "slots": {
+              "columns": {
+                "account_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "number": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "account_id",
+                  "number"
                 ]
               },
               "uniques": []
@@ -4987,7 +5875,9 @@
             "Event.type": {
               "kind": "valueSet",
               "values": [
-                "deploy"
+                "audit",
+                "deploy",
+                "rollback"
               ]
             },
             "Ledger.kind": {
@@ -5017,7 +5907,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f9f70cfd2df1bcddabdfcbcefc5f8bf9450707d0e3dc519c339f8c378e0858cb"
+    "storageHash": "03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

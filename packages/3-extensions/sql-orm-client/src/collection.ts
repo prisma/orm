@@ -168,6 +168,7 @@ import {
   type AggregateResult,
   type AggregateSpec,
   type CallContext,
+  type CheckedCreateInput,
   type CheckedFilter,
   type CollectionContext,
   type CollectionFieldsRow,
@@ -195,7 +196,6 @@ import {
   type MutationUpdateInput,
   type RelationTarget,
   type ResolvedCreateInput,
-  type ResolvedCreateInputWithRelations,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
   type ScalarUpdateValues,
@@ -2333,38 +2333,18 @@ export class CollectionBase<
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async create<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    data: ResolvedCreateInputWithRelations<
+  async create<Names extends PropertyKey, Given extends object>(
+    data: CheckedCreateInput<
       TContract,
       ModelName,
       State['variantValue'],
-      State['nsId']
+      State['nsId'],
+      Names,
+      Given
     >,
     configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<CollectionRowOf<Self>>;
-  async create(
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-    configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
-  async create(
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-    configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<unknown> {
+  async create(data: object, configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('create');
     assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'create()');
@@ -2376,17 +2356,7 @@ export class CollectionBase<
     );
   }
 
-  async #create(
-    queryable: CollectionQueryable,
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-  ): Promise<Row> {
+  async #create(queryable: CollectionQueryable, data: object): Promise<Row> {
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,

@@ -2609,39 +2609,47 @@ export type ResolvedCreateInput<
     : CreateInput<TContract, ModelName, NsId>
 >;
 
-/** `ResolvedCreateInput` for a create whose relation callbacks may give the keys their relations hold: the base model's callbacks its keys, and the variant's its own. */
-export type ResolvedCreateInputWithRelations<
+/** What `Parameters<>` gives for `create()`: each combination of key fields and callbacks that gives a row its keys. A call to `create()` is checked by `CheckedCreateInput`. */
+type ResolvedCreateInputWithRelations<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   VariantValue extends string | undefined,
   NsId extends string = never,
-> =
-  IsPolymorphicBase<TContract, ModelName, NsId> extends true
-    ? VariantValue extends string
-      ? RowWithRelationKeys<
-          Omit<
-            RowWithOptionalKeys<TContract, ModelName, NsId>,
-            DiscriminatorFieldName<TContract, ModelName, NsId>
-          > &
-            RowWithOptionalKeys<
-              TContract,
-              VariantModelName<TContract, ModelName, VariantValue, NsId>,
-              VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
-            >,
-          RelationKeys<TContract, ModelName, NsId> &
-            RelationKeys<
-              TContract,
-              VariantModelName<TContract, ModelName, VariantValue, NsId>,
-              VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
-            >,
-          ResolvedCreateInput<TContract, ModelName, VariantValue, NsId>
+> = VariantValue extends unknown
+  ? [IsPolymorphicBase<TContract, ModelName, NsId>, VariantValue] extends [true, undefined]
+    ? BaseRowRefusal<TContract, ModelName, NsId>
+    : [keyof CreateRowKeys<TContract, ModelName, VariantValue, NsId>] extends [never]
+      ? ResolvedCreateInput<TContract, ModelName, VariantValue, NsId>
+      : RowWithRelationKeys<
+          CreateRow<TContract, ModelName, VariantValue, NsId>,
+          CreateRowKeys<TContract, ModelName, VariantValue, NsId>
         >
-      : BaseRowRefusal<TContract, ModelName, NsId>
-    : RowWithRelationKeys<
-        RowWithOptionalKeys<TContract, ModelName, NsId>,
-        RelationKeys<TContract, ModelName, NsId>,
-        ResolvedCreateInput<TContract, ModelName, VariantValue, NsId>
-      >;
+  : never;
+
+/**
+ * The data of `create()`, checked against the row given: it requires each key field that the row leaves out and that no callback in the row supplies, so the compile error names only the missing keys. `Names` are the properties given. `Given` is the whole row, which is known only when no callback in it needs its parameter typed; otherwise it stays `object`.
+ */
+export type CheckedCreateInput<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+  Names extends PropertyKey,
+  Given,
+> = [PropertyKey] extends [Names]
+  ? ResolvedCreateInputWithRelations<TContract, ModelName, VariantValue, NsId>
+  : VariantValue extends unknown
+    ? [IsPolymorphicBase<TContract, ModelName, NsId>, VariantValue] extends [true, undefined]
+      ? BaseRowRefusal<TContract, ModelName, NsId>
+      : [keyof CreateRowKeys<TContract, ModelName, VariantValue, NsId>] extends [never]
+        ? ResolvedCreateInput<TContract, ModelName, VariantValue, NsId>
+        : CheckedRow<
+            Names,
+            Given,
+            CreateRow<TContract, ModelName, VariantValue, NsId>,
+            CreateRowKeys<TContract, ModelName, VariantValue, NsId>
+          >
+    : never;
 
 export type ResolvedScalarCreateInput<
   TContract extends Contract<SqlStorage>,
@@ -3943,22 +3951,86 @@ type OneRequired<T, Keys extends keyof T> = {
   [K in Keys]-?: Required<Pick<T, K>>;
 }[Keys];
 
-type RelationKey = { readonly field: unknown; readonly callback: unknown };
+type RelationKey = { readonly value: unknown; readonly relations: string };
 
-/** For each required key field, the two ways a row gives it: the field, or the callback of a relation that holds it. */
+/** For each required key field, the value it takes and the relations whose callback gives it. */
 type RelationKeys<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
 > = {
   [Field in RelationKeyFieldNames<TContract, ModelName, NsId>]: {
-    readonly field: Pick<DefaultModelInputRow<TContract, ModelName, NsId>, Field>;
-    readonly callback: OneRequired<
-      RelationMutationFields<TContract, ModelName, 'create', NsId>,
-      RelationNamesHoldingKey<TContract, ModelName, Field, ConcreteNsId<NsId>>
-    >;
+    readonly value: DefaultModelInputRow<TContract, ModelName, NsId>[Field];
+    readonly relations: RelationNamesHoldingKey<TContract, ModelName, Field, ConcreteNsId<NsId>>;
   };
 };
+
+/** The row `create()` takes, with its key fields optional: the model's, or the base model's and the variant's without the discriminator. */
+type CreateRow<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue,
+  NsId extends string,
+> = VariantValue extends string
+  ? Omit<
+      RowWithOptionalKeys<TContract, ModelName, NsId>,
+      DiscriminatorFieldName<TContract, ModelName, NsId>
+    > &
+      RowWithOptionalKeys<
+        TContract,
+        VariantModelName<TContract, ModelName, VariantValue, NsId>,
+        VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+      >
+  : RowWithOptionalKeys<TContract, ModelName, NsId>;
+
+/** The keys of `CreateRow`. The base model's and the variant's cannot share a name, because a contract refuses it. */
+type CreateRowKeys<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue,
+  NsId extends string,
+> = VariantValue extends string
+  ? RelationKeys<TContract, ModelName, NsId> &
+      RelationKeys<
+        TContract,
+        VariantModelName<TContract, ModelName, VariantValue, NsId>,
+        VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+      >
+  : RelationKeys<TContract, ModelName, NsId>;
+
+type RelationsOfKey<Key> = Key extends RelationKey ? Key['relations'] : never;
+
+type KeyFields<Keys, Names extends keyof Keys> = {
+  [K in Names]: Keys[K] extends RelationKey ? Keys[K]['value'] : never;
+};
+
+type PresentNames<Given> = {
+  [K in keyof Given]-?: undefined extends Given[K] ? never : K;
+}[keyof Given];
+
+type MissingKeyNames<Names, Keys> = {
+  [K in keyof Keys]: [Extract<Names, K | RelationsOfKey<Keys[K]>>] extends [never] ? K : never;
+}[keyof Keys];
+
+// Distributes over a union `Given`, so each member must give the keys.
+type MissingKeyNamesOfRow<Given, Keys> = Given extends unknown
+  ? MissingKeyNames<PresentNames<Given>, Keys>
+  : never;
+
+type RequiredKeyFields<Keys, Names extends keyof Keys> = [Names] extends [never]
+  ? unknown
+  : KeyFields<Keys, Names>;
+
+// `Names` is inferred from the keys of the first member, whose `never` refuses a property the row does not have. `Given` is inferred from the last branch, which is never taken. Neither is inferred from a row whose type is one of the members of `Row`, such as one with only the required fields that are not keys; `CheckedCreateInput` then falls back to every combination, which refuses it too.
+type CheckedRow<Names extends PropertyKey, Given, Row, Keys> = {
+  [K in Names]?: K extends keyof Row ? unknown : never;
+} & Row &
+  ([Given] extends [unknown]
+    ? RequiredKeyFields<
+        Keys,
+        [object] extends [Given] ? MissingKeyNames<Names, Keys> : MissingKeyNamesOfRow<Given, Keys>
+      >
+    : Given);
 
 type LastOf<Union> = (Union extends Union ? (last: () => Union) => void : never) extends (
   last: infer Last,
@@ -3968,11 +4040,14 @@ type LastOf<Union> = (Union extends Union ? (last: () => Union) => void : never)
     : never
   : never;
 
+// Stops as soon as the sum is above the limit, because TypeScript refuses a tuple of 10,000 elements.
 type AddOncePerMember<Added extends readonly unknown[], Union, Sum extends readonly unknown[]> = [
   Union,
 ] extends [never]
   ? Sum
-  : AddOncePerMember<Added, Exclude<Union, LastOf<Union>>, [...Sum, ...Added]>;
+  : '1024' extends keyof Sum
+    ? Sum
+    : AddOncePerMember<Added, Exclude<Union, LastOf<Union>>, [...Sum, ...Added]>;
 
 /** Whether the ways to give all of the keys, one more than the relations that hold it for each key multiplied together, are more than the compiler checks quickly. `Combinations` is a tuple with one element for each. */
 type HasTooManyCombinations<
@@ -3987,9 +4062,7 @@ type HasTooManyCombinations<
       ? HasTooManyCombinations<
           Keys,
           Exclude<Fields, Field>,
-          Keys[Field] extends RelationKey
-            ? AddOncePerMember<Combinations, Keys[Field]['callback'], Combinations>
-            : Combinations
+          AddOncePerMember<Combinations, RelationsOfKey<Keys[Field]>, Combinations>
         >
       : false;
 
@@ -3999,20 +4072,20 @@ type Intersected<Members> = {
   ? Member
   : never;
 
-/** `Row` with each of `Keys` given by its field or by the callback of a relation that holds it. The compiler expands this to every combination of the ways to give the keys, so above 1,024 combinations a row needs only all of the fields, or one callback of a relation that holds any of them, and the compiler does not report the other keys. A row with no such key is `Complete`. */
-type RowWithRelationKeys<Row, Keys, Complete> = [keyof Keys] extends [never]
-  ? Complete
-  : HasTooManyCombinations<Keys> extends true
-    ? Row & (Intersected<KeyFieldsOf<Keys>> | KeyCallbacksOf<Keys>[keyof Keys])
-    : Row & Intersected<{ [K in keyof Keys]: KeyFieldsOf<Keys>[K] | KeyCallbacksOf<Keys>[K] }>;
-
-type KeyFieldsOf<Keys> = {
-  [K in keyof Keys]: Keys[K] extends RelationKey ? Keys[K]['field'] : never;
-};
-
-type KeyCallbacksOf<Keys> = {
-  [K in keyof Keys]: Keys[K] extends RelationKey ? Keys[K]['callback'] : never;
-};
+/** `Row` with each of `Keys` given by its field or by the callback of a relation that holds it. The compiler expands this to every combination, so above 1,024 combinations it takes all of the fields, or one callback of a relation that holds any of them. */
+type RowWithRelationKeys<Row, Keys> =
+  HasTooManyCombinations<Keys> extends true
+    ? Row &
+        (
+          | KeyFields<Keys, keyof Keys>
+          | OneRequired<Row, RelationsOfKey<Keys[keyof Keys]> & keyof Row>
+        )
+    : Row &
+        Intersected<{
+          [K in keyof Keys]:
+            | KeyFields<Keys, K>
+            | OneRequired<Row, RelationsOfKey<Keys[K]> & keyof Row>;
+        }>;
 
 type UpdateRelationFields<
   TContract extends Contract<SqlStorage>,

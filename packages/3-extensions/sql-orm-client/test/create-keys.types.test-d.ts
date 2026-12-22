@@ -279,6 +279,19 @@ test('models of one name in two namespaces each need their own key', () => {
   library.Item.create({ label: 'Dune', order: (order) => order.connect({ id: 1 }) });
 });
 
+test('a variant in another namespace than its base gives its own key', () => {
+  const rentals = namespaces.shop.Agreement.variant('rental');
+  rentals.create({ orderId: 1, member: (member) => member.connect({ id: 1 }) });
+  namespaces.library.Rental.create({
+    order: (order) => order.connect({ id: 1 }),
+    member: (member) => member.connect({ id: 1 }),
+  });
+  // @ts-expect-error memberId is required
+  rentals.create({ order: (order) => order.connect({ id: 1 }) });
+  // @ts-expect-error memberId is required
+  namespaces.library.Rental.create({ order: (order) => order.connect({ id: 1 }) });
+});
+
 test('data of a union type is accepted when every member gives the keys', () => {
   type Row = Parameters<typeof assignments.create>[0];
   const byField = { role: 'lead', projectId: 1, personId: 1 };
@@ -293,62 +306,52 @@ test('data of a union type is accepted when every member gives the keys', () => 
   assignments.create(Math.random() > 0.5 ? byField : noPerson);
 });
 
-describe('the number of combinations the types check key by key', () => {
-  test('up to 1,024, each key needs its field or its own relation', () => {
-    const others = {
-      label: 'x',
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
-      key8: 1,
-      key9: 1,
-    };
-    tenKeys.create({ ...others, key10: 1, project1: (project) => project.connect({ id: 1 }) });
-    // @ts-expect-error key10 is required
-    tenKeys.create({ ...others, project1: (project) => project.connect({ id: 1 }) });
+test('a row with many keys, of a model or of a base and its variant, needs each of them', () => {
+  const nine = { key2: 1, key3: 1, key4: 1, key5: 1, key6: 1, key7: 1, key8: 1, key9: 1, key10: 1 };
+  elevenKeys.create({
+    ...nine,
+    label: 'x',
+    key11: 1,
+    project1: (project) => project.connect({ id: 1 }),
   });
+  // @ts-expect-error key11 is required
+  elevenKeys.create({ ...nine, label: 'x', project1: (project) => project.connect({ id: 1 }) });
+  db.Invoice.create({ ...nine, key11: 1, project1: (project) => project.connect({ id: 1 }) });
+  // @ts-expect-error key11 is required
+  db.Invoice.create({ ...nine, project1: (project) => project.connect({ id: 1 }) });
+});
 
-  test('above that, a row needs all keys or one callback of a relation that holds one', () => {
-    const keys = {
-      label: 'x',
-      key1: 1,
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
-      key8: 1,
-      key9: 1,
-      key10: 1,
-    };
-    elevenKeys.create({ ...keys, key11: 1 });
-    elevenKeys.create({ label: 'x', project1: (project) => project.connect({ id: 1 }) });
-    // @ts-expect-error key11 is required
-    elevenKeys.create(keys);
+test('a key ten relations share is given by any of them', () => {
+  const nine = { key2: 1, key3: 1, key4: 1, key5: 1, key6: 1, key7: 1, key8: 1, key9: 1, key10: 1 };
+  db.Posting.create({
+    ...nine,
+    label: 'x',
+    slot1: (slot) => slot.connect({ accountId: 1, number: 1 }),
   });
+  // @ts-expect-error key1 is required
+  db.Posting.create({ ...nine, label: 'x', accountId: 1 });
+});
 
-  test('the keys of a base and its variant count together', () => {
-    const keys = {
-      key1: 1,
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
-      key8: 1,
-      key9: 1,
-      key10: 1,
-    };
-    db.Invoice.create({ ...keys, key11: 1 });
-    db.Invoice.create({ project1: (project) => project.connect({ id: 1 }) });
-    db.Invoice.create({ project7: (project) => project.connect({ id: 1 }) });
-    // @ts-expect-error key11 is required
-    db.Invoice.create(keys);
+test('a property whose value may be undefined does not give a key', () => {
+  const maybe: { role: string; projectId: number; personId?: number } = { role: 'x', projectId: 1 };
+  // @ts-expect-error personId may be undefined
+  assignments.create(maybe);
+  // @ts-expect-error projectId may be undefined
+  bugs.create({
+    title: 'Crash',
+    severity: 'high',
+    ...{ projectId: undefined as number | undefined },
+    comments: (comments) => comments.create([{ body: 'Seen' }]),
+  });
+});
+
+test('a property the row does not have is refused beside a callback', () => {
+  assignments.create({
+    role: 'lead',
+    projectId: 1,
+    person: (person) => person.connect({ id: 1 }),
+    // @ts-expect-error Assignment has no field named colour
+    colour: 'red',
   });
 });
 
@@ -405,4 +408,51 @@ test('Parameters of create is a complete row, or one whose own relations give th
     comments: (comments) => comments.create([{ body: 'Seen' }]),
   };
   expectTypeOf([linked, unlinked]).toExtend<readonly unknown[]>();
+});
+
+describe('Parameters of create for a row with many keys', () => {
+  const keys = { key2: 1, key3: 1, key4: 1, key5: 1, key6: 1, key7: 1, key8: 1, key9: 1 };
+
+  test('up to 1,024 combinations needs each key', () => {
+    type Row = Parameters<typeof tenKeys.create>[0];
+    const row: Row = {
+      ...keys,
+      label: 'x',
+      key10: 1,
+      project1: (project) => project.connect({ id: 1 }),
+    };
+    tenKeys.create(row);
+    expectTypeOf<Omit<{ label: string } & typeof keys, 'key9'>>().not.toExtend<Row>();
+  });
+
+  test('above that needs all keys or one callback of a relation that holds one', () => {
+    type Row = Parameters<typeof elevenKeys.create>[0];
+    const row: Row = { label: 'x', project1: (project) => project.connect({ id: 1 }) };
+    // @ts-expect-error a wrapper typed this way does not give every key
+    elevenKeys.create(row);
+    expectTypeOf<{ label: string } & typeof keys>().not.toExtend<Row>();
+    expectTypeOf<
+      { label: string; key1: number; key10: number; key11: number } & typeof keys
+    >().toExtend<Row>();
+  });
+
+  test('takes a callback when ten relations share a key', () => {
+    type Row = Parameters<typeof db.Posting.create>[0];
+    const row: Row = {
+      label: 'x',
+      slot1: (slot) => slot.connect({ accountId: 1, number: 1 }),
+    };
+    expectTypeOf(row).toExtend<{ label: string }>();
+  });
+});
+
+test('a function typed with Parameters of create forwards its row', () => {
+  function forward(row: Parameters<typeof assignments.create>[0]) {
+    return assignments.create(row);
+  }
+  function report(row: Parameters<typeof bugs.create>[0]) {
+    return bugs.create(row);
+  }
+  forward({ role: 'lead', projectId: 1, person: (person) => person.connect({ id: 1 }) });
+  report({ title: 'Crash', severity: 'high', project: (project) => project.connect({ id: 1 }) });
 });

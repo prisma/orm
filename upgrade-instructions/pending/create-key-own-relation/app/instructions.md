@@ -2,7 +2,7 @@
 changes:
   - id: create-key-needs-its-own-relation
     summary: |
-      In the SQL ORM client, a relation callback in the data of `create()` stands in only for the required key of its own relation. A row that leaves out a required foreign key and has only the callback of another relation no longer compiles, and neither does a row that leaves out a required field other models point to, such as an `id` without a default. This is a bug fix that can stop a build: the rows used to compile, and the database refused them. It applies to every model, polymorphic or not, and replaces the rule of the entry `create-needs-foreign-key-or-callback`, which accepted any relation callback.
+      In the SQL ORM client, a row in `create()` that leaves out a required foreign key no longer compiles unless it has the callback of that key's own relation. A row that leaves out a required field other models point to, such as an `id` without a default, no longer compiles either. The database refused these rows, unless a trigger or a default the contract does not declare filled the key. It applies to every model, polymorphic or not, and replaces the rule of the entry `create-needs-foreign-key-or-callback`, which accepted any relation callback.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -42,13 +42,13 @@ await db.orm.public.Author.create({
 });
 ```
 
-**Find the missing key.** The compiler prints one message for each form of `create()`. Read the list of missing fields under "Overload 1". Ignore each field whose own relation has a callback in the row, and supply the others. The messages after it can name a relation that the row does not need.
+**Find the missing key.** Read the last message the compiler prints for the call. It names the keys that nothing in the row supplies. TypeScript 5.9 prints another message before it, whose list also has keys that a callback supplies: ignore that one. If the list ends in "and N more", read the other keys from the model in the contract, and for a variant also from its base model. Compile again after the fix, because a message can name only the first missing key.
 
-**Take the value from the surrounding code**, as `session.authorId` above. Do not write a literal such as `1` to make the call compile: the row would belong to the wrong record. If nothing in the code identifies the related row, stop and ask, because this call fails at run time today.
+**Take the value from the surrounding code**, as `session.authorId` above. Do not write a literal such as `1` to make the call compile: the row would belong to the wrong record. For a missing `id`, use the value the application already assigns to that model; do not invent one. If nothing in the code gives the value, leave the call as it is, finish the others, and then ask, because the call fails at run time today unless the database fills the key.
 
-- On a variant, a base model's relation supplies the base model's key, and the variant's own relation supplies the variant's own key.
 - A relation field given as `undefined`, such as `author: maybeCallback`, does not count as a callback. Where the callback is optional, write one `create()` with it and one with the key.
 - In a test that expects the database to refuse the row, keep the row and put `// @ts-expect-error` with the reason above the line the compiler reports.
 - Where the database has a default for the field that the contract does not declare, such as one added by hand, declare the default in the contract and emit it again.
 - Where a database trigger fills the field, the types cannot know it, and the call works today. Give the value in the row if the code has it. Otherwise keep the call, and put `// @ts-expect-error` with a comment that names the trigger above the line the compiler reports.
-- Where a `// @ts-expect-error` above a `create()` with a wrong value is now reported as unused, move it to the line of that value: for a model without a required foreign key, the compiler reports the error there.
+- Where a `// @ts-expect-error` above a `create()` is now reported as unused, move it to the line of the wrong value.
+- Where a call gives `create` a type argument, as in `create<…>(…)`, remove it. The type arguments changed, and they are inferred.

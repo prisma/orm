@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'2d51ea9a26cdaffe06e41cc26949098564efe4252bda05d7634bb7542391a53a'>;
+  StorageHashBase<'0522306745780056e332d513f225b225cdf50398e42195f8ddacb4590370cc5a'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -291,7 +291,15 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
   : Encoded;
 type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 
-type FieldTypeOverrides = {};
+type FieldTypeOverrides = {
+  readonly shop: {
+    readonly models: {
+      readonly Agreement: {
+        readonly kind: { readonly output: 'rental'; readonly input: 'rental' };
+      };
+    };
+  };
+};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
   CodecTypes,
@@ -308,7 +316,11 @@ export type FieldInputTypes = FieldTypesFromDomain<
   'input',
   ContractBase['storage']['namespaces']
 >;
-type ColumnTypeOverrides = {};
+type ColumnTypeOverrides = {
+  readonly shop: {
+    readonly agreements: { readonly kind: { readonly output: 'rental'; readonly input: 'rental' } };
+  };
+};
 export type StorageColumnTypes = ColumnTypesFromStorage<
   ContractBase['storage'],
   CodecTypes,
@@ -332,10 +344,31 @@ export namespace Models {
     shelf: library_Shelf;
     readonly [RelationKeys]?: 'shelf';
   };
+  export type library_Member = {
+    id: FieldOutputTypes['library']['Member']['id'];
+    name: FieldOutputTypes['library']['Member']['name'];
+    readonly [RelationKeys]?: never;
+  };
+  export type library_Rental = {
+    id: FieldOutputTypes['shop']['Agreement']['id'];
+    kind: 'rental';
+    orderId: FieldOutputTypes['shop']['Agreement']['orderId'];
+    memberId: FieldOutputTypes['library']['Rental']['memberId'];
+    order: shop_Order;
+    member: library_Member;
+    readonly [RelationKeys]?: 'order' | 'member';
+  };
   export type library_Shelf = {
     id: FieldOutputTypes['library']['Shelf']['id'];
     items: library_Item[];
     readonly [RelationKeys]?: 'items';
+  };
+  export type shop_Agreement = {
+    id: FieldOutputTypes['shop']['Agreement']['id'];
+    kind: 'rental';
+    orderId: FieldOutputTypes['shop']['Agreement']['orderId'];
+    order: shop_Order;
+    readonly [RelationKeys]?: 'order';
   };
   export type shop_Item = {
     id: FieldOutputTypes['shop']['Item']['id'];
@@ -353,20 +386,26 @@ export namespace Models {
   };
   export type shop_Order = {
     id: FieldOutputTypes['shop']['Order']['id'];
+    agreements: shop_AnyAgreement[];
     items: shop_Item[];
-    readonly [RelationKeys]?: 'items';
+    readonly [RelationKeys]?: 'agreements' | 'items';
   };
+  export type shop_AnyAgreement = library_Rental;
 }
 
 export declare const models: {
   library: {
     Item: Models.library_Item;
+    Member: Models.library_Member;
+    Rental: Models.library_Rental;
     Shelf: Models.library_Shelf;
   };
   shop: {
+    Agreement: Models.shop_Agreement;
     Item: Models.shop_Item;
     Note: Models.shop_Note;
     Order: Models.shop_Order;
+    AnyAgreement: Models.shop_AnyAgreement;
   };
 };
 
@@ -438,6 +477,78 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly members: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly rentals: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly member_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'rentals_member_id_idx_10d5a0e2';
+                  readonly prefix: 'rentals_member_id_idx';
+                  readonly columns: readonly ['member_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'library' & NamespaceId;
+                    readonly tableName: 'rentals';
+                    readonly columns: readonly ['member_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'library' & NamespaceId;
+                    readonly tableName: 'members';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'library' & NamespaceId;
+                    readonly tableName: 'rentals';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'shop' & NamespaceId;
+                    readonly tableName: 'agreements';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly shelves: {
               columns: {
                 readonly id: {
@@ -465,6 +576,56 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly agreements: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly order_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'agreements_order_id_idx_39ad19ad';
+                  readonly prefix: 'agreements_order_id_idx';
+                  readonly columns: readonly ['order_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'shop' & NamespaceId;
+                    readonly tableName: 'agreements';
+                    readonly columns: readonly ['order_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'shop' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly items: {
               columns: {
                 readonly id: {
@@ -574,6 +735,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [];
             };
           };
+          readonly valueSet: {
+            readonly 'Agreement.kind': {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['rental'];
+            };
+          };
         };
       };
     };
@@ -584,10 +751,12 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly agreements: { readonly namespace: 'shop' & NamespaceId; readonly model: 'Agreement' };
     readonly 'library.items': {
       readonly namespace: 'library' & NamespaceId;
       readonly model: 'Item';
     };
+    readonly members: { readonly namespace: 'library' & NamespaceId; readonly model: 'Member' };
     readonly notes: { readonly namespace: 'shop' & NamespaceId; readonly model: 'Note' };
     readonly orders: { readonly namespace: 'shop' & NamespaceId; readonly model: 'Order' };
     readonly shelves: { readonly namespace: 'library' & NamespaceId; readonly model: 'Shelf' };
@@ -636,6 +805,58 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Member: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'members';
+              readonly namespaceId: 'library';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+              };
+            };
+          };
+          readonly Rental: {
+            readonly fields: {
+              readonly memberId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly member: {
+                readonly to: {
+                  readonly namespace: 'library' & NamespaceId;
+                  readonly model: 'Member';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['memberId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'rentals';
+              readonly namespaceId: 'library';
+              readonly fields: { readonly memberId: { readonly column: 'member_id' } };
+            };
+            readonly base: {
+              readonly namespace: 'shop' & NamespaceId;
+              readonly model: 'Agreement';
+            };
+          };
           readonly Shelf: {
             readonly fields: {
               readonly id: {
@@ -666,6 +887,49 @@ type ContractBase = Omit<
       };
       readonly shop: {
         readonly models: {
+          readonly Agreement: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly order: {
+                readonly to: { readonly namespace: 'shop' & NamespaceId; readonly model: 'Order' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'agreements';
+              readonly namespaceId: 'shop';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly orderId: { readonly column: 'order_id' };
+              };
+            };
+            readonly discriminator: { readonly field: 'kind' };
+            readonly variants: {
+              readonly rental: {
+                readonly namespace: 'library' & NamespaceId;
+                readonly model: 'Rental';
+              };
+            };
+          };
           readonly Item: {
             readonly fields: {
               readonly id: {
@@ -749,6 +1013,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly agreements: {
+                readonly to: {
+                  readonly namespace: 'shop' & NamespaceId;
+                  readonly model: 'Agreement';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
               readonly items: {
                 readonly to: { readonly namespace: 'shop' & NamespaceId; readonly model: 'Item' };
                 readonly cardinality: '1:N';

@@ -6,6 +6,7 @@ model Project {
   name        String
   tasks       Task[]
   assignments Assignment[]
+  events      Event[]
 
   @@map("projects")
 }
@@ -123,6 +124,19 @@ model Deploy {
   @@base(Event, "deploy")
 }
 
+model Rollback {
+  reason String?
+
+  @@base(Event, "rollback")
+}
+
+model Audit {
+  auditor String
+
+  @@base(Event, "audit")
+  @@map("audits")
+}
+
 model TaskComment {
   id     Int    @id @default(autoincrement())
   body   String
@@ -233,7 +247,7 @@ model Share {
   @@map("shares")
 }
 
-// 1,024 combinations of key and callback, the most the types check key by key.
+// 1,024 combinations of key and callback, the most the type of `Parameters<>` lists.
 model TenKeys {
   id    Int    @id @default(autoincrement())
   label String
@@ -326,4 +340,41 @@ model Invoice {
 
   @@base(Ledger, "invoice")
   @@map("invoices")
+}
+
+model Slot {
+  accountId Int @map("account_id")
+  number    Int
+
+  @@id([accountId, number])
+  @@map("slots")
+}
+
+// One key field that ten relations share. Its name sorts before the others, so the types count it last.
+model Posting {
+  id        Int    @id @default(autoincrement())
+  label     String
+  accountId Int    @map("account_id")
+  key1 Int
+  key2 Int
+  key3 Int
+  key4 Int
+  key5 Int
+  key6 Int
+  key7 Int
+  key8 Int
+  key9 Int
+  key10 Int
+  slot1 Slot @relation(fields: [accountId, key1], references: [accountId, number])
+  slot2 Slot @relation(fields: [accountId, key2], references: [accountId, number])
+  slot3 Slot @relation(fields: [accountId, key3], references: [accountId, number])
+  slot4 Slot @relation(fields: [accountId, key4], references: [accountId, number])
+  slot5 Slot @relation(fields: [accountId, key5], references: [accountId, number])
+  slot6 Slot @relation(fields: [accountId, key6], references: [accountId, number])
+  slot7 Slot @relation(fields: [accountId, key7], references: [accountId, number])
+  slot8 Slot @relation(fields: [accountId, key8], references: [accountId, number])
+  slot9 Slot @relation(fields: [accountId, key9], references: [accountId, number])
+  slot10 Slot @relation(fields: [accountId, key10], references: [accountId, number])
+
+  @@map("postings")
 }

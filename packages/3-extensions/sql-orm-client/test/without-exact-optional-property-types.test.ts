@@ -9,6 +9,7 @@ const files = [
   'undefined-filters.types.test-d.ts',
   'with-unchanged.types.test-d.ts',
   'where-all.types.test-d.ts',
+  'create-keys.types.test-d.ts',
 ].map((name) => resolve(testDirectory, name));
 
 it(
