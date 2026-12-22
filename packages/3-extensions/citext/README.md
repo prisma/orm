@@ -55,6 +55,8 @@ Choose where the extension goes:
 - `namespace unbound { extension citext {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 <!-- /shared setup -->
 
+Without the declaration, or when the extension's schema is not on the search path, a migration that creates a `citext` column fails with `type "citext" does not exist`.
+
 In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `citext()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/citext@1" is registered`:
 
 ```typescript
