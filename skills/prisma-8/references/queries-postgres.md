@@ -519,9 +519,10 @@ await Feature.where({ id }).deleteAll(); // deletes the row in both tables
 ```typescript
 // A bug becomes a feature.
 await db.transaction(async (tx) => {
-  await tx.execute(
+  const { affectedRows } = await tx.execute(
     tx.raw.sql`UPDATE tasks SET type = 'feature', severity = NULL WHERE id = ${id} AND type = 'bug'`.affectedCount().build(),
   );
+  if (affectedRows !== 1) throw new Error(`Task ${id} is not a bug`); // rolls back
   await tx.execute(
     tx.raw.sql`INSERT INTO features (id, priority) VALUES (${id}, ${priority})`.affectedCount().build(),
   );

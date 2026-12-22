@@ -262,7 +262,7 @@ db.tasks.createIndex({ externalRef: 1 }, {
 
 On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal usually writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
 
-The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition on SQL, as MongoDB does, would not change what an existing schema means, so it can be added later.
+The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition on SQL, as MongoDB does, would not change what an existing schema means, as long as the indexes accepted without a condition stay as they are, so it can be added later.
 
 ### Open questions
 
