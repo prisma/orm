@@ -2,6 +2,7 @@ import { crossRef } from '@internal/contract/types';
 import { validateSqlFieldsAndVariantStorage } from '@internal/sql-contract/validators';
 import { describe, expect, it } from 'vitest';
 import type { ContractDefinition, ModelNode } from '../src/contract-definition';
+import { enumType, member } from '../src/enum-type';
 import { build, definitionOf, field } from './table-node-helpers';
 
 /** Builds a definition the builder accepts, and checks that the runtime would load the contract. */
@@ -35,6 +36,10 @@ const ownTable = (fields: ModelNode['fields'], extra: Partial<ModelNode> = {}): 
 });
 
 const nullableText = (name: string) => field(name, 'pg/text@1', { nullable: true });
+
+const text = { codecId: 'pg/text@1' } as const;
+const Kind = enumType('Kind', text, member('A', 'a'));
+const OtherKind = enumType('OtherKind', text, member('A', 'a'));
 
 describe('a column that single-table variants share', () => {
   it('is refused when two variants give it different types, naming both', () => {
@@ -366,6 +371,7 @@ describe('a variant with a table of its own', () => {
   it.each([
     ['a default', { default: { kind: 'literal', value: 5 } }],
     ['a generated value', { executionDefaults: { onCreate: { kind: 'generator', id: 'uuidv4' } } }],
+    ['an optionality', { nullable: true }],
   ] as const)(
     'is refused when it restates the base key with %s the base does not have',
     (_what, extra) => {
@@ -386,6 +392,34 @@ describe('a variant with a table of its own', () => {
       );
     },
   );
+
+  describe('when an enum types the base key', () => {
+    const keyedBy = (extra: Parameters<typeof field>[2]) =>
+      definitionOf(
+        [
+          {
+            ...task(),
+            fields: [
+              field('id', 'pg/text@1', { enumTypeHandle: Kind }),
+              field('type', 'pg/text@1'),
+            ],
+          },
+          { ...linked([]), fields: [field('id', 'pg/text@1', extra), field('priority')] },
+        ],
+        { enums: { Kind, OtherKind } },
+      );
+
+    it('accepts a key field that states that enum, or none', () => {
+      expect(() => accepted(keyedBy({ enumTypeHandle: Kind }))).not.toThrow();
+      expect(() => accepted(keyedBy({}))).not.toThrow();
+    });
+
+    it('is refused when its key field states another enum', () => {
+      expect(() => build(keyedBy({ enumTypeHandle: OtherKind }))).toThrow(
+        expect.objectContaining({ code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE' }),
+      );
+    });
+  });
 
   it('is refused when a field restates a base field differently', () => {
     expect(() => build(definitionOf([task(), linked([field('title', 'pg/int4@1')])]))).toThrow(

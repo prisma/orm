@@ -254,13 +254,17 @@ function assertNoNameOfBase(
   );
 }
 
-/** Whether a field for the base key a variant's table joins on states a default or generated value the base key does not have. A key field that states none takes the base's value. */
-function keyDefaultDiffers(own: ModelField, inherited: ModelField): boolean {
-  const differs = (stated: unknown, base: unknown) =>
+/** Whether a variant's field restates the base key its table joins on differently. The key field may leave out the base's enum or value object, default, generated value and element optionality, as the join column the PSL source adds does: it holds the base's value. What it states has to match. The stored type is compared for every join column, before this. */
+function keyRestatementDiffers(own: ModelField, inherited: ModelField): boolean {
+  const statedDiffers = (stated: unknown, base: unknown) =>
     stated !== undefined && canonicalStringify(stated) !== canonicalStringify(base ?? null);
+  const statesDomainType = 'valueObjectName' in own || own.enumTypeHandle !== undefined;
   return (
-    differs(own.default, inherited.default) ||
-    differs(own.executionDefaults, inherited.executionDefaults)
+    own.nullable !== inherited.nullable ||
+    (own.elementNullable === true && inherited.elementNullable !== true) ||
+    (statesDomainType && !sameSqlFieldType(modelFieldType(own), modelFieldType(inherited))) ||
+    statedDiffers(own.default, inherited.default) ||
+    statedDiffers(own.executionDefaults, inherited.executionDefaults)
   );
 }
 
@@ -326,7 +330,7 @@ export function modelsWithoutRestatedBaseFields(
       if (
         joinsOnBaseKey &&
         field.columnName === inherited.columnName &&
-        !keyDefaultDiffers(field, inherited)
+        !keyRestatementDiffers(field, inherited)
       ) {
         joinKeyFields.push(field.fieldName);
         return true;
