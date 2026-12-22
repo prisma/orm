@@ -92,7 +92,6 @@
 (not exported) class CollectionBase<TContract extends Contract<SqlStorage>, ModelName extends string, Row = SimplifyDeep<InferRootRow<TContract, ModelName>>, State extends CollectionTypeState = DefaultCollectionTypeState> implements HasRow<Row>, HasTypeState<State>
 (not exported) class EnumScalarFieldBuilder, constructor(state: State, handle: Handle)
 (not exported) class EnumScalarFieldBuilder, required method default<Self extends { readonly __state: AnyScalarFieldState; }>(this: Self, value: DefaultArgumentOf<Self['__state']>): EnumScalarFieldBuilder<Handle, WithColumnDefault<State>>
-(not exported) class EnumScalarFieldBuilder, required method defaultSql(_expression: never): never
 (not exported) class EnumScalarFieldBuilder<Handle extends EnumTypeHandle, State extends AnyScalarFieldState = ScalarFieldState<ColumnTypeDescriptor, Handle, false, undefined>> extends ScalarFieldBuilder<State>
 (not exported) class Expression_2, abstract required method accept<R>(visitor: ExprVisitor<R>): R
 (not exported) class Expression_2, abstract required method fold<T>(folder: ExpressionFolder<T>): T
@@ -1276,7 +1275,6 @@
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method build(): State
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method column<ColumnName extends string>(name: ColumnName): ScalarFieldBuilder<State extends ScalarFieldState<infer Descriptor, infer EnumHandle, infer Nullable, string | undefined, infer IdSpec, infer UniqueSpec, infer Many, infer Defaults> ? ScalarFieldState<Descriptor, EnumHandle, Nullable, ColumnName, IdSpec, UniqueSpec, Many, Defaults> : AnyScalarFieldState>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method default<Self extends { readonly __state: AnyScalarFieldState; }>(this: Self, value: DefaultArgumentOf<Self['__state']>): ScalarFieldBuilder<WithColumnDefault<State>>
-./contract-ts/contract-builder: class ScalarFieldBuilder, required method defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method id<const Name extends string | undefined = undefined>(options?: NamedConstraintSpec<Name>): ScalarFieldBuilder<State extends ScalarFieldState<infer Descriptor, infer EnumHandle, infer Nullable, infer ColumnName, NamedConstraintSpec | undefined, infer UniqueSpec, infer Many, infer Defaults> ? ScalarFieldState<Descriptor, EnumHandle, Nullable, ColumnName, NamedConstraintSpec<Name>, UniqueSpec, Many, Defaults> : AnyScalarFieldState>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method many(): ScalarFieldBuilder<ApplyMany<State, false>>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method many(options: { readonly elementsNullable: false; }): ScalarFieldBuilder<ApplyMany<State, false>>
@@ -1292,7 +1290,6 @@
 ./contract-ts/contract-builder: const field: { column: ColumnFieldHelper<CodecTypesOfNoPacks>; namedType: NamedTypeFieldHelper; }
 ./contract-ts/contract-builder: const rel: { belongsTo: typeof belongsTo; hasMany: typeof hasMany; hasOne: typeof hasOne; manyToMany: typeof manyToMany; }
 ./contract-ts/contract-builder: const unbound: unique symbol
-./contract-ts/contract-builder: deprecated: class ScalarFieldBuilder, required method defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>>
 ./contract-ts/contract-builder: export type class ContractModelBuilder<ModelName extends string | undefined, Fields extends Record<string, ScalarFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<never, never>, AttributesSpec extends ModelAttributesSpec | undefined = undefined, SqlSpec extends SqlStageSpec | undefined = undefined, IndexTypes extends IndexTypeMap_2 = Record<never, never>, TSpaceId extends string = '<self>', Namespace extends string | undefined = string | undefined>
 ./contract-ts/contract-builder: export type class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFieldState> implements ScalarFieldDeclarationBuilder
 ./contract-ts/contract-builder: export type class SqlExpression
