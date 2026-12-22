@@ -161,6 +161,53 @@ describe('include() of a relation whose name a stored field has', () => {
     ]);
   });
 
+  it('reads the relation beside an embed relation stored under its name', async () => {
+    const contract = clashingContract();
+    const { User } = contract.domain.namespaces.unbound.models;
+    Object.assign(User.storage.fields.displayName, { field: 'display_name' });
+    Object.assign(User.storage.relations.addresses, { field: 'posts' });
+    const { executor } = recordingExecutor({
+      _id: 'u1',
+      display_name: 'Ada',
+      posts: [{ street_name: 'Main St', city: 'London' }],
+      posts_2: [{ _id: 'p1', author: 'u1', title: 'Hi' }],
+    });
+    const rows = await createMongoCollection(collectionContext(contract, executor), 'User')
+      .include('posts')
+      .all()
+      .toArray();
+
+    expect(rows).toEqual([
+      {
+        id: 'u1',
+        displayName: 'Ada',
+        addresses: [{ street: 'Main St', city: 'London' }],
+        posts: [{ id: 'p1', authorId: 'u1', title: 'Hi' }],
+      },
+    ]);
+  });
+
+  it("reads a variant model's own relation beside a field it inherits", async () => {
+    const contract = clashingContract();
+    const { Task, Bug } = contract.domain.namespaces.unbound.models;
+    Object.assign(Bug.relations, { task_title: Object.values(Task.relations)[0] });
+    const { executor } = recordingExecutor({
+      _id: 't1',
+      _kind: 'bug',
+      task_title: 'u1',
+      owner: 'high',
+      task_title_2: storedUser,
+    });
+    const rows = await createMongoCollection(collectionContext(contract, executor), 'Bug')
+      .include('task_title' as never)
+      .all()
+      .toArray();
+
+    expect(rows).toEqual([
+      { id: 't1', kind: 'bug', title: 'u1', severity: 'high', task_title: userRow },
+    ]);
+  });
+
   it('uses one name for a relation included twice', async () => {
     const { executor, pipeline } = recordingExecutor();
     await createMongoCollection(collectionContext(clashingContract(), executor), 'Post')

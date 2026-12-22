@@ -199,15 +199,13 @@ export function includeAliasOf(
   const sameRelation = includes.find((include) => include.relationName === relationName);
   if (sameRelation !== undefined) return sameRelation.alias;
   const model = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId)[modelName];
-  const base = modelStoredNamesOf(contract, modelName);
-  const variants = Object.values(model?.variants ?? {}).map((variant) =>
-    modelStoredNamesOf(contract, modelName, variant.model),
-  );
-  const taken = new Set([
-    ...[base, ...variants].flatMap((names) => Object.values(names.storedNames)),
-    ...Object.values(base.embedStoredNames),
-    ...includes.map((include) => include.alias),
-  ]);
+  const variantNames = Object.values(model?.variants ?? {}).map((variant) => variant.model);
+  const taken = new Set(includes.map((include) => include.alias));
+  for (const name of [modelName, ...variantNames]) {
+    const { storedNames, embedStoredNames } = modelStoredNamesOf(contract, name);
+    for (const storedName of Object.values(storedNames)) taken.add(storedName);
+    for (const storedName of Object.values(embedStoredNames)) taken.add(storedName);
+  }
   let alias = relationName;
   for (let n = 2; taken.has(alias); n += 1) {
     alias = `${relationName}_${n}`;
