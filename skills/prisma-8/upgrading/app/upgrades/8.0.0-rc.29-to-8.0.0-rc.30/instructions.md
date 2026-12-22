@@ -1381,7 +1381,7 @@ await db.orm.public.Project.create({
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
 
-**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Do not add `db.returning` to the contract, although the error suggests it: these databases do not have it. Two ORM creates, one for each table, no longer work either. To create a new row, insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
+**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because it needs `db.returning`, which Prisma does not list for these databases. Do not add `db.returning` to the contract, although the error suggests it. Two ORM creates, one for each table, no longer work either. To create a new row, insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
 
 ```ts
 await db.transaction(async (tx) => {
