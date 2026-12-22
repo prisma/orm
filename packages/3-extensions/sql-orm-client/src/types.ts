@@ -105,7 +105,7 @@ export interface IncludeThroughDescriptor {
 
 export interface IncludeExpr {
   readonly relationName: string;
-  /** The name the include's value has in a storage row: `relationName`, or a numbered form of it when something else in the row has that name. */
+  /** The name the include's value has in a storage row: `relationName` shortened to 63 bytes, and numbered when a column of the table, a variant column's label or another include has that name in any case. */
   readonly alias: string;
   readonly relatedModelName: string;
   readonly relatedNamespaceId: string;

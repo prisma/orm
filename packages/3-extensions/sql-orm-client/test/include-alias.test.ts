@@ -8,13 +8,7 @@ import { compileSelectWithIncludes } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
 import { field, model, rel } from './contract-builder';
 import { defineContractWithTables } from './contract-with-tables';
-import {
-  buildMixedPolyContract,
-  buildTestContextFromContract,
-  createMockRuntime,
-  getTestAggregates,
-  getTestContext,
-} from './helpers';
+import { buildTestContextFromContract, createMockRuntime, getTestAggregates } from './helpers';
 
 interface RuntimeCollection {
   readonly state: CollectionState;
@@ -99,26 +93,6 @@ describe('the name an include has in a storage row', () => {
 
   it('has at most 63 bytes', () => {
     expect(aliasesOf(longRelation)).toEqual([longRelation.slice(0, 63)]);
-  });
-
-  it('stays apart from the label of a column of a variant stored in its own table', () => {
-    const raw = buildMixedPolyContract();
-    const base = raw.domain.namespaces.public.models;
-    const task = Object.entries(base).find(([name]) => name === 'Task')?.[1];
-    Object.assign(task?.relations ?? {}, {
-      features__priority: Object.values(task?.relations ?? {})[0],
-    });
-    const tasks: unknown = new Collection(
-      { runtime: createMockRuntime(), context: { ...getTestContext(), contract: raw } },
-      'Task',
-      { namespaceId: 'public' },
-    );
-
-    expect(
-      (tasks as RuntimeCollection)
-        .include('features__priority')
-        .state.includes.map(({ alias }) => alias),
-    ).toEqual(['features__priority_2']);
   });
 
   it('is the alias in the row the include is selected in, and in the JSON of the include above it', () => {

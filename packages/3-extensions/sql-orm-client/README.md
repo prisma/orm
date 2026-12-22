@@ -881,7 +881,7 @@ The reach is one hop: the related model's own relations are not exposed. A to-on
 
 Every table a collection chain puts in a statement gets its alias from that scope. Relation filters, relation orders and includes at any depth take theirs from the scope of the collection they are called on. `createCollectionTables` starts a new scope, so build an include whose table already appears in the parent chain through `collection.include(...)` and read `collection.state`, not by hand.
 
-`IncludeExpr.alias` is the name an include's value has in a storage row. It is the relation's name, unless a column of the table or another include of the collection has that name in any case; then it is numbered, as in `author_2`, so a column named `author` and a relation named `author` both reach the caller. Rows returned to the caller have the value under `relationName`.
+`IncludeExpr.alias` is the name an include's value has in a storage row. It is the relation's name, shortened to 63 bytes when it is longer. When a column of the table, the label of a column of a variant's own table (`<variant table alias>__<column>`) or another include of the collection has that name in any case, it is numbered, as in `author_2`, so a column named `author` and a relation named `author` both reach the caller. Rows returned to the caller have the value under `relationName`.
 
 ## Codec Roundtrip
 

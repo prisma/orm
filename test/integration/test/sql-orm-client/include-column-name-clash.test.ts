@@ -87,6 +87,8 @@ model Person {
   id   Int    @id
   name String
 
+  tasks Task[] @relation("Owner")
+
   @@map("clash_people")
 }
 
@@ -96,8 +98,10 @@ model Task {
   type    String
   ownerId Int    @map("owner")
   summary String @map("reviewer")
+  sponsorId Int  @map("sponsor_id")
 
   owner Person @relation("Owner", fields: [ownerId], references: [id])
+  clash_features__priority Person @relation("Sponsor", fields: [sponsorId], references: [id])
 
   @@discriminator(type)
   @@map("clash_tasks")
@@ -131,7 +135,7 @@ interface UntypedCollection {
 
 async function withTasks(
   strategy: IncludeStrategy,
-  fn: (tasks: UntypedCollection) => Promise<void>,
+  fn: (tasks: UntypedCollection, people: UntypedCollection) => Promise<void>,
 ): Promise<void> {
   const authored = await authorSqlContractFromPsl(variantSchema);
   expect(authored.diagnostics).toEqual([]);
@@ -145,13 +149,16 @@ async function withTasks(
       `insert into clash_people (id, name) values (1, 'Ada'), (2, 'Bea'), (3, 'Cy')`,
     );
     await runtime.query(
-      `insert into clash_tasks (id, title, type, owner, reviewer) values (1, 'Dark mode', 'feature', 1, 'nice')`,
+      `insert into clash_tasks (id, title, type, owner, reviewer, sponsor_id) values (1, 'Dark mode', 'feature', 1, 'nice', 2)`,
     );
     await runtime.query(
       'insert into clash_features (id, priority, assignee, reviewer_id) values (1, 7, 2, 3)',
     );
     const tasks: unknown = new Collection({ runtime, context }, 'Task', { namespaceId: 'public' });
-    await fn(tasks as UntypedCollection);
+    const people: unknown = new Collection({ runtime, context }, 'Person', {
+      namespaceId: 'public',
+    });
+    await fn(tasks as UntypedCollection, people as UntypedCollection);
   });
 }
 
@@ -419,6 +426,7 @@ describe.each(includeStrategies)('includes named like a column of the table (%s)
             title: 'Export',
             ownerId: 1,
             summary: 'nice',
+            sponsorId: 2,
             priority: 1,
             assigneeId: 2,
             reviewerId: 3,
@@ -429,6 +437,35 @@ describe.each(includeStrategies)('includes named like a column of the table (%s)
           updated: { ...feature, title: 'Dark' },
           created: { ...feature, title: 'Export' },
         });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a variant includes a relation named like the label of its own table column, at the top level and below another include',
+    async () => {
+      await withTasks(strategy, async (tasks, people) => {
+        const featuresOf = (related: UntypedCollection) =>
+          related
+            .variant('feature')
+            .select('ownerId', 'summary', 'priority')
+            .include('owner', (person) => person.select('name'))
+            .include('reviewer', (person) => person.select('name'))
+            .include('clash_features__priority', (person) => person.select('name'));
+        const feature = {
+          ownerId: 1,
+          summary: 'nice',
+          priority: 7,
+          owner: { name: 'Ada' },
+          reviewer: { name: 'Cy' },
+          clash_features__priority: { name: 'Bea' },
+        };
+
+        expect(await featuresOf(tasks).all()).toEqual([feature]);
+        expect(
+          await people.where({ id: 1 }).select('name').include('tasks', featuresOf).all(),
+        ).toEqual([{ name: 'Ada', tasks: [feature] }]);
       });
     },
     timeouts.spinUpPpgDev,

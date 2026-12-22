@@ -148,7 +148,7 @@ export function relatedReadsOf(include: IncludeExpr): readonly RelatedRead[] {
     return [{ name: include.alias, include }];
   }
   return combineBranchEntries(include.combine).map(([branchName, branch]) => ({
-    name: `__prisma_combine__${JSON.stringify([include.relationName, branchName])}`,
+    name: `__prisma_combine__${JSON.stringify([include.alias, branchName])}`,
     include: {
       ...include,
       nested: branch.kind === 'rows' ? branch.state : branch.selector.state,
@@ -341,8 +341,8 @@ function createPreparedIncludeConsumer(
     return { name, alias, consume: createPreparedScalarConsumer(context, include, include.scalar) };
   }
   if (include.combine) {
-    const branches = combineBranchEntries(include.combine).map(([name, branch]) => ({
-      name,
+    const branches = combineBranchEntries(include.combine).map(([branchName, branch]) => ({
+      name: branchName,
       consume:
         branch.kind === 'rows'
           ? createPreparedIncludeConsumer(context, {
