@@ -168,14 +168,18 @@ describe('client.fragment', () => {
     plain.Post.with(byUser);
   });
 
-  test('refuses a field that only a variant has', () => {
-    const bySeverity = polyClient.fragment({ severity: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.severity.eq('high')),
+  test('accepts a field of the variant the collection is narrowed to, and refuses it elsewhere', () => {
+    // A shared-table variant's column is nullable, whatever the field says, and a fragment matches the column.
+    const bySeverity = polyClient.fragment(
+      { severity: field.column(textColumn).optional() },
+      (rows) => rows.where((r) => r.severity.eq('high')),
     );
+    const bugs = tasks.variant('bug');
+    expectTypeOf(bugs.with(bySeverity)).toEqualTypeOf<Filtered<typeof bugs>>();
     // @ts-expect-error severity is a field of the Bug variant, not of Task
     tasks.with(bySeverity);
-    // @ts-expect-error severity is a field of the Bug variant, not of Task
-    tasks.variant('bug').with(bySeverity);
+    // @ts-expect-error severity is a field of the Bug variant, not of Feature
+    tasks.variant('feature').with(bySeverity);
   });
 
   test('a body cannot claim a filter it may not have applied', () => {

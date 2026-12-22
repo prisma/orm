@@ -79,7 +79,7 @@ describe('a fragment for any model checks what it is given and what its body ret
     );
   });
 
-  it('refuses a field that only a variant has, on the base model and on the variant', () => {
+  it('accepts a field of the variant the collection is narrowed to, and refuses it on the base model and on another variant', () => {
     const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
       polyContractJson,
     );
@@ -88,11 +88,14 @@ describe('a fragment for any model checks what it is given and what its body ret
       context: buildTestContextFromContract(contract),
     });
     const bySeverity = fragmentMember<PolyContract>().fragment(
-      { severity: field.column(textColumn) },
+      { severity: field.column(textColumn).optional() },
       (rows) => rows.where((r) => r.severity.eq('high')),
     );
     const tasks = client.public.Task;
-    for (const collection of [tasks, tasks.variant('bug')]) {
+    expect(untyped(bySeverity)(tasks.variant('bug'))).toMatchObject({
+      state: { variantValue: 'bug' },
+    });
+    for (const collection of [tasks, tasks.variant('feature')]) {
       expect(() => untyped(bySeverity)(collection)).toThrow(
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',

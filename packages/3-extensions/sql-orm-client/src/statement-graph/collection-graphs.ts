@@ -161,21 +161,37 @@ export function addUpdateAll(
     });
   }
   requireIdentityColumns(collection, 'updateAll()');
-  const find = findRows(
-    b,
-    SelectAst.from(collection.state.tables.root.tableSource(b.context.contract))
-      .withProjection(identityProjection(collection))
-      .withWhere(where),
-    {
-      filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
-      requires: [],
-      links,
-    },
-  );
+  const lock = lockOfFind(collection);
+  const select = SelectAst.from(collection.state.tables.root.tableSource(b.context.contract))
+    .withProjection(identityProjection(collection))
+    .withWhere(where);
+  const find = findRows(b, lock === undefined ? select : select.withLocking(lock), {
+    filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
+    requires: [],
+    links,
+  });
   return updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, find, {
+    where,
     returns,
     owner,
   });
+}
+
+/**
+ * The row lock the find of an update that writes a variant's own table takes, so that the rows it writes are the rows it found, as the single `UPDATE` of a variant that shares the base table re-checks its filter on the rows it locks. `undefined` where the contract cannot lock, or where the find's statement cannot carry a lock because of `distinct` or `distinctOn`; there the base `UPDATE` keeps the filter and the variant's own table is written by the keys the base `UPDATE` returned.
+ */
+function lockOfFind(
+  collection: DescribeCollectionRowsOptions,
+): readonly LockingClause[] | undefined {
+  const { context, state } = collection;
+  if (
+    !hasContractCapability(context.contract, 'db.forUpdate') ||
+    (state.distinct?.length ?? 0) > 0 ||
+    (state.distinctOn?.length ?? 0) > 0
+  ) {
+    return undefined;
+  }
+  return [LockingClause.of('forUpdate', { of: [state.tables.root.alias] })];
 }
 
 function addVariantTableUpdate(
@@ -208,23 +224,30 @@ function addVariantTableUpdate(
 }
 
 /**
- * Updates the rows `found` holds the keys of, in the base table and in the own table of the variant the collection is narrowed to, and reads them back. A variant's own table is joined to the base table by the base table's key, so both updates find their rows by the keys `found` read.
+ * Updates the rows `found` holds the keys of, in the base table and in the own table of the variant the collection is narrowed to, and reads them back. The base `UPDATE` keeps `where`; the variant's own table, joined to the base table by its key, is written by the keys the base `UPDATE` returned, or by the keys `found` read when only the variant's table changes.
  */
 function updateBothTables(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
   set: UpdateValues & { readonly variantTable: AliasedTable },
   found: NodeId,
-  { returns, owner }: { readonly returns: Returns; readonly owner: WrittenRowOwner },
+  {
+    where,
+    returns,
+    owner,
+  }: {
+    readonly where: AnyExpression | undefined;
+    readonly returns: Returns;
+    readonly owner: WrittenRowOwner;
+  },
 ): NodeId {
   const model = modelOf(collection);
-  const byFoundKey = [{ from: found, columns: sameRowColumns(collection) }];
   const base =
     Object.keys(set.base).length === 0
       ? undefined
       : updateRows(b, model, set.base, {
-          where: undefined,
-          filters: byFoundKey,
+          where,
+          filters: [{ from: found, columns: sameRowColumns(collection) }],
           links: [],
           payloads: [],
           owner,
@@ -232,14 +255,14 @@ function updateBothTables(
           shape: allColumns,
           afterWrite: undefined,
         });
+  const written = base ?? found;
   const variant =
     Object.keys(set.variant).length === 0
       ? undefined
-      : addVariantTableUpdate(b, collection, set.variant, set.variantTable, found, owner);
-  const written = base ?? variant ?? found;
+      : addVariantTableUpdate(b, collection, set.variant, set.variantTable, written, owner);
   return returns === 'count'
-    ? written
-    : readBack(b, model, found, identityColumnsOf(collection), {
+    ? (base ?? variant ?? found)
+    : readBack(b, model, written, identityColumnsOf(collection), {
         shape: shapeOf(collection),
         by: 'filter',
         owner,
@@ -286,15 +309,23 @@ export function addUpdateFirst(
   set: UpdateValues,
   keyFilters: KeyFilters,
 ): void {
-  const find = addFindOfFirstRelated(b, collection, 'updateFirst()', keyFilters);
   const owner = { operation: 'updateFirst', modelName: collection.modelName };
   if (set.variantTable !== undefined) {
-    updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, find, {
+    const locked = addFindOfFirstRelated(
+      b,
+      collection,
+      'updateFirst()',
+      keyFilters,
+      lockOfFind(collection),
+    );
+    updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, locked, {
+      where: whereOf(collection),
       returns: 'count',
       owner,
     });
     return;
   }
+  const find = addFindOfFirstRelated(b, collection, 'updateFirst()', keyFilters);
   updateRows(b, modelOf(collection), set.base, {
     where: whereOf(collection),
     filters: [{ from: find, columns: sameRowColumns(collection) }, ...keyFilters.filters],
@@ -334,9 +365,11 @@ function addFindOfFirstRelated(
   collection: DescribeCollectionRowsOptions,
   method: string,
   { filters, links }: KeyFilters,
+  locking?: readonly LockingClause[],
 ): NodeId {
   requireIdentityColumns(collection, method);
-  return findRows(b, selectIdentityAst(collection, { ...collection.state, limit: 1 }), {
+  const state = { ...collection.state, limit: 1, ...(locking === undefined ? {} : { locking }) };
+  return findRows(b, selectIdentityAst(collection, state), {
     filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
     requires: [],
     links,
@@ -358,7 +391,12 @@ export function updateFirstGraph(
     requireIdentityColumns(collection, 'updateFirst()');
     requireIdentityColumnsForIncludes(collection);
   }
-  const first = addFindOfFirstRow(b, collection, bare ? selectRowsAst : selectIdentityAst);
+  const first = addFindOfFirstRow(
+    b,
+    collection,
+    bare ? selectRowsAst : selectIdentityAst,
+    variantTable === undefined ? undefined : lockOfFind(collection),
+  );
   if (first === undefined) {
     return b.graph;
   }
@@ -377,20 +415,20 @@ export function updateFirstGraph(
     variantTable !== undefined && Object.keys(withDefaults).length === 0
       ? updateDefaultsOf(context, model, withDefaults)
       : withDefaults;
-  const writeVariant = () => {
+  const writeVariant = (written: NodeId) => {
     if (variantTable !== undefined) {
       addVariantTableUpdate(
         b,
         collection,
         withVariantUpdateDefaults(collection, variant, variantTable),
         variantTable,
-        find,
+        written,
         owner,
       );
     }
   };
   if (Object.keys(values).length === 0 && before.keys.length === 0) {
-    writeVariant();
+    writeVariant(find);
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
     b.graph.setResult(
       state.includes.length === 0 && !before.unlinksAfterWrite && variantTable === undefined
@@ -414,7 +452,7 @@ export function updateFirstGraph(
       returns: 'rows',
       shape: shapeOf(collection),
       afterWrite: (updated) => {
-        writeVariant();
+        writeVariant(updated);
         addAfterWrite(b, model, { ...parent, node: updated }, relationMutations);
       },
     }),
@@ -1067,8 +1105,11 @@ function addFindOfFirstRow(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
   select: typeof selectIdentityAst,
+  locking?: readonly LockingClause[],
 ): { readonly find: NodeId; readonly where: AnyExpression | undefined } | undefined {
-  const { context, state } = collection;
+  const { context } = collection;
+  const state =
+    locking === undefined ? collection.state : { ...collection.state, locking: [...locking] };
   checkLimitOffset('limit', state.limit);
   if (state.limit === 0) {
     return undefined;

@@ -67,6 +67,8 @@ export interface IncludeScalar<Result> extends HasRow<Result> {
   /** An operation name from the contract's emitted aggregate map — an open vocabulary. */
   readonly fn: string;
   readonly column?: string;
+  /** The table that holds `column` when it is not the related collection's root table, such as the own table of the variant it is narrowed to. */
+  readonly table?: Pick<AliasedTable, 'alias' | 'storage'>;
   readonly state: CollectionState;
 }
 
@@ -805,7 +807,16 @@ export type OrderableFieldNames<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = keyof OrderableFields<TContract, ModelName, NsId> & string;
+  VariantValue extends string | undefined = undefined,
+> =
+  | (keyof OrderableFields<TContract, ModelName, NsId> & string)
+  | ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+      infer Variant extends VariantCoordinate,
+    ]
+      ? [Variant] extends [never]
+        ? never
+        : keyof OrderableFields<TContract, Variant['model'], Variant['namespace']> & string
+      : never);
 
 /**
  * A to-one relation inside `where`/`orderBy`: the relation filters plus each orderable scalar field of the related model. A related field named like a relation method is not exposed.
@@ -1500,6 +1511,7 @@ export type AggregateIncludeReducers<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > =
   string extends AggregateOperationNames<TContract>
     ? AggregateOperationsUnavailable
@@ -1509,7 +1521,14 @@ export type AggregateIncludeReducers<
           ModelName,
           Op,
           NsId
-        >;
+        > &
+          ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+            infer Variant extends VariantCoordinate,
+          ]
+            ? [Variant] extends [never]
+              ? unknown
+              : FieldIncludeReducerCall<TContract, Variant['model'], Op, Variant['namespace']>
+            : unknown);
       };
 
 export type HavingComparisonMethods<T, CodecId extends string = never> = Pick<
@@ -2353,13 +2372,13 @@ type ScalarUpdateFieldValues<
       >;
 };
 
-interface VariantCoordinate {
+export interface VariantCoordinate {
   readonly model: string;
   readonly namespace: string;
 }
 
 /** The model and namespace of the variant a collection is narrowed to, whose own fields every surface that takes a field accepts after `variant()`; `never` when it is not narrowed. */
-type NarrowedVariant<
+export type NarrowedVariant<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   VariantValue extends string | undefined,

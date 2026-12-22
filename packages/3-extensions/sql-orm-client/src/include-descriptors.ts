@@ -9,12 +9,14 @@ export function createIncludeScalar<Result>(
   fn: IncludeScalar<Result>['fn'],
   state: CollectionState,
   column?: string,
+  table?: IncludeScalar<Result>['table'],
 ): IncludeScalar<Result> {
   return {
     kind: 'includeScalar',
     fn,
     state,
     ...(column !== undefined ? { column } : {}),
+    ...(table !== undefined ? { table } : {}),
   } satisfies StripRowType<IncludeScalar<Result>> as IncludeScalar<Result>;
 }
 

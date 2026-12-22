@@ -24,9 +24,7 @@ import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder
 import { resolveAggregate } from './aggregate-codecs';
 import { aggregateOperationNames } from './aggregate-operations';
 import { callerColumn } from './collection-column-mapping';
-import { addressedModel } from './collection-contract';
 import { runQuery } from './collection-dispatch';
-import { createStorageRowMapper } from './collection-runtime';
 import { withScopeCopy } from './collection-tables';
 import { createModelAccessor } from './model-accessor';
 import {
@@ -40,6 +38,7 @@ import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import { compileGroupedAggregate } from './query-plan';
+import { aggregateInputAlias } from './query-plan-source';
 import type {
   AggregateBuilder,
   AggregateResult,
@@ -350,21 +349,18 @@ export class GroupedCollection<
       this.modelName,
       this.postGroup,
     );
-    const mapRow = createStorageRowMapper(
-      this.contract,
-      ...addressedModel(
-        this.contract,
-        this.namespaceId,
-        this.modelName,
-        this.preGroupState.variantValue,
-      ),
+    const { root } = this.preGroupState.tables;
+    const groupKeys = this.groupByColumns.map(
+      (ref, index) => [this.groupByFields[index], aggregateInputAlias(root, ref)] as const,
     );
     return {
       plan: compiled,
       async consume(source) {
         const rows = await source.toArray();
         return rows.map((row) => {
-          const mapped = mapRow(row);
+          const mapped: Record<string, unknown> = {};
+          for (const [field, alias] of groupKeys)
+            if (field !== undefined) mapped[field] = row[alias];
           for (const [alias] of aggregateEntries) mapped[alias] = row[alias];
           return blindCast<
             GroupedAggregateRow<TContract, ModelName, GroupFields, NsId, VariantValue, Spec>,

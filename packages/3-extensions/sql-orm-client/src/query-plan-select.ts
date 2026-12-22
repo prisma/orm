@@ -53,6 +53,7 @@ import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from './query-plan-meta';
 import {
+  aggregateInputAlias,
   buildDedupedTableSource,
   buildMtiJoins,
   buildPrimaryKeyJoinOn,
@@ -1141,11 +1142,35 @@ function scalarAggregateOf(
   return resolveAggregate({
     aggregates,
     contract,
-    namespaceId: include.relatedNamespaceId,
-    tableName: include.relatedTableName,
+    namespaceId: scalar.table?.storage.namespaceId ?? include.relatedNamespaceId,
+    tableName: scalar.table?.storage.tableName ?? include.relatedTableName,
     fn: scalar.fn,
     column: scalar.column,
   });
+}
+
+/** The column a scalar include reduces, on the table that holds it. */
+function scalarColumnRef(scalar: IncludeScalar<unknown>): ColumnRef | undefined {
+  return scalar.column === undefined
+    ? undefined
+    : ColumnRef.of((scalar.table ?? scalar.state.tables.root).alias, scalar.column);
+}
+
+/** The joins of the own table of the variant a scalar include's rows are narrowed to, which its condition and its column may read. */
+function scalarVariantJoins(
+  contract: Contract<SqlStorage>,
+  include: IncludeExpr,
+  state: CollectionState,
+): JoinAst[] {
+  if (state.variantValue === undefined) return [];
+  const polyInfo = resolvePolymorphismInfo(
+    contract,
+    include.relatedNamespaceId,
+    include.relatedModelName,
+  );
+  return polyInfo === undefined
+    ? []
+    : buildMtiJoins(contract, state.tables, polyInfo, state.variantValue, undefined).joins;
 }
 
 /** The statement of a scalar include read one query per relation: the aggregate of each parent's rows, grouped by the parent key. */
@@ -1185,7 +1210,7 @@ function relatedScalarSelect(
   if (!pagesOrRemovesDuplicates(state)) {
     const aggregate = buildIncludeAggregateExpr(
       scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
+      scalarColumnRef(scalar),
       resultLowering,
       inputCodec,
     );
@@ -1201,9 +1226,12 @@ function relatedScalarSelect(
   const groupKeys = parentKey.map((key) =>
     ProjectionItem.of(key.alias, ColumnRef.of(scalarAlias, key.alias), key.codec),
   );
+  const scalarRef = scalarColumnRef(scalar);
   const aggregate = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(scalarAlias, scalar.column),
+    scalarRef === undefined
+      ? undefined
+      : ColumnRef.of(scalarAlias, aggregateInputAlias(child, scalarRef)),
     resultLowering,
     inputCodec,
   );
@@ -1292,13 +1320,12 @@ function buildIncludeChildScalarSelect(
     (state.distinctOn !== undefined && state.distinctOn.length > 0);
   const needsInnerScoping = hasPagination || hasDistinct;
 
+  junctionJoins = [...scalarVariantJoins(contract, include, state), ...junctionJoins];
+  const scalarRef = scalarColumnRef(scalar);
+  const innerColumn = scalarRef === undefined ? undefined : aggregateInputAlias(child, scalarRef);
+
   if (!needsInnerScoping) {
-    const aggregateExpr = buildIncludeAggregateExpr(
-      scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregateExpr = buildIncludeAggregateExpr(scalar, scalarRef, resultLowering, inputCodec);
     const jsonObjectExpr = JsonObjectExpr.fromEntries([
       JsonObjectExpr.entry('value', jsonEntryProjection(aggregateExpr, { codec: resultCodec })),
     ]);
@@ -1337,8 +1364,8 @@ function buildIncludeChildScalarSelect(
       )
     : [];
   const innerProjection: ProjectionItem[] = [
-    ...(scalar.column !== undefined
-      ? [ProjectionItem.of(scalar.column, child.column(scalar.column))]
+    ...(scalarRef !== undefined && innerColumn !== undefined
+      ? [ProjectionItem.of(innerColumn, scalarRef)]
       : [ProjectionItem.of('__row', LiteralExpr.of(1))]),
     ...hiddenOrderProjection,
   ];
@@ -1389,7 +1416,7 @@ function buildIncludeChildScalarSelect(
   // Outer aggregating SELECT over the shaped inner row set.
   const outerAggregateExpr = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(innerAlias, scalar.column),
+    innerColumn === undefined ? undefined : ColumnRef.of(innerAlias, innerColumn),
     resultLowering,
     inputCodec,
   );

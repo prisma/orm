@@ -23,7 +23,12 @@ import {
   withoutCapabilityKeys,
   withReturningCapability,
 } from '../collection-fixtures';
-import { buildMixedPolyContract, createMockRuntime, getTestContext } from '../helpers';
+import {
+  buildMixedPolyContract,
+  createMockRuntime,
+  getTestContext,
+  withCapabilities,
+} from '../helpers';
 import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
 
@@ -503,6 +508,30 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
     );
   });
 
+  it('locks the rows it finds where the contract can lock them', () => {
+    const lockingContract = withCapabilities(contract, [
+      ...contract.requiredCapabilities,
+      'db.forUpdate',
+    ]);
+    const lockingContext = { ...context, contract: lockingContract };
+    const features = createCollectionFor('Task' as never, lockingContract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = {
+      context: lockingContext,
+      state: features.state,
+      modelName: 'Task',
+      namespaceId: 'public',
+    };
+    expect(
+      asRun(updateAllGraph(narrowed, updateValuesOf(narrowed, { priority: 2 }), 'count')),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update features set priority = 2 <- FilterData n1 (id->id)
+      result: n2"
+    `);
+  });
+
   it('updates the base table and the variant table by the keys it found, then reads the rows back', () => {
     const features = createCollectionFor('Task' as never, contract)
       .collection.variant('feature' as never)
@@ -517,16 +546,16 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
       ),
     }).toMatchInlineSnapshot(`
       {
-        "count": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
-      n2 Update tasks set title = 'Dark theme' <- FilterData n1 (id->id)
-      n3 Update features set priority = 2 <- FilterData n1 (id->id)
+        "count": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
       result: n2",
-        "rows": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
-      n2 Update tasks set title = 'Dark theme' <- FilterData n1 (id->id)
-      n3 Update features set priority = 2 <- FilterData n1 (id->id)
-      n4 Find tasks <- FilterData n1 (id->id)
+        "rows": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
       result: n4",
-        "variantOnly": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
+        "variantOnly": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
       n2 Update features set priority = 2 <- FilterData n1 (id->id)
       result: n2",
       }

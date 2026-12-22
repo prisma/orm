@@ -229,3 +229,36 @@ describe('MTI variant join in compileGroupedAggregate', () => {
     expect(plan.ast.joins).toBeUndefined();
   });
 });
+
+describe('the aggregate input wrap of a collection narrowed to a variant with its own table', () => {
+  const contract = buildMixedPolyContract();
+
+  it('keeps a variant-table column and a base-table column of one name apart', () => {
+    const plan = compileGroupedAggregate(
+      contract,
+      getTestAggregates(),
+      tableState(contract, 'tasks', {
+        variantValue: 'feature',
+        orderBy: [OrderByItem.asc(ColumnRef.of('tasks', 'assignee_id'))],
+        limit: 10,
+      }),
+      [ColumnRef.of('features', 'assignee_id')],
+      { total: { kind: 'aggregate', fn: 'max', column: 'assignee_id' } },
+      undefined,
+      'Task',
+    );
+
+    expectSelectAst(plan.ast);
+    expectDerivedTableSource(plan.ast.from);
+    const inner = plan.ast.from.query;
+    expect(inner.projection.map((item) => [item.alias, item.expr])).toEqual([
+      ['features__assignee_id', ColumnRef.of('features', 'assignee_id')],
+      ['assignee_id', ColumnRef.of('tasks', 'assignee_id')],
+    ]);
+    expect(plan.ast.groupBy).toEqual([ColumnRef.of('tasks', 'features__assignee_id')]);
+    expect(plan.ast.projection.map((item) => item.alias)).toEqual([
+      'features__assignee_id',
+      'total',
+    ]);
+  });
+});

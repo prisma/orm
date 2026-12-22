@@ -2,6 +2,7 @@ import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import type { CollectionRowOf } from '../src/collection-types';
 import { all } from '../src/filters';
+import { orderByField } from '../src/fragments';
 import type { Contract } from './fixtures/polymorphism/generated/contract';
 
 declare const tasks: Collection<Contract, 'Task'>;
@@ -128,5 +129,25 @@ describe('variant() is not a filter', () => {
     tasks.variant('feature').updateAll({ priority: 1 });
     tasks.variant('bug').where(all()).deleteAll();
     tasks.variant('feature').where(all()).updateAll({ priority: 1 });
+  });
+});
+
+declare const projects: Collection<Contract, 'Project'>;
+
+describe('after variant(), include reducers and orderByField', () => {
+  test('reduce a field of the variant', async () => {
+    const rows = await projects.include('tasks', (t) => t.variant('feature').sum('priority')).all();
+    expectTypeOf<(typeof rows)[number]['tasks']>().toEqualTypeOf<number | null>();
+    projects.include('tasks', (t) => t.variant('bug').max('severity'));
+    // @ts-expect-error priority is a field of Feature
+    projects.include('tasks', (t) => t.variant('bug').sum('priority'));
+  });
+
+  test('orderByField takes a field of the variant', () => {
+    bugs.orderBy(orderByField(bugs, 'severity', 'asc', ['severity', 'title']));
+    // @ts-expect-error priority is a field of Feature
+    orderByField(bugs, 'priority', 'asc', ['priority']);
+    // @ts-expect-error severity is a field of Bug, and this collection is not narrowed to it
+    orderByField(tasks, 'severity', 'asc', ['severity']);
   });
 });

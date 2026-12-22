@@ -23,7 +23,12 @@ import { assertDistinctOnCapability, resolvePolymorphismInfo } from './collectio
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from './query-plan-meta';
-import { buildAggregateInput, buildMtiJoins, buildStateWhere } from './query-plan-source';
+import {
+  aggregateInputAlias,
+  buildAggregateInput,
+  buildMtiJoins,
+  buildStateWhere,
+} from './query-plan-source';
 import type { AliasedTable } from './table-scope';
 import {
   type AggregateSelector,
@@ -62,10 +67,9 @@ function toAggregateProjection(
     column: selector.column,
   });
 
+  const ref = selectorColumnRef(root, selector);
   const inputExpr =
-    selector.column === undefined
-      ? undefined
-      : ColumnRef.of(source === 'input' ? root.alias : table.alias, selector.column);
+    ref === undefined || source === 'tables' ? ref : root.column(aggregateInputAlias(root, ref));
   const expr =
     lower !== undefined
       ? lower({ expr: inputExpr, inputCodec })
@@ -188,6 +192,12 @@ function validateGroupedHavingExpr(expr: AnyExpression): AnyExpression {
   });
 }
 
+function selectorColumnRef(root: AliasedTable, selector: AggregateSelector<unknown>) {
+  return selector.column === undefined
+    ? undefined
+    : ColumnRef.of((selector.table ?? root).alias, selector.column);
+}
+
 // `__row` covers a bare `count()` with no orderBy column — SQL needs an output column.
 function aggregateInputColumns(
   root: AliasedTable,
@@ -195,24 +205,19 @@ function aggregateInputColumns(
   orderBy: ReadonlyArray<OrderByItem> | undefined,
   groupByColumns: ReadonlyArray<ColumnRef> = [],
 ): ProjectionItem[] {
-  const columns = new Map<string, ColumnRef>(groupByColumns.map((ref) => [ref.column, ref]));
-  for (const [, selector] of entries) {
-    if (selector.column !== undefined && !columns.has(selector.column)) {
-      columns.set(selector.column, ColumnRef.of((selector.table ?? root).alias, selector.column));
-    }
-  }
-  // orderBy columns must be visible through the input wrap even if no selector aggregates them.
-  for (const item of orderBy ?? []) {
-    if (item.expr.kind === 'column-ref' && !columns.has(item.expr.column)) {
-      columns.set(item.expr.column, item.expr);
-    }
-  }
+  const refs: ColumnRef[] = [
+    ...groupByColumns,
+    ...entries.flatMap(([, selector]) => selectorColumnRef(root, selector) ?? []),
+    // orderBy columns must be visible through the input wrap even if no selector aggregates them.
+    ...(orderBy ?? []).flatMap((item) => (item.expr.kind === 'column-ref' ? [item.expr] : [])),
+  ];
+  const columns = new Map(refs.map((ref) => [aggregateInputAlias(root, ref), ref]));
 
   if (columns.size === 0) {
     return [ProjectionItem.of('__row', LiteralExpr.of(1))];
   }
 
-  return Array.from(columns, ([column, ref]) => ProjectionItem.of(column, ref));
+  return Array.from(columns, ([alias, ref]) => ProjectionItem.of(alias, ref));
 }
 
 export function compileAggregate(
@@ -327,13 +332,14 @@ export function compileGroupedAggregate(
   const tablesByAlias = new Map(
     [root, ...preGroupState.tables.variants.values()].map((table) => [table.alias, table]),
   );
-  const groupKeyOf = (ref: ColumnRef) => (source === 'input' ? root.column(ref.column) : ref);
+  const groupKeyOf = (ref: ColumnRef) =>
+    source === 'input' ? root.column(aggregateInputAlias(root, ref)) : ref;
   const groupKeys = groupByColumns.map(groupKeyOf);
   const projection: ProjectionItem[] = [
     ...groupByColumns.map((ref) => {
       const table = tablesByAlias.get(ref.table) ?? root;
       return ProjectionItem.of(
-        ref.column,
+        aggregateInputAlias(root, ref),
         groupKeyOf(ref),
         codecRefForStorageColumn(
           contract.storage,

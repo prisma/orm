@@ -420,7 +420,15 @@ function projectExpressionOrders(
   return { projection, orderBy: outerOrderBy };
 }
 
+/**
+ * The name a column carries through the aggregate input wrap: its own name on the root table, and on another table, such as a variant's own table, a name prefixed with that table's alias, so that two tables' columns of one name stay apart.
+ */
+function aggregateInputAlias(root: Pick<AliasedTable, 'alias'>, ref: ColumnRef): string {
+  return ref.table === root.alias ? ref.column : `${ref.table}__${ref.column}`;
+}
+
 export {
+  aggregateInputAlias,
   buildAggregateInput,
   buildDedupedTableSource,
   buildMtiJoins,

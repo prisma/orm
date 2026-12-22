@@ -36,6 +36,7 @@ import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
 import { aggregateOperationNames } from './aggregate-operations';
 import {
+  callerColumn,
   mapCursorValuesToColumns,
   mapFieldsToColumnRefs,
   mapSelectedFieldsToColumns,
@@ -44,8 +45,6 @@ import {
   addressedModel,
   assertDistinctOnCapability,
   assertLockCapability,
-  columnOfCallerField,
-  getModelFieldColumns,
   hasCompleteUniqueKey,
   isToOneCardinality,
   type ResolvedRelation,
@@ -472,17 +471,24 @@ export class CollectionBase<
    */
   #includeScalarReducer(operation: string, field: string | undefined): IncludeScalar<unknown> {
     this.#assertIncludeRefinementMode(`${operation}()`);
-    const column =
-      field === undefined
-        ? undefined
-        : columnOfCallerField(
-            this.contract,
-            this.namespaceId,
-            getModelFieldColumns(this.contract, this.namespaceId, this.modelName),
-            this.modelName,
-            field,
-          );
-    return createIncludeScalar(operation, this.state, column);
+    if (field === undefined) {
+      return createIncludeScalar(operation, this.state);
+    }
+    const { tables, variantValue } = this.state;
+    const { table, column } = callerColumn(
+      this.contract,
+      this.namespaceId,
+      this.modelName,
+      tables,
+      variantValue,
+      field,
+    );
+    return createIncludeScalar(
+      operation,
+      this.state,
+      column,
+      table === tables.root ? undefined : table,
+    );
   }
 
   /**
@@ -3224,7 +3230,7 @@ export type Collection<
   Row = SimplifyDeep<InferRootRow<TContract, ModelName>>,
   State extends CollectionTypeState = DefaultCollectionTypeState,
 > = CollectionBase<TContract, ModelName, Row, State> &
-  AggregateIncludeReducers<TContract, ModelName, State['nsId']>;
+  AggregateIncludeReducers<TContract, ModelName, State['nsId'], State['variantValue']>;
 
 /**
  * The constructor face of {@link Collection}: constructing — or subclassing,
