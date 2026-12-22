@@ -977,12 +977,13 @@ Two single-table-inheritance variants map one column of the table they share wit
 
 ### CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD
 
-A variant uses a field it inherits from its base in something of its own that needs a field of its own. Raised while building a SQL contract from a `ContractDefinition` built by hand, in two cases:
+A variant uses a field it inherits from its base in something of its own that needs a field of its own. Raised while building a SQL contract from a `ContractDefinition` built by hand, in three cases:
 
 - A variant with a table of its own restates a field of its base exactly, so it inherits the field and its table has no column for it, but its primary key beyond the key it joins on, a unique, an index or a foreign key uses the field.
 - A single-table variant has a foreign key over a column its base maps and it does not, and the base declares the same foreign key. The table keeps that foreign key once, from the base, and the variant's relation has no field of its own to join on. A foreign key that differs from the base's is `CONTRACT.FOREIGN_KEY_CONFLICT_ON_STI_VARIANT`.
+- A foreign key or relation of another model or table references a field that a variant with a table of its own restates exactly, so that table has no column for it. The base's key columns are accepted, since the variant's table holds them. The fix is to reference the field of the base model.
 
-The PSL source reports both at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. A `@@check`, or an index expression or `where` condition, that names such a column is not refused: it is SQL the contract does not read, and the database refuses the migration that creates it, naming the column. The PSL source also uses that code for a relation of another model that references a field a variant restates exactly; a definition built by hand with that shape is not refused with this code, and fails with `CONTRACT.RELATION_INVALID`. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
+The PSL source reports the first two at the attribute as `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`. A `@@check`, or an index expression or `where` condition, that names such a column is not refused: it is SQL the contract does not read, and the database refuses the migration that creates it, naming the column. The PSL source also uses that code, at the relation, for a relation of another model that references any field a variant restates exactly, the base's key and a single-table variant's field included. The fix is to declare the constraint, index or relation on the base model, or to use a field of the variant's own. Payload: `modelName`, `baseModelName`, `namespaceId`, `tableName`, `fieldName`.
 
 ### CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE
 

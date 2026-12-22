@@ -317,6 +317,67 @@ describe('a variant with a table of its own', () => {
     );
   });
 
+  describe('when another model references a field it restates exactly', () => {
+    const feature = linked([field('title', 'pg/text@1'), field('priority')]);
+    const post = (column: string, codecId: string, uses: 'foreignKey' | 'relation'): ModelNode => ({
+      modelName: 'Post',
+      tableName: 'posts',
+      fields: [field('id'), field('ref', codecId)],
+      id: { columns: ['id'] },
+      ...(uses === 'foreignKey'
+        ? {
+            foreignKeys: [
+              {
+                columns: ['ref'],
+                references: { model: 'Feature', table: 'features', columns: [column] },
+                constraint: true,
+              },
+            ],
+          }
+        : {
+            relations: [
+              {
+                fieldName: 'feature',
+                toModel: 'Feature',
+                toTable: 'features',
+                cardinality: 'N:1',
+                nullable: false,
+                on: {
+                  parentTable: 'posts',
+                  parentColumns: ['ref'],
+                  childTable: 'features',
+                  childColumns: [column],
+                },
+              },
+            ],
+          }),
+    });
+
+    it.each(['foreignKey', 'relation'] as const)(
+      'is refused in a %s, since its table has no column for the field',
+      (uses) => {
+        expect(() =>
+          build(definitionOf([task(), feature, post('title', 'pg/text@1', uses)])),
+        ).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+            message:
+              'Model "Post" references field "title" of model "Feature", which restates it and so inherits it from its base model "Task", and the table "features" of "Feature" has no column for an inherited field. Reference "title" of "Task" instead.',
+          }),
+        );
+      },
+    );
+
+    it.each(['foreignKey', 'relation'] as const)(
+      'accepts the base key in a %s, which its table holds',
+      (uses) => {
+        expect(() =>
+          accepted(definitionOf([task(), feature, post('id', 'pg/int4@1', uses)])),
+        ).not.toThrow();
+      },
+    );
+  });
+
   it('leaves out the execution default of the base key its table joins on, which the base fills', () => {
     const generatedId = field('id', 'pg/text@1', {
       executionDefaults: { onCreate: { kind: 'generator', id: 'uuidv4' } },
