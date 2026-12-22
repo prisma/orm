@@ -8,7 +8,8 @@ The command stopped before it changed the database. Do not rename anything by ha
 
 | Database | Name | Section |
 | --- | --- | --- |
-| PostgreSQL | the schema `prisma` or `prisma_contract` | `rename-a-namespace-named-prisma` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#rename-a-namespace-named-prisma) |
+| PostgreSQL | the schema `prisma` | "A schema named `prisma` already exists", under "When the command stops" in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#when-the-command-stops) |
+| PostgreSQL | a namespace of the contract: the error starts with `Namespace "prisma"` or `Namespace "prisma_contract"` | `rename-a-namespace-named-prisma` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#rename-a-namespace-named-prisma) |
 | SQLite | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | "Renaming a project's own table of one of Prisma's names", under `sqlite-prisma-tables-renamed` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#sqlite-prisma-tables-renamed) |
 | MySQL, MariaDB | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mysql-prisma-tables-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mysql-prisma-tables-renamed) |
 | MongoDB | the collection `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mongo-prisma-collections-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mongo-prisma-collections-renamed) |
