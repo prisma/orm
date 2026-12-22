@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { schemaCreationRefusedWhy } from '../../src/core/migrations/schema-creation-refused';
+import {
+  schemaCreationRefusedWhy,
+  skippedOnceSchemaExists,
+} from '../../src/core/migrations/schema-creation-refused';
 
 const refused = {
   sql: 'CREATE SCHEMA IF NOT EXISTS "prisma"',
@@ -37,5 +40,27 @@ describe('the explanation of a refused CREATE SCHEMA', () => {
         skippedOnceSchemaExists: true,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('whether the runner skips a CREATE SCHEMA operation once the schema exists', () => {
+  const createSchema = { execute: ['CREATE SCHEMA'], postcheck: ['schema exists'] };
+
+  it('does when its only step creates the schema and it has a postcheck the runner checks first', () => {
+    expect(skippedOnceSchemaExists(createSchema, true)).toBe(true);
+  });
+
+  it('does not when the operation has other steps, whose postcheck checks more than the schema', () => {
+    expect(
+      skippedOnceSchemaExists(
+        { ...createSchema, execute: ['CREATE SCHEMA', 'CREATE TABLE'] },
+        true,
+      ),
+    ).toBe(false);
+  });
+
+  it('does not without a postcheck, or when the run does not skip operations whose postcheck holds', () => {
+    expect(skippedOnceSchemaExists({ ...createSchema, postcheck: [] }, true)).toBe(false);
+    expect(skippedOnceSchemaExists(createSchema, false)).toBe(false);
   });
 });

@@ -88,7 +88,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
-import { schemaCreationRefusedWhy } from './schema-creation-refused';
+import { schemaCreationRefusedWhy, skippedOnceSchemaExists } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -448,8 +448,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         }
 
         const executeResult = await this.runExecuteSteps(driver, operation, position, {
-          skippedWhenPostcheckHolds:
-            runPostchecks && runIdempotency && operation.postcheck.length > 0,
+          skippedOnceSchemaExists: skippedOnceSchemaExists(
+            operation,
+            runPostchecks && runIdempotency,
+          ),
         });
         if (!executeResult.ok) {
           return executeResult;
@@ -714,7 +716,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
     plan: PlanPosition,
-    { skippedWhenPostcheckHolds }: { readonly skippedWhenPostcheckHolds: boolean },
+    checks: { readonly skippedOnceSchemaExists: boolean },
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     for (const step of operation.execute) {
       try {
@@ -775,7 +777,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                   sql: step.sql,
                   sqlState: error.sqlState,
                   message: error.message,
-                  skippedOnceSchemaExists: skippedWhenPostcheckHolds,
+                  skippedOnceSchemaExists: checks.skippedOnceSchemaExists,
                 }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),

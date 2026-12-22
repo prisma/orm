@@ -20,3 +20,17 @@ export function schemaCreationRefusedWhy(failure: {
     : `Grant it with ${grant}, or run the command as a role that has it, such as the owner of the database, then run the command again.`;
   return `${failure.message}. Creating schema ${schema} needs the CREATE privilege on the database, which the role that runs this command does not have. ${fix}`;
 }
+
+/**
+ * Whether the runner skips the operation once the schema its `CREATE SCHEMA` step creates exists: it skips an operation whose postcheck already holds, and an operation whose only step creates a schema has a postcheck only to say the schema exists.
+ */
+export function skippedOnceSchemaExists(
+  operation: { readonly execute: readonly unknown[]; readonly postcheck: readonly unknown[] },
+  skipsOperationsWhosePostcheckHolds: boolean,
+): boolean {
+  return (
+    skipsOperationsWhosePostcheckHolds &&
+    operation.execute.length === 1 &&
+    operation.postcheck.length > 0
+  );
+}
