@@ -103,6 +103,7 @@ describe('block spec context', () => {
     const source = prismaContract('./schema.prisma', {
       target: postgresTarget,
       createNamespace: createTestSqlNamespace,
+      requiredCapabilities: ['db.scalarList'],
     }).source;
     if (!hasPslInterpreter(source)) throw new Error('expected an interpret-capable source');
 

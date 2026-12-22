@@ -110,7 +110,7 @@ Bug-report body shape (fields named to match `.github/ISSUE_TEMPLATE/bug_report.
 ~~~markdown
 ## Package and version
 
-<e.g. @prisma/orm-postgres@8.0.0-rc.24>
+<e.g. @prisma/orm-postgres@8.0.1>
 
 ## What happened?
 

@@ -119,6 +119,9 @@ test('works after include, select and variant', () => {
   expectTypeOf(selected.with(optionalFilters({ views }))).toEqualTypeOf<typeof selected>();
   const bugs = tasks.variant('bug');
   expectTypeOf(bugs.with(optionalFilters({ title }))).toEqualTypeOf<typeof bugs>();
+  expectTypeOf(bugs.with(optionalFilters({ severity: title }))).toEqualTypeOf<typeof bugs>();
+  // @ts-expect-error priority is a field of Feature
+  bugs.with(optionalFilters({ priority: 1 }));
   // @ts-expect-error bogus is not a field of Task
   bugs.with(optionalFilters({ bogus: title }));
 });

@@ -10,7 +10,7 @@ const publishedRoot = resolve(import.meta.dirname, '../../../../../9-public/@pri
 /**
  * A project whose `node_modules/@prisma` holds this repository's published packages, linked from
  * their source folders, so `init`'s own reader reads their real manifests. Their peers keep the
- * `workspace:` form, which pnpm rewrites to the plain version when it publishes.
+ * `workspace:` form, which pnpm rewrites to the plain version or range when it publishes.
  */
 let projectDir: string;
 
@@ -30,13 +30,22 @@ afterAll(() => {
   rmSync(projectDir, { recursive: true, force: true });
 });
 
-function versionOf(packageName: string): string {
+function manifestOf(packageName: string): {
+  readonly version: string;
+  readonly peerDependencies: Readonly<Record<string, string>>;
+} {
   return JSON.parse(
     readFileSync(
       join(publishedRoot, packageName.slice('@prisma/'.length), 'package.json'),
       'utf-8',
     ),
-  ).version;
+  );
+}
+
+/** The range init writes on a facade: exact beside exact peers, otherwise a caret on a GA version and a tilde on one below GA. */
+function facadeRangeOf(version: string, peers: Readonly<Record<string, string>>): string {
+  if (!peers['@prisma/orm-framework']?.startsWith('workspace:~')) return version;
+  return version.includes('-') ? `~${version}` : `^${version}`;
 }
 
 const PLATFORM = {
@@ -98,7 +107,8 @@ describe("the required peers of this repository's facades", () => {
   it.each(Object.entries(expected))(
     'lists those of %s',
     async (packageName, { platform, others }) => {
-      const version = versionOf(packageName);
+      const { version, peerDependencies } = manifestOf(packageName);
+      const facadeRange = facadeRangeOf(version, peerDependencies);
       const manifests = installedManifests(projectDir, packageName);
 
       const resolved = await resolveRequiredPeers({
@@ -113,12 +123,12 @@ describe("the required peers of this repository's facades", () => {
       });
 
       expect(resolved).toEqual({
-        facade: `${packageName}@${version}`,
+        facade: `${packageName}@${facadeRange}`,
         packages: [
           ...platform.map((name) => ({
             name,
-            line: `workspace:${version}`,
-            requirement: `workspace:${version}`,
+            line: peerDependencies[name],
+            requirement: peerDependencies[name],
             outcome: 'to-install',
           })),
           ...Object.entries(others).map(([name, range]) => ({

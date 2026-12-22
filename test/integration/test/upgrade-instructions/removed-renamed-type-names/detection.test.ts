@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
 const GUIDES = {
-  app: 'upgrade-instructions/pending/removed-renamed-type-names/app/instructions.md',
-  extension: 'upgrade-instructions/pending/removed-renamed-type-names/extension/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md',
+  extension:
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md',
 } as const;
 
 const schema = (field: string) => `// use prisma-8\n\nmodel A {\n  id Int @id\n  ${field}\n}\n`;

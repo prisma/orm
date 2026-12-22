@@ -42,16 +42,13 @@ Out of scope (please do not file vulnerability reports for these):
 | Line | Supported |
 | --- | --- |
 | Prisma 8 | The latest release |
-| Prisma 7 | The latest `7.x` release, until eighteen months after release 8.0 |
+| Prisma 7 | The latest `7.x` release, until eighteen months after release 8.0 was published |
 
 [Supported versions](./docs/oss/versioning.md#supported-versions) says what each version receives.
 
-Prisma 8 ships as a release candidate (`8.0.0-rc.N`). While we are on the release-candidate line:
-
-- **Only the latest release receives security fixes.** Older releases (e.g. `8.0.0-rc.7` once `8.0.0-rc.8` is published) are not supported and will not receive backports. If you are on an older release and report an issue, the fix will land on the latest release and you will need to upgrade to receive it.
-- We reserve the right to introduce breaking changes between releases while addressing a security issue, if the simpler fix requires it.
-
-When release 8.0 ships this section will be revised; the supported-versions story will be more conservative.
+- **Within a major version, only the latest release receives security fixes.** We do not backport them: once 8.1 is published, a fix ships in the next release, and never for 8.0. To get it, upgrade.
+- **When a new major version is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with eighteen months.
+- **A security fix may change behaviour,** even of something Generally Available, when the fix needs it. The release notes say so. [What stays compatible](./docs/oss/versioning.md#what-stays-compatible) says what else may change in what is Generally Available.
 
 Prisma 7 is maintained on the [`v7` branch](https://github.com/prisma/orm/tree/v7) of this repository. Report against the latest `7.x` release, and expect the fix to land there.
 

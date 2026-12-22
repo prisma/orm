@@ -1,0 +1,15 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+namespace public {
+  model Note {
+    id    Uuid   @id @onCreate(uuid())
+    title String
+
+    @@map("note")
+  }
+}

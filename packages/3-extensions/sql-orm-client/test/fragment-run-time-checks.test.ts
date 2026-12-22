@@ -95,11 +95,14 @@ describe('a fragment for any model checks what it is given and what its body ret
     expect(untyped(bySeverity)(tasks.variant('bug'))).toMatchObject({
       state: { variantValue: 'bug' },
     });
-    for (const collection of [tasks, tasks.variant('feature')]) {
+    for (const [model, collection] of [
+      ['Task', tasks],
+      ['Feature', tasks.variant('feature')],
+    ] as const) {
       expect(() => untyped(bySeverity)(collection)).toThrow(
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
-          message: 'Cannot apply a fragment to Task: it has no field severity',
+          message: `Cannot apply a fragment to ${model}: it has no field severity`,
         }),
       );
     }
@@ -111,7 +114,7 @@ describe('a fragment for any model checks what it is given and what its body ret
       expect.objectContaining({
         code: 'ORM.FIELD_UNKNOWN',
         message:
-          'Cannot apply a fragment to Task: its field severity does not match the declaration',
+          'Cannot apply a fragment to Bug: its field severity does not match the declaration',
       }),
     );
   });

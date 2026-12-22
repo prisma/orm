@@ -157,7 +157,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
     });
   });
 
-  it('serves the order of _nearest and of distance, the maxDistance filter and dwithinMeters from the indexes', {
+  it('serves the order of _nearest and of stDistance, the maxDistance filter and stDwithinMeters from the indexes', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     const contract = defineContract(
@@ -207,7 +207,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
         orderedByDistance: await indexesUsed(
           client,
           db.toSql(
-            Place.orderBy((p) => p.location.distance(here).asc())
+            Place.orderBy((p) => p.location.stDistance(here).asc())
               .select('id')
               .limit(5)
               .prepared.all().plan,
@@ -226,7 +226,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
         dwithinMeters: await indexesUsed(
           client,
           db.toSql(
-            Place.where((p) => p.location.dwithinMeters(here, 100_000))
+            Place.where((p) => p.location.stDwithinMeters(here, 100_000))
               .select('id')
               .prepared.all().plan,
           ),

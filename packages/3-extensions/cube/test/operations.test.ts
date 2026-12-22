@@ -39,6 +39,12 @@ const predicates = [
   ],
 ] as const;
 
+const byMethod = {
+  cubeContains: places.select('id').where((c) => c.position.cubeContains(box)),
+  cubeContainedIn: places.select('id').where((c) => c.position.cubeContainedIn(box)),
+  cubeOverlaps: places.select('id').where((c) => c.position.cubeOverlaps(box)),
+};
+
 describe('the SQL each cube predicate renders', () => {
   for (const [name, sql, call] of predicates) {
     it(`${name} in the SQL query builder, through fns`, () => {
@@ -53,7 +59,7 @@ describe('the SQL each cube predicate renders', () => {
     });
 
     it(`${name} in the ORM, as a field method and through fns`, () => {
-      const method = places.select('id').where((c) => c.position[name](box));
+      const method = byMethod[name];
       const fn = places.select('id').where((c, { fns }) => call(fns, c.position));
       const expected = {
         sql: `SELECT "place"."id" AS "id" FROM "public"."place" WHERE ${sql}`,
