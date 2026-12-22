@@ -22,8 +22,8 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
-- User wants to use a custom type from an extension (`pgvector.Vector(1536)`, `postgis.Geometry(...)`).
-- User needs a column of a database type no Prisma column type covers (`tsvector`, `ltree`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
+- User wants to use a custom type from an extension (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`).
+- User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
 - User is migrating between authoring sources (PSL ↔ TypeScript builder).
 - User received `CONFIG.CONTRACT_MISSING`, `CONTRACT.VALIDATION_FAILED`, or `CONFIG.MISSING_EXTENSION_PACKS` from `contract emit`.
@@ -373,7 +373,7 @@ For canonical worked examples covering single and multi-extension setups, read `
 
 ## Workflow — PostgreSQL contrib modules (`@prisma/orm-postgres-contrib`)
 
-The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`, `extension unaccent {}`, `extension fuzzystrmatch {}`); on Azure, the extension must be allow-listed in `azure.extensions` first. Each module has a `Using <module>` section in `node_modules/@prisma/orm-postgres-contrib/README.md`.
+The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`, `extension unaccent {}`, `extension fuzzystrmatch {}`, `extension ltree {}`); on Azure, the extension must be allow-listed in `azure.extensions` first. Each module has a `Using <module>` section in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 
 | Module | What it adds |
 | --- | --- |
@@ -381,6 +381,7 @@ The trusted contrib modules that ship with PostgreSQL share one package, `@prism
 | `pg_trgm` | no type; on every text field, `trgmSimilarity`, `trgmWordSimilarity`, `trgmStrictWordSimilarity`, the predicates `trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`, and the distances `trgmDistance`, `trgmWordDistance`, `trgmStrictWordDistance`; GIN and GiST trigram indexes, which also serve `ilike`. See `Using pg_trgm` |
 | `unaccent` | no type; `unaccent` on every text field, used as `fns.ilike(fns.unaccent(p.name), fns.unaccent(pattern))`. PostgreSQL cannot index `unaccent(...)`. `Using unaccent` shows an immutable wrapper `immutable_unaccent`, created by a `rawSql` step in a migration, and a trigram index on it; a query uses that index only when it calls the wrapper (``fns.raw`immutable_unaccent(${p.name})` ``), never with `fns.unaccent` |
 | `fuzzystrmatch` | no type; on every text field, `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzyDifference`, and the codes `fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt`. See `Using fuzzystrmatch` |
+| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; make the field `@unique`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `ltree.Ltree`. See `Using ltree`, which has the steps, and recipes for children, breadcrumbs and moving a branch |
 
 A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
 
@@ -399,7 +400,7 @@ Use `name:`, not `map:`; the name gains a hash suffix. `gin_trgm_ops` serves the
 
 ## Workflow — Raw columns (a type no column type covers)
 
-The concept: ``Raw(sql`<type>`)`` declares a column whose type Prisma does not model, such as `tsvector`, `ltree`, `circle` or a domain of the user's own. Migrations write the text as given, and `db verify` compares it with the type the database reports, exactly. Values are typed `unknown`, read the same flat and through includes, and write back as read. On Postgres the ORM reads each value as the text the database prints for it. On SQLite a value keeps the shape of its storage class: a number, a string, a `Uint8Array` for a BLOB, or null. The ORM offers no filters or ordering on raw values. Raw columns exist on Postgres and SQLite.
+The concept: ``Raw(sql`<type>`)`` declares a column whose type Prisma does not model, such as `tsvector`, `circle` or a domain of the user's own (for `ltree`, use `ltree.Ltree` from the contrib modules above). Migrations write the text as given, and `db verify` compares it with the type the database reports, exactly. Values are typed `unknown`, read the same flat and through includes, and write back as read. On Postgres the ORM reads each value as the text the database prints for it. On SQLite a value keeps the shape of its storage class: a number, a string, a `Uint8Array` for a BLOB, or null. The ORM offers no filters or ordering on raw values. Raw columns exist on Postgres and SQLite.
 
 ```prisma
 model Category {
