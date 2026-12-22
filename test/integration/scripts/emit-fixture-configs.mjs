@@ -33,6 +33,7 @@ const fixtureRoots = [
   'test/mongo/recursive-value-objects',
   'test/value-objects/fixtures',
   'test/orm-known-failures/fixtures',
+  'test/sql-orm-client/fixtures/polymorphism-sqlite',
 ];
 
 function findConfigs(dir) {
