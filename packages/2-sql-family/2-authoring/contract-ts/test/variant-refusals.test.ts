@@ -35,6 +35,21 @@ const ownTable = (fields: ModelNode['fields'], extra: Partial<ModelNode> = {}): 
   ...extra,
 });
 
+/** An own-table variant as the PSL source builds it: the base's key is its primary key, with a foreign key to the base. */
+const linked = (fields: ModelNode['fields'], extra: Partial<ModelNode> = {}): ModelNode =>
+  ownTable([field('id'), ...fields], {
+    id: { columns: ['id'] },
+    foreignKeys: [
+      {
+        columns: ['id'],
+        references: { model: 'Task', table: 'tasks', columns: ['id'] },
+        constraint: true,
+        onDelete: 'cascade',
+      },
+    ],
+    ...extra,
+  });
+
 const nullableText = (name: string) => field(name, 'pg/text@1', { nullable: true });
 
 const text = { codecId: 'pg/text@1' } as const;
@@ -201,22 +216,41 @@ describe('a column that single-table variants share', () => {
 });
 
 describe('a variant with a table of its own', () => {
-  const linked = (fields: ModelNode['fields']) =>
-    ownTable([field('id'), ...fields], {
-      id: { columns: ['id'] },
-      foreignKeys: [
-        {
-          columns: ['id'],
-          references: { model: 'Task', table: 'tasks', columns: ['id'] },
-          constraint: true,
-          onDelete: 'cascade',
-        },
-      ],
-    });
-
   it('accepts the base key it is joined on', () => {
     expect(() => accepted(definitionOf([task(), linked([field('priority')])]))).not.toThrow();
   });
+
+  it('is refused when its table does not have the base key as its primary key', () => {
+    expect(() => build(definitionOf([task(), ownTable([field('priority')])]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
+        message:
+          'Model "Feature" has table "features" of its own, joined to its base model "Task" by the primary key of "Task", but its primary key is not that key. Give it the primary key "id", and a foreign key on it to table "tasks", or store "Feature" in the table of "Task".',
+        meta: { modelName: 'Feature', baseModelName: 'Task', namespaceId: 'public' },
+      }),
+    );
+  });
+
+  it.each([
+    ['declares none', undefined],
+    ['declares it without a constraint', false],
+  ] as const)(
+    'is refused when it has no foreign key to the base key: it %s',
+    (_what, constraint) => {
+      const { foreignKeys = [], ...unlinked } = linked([field('priority')]);
+      const variant =
+        constraint === undefined
+          ? unlinked
+          : { ...unlinked, foreignKeys: foreignKeys.map((key) => ({ ...key, constraint })) };
+      expect(() => build(definitionOf([task(), variant]))).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
+          message:
+            'Model "Feature" has table "features" of its own, joined to its base model "Task" by the primary key of "Task", but it has no foreign key to that key. Give it a foreign key on "id" to the same columns of table "tasks", or store "Feature" in the table of "Task".',
+        }),
+      );
+    },
+  );
 
   it('is refused when its base has no primary key', () => {
     expect(() => build(definitionOf([task([], false), ownTable([field('priority')])]))).toThrow(
@@ -476,7 +510,7 @@ describe('a variant field or relation with the name of one its base declares', (
     relations: [toUser(relation, 'tasks', 'reviewerId')],
   });
   const feature = (relation: string) =>
-    ownTable([nullableInt('approverId')], {
+    linked([nullableInt('approverId')], {
       relations: [toUser(relation, 'features', 'approverId')],
     });
 

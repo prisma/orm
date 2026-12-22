@@ -50,10 +50,10 @@ import {
   type StorageValueSetInput,
   toStorageTypeInstance,
 } from '@internal/sql-contract/types';
-import { validateStorageSemantics } from '@internal/sql-contract/validators';
+import { missingBaseKeyLink, validateStorageSemantics } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import type { ContractDefinition } from './contract-definition';
+import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
 import { describeTableNode } from './describe-table-node';
@@ -467,6 +467,60 @@ function writeVariantRequiredChecks(
   }
 }
 
+/**
+ * Refuses a variant with a table of its own that is not joined to its base's table: one without the base's key columns as its primary key, or without a foreign key on them to the base's key. The PSL source adds both; a definition built by hand declares them.
+ */
+function assertVariantTablesJoinTheirBase(
+  definition: ContractDefinition,
+  tablesByNamespace: Record<string, Record<string, StorageTableInput>>,
+): void {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  const tableOf = (model: ModelNode) => {
+    const tables = readNamedEntry(tablesByNamespace, modelNamespaceId(model, defaultNamespaceId));
+    return tables === undefined ? undefined : readNamedEntry(tables, model.tableName);
+  };
+  for (const variant of definition.models) {
+    const { base: baseRef } = variant;
+    if (baseRef === undefined || variant.sharesBaseTable === true) continue;
+    const base = definition.models.find(
+      (candidate) =>
+        candidate.modelName === baseRef.model &&
+        modelNamespaceId(candidate, defaultNamespaceId) === baseRef.namespace,
+    );
+    const table = tableOf(variant);
+    const keyColumns = base === undefined ? undefined : tableOf(base)?.primaryKey?.columns;
+    if (base === undefined || table === undefined || keyColumns === undefined) continue;
+    const missing = missingBaseKeyLink(table, {
+      namespaceId: baseRef.namespace,
+      tableName: base.tableName,
+      keyColumns,
+    });
+    if (missing === undefined) continue;
+    const columns = keyColumns.map((column) => `"${column}"`).join(', ');
+    const [lacks, fix] =
+      missing === 'primaryKey'
+        ? [
+            'its primary key is not that key',
+            `Give it the primary key ${columns}, and a foreign key on it to table "${base.tableName}"`,
+          ]
+        : [
+            'it has no foreign key to that key',
+            `Give it a foreign key on ${columns} to the same columns of table "${base.tableName}"`,
+          ];
+    throw contractError(
+      'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
+      `Model "${variant.modelName}" has table "${variant.tableName}" of its own, joined to its base model "${base.modelName}" by the primary key of "${base.modelName}", but ${lacks}. ${fix}, or store "${variant.modelName}" in the table of "${base.modelName}".`,
+      {
+        meta: {
+          modelName: variant.modelName,
+          baseModelName: base.modelName,
+          namespaceId: modelNamespaceId(variant, defaultNamespaceId),
+        },
+      },
+    );
+  }
+}
+
 export function buildSqlContractFromDefinition(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
@@ -583,6 +637,7 @@ export function buildSqlContractFromDefinition(
       { kind: 'table', namespaceId: table.namespaceId },
     );
   }
+  assertVariantTablesJoinTheirBase(definition, tablesByNamespace);
   const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
     effectiveControlPolicy(table.control, definition.defaultControlPolicy) === 'managed'

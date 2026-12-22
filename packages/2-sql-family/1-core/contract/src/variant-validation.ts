@@ -1,6 +1,7 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract, ContractModel } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
+import { missingBaseKeyLink } from './base-key-link';
 import { describeSqlFieldType, type SqlFieldType, sameSqlFieldType } from './field-type';
 import { nonEmptyTypeParams } from './ir/storage-type-instance';
 import type { SqlModelStorage, SqlStorage, StorageColumn, StorageTable } from './types';
@@ -113,7 +114,7 @@ function validateFieldTypesMatchColumns(contract: Contract<SqlStorage>): void {
 }
 
 /**
- * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on, or with a field in the column of that key. Throws `ContractValidationError` on the first.
+ * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on, whose own table does not have that key as its primary key with a foreign key to the base's, or with a field in the column of that key. Throws `ContractValidationError` on the first.
  */
 function validateVariantStorage(contract: Contract<SqlStorage>): void {
   const entries = modelEntries(contract);
@@ -165,6 +166,27 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
           `Variant model ${label(entry)} field "${fieldName}" maps column "${mapped.name}" of table ${tableLabel(entry.storage)}, which holds the key of its base model ${label(base)} that the table joins on. A variant inherits that key; remove the field from the variant, or give it a column of its own.`,
           'storage',
           { modelName: entry.modelName, baseModelName: base.modelName, fieldName },
+        );
+      }
+      const table = tableOf(contract, entry.storage);
+      const missing =
+        table === undefined
+          ? undefined
+          : missingBaseKeyLink(table, {
+              namespaceId: base.storage.namespaceId,
+              tableName: base.storage.table,
+              keyColumns: baseKey.columns,
+            });
+      if (missing !== undefined) {
+        const columns = baseKey.columns.map((column) => `"${column}"`).join(', ');
+        const lacks =
+          missing === 'primaryKey'
+            ? `its primary key is not the key of table ${tableLabel(base.storage)}, ${columns}`
+            : `it has no foreign key on ${columns} to the key of table ${tableLabel(base.storage)}`;
+        throw new ContractValidationError(
+          `Variant model ${label(entry)} has table ${tableLabel(entry.storage)} of its own, but ${lacks}, so its rows are not joined to those of its base model ${label(base)}.`,
+          'storage',
+          { modelName: entry.modelName, baseModelName: base.modelName },
         );
       }
       continue;

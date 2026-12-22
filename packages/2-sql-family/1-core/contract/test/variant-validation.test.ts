@@ -287,6 +287,50 @@ describe('a variant with its own table', () => {
     );
   });
 
+  it.each([
+    [
+      'has no primary key',
+      table({ id: int4(), priority: int4() }),
+      'its primary key is not the key of table "unbound.tasks", "id"',
+    ],
+    [
+      'has another primary key',
+      table(
+        { id: int4(), priority: int4() },
+        { pk: pk('priority'), fks: [fk('features', ['id'], 'tasks', ['id'])] },
+      ),
+      'its primary key is not the key of table "unbound.tasks", "id"',
+    ],
+    [
+      'has no foreign key to its base',
+      table({ id: int4(), priority: int4() }, { pk: pk('id') }),
+      'it has no foreign key on "id" to the key of table "unbound.tasks"',
+    ],
+    [
+      'has a foreign key to its base on another column',
+      table(
+        { id: int4(), priority: int4() },
+        { pk: pk('id'), fks: [fk('features', ['priority'], 'tasks', ['id'])] },
+      ),
+      'it has no foreign key on "id" to the key of table "unbound.tasks"',
+    ],
+  ])('is refused when its table %s', (_what, features, lacks) => {
+    const contract = contractOf(
+      { tasks: tasksTable(), features },
+      {
+        Task: task({ feature: 'Feature' }),
+        Feature: variant('features', { priority: { column: 'priority', codecId: 'pg/int4@1' } }),
+      },
+    );
+    expect(() => validateSqlContract(contract)).toThrow(
+      new ContractValidationError(
+        `Variant model "unbound:Feature" has table "unbound.features" of its own, but ${lacks}, so its rows are not joined to those of its base model "unbound:Task".`,
+        'storage',
+        { modelName: 'Feature', baseModelName: 'Task' },
+      ),
+    );
+  });
+
   it('is refused when its base table has no primary key', () => {
     const contract = contractOf(
       {

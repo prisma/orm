@@ -1002,7 +1002,7 @@ A single-table-inheritance variant has a field with an `autoincrement()` default
 
 ### CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY
 
-A variant has a table of its own, but its base model has no primary key. A variant's own table is joined to its base's table by the base's primary key, so without one the variant's table would have no key and no link to the base. Raised while building a SQL contract from a `ContractDefinition` built by hand; the PSL source reports it at the variant's `@@map` as `PSL_VARIANT_TABLE_NEEDS_BASE_KEY`. The fix is to give the base model a primary key, or to store the variant in its base's table by removing its own table. Payload: `modelName`, `baseModelName`, `namespaceId`.
+A variant has a table of its own, but its base model has no primary key. A variant's own table is joined to its base's table by the base's primary key, so without one the variant's table would have no key and no link to the base. Also raised when the base has a primary key but the variant's own table does not have its columns as its primary key, or has no foreign key on them to the base's key. Raised while building a SQL contract from a `ContractDefinition` built by hand; the PSL source reports a base with no primary key at the variant's `@@map` as `PSL_VARIANT_TABLE_NEEDS_BASE_KEY`, and gives the variant's table the key and the foreign key itself. The fix is to give the base model a primary key, to give the variant's table that key and a foreign key on it to the base's table, or to store the variant in its base's table by removing its own table. Payload: `modelName`, `baseModelName`, `namespaceId`.
 
 ### CONTRACT.VERIFY_FAILED
 

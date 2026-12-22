@@ -39,6 +39,7 @@ import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
 
+export { missingBaseKeyLink } from './base-key-link';
 export {
   describeSqlFieldType,
   type SqlFieldType,

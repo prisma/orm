@@ -1,7 +1,7 @@
 /**
  * A project whose latest migration snapshot records a polymorphic shape this release no longer emits.
  *
- * Earlier releases emitted two single-table variants that give one column different types: the column took the first variant's type, and the second variant's field kept its own codec. This release refuses that schema, so the user fixes it and emits again. The snapshot is history and is read as it is, so `migration plan` plans the fix from it.
+ * Earlier releases emitted two single-table variants that give one column different types: the column took the first variant's type, and the second variant's field kept its own codec. This release refuses that schema, so the user fixes it and emits again. The snapshot is history and is read as it is, so `migration plan` plans the fix from it, asking first before it clears the shared column in the second variant's rows.
  *
  * Earlier releases also gave a field an own-table variant restated exactly a column of the variant's table. This release lets the variant inherit the field instead, so the next migration asks before it drops that column.
  */
@@ -64,8 +64,19 @@ withTempDir(({ createTempDir }) => {
         recordChoreNoteAsInt(journey.testDir);
 
         await emit(journey, FIXED, 'S.02');
-        expect(await planAndApply(journey, [], 'S.03'), 'S.03: the new column').toEqual([
+        expect(await refusal(journey, [], 'S.03'), 'S.03: the move is asked about').toMatchObject({
+          code: 'CLI.CONSENT_REQUIRED',
+          meta: { subject: 'Chore.note' },
+        });
+        expect(
+          await planAndApply(journey, ['--delete', 'Chore.note'], 'S.04'),
+          'S.04: the new column, and the old one cleared for chores',
+        ).toEqual([
           { label: 'Add column "chore_effort" to "tasks"', operationClass: 'additive' },
+          {
+            label: `Clear "note" in the rows of "tasks" whose "type" is 'chore'`,
+            operationClass: 'destructive',
+          },
         ]);
       },
       timeouts.spinUpPpgDev,
