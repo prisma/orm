@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { contract, postContract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
 
-describe('a trigram index created outside Prisma 8', { concurrent: false }, () => {
+describe('a trigram index created outside Prisma 8', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
 
@@ -64,7 +67,10 @@ describe('a trigram index created outside Prisma 8', { concurrent: false }, () =
   });
 });
 
-describe('a trigram index Prisma 8 created', { concurrent: false }, () => {
+describe('a trigram index Prisma 8 created', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
 
