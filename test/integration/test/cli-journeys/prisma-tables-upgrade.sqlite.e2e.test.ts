@@ -30,7 +30,7 @@ import {
 } from '../utils/journey-test-helpers';
 
 const PRISMA_TABLES_HEAD = sqliteTargetDescriptor.contractSpace!.headRef.hash;
-const PRISMA_TABLES_MIGRATIONS = sqliteTargetDescriptor.contractSpace!.migrations;
+const PRISMA_TABLES_FIRST_MIGRATION = sqliteTargetDescriptor.contractSpace!.migrations[0]!.dirName;
 const BROUGHT_UP_TO_DATE =
   'The records Prisma keeps for itself in this database were brought up to date.';
 
@@ -202,12 +202,12 @@ withTempDir(({ createTempDir }) => {
               origin_core_hash: EMPTY_CONTRACT_HASH,
               destination_core_hash: first.to,
             },
-            ...PRISMA_TABLES_MIGRATIONS.map(({ dirName, metadata }) => ({
+            {
               space: PRISMA_CONTRACT_SPACE_ID,
-              migration_name: dirName,
-              origin_core_hash: metadata.from ?? EMPTY_CONTRACT_HASH,
-              destination_core_hash: metadata.to,
-            })),
+              migration_name: PRISMA_TABLES_FIRST_MIGRATION,
+              origin_core_hash: EMPTY_CONTRACT_HASH,
+              destination_core_hash: PRISMA_TABLES_HEAD,
+            },
             {
               space: 'app',
               migration_name: second.dirName,
