@@ -123,8 +123,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
     }
   }
 
-  // Pins a bug in the Postgres target: its introspection reads `spatial_ref_sys`, a table the postgis extension owns, as a table missing from the contract, so `db update` plans a drop of it. The fix, skipping tables an extension owns, goes in its own pull request and will change this expectation to an empty plan.
-  it('creates GiST, SP-GiST, BRIN and geography cast indexes, and plans only a drop of spatial_ref_sys more', {
+  it('creates GiST, SP-GiST, BRIN and geography cast indexes, and a second plan is empty', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     const contract = await loadPslContract(
@@ -154,7 +153,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
           /^CREATE INDEX "?place_location_spgist_[0-9a-f]{8}"? ON public\.place USING spgist \(location\)$/,
         ),
       ],
-      replanned: ['dropTable.spatial_ref_sys'],
+      replanned: [],
     });
   });
 
