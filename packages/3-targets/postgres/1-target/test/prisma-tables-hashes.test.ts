@@ -11,7 +11,7 @@ const shippedMigrations = [
     dirName: '20261126T1200_create_prisma_tables',
     from: null,
     to: 'a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307',
-    migrationHash: '1937b046cea1886ca1b16cbbbcbc1e71006418183c34ee8885d48446576809f7',
+    migrationHash: '49d05dc78940678147f323820a280253819b1c94faf92a18bd323311c9eddb91',
   },
 ];
 

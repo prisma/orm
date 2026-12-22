@@ -824,7 +824,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
       message:
         'Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.',
       why: expect.stringContaining(
-        'Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again.',
+        'If no model maps to a table in the schema, rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, change the code that names it, then run the command again. If a model maps to a table in it, do not rename it by hand',
       ),
       meta: {
         databaseUnchanged: true,

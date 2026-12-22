@@ -13,8 +13,8 @@ const shippedMigrations = [
   {
     dirName: '20261201T1200_create_prisma_tables',
     from: null,
-    to: '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507',
-    migrationHash: '3ec985b10f1c786c97d73598bcc35d87c33eb780154ccdea782d6f359ceec1a9',
+    to: '739fdda6ebbb590075bafede5d1c4bdeb2072c02da4f2869f9ee630b35ab1f20',
+    migrationHash: 'c269b36cde689fdc0ad7d3439846196044aa8f4c0542030e0b03b49dd1c91538',
   },
   {
     dirName: '20261214T1419_rename_unbound_namespace',

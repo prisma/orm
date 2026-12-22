@@ -1793,13 +1793,13 @@ GRANT CREATE ON DATABASE <database> TO <migrating role>;
 
 **A schema named `prisma` already exists and holds something other than Prisma's own tables.** The project may have a schema of its own named `prisma`, for example because its contract declares a namespace `prisma`. This release keeps Prisma's own tables in `prisma` and never mixes them with a project's own objects, so the command checks, whether `prisma_contract` exists or not, that `prisma` is Prisma's. It is when its table `signatures` has the columns every release of Prisma 8 reads, `space`, `core_hash`, `profile_hash` and `invariants`, so a database a later release of Prisma 8 has already changed passes. Otherwise `prisma` may hold only Prisma's own tables, each with exactly the columns this release gives it: `signatures`, `config`, `ledger` and `contract`, and a release candidate's `marker` while its rows wait to be moved. Their indexes, constraints and the sequence behind `ledger.id` belong to them. Anything else, of any kind, counts: a table, view, sequence, function or type of the project's own, or a table with one of those names in another form. The check reads PostgreSQL's catalogue, so it finds every object whatever the role's privileges on it. When it fails, the command stops with `MIGRATION.PRECHECK_FAILED` and changes nothing, on a new database as on one a release candidate set up. Its summary names what it found, for example `Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.` The explanation starts with `Schema "prisma" must hold nothing but Prisma's own tables` and ends by naming each object again, for example `In this database, those objects are table prisma.users and view prisma.emails.`
 
-This is the project's own schema, not Prisma's records. Stop and tell the user that this release keeps Prisma's own tables in a schema named `prisma`, so the project's schema needs another name. With the user's approval, rename it:
+This is the project's own schema, not Prisma's records. Stop and tell the user that this release keeps Prisma's own tables in a schema named `prisma`, so the project's schema needs another name. If the project's contract declares the namespace `prisma`, do not rename the schema by hand: follow `rename-a-namespace-named-prisma` below instead. Otherwise, with the user's approval, rename it:
 
 ```sql
 ALTER SCHEMA "prisma" RENAME TO <other schema>;
 ```
 
-Then change the project's code, grants and scripts that name it. If the project's contract declares the namespace `prisma`, follow `rename-a-namespace-named-prisma` below as well, before anything else runs against the database. Then run the command again: no schema named `prisma` exists any more, so it creates `prisma`, or renames `prisma_contract` to it on a database a release candidate set up. If the user would rather keep only some of the objects in place, move each of them to another schema instead (for example `ALTER TABLE "prisma"."<table>" SET SCHEMA <other schema>`, `ALTER FUNCTION "prisma"."<function>"(<argument types>) SET SCHEMA <other schema>` or `ALTER TYPE "prisma"."<type>" SET SCHEMA <other schema>`) and drop the rest, with the user's approval.
+Then change the project's code, grants and scripts that name it. Then run the command again: no schema named `prisma` exists any more, so it creates `prisma`, or renames `prisma_contract` to it on a database a release candidate set up. If the user would rather keep only some of the objects in place, move each of them to another schema instead (for example `ALTER TABLE "prisma"."<table>" SET SCHEMA <other schema>`, `ALTER FUNCTION "prisma"."<function>"(<argument types>) SET SCHEMA <other schema>` or `ALTER TYPE "prisma"."<type>" SET SCHEMA <other schema>`) and drop the rest, with the user's approval.
 
 If the objects it names include a table named `signatures`, `config`, `marker`, `ledger` or `contract`, do not drop or change it before you know what it holds: it is in a form Prisma does not give it, so it is either the project's own table or Prisma's records from something other than this release. List the tables in each schema, as described below, and stop and ask the user.
 
@@ -1996,18 +1996,18 @@ On PostgreSQL, each namespace of the project's contract is a schema in the datab
 
 Look in the contract source for a namespace named `prisma` or `prisma_contract`: `namespace prisma {` in a `.prisma` file, or, for a TypeScript contract, a namespace with either id in the emitted `contract.json` under `storage.namespaces`. If there is none, nothing needs to change.
 
-If there is one, stop and tell the user that the namespace and the schema need another name, and ask which. Then, with the user's approval:
+If there is one, stop and tell the user that the namespace and the schema need another name, and ask which. The first command of this release stops, before it changes anything, while the project's schema is named `prisma`, so rename it first, with the release the project used before, and not by hand: a schema renamed by hand leaves the application's contract signature at a contract whose tables no longer exist. Then, with the user's approval:
 
-1. In each database that has the schema, rename it, before the first command of this release runs against that database: that command brings Prisma's own tables up to date first and stops while the project's schema is named `prisma`.
-
-   ```sql
-   ALTER SCHEMA "prisma" RENAME TO <new name>;
-   ```
-
+1. Keep, or put back, the Prisma release the project used before, and run steps 2 to 4 with it.
 2. Rename the namespace in the contract source, change every place in the project that names the schema, and run `prisma contract emit`.
-3. A project that changes its databases with `prisma db update` then runs it as usual: it reads each database as it is.
+3. Run `prisma migration plan --rename prisma:<new name>`. Read the migration: it must rename the schema (`ALTER SCHEMA … RENAME TO`). If it drops a table or creates a new one instead, stop and tell the user, since applying it would lose the tables' data.
+4. Apply it to every database the project deploys to with `prisma db migrate`. A project that changes its databases with `db update` and has no migrations runs `prisma db update --rename prisma:<new name>` instead, and reads its plan the same way.
+5. Upgrade to this release. If the project has migrations and a database may ever be set up from empty, plan a baseline: `prisma migration plan --from @empty --name baseline`. This release creates its own tables in `prisma` before the project's migrations run, so an older migration that creates the project's tables there cannot run on a new database; `db migrate` takes the shortest path from the empty contract, which is the baseline.
+6. Run `prisma db migrate`, or `prisma db update`, as usual.
 
-A project that applies migrations needs the user's decision before step 1. Its planned migrations create the schema `prisma` and the project's tables in it, and a planned migration is not edited. On a new database, this release creates Prisma's own tables in `prisma` before it applies the project's migrations, so those migrations cannot run there as they are. On an existing database, the records of applied migrations name the old contract, whose namespace is `prisma`. Tell the user both, and do not edit, delete or plan migrations until they decide how to proceed.
+A database that records no contract signature for the application may have the schema renamed by hand instead, with `ALTER SCHEMA "prisma" RENAME TO <new name>`.
+
+The baseline provides no invariants. If the ref a new database is migrated to requires invariants, `db migrate` keeps to the older path, which cannot run there; stop and tell the user, who decides how the project's history should provide those invariants without it.
 
 ## The marker table is split into signatures and config
 
