@@ -28,13 +28,14 @@ namespace public {
     id        Uuid     @id @onCreate(uuid())
     email     String   @unique
     age       Int?
-    plan String
+    plan      String
     nicknames String[]
     scores    Int?[]
     address   Address?
     createdAt DateTime @default(now())
     posts     Post[]
     tasks     Task[]
+    invoices  billing.Invoice[]
 
     @@check(expression: sql`age >= 0`, name: "age_not_negative")
     @@map("user")
@@ -72,5 +73,29 @@ namespace public {
 
     @@base(Task, "bug")
     @@map("bug")
+  }
+}
+
+namespace billing {
+  native_enum InvoiceState {
+    draft = "draft"
+    paid  = "paid"
+    @@map("invoice_state")
+  }
+
+  model Invoice {
+    id     BigInt                @id @default(autoincrement())
+    state  pg.enum(InvoiceState)
+    userId Uuid
+    user   public.User           @relation(fields: [userId], references: [id])
+
+    @@map("invoice")
+    @@rls
+  }
+
+  policy_select paid_invoices {
+    target = Invoice
+    roles  = [app_user]
+    using  = sql`(state = 'paid')`
   }
 }

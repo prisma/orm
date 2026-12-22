@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
+    "invoice": {
+      "model": "Invoice",
+      "namespace": "billing"
+    },
     "post": {
       "model": "Post",
       "namespace": "public"
@@ -19,6 +23,71 @@
   },
   "domain": {
     "namespaces": {
+      "billing": {
+        "models": {
+          "Invoice": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "billing.invoice_state"
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "billing",
+              "table": "invoice"
+            }
+          }
+        }
+      },
       "public": {
         "enum": {
           "Priority": {
@@ -334,6 +403,21 @@
               }
             },
             "relations": {
+              "invoices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Invoice",
+                  "namespace": "billing"
+                }
+              },
               "posts": {
                 "cardinality": "1:N",
                 "on": {
@@ -402,6 +486,124 @@
   },
   "storage": {
     "namespaces": {
+      "billing": {
+        "entries": {
+          "native_enum": {
+            "invoice_state": {
+              "kind": "postgres-enum",
+              "members": [
+                "draft",
+                "paid"
+              ],
+              "typeName": "invoice_state"
+            }
+          },
+          "policy": {
+            "paid_invoices": {
+              "kind": "policy",
+              "name": "paid_invoices_87abeae2",
+              "namespaceId": "billing",
+              "operation": "select",
+              "permissive": true,
+              "prefix": "paid_invoices",
+              "roles": [
+                "app_user"
+              ],
+              "tableName": "invoice",
+              "using": "(state = 'paid')"
+            }
+          },
+          "rls": {
+            "invoice": {
+              "kind": "rls",
+              "namespaceId": "billing",
+              "tableName": "invoice"
+            }
+          },
+          "table": {
+            "invoice": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "state": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "billing.invoice_state"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "InvoiceState",
+                    "namespaceId": "billing",
+                    "plane": "storage"
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "invoice_userId_idx_a489d58a"
+                  },
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "billing",
+                    "tableName": "invoice"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "invoice_userId_idx_a489d58a",
+                  "prefix": "invoice_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            }
+          },
+          "valueSet": {
+            "InvoiceState": {
+              "kind": "valueSet",
+              "values": [
+                "draft",
+                "paid"
+              ]
+            }
+          }
+        },
+        "id": "billing",
+        "kind": "postgres-schema"
+      },
       "public": {
         "entries": {
           "extension": {
@@ -810,7 +1012,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a"
+    "storageHash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9"
   },
   "execution": {
     "executionHash": "a57094999d0bf1ce076872cf9dfca2079b9ab5e5a3d2e0f8c195702eba57e34d",
@@ -867,6 +1069,13 @@
     "db.scalarList"
   ],
   "extensions": {
+    "audit": {
+      "familyId": "sql",
+      "id": "audit",
+      "kind": "extension",
+      "targetId": "postgres",
+      "version": "0.0.1"
+    },
     "pgvector": {
       "familyId": "sql",
       "id": "pgvector",

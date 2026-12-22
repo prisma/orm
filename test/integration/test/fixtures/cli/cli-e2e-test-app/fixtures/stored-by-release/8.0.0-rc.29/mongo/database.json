@@ -1883,19 +1883,19 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797947153552"
+              "$numberLong": "1797948609382"
             }
           }
         },
         {
           "_id": {
-            "$oid": "dd696c819c2197b476342cdb"
+            "$oid": "562253d0052d9943c5fbf412"
           },
           "space": "app",
           "from": "empty",
           "to": "3676e90a321b32e67eb4ea1a2862811d251b1af3eb9b4559b09d5d8debafe9a7",
-          "migrationName": "20261222T1345_init",
-          "migrationHash": "0e4aa735e3cdab93d224a21f72ce8e796dbca85074346c0497da84619a711e2d",
+          "migrationName": "20261222T1410_init",
+          "migrationHash": "e9870b18d01ed0499cd2b852718753adec4940064e81c20b7e94d85a935d9fd3",
           "operations": [
             {
               "id": "collection.events.create",
@@ -4016,19 +4016,19 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797947153847"
+              "$numberLong": "1797948609615"
             }
           }
         },
         {
           "_id": {
-            "$oid": "2329168b65db1ab3e3116d98"
+            "$oid": "6f3c3644a96c57cafd993d78"
           },
           "space": "app",
           "from": "3676e90a321b32e67eb4ea1a2862811d251b1af3eb9b4559b09d5d8debafe9a7",
           "to": "6531137c064522857dc5d1a6bde9fbb1e0101e14e55f25bb793746d344fd7249",
-          "migrationName": "20261222T1346_add_plan",
-          "migrationHash": "d3790df06a6ef256068ef729a31f8915323908ce8c8e97908942034fdc46e836",
+          "migrationName": "20261222T1410_add_plan",
+          "migrationHash": "fdc91516ae5fe329eb1ee47e4bac599a72309f6926dc48117604ab57bba4e72e",
           "operations": [
             {
               "id": "data_transform.User.plan",
@@ -4417,7 +4417,7 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797947170067"
+              "$numberLong": "1797948620248"
             }
           }
         }
@@ -4471,7 +4471,7 @@
           "invariants": [],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797947153574"
+              "$numberLong": "1797948609417"
             }
           }
         },
@@ -4484,7 +4484,7 @@
           ],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797947170091"
+              "$numberLong": "1797948620253"
             }
           }
         }

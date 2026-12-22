@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a'>;
+  StorageHashBase<'5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9'>;
 export type ExecutionHash =
   ExecutionHashBase<'a57094999d0bf1ce076872cf9dfca2079b9ab5e5a3d2e0f8c195702eba57e34d'>;
 export type ProfileHash =
@@ -316,6 +316,13 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
 export type AddressOutput = ValueObjectOutputTypes['public']['Address'];
 export type AddressInput = ValueObjectInputTypes['public']['Address'];
 type FieldTypeOverrides = {
+  readonly billing: {
+    readonly models: {
+      readonly Invoice: {
+        readonly state: { readonly output: 'draft' | 'paid'; readonly input: 'draft' | 'paid' };
+      };
+    };
+  };
   readonly public: {
     readonly models: {
       readonly Post: { readonly priority: { readonly output: 0 | 1; readonly input: 0 | 1 } };
@@ -340,6 +347,11 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
+  readonly billing: {
+    readonly invoice: {
+      readonly state: { readonly output: 'draft' | 'paid'; readonly input: 'draft' | 'paid' };
+    };
+  };
   readonly public: {
     readonly post: { readonly priority: { readonly output: 0 | 1; readonly input: 0 | 1 } };
     readonly task: { readonly type: { readonly output: 'bug'; readonly input: 'bug' } };
@@ -361,6 +373,13 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type billing_Invoice = {
+    id: FieldOutputTypes['billing']['Invoice']['id'];
+    state: FieldOutputTypes['billing']['Invoice']['state'];
+    userId: FieldOutputTypes['billing']['Invoice']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Bug = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
@@ -399,14 +418,18 @@ export namespace Models {
     nicknames: FieldOutputTypes['public']['User']['nicknames'];
     plan: FieldOutputTypes['public']['User']['plan'];
     scores: FieldOutputTypes['public']['User']['scores'];
+    invoices: billing_Invoice[];
     posts: public_Post[];
     tasks: public_AnyTask[];
-    readonly [RelationKeys]?: 'posts' | 'tasks';
+    readonly [RelationKeys]?: 'invoices' | 'posts' | 'tasks';
   };
   export type public_AnyTask = public_Bug;
 }
 
 export declare const models: {
+  billing: {
+    Invoice: Models.billing_Invoice;
+  };
   public: {
     Bug: Models.public_Bug;
     Post: Models.public_Post;
@@ -429,6 +452,71 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
+      readonly billing: {
+        readonly id: 'billing';
+        readonly kind: 'postgres-schema';
+        readonly entries: {
+          readonly table: {
+            readonly invoice: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'billing.invoice_state' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'invoice_userId_idx_a489d58a';
+                  readonly prefix: 'invoice_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'billing' & NamespaceId;
+                    readonly tableName: 'invoice';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+          };
+          readonly valueSet: {
+            readonly InvoiceState: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['draft', 'paid'];
+            };
+          };
+        };
+      };
       readonly public: {
         readonly id: 'public';
         readonly kind: 'postgres-schema';
@@ -721,12 +809,57 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly invoice: { readonly namespace: 'billing' & NamespaceId; readonly model: 'Invoice' };
     readonly post: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
     readonly task: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
     readonly user: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
+      readonly billing: {
+        readonly models: {
+          readonly Invoice: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'billing.invoice_state' };
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'invoice';
+              readonly namespaceId: 'billing';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly state: { readonly column: 'state' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+        };
+      };
       readonly public: {
         readonly models: {
           readonly Bug: {
@@ -910,6 +1043,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly invoices: {
+                readonly to: {
+                  readonly namespace: 'billing' & NamespaceId;
+                  readonly model: 'Invoice';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly posts: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
                 readonly cardinality: '1:N';
@@ -987,6 +1131,13 @@ type ContractBase = Omit<
     | 'db.scalarList'
   )[];
   readonly extensions: {
+    readonly audit: {
+      readonly familyId: 'sql';
+      readonly id: 'audit';
+      readonly kind: 'extension';
+      readonly targetId: 'postgres';
+      readonly version: '0.0.1';
+    };
     readonly pgvector: {
       readonly familyId: 'sql';
       readonly id: 'pgvector';

@@ -5,20 +5,30 @@
     "CREATE TABLE IF NOT EXISTS \"prisma\".\"config\" (\n  \"id\" boolean DEFAULT true NOT NULL PRIMARY KEY,\n  \"policies\" jsonb DEFAULT '{}'::jsonb NOT NULL,\n  CONSTRAINT \"config_single_row\" CHECK (\"id\")\n)",
     "CREATE TABLE IF NOT EXISTS \"prisma\".\"ledger\" (\n  \"id\" bigserial PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"space\" text NOT NULL,\n  \"migration_name\" text NOT NULL,\n  \"migration_hash\" text NOT NULL,\n  \"origin_core_hash\" text,\n  \"origin_profile_hash\" text,\n  \"destination_core_hash\" text NOT NULL,\n  \"destination_profile_hash\" text,\n  \"operations\" jsonb NOT NULL\n)",
     "CREATE TABLE IF NOT EXISTS \"prisma\".\"contract\" (\n  \"core_hash\" text NOT NULL PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"contract_json\" jsonb NOT NULL\n)",
+    "CREATE SCHEMA IF NOT EXISTS \"audit\"",
+    "CREATE SCHEMA IF NOT EXISTS \"public\"",
+    "CREATE TABLE \"audit\".\"audit_event\" (\n  \"action\" text NOT NULL,\n  \"actor\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+    "CREATE SCHEMA IF NOT EXISTS \"billing\"",
     "CREATE SCHEMA IF NOT EXISTS \"public\"",
     "CREATE EXTENSION IF NOT EXISTS \"vector\" WITH SCHEMA \"public\"",
+    "CREATE TYPE \"billing\".\"invoice_state\" AS ENUM ('draft', 'paid')",
+    "CREATE TABLE \"billing\".\"invoice\" (\n  \"id\" BIGSERIAL NOT NULL,\n  \"state\" \"billing\".\"invoice_state\" NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
     "CREATE TABLE \"public\".\"bug\" (\n  \"id\" uuid NOT NULL,\n  \"severity\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
     "CREATE TABLE \"public\".\"post\" (\n  \"authorId\" uuid NOT NULL,\n  \"embedding\" vector(3),\n  \"expiresAt\" timestamptz(3) DEFAULT ((now() + '7 days'::interval)) NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  \"metadata\" json,\n  \"price\" numeric(10,2),\n  \"priority\" int4 DEFAULT 0 NOT NULL,\n  \"title\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"post_priority_check_57ce8833\" CHECK (\"priority\" IN (0, 1))\n)",
     "CREATE TABLE \"public\".\"task\" (\n  \"id\" uuid NOT NULL,\n  \"title\" text NOT NULL,\n  \"type\" text NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"task_type_check_1884d969\" CHECK (\"type\" IN ('bug'))\n)",
     "CREATE TABLE \"public\".\"user\" (\n  \"address\" jsonb,\n  \"age\" int4,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"email\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"nicknames\" text[] NOT NULL,\n  \"scores\" int4[] NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"age_not_negative_6359188c\" CHECK (age >= 0),\n  CONSTRAINT \"user_address_shape_0c7d1c3a\" CHECK (\"address\" IS NULL OR jsonb_path_match(\"address\", 'strict $.type() == \"null\" || ($.type() == \"object\" && exists($.keyvalue() ? (@.key == \"city\" && (@.value.type() == \"string\"))) && exists($.keyvalue() ? (@.key == \"street\" && (@.value.type() == \"string\"))) && !exists($.keyvalue() ? (@.key == \"zip\" && !(@.value.type() == \"null\" || (@.value.type() == \"string\")))) && !exists($.keyvalue() ? (@.key != \"city\" && @.key != \"street\" && @.key != \"zip\")))') IS TRUE),\n  CONSTRAINT \"user_nicknames_elem_not_null_f40fefda\" CHECK (array_position(\"nicknames\", NULL) IS NULL)\n)",
     "ALTER TABLE \"public\".\"user\" ADD CONSTRAINT \"user_email_key\" UNIQUE (\"email\")",
+    "CREATE INDEX \"invoice_userId_idx_a489d58a\" ON \"billing\".\"invoice\" (\"userId\")",
     "CREATE INDEX \"post_authorId_expiresAt_idx_215a8294\" ON \"public\".\"post\" (\"authorId\", \"expiresAt\" DESC)",
     "CREATE INDEX \"post_authorId_idx_e47547ed\" ON \"public\".\"post\" (\"authorId\")",
     "CREATE INDEX \"post_title_search_e0dd1131\" ON \"public\".\"post\" USING \"gin\" (to_tsvector('english', \"title\"))",
     "CREATE INDEX \"task_userId_idx_a489d58a\" ON \"public\".\"task\" (\"userId\")",
+    "ALTER TABLE \"billing\".\"invoice\"\nADD CONSTRAINT \"invoice_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")",
     "ALTER TABLE \"public\".\"bug\"\nADD CONSTRAINT \"bug_id_fkey\"\nFOREIGN KEY (\"id\")\nREFERENCES \"public\".\"task\" (\"id\")\nON DELETE CASCADE",
     "ALTER TABLE \"public\".\"post\"\nADD CONSTRAINT \"post_authorId_fkey\"\nFOREIGN KEY (\"authorId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE",
     "ALTER TABLE \"public\".\"task\"\nADD CONSTRAINT \"task_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")",
+    "ALTER TABLE \"billing\".\"invoice\" ENABLE ROW LEVEL SECURITY",
+    "CREATE POLICY \"paid_invoices_87abeae2\" ON \"billing\".\"invoice\" AS PERMISSIVE FOR SELECT TO app_user USING ((state = 'paid'))",
     "ALTER TABLE \"public\".\"user\" ADD COLUMN \"plan\" text",
     "ALTER TABLE \"public\".\"user\" ALTER COLUMN \"plan\" SET NOT NULL"
   ],
@@ -39,8 +49,170 @@
     ],
     "contract": [
       {
-        "core_hash": "75bf4deb5039ec01bd42f1e78bf234f04232c858956c488b2ad7b484b565e182",
-        "created_at": "2026-12-22T13:45:11.471+00:00",
+        "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
+        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "contract_json": {
+          "meta": {},
+          "roots": {
+            "audit_event": {
+              "model": "AuditEvent",
+              "namespace": "audit"
+            }
+          },
+          "domain": {
+            "namespaces": {
+              "audit": {
+                "models": {
+                  "AuditEvent": {
+                    "fields": {
+                      "id": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/uuid@1"
+                        },
+                        "nullable": false
+                      },
+                      "actor": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/text@1"
+                        },
+                        "nullable": false
+                      },
+                      "action": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/text@1"
+                        },
+                        "nullable": false
+                      }
+                    },
+                    "storage": {
+                      "table": "audit_event",
+                      "fields": {
+                        "id": {
+                          "column": "id"
+                        },
+                        "actor": {
+                          "column": "actor"
+                        },
+                        "action": {
+                          "column": "action"
+                        }
+                      },
+                      "namespaceId": "audit"
+                    },
+                    "relations": {}
+                  }
+                }
+              }
+            }
+          },
+          "target": "postgres",
+          "storage": {
+            "namespaces": {
+              "audit": {
+                "id": "audit",
+                "kind": "postgres-schema",
+                "entries": {
+                  "table": {
+                    "audit_event": {
+                      "columns": {
+                        "id": {
+                          "codecId": "pg/uuid@1",
+                          "dataType": "pg/uuid",
+                          "nullable": false
+                        },
+                        "actor": {
+                          "codecId": "pg/text@1",
+                          "dataType": "pg/text",
+                          "nullable": false
+                        },
+                        "action": {
+                          "codecId": "pg/text@1",
+                          "dataType": "pg/text",
+                          "nullable": false
+                        }
+                      },
+                      "indexes": [],
+                      "uniques": [],
+                      "primaryKey": {
+                        "columns": [
+                          "id"
+                        ]
+                      },
+                      "foreignKeys": []
+                    }
+                  }
+                }
+              },
+              "public": {
+                "id": "public",
+                "kind": "postgres-schema",
+                "entries": {
+                  "table": {}
+                }
+              }
+            },
+            "storageHash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d"
+          },
+          "execution": {
+            "mutations": {
+              "defaults": [
+                {
+                  "ref": {
+                    "entry": "audit_event",
+                    "field": "id",
+                    "namespace": "audit"
+                  },
+                  "onCreate": {
+                    "id": "uuidv4",
+                    "kind": "generator"
+                  }
+                }
+              ]
+            },
+            "executionHash": "4b7f24a18e9b3594929f9a5b60be445af1037b432cee4b8405439a57c27ecdde"
+          },
+          "_generated": {
+            "message": "This file is automatically generated by \"prisma contract emit\".",
+            "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+            "regenerate": "To regenerate, run: prisma contract emit"
+          },
+          "extensions": {},
+          "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
+          "targetFamily": "sql",
+          "formatVersion": 1,
+          "requiredCapabilities": [
+            "conn.interactiveTransactions",
+            "db.checkConstraint",
+            "db.defaultInInsert",
+            "db.distinctOn",
+            "db.forKeyShare",
+            "db.forNoKeyUpdate",
+            "db.forShare",
+            "db.forUpdate",
+            "db.fullJoin",
+            "db.indexNullsOrder",
+            "db.insertOnConflictSkip",
+            "db.insertOnConflictTarget",
+            "db.insertOnConflictWithoutTarget",
+            "db.jsonAgg",
+            "db.jsonAggWithoutTruncation",
+            "db.lateral",
+            "db.lockNowait",
+            "db.lockOf",
+            "db.lockSkipLocked",
+            "db.outerReferencesInDerivedTables",
+            "db.returning",
+            "db.rightJoin",
+            "db.scalarList"
+          ]
+        }
+      },
+      {
+        "core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
+        "created_at": "2026-12-22T14:10:14.99+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -55,6 +227,10 @@
             "user": {
               "model": "User",
               "namespace": "public"
+            },
+            "invoice": {
+              "model": "Invoice",
+              "namespace": "billing"
             }
           },
           "domain": {
@@ -423,6 +599,86 @@
                           "namespace": "public"
                         },
                         "cardinality": "1:N"
+                      },
+                      "invoices": {
+                        "on": {
+                          "localFields": [
+                            "id"
+                          ],
+                          "targetFields": [
+                            "userId"
+                          ]
+                        },
+                        "to": {
+                          "model": "Invoice",
+                          "namespace": "billing"
+                        },
+                        "cardinality": "1:N"
+                      }
+                    }
+                  }
+                }
+              },
+              "billing": {
+                "models": {
+                  "Invoice": {
+                    "fields": {
+                      "id": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/int8@1"
+                        },
+                        "nullable": false
+                      },
+                      "state": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/enum@1",
+                          "typeParams": {
+                            "typeName": "billing.invoice_state"
+                          }
+                        },
+                        "nullable": false
+                      },
+                      "userId": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/uuid@1"
+                        },
+                        "nullable": false
+                      }
+                    },
+                    "storage": {
+                      "table": "invoice",
+                      "fields": {
+                        "id": {
+                          "column": "id"
+                        },
+                        "state": {
+                          "column": "state"
+                        },
+                        "userId": {
+                          "column": "userId"
+                        }
+                      },
+                      "namespaceId": "billing"
+                    },
+                    "relations": {
+                      "user": {
+                        "on": {
+                          "localFields": [
+                            "userId"
+                          ],
+                          "targetFields": [
+                            "id"
+                          ]
+                        },
+                        "to": {
+                          "model": "User",
+                          "namespace": "public"
+                        },
+                        "nullable": false,
+                        "cardinality": "N:1"
                       }
                     }
                   }
@@ -834,9 +1090,127 @@
                     }
                   }
                 }
+              },
+              "billing": {
+                "id": "billing",
+                "kind": "postgres-schema",
+                "entries": {
+                  "rls": {
+                    "invoice": {
+                      "kind": "rls",
+                      "tableName": "invoice",
+                      "namespaceId": "billing"
+                    }
+                  },
+                  "table": {
+                    "invoice": {
+                      "columns": {
+                        "id": {
+                          "codecId": "pg/int8@1",
+                          "default": {
+                            "kind": "function",
+                            "expression": "autoincrement()"
+                          },
+                          "dataType": "pg/int8",
+                          "nullable": false
+                        },
+                        "state": {
+                          "codecId": "pg/enum@1",
+                          "dataType": "pg/enum",
+                          "nullable": false,
+                          "valueSet": {
+                            "plane": "storage",
+                            "entityKind": "valueSet",
+                            "entityName": "InvoiceState",
+                            "namespaceId": "billing"
+                          },
+                          "typeParams": {
+                            "typeName": "billing.invoice_state"
+                          }
+                        },
+                        "userId": {
+                          "codecId": "pg/uuid@1",
+                          "dataType": "pg/uuid",
+                          "nullable": false
+                        }
+                      },
+                      "indexes": [
+                        {
+                          "name": "invoice_userId_idx_a489d58a",
+                          "prefix": "invoice_userId_idx",
+                          "unique": false,
+                          "columns": [
+                            "userId"
+                          ]
+                        }
+                      ],
+                      "uniques": [],
+                      "primaryKey": {
+                        "columns": [
+                          "id"
+                        ]
+                      },
+                      "foreignKeys": [
+                        {
+                          "index": {
+                            "name": "invoice_userId_idx_a489d58a"
+                          },
+                          "source": {
+                            "columns": [
+                              "userId"
+                            ],
+                            "tableName": "invoice",
+                            "namespaceId": "billing"
+                          },
+                          "target": {
+                            "columns": [
+                              "id"
+                            ],
+                            "tableName": "user",
+                            "namespaceId": "public"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "policy": {
+                    "paid_invoices": {
+                      "kind": "policy",
+                      "name": "paid_invoices_87abeae2",
+                      "roles": [
+                        "app_user"
+                      ],
+                      "using": "(state = 'paid')",
+                      "prefix": "paid_invoices",
+                      "operation": "select",
+                      "tableName": "invoice",
+                      "permissive": true,
+                      "namespaceId": "billing"
+                    }
+                  },
+                  "valueSet": {
+                    "InvoiceState": {
+                      "kind": "valueSet",
+                      "values": [
+                        "draft",
+                        "paid"
+                      ]
+                    }
+                  },
+                  "native_enum": {
+                    "invoice_state": {
+                      "kind": "postgres-enum",
+                      "members": [
+                        "draft",
+                        "paid"
+                      ],
+                      "typeName": "invoice_state"
+                    }
+                  }
+                }
               }
             },
-            "storageHash": "75bf4deb5039ec01bd42f1e78bf234f04232c858956c488b2ad7b484b565e182"
+            "storageHash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f"
           },
           "execution": {
             "mutations": {
@@ -873,6 +1247,13 @@
             "regenerate": "To regenerate, run: prisma contract emit"
           },
           "extensions": {
+            "audit": {
+              "id": "audit",
+              "kind": "extension",
+              "version": "0.0.1",
+              "familyId": "sql",
+              "targetId": "postgres"
+            },
             "pgvector": {
               "id": "pgvector",
               "kind": "extension",
@@ -938,8 +1319,8 @@
         }
       },
       {
-        "core_hash": "c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a",
-        "created_at": "2026-12-22T13:45:44.327+00:00",
+        "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
+        "created_at": "2026-12-22T14:10:25.383+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -954,6 +1335,10 @@
             "user": {
               "model": "User",
               "namespace": "public"
+            },
+            "invoice": {
+              "model": "Invoice",
+              "namespace": "billing"
             }
           },
           "domain": {
@@ -1332,6 +1717,86 @@
                           "namespace": "public"
                         },
                         "cardinality": "1:N"
+                      },
+                      "invoices": {
+                        "on": {
+                          "localFields": [
+                            "id"
+                          ],
+                          "targetFields": [
+                            "userId"
+                          ]
+                        },
+                        "to": {
+                          "model": "Invoice",
+                          "namespace": "billing"
+                        },
+                        "cardinality": "1:N"
+                      }
+                    }
+                  }
+                }
+              },
+              "billing": {
+                "models": {
+                  "Invoice": {
+                    "fields": {
+                      "id": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/int8@1"
+                        },
+                        "nullable": false
+                      },
+                      "state": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/enum@1",
+                          "typeParams": {
+                            "typeName": "billing.invoice_state"
+                          }
+                        },
+                        "nullable": false
+                      },
+                      "userId": {
+                        "type": {
+                          "kind": "scalar",
+                          "codecId": "pg/uuid@1"
+                        },
+                        "nullable": false
+                      }
+                    },
+                    "storage": {
+                      "table": "invoice",
+                      "fields": {
+                        "id": {
+                          "column": "id"
+                        },
+                        "state": {
+                          "column": "state"
+                        },
+                        "userId": {
+                          "column": "userId"
+                        }
+                      },
+                      "namespaceId": "billing"
+                    },
+                    "relations": {
+                      "user": {
+                        "on": {
+                          "localFields": [
+                            "userId"
+                          ],
+                          "targetFields": [
+                            "id"
+                          ]
+                        },
+                        "to": {
+                          "model": "User",
+                          "namespace": "public"
+                        },
+                        "nullable": false,
+                        "cardinality": "N:1"
                       }
                     }
                   }
@@ -1748,9 +2213,127 @@
                     }
                   }
                 }
+              },
+              "billing": {
+                "id": "billing",
+                "kind": "postgres-schema",
+                "entries": {
+                  "rls": {
+                    "invoice": {
+                      "kind": "rls",
+                      "tableName": "invoice",
+                      "namespaceId": "billing"
+                    }
+                  },
+                  "table": {
+                    "invoice": {
+                      "columns": {
+                        "id": {
+                          "codecId": "pg/int8@1",
+                          "default": {
+                            "kind": "function",
+                            "expression": "autoincrement()"
+                          },
+                          "dataType": "pg/int8",
+                          "nullable": false
+                        },
+                        "state": {
+                          "codecId": "pg/enum@1",
+                          "dataType": "pg/enum",
+                          "nullable": false,
+                          "valueSet": {
+                            "plane": "storage",
+                            "entityKind": "valueSet",
+                            "entityName": "InvoiceState",
+                            "namespaceId": "billing"
+                          },
+                          "typeParams": {
+                            "typeName": "billing.invoice_state"
+                          }
+                        },
+                        "userId": {
+                          "codecId": "pg/uuid@1",
+                          "dataType": "pg/uuid",
+                          "nullable": false
+                        }
+                      },
+                      "indexes": [
+                        {
+                          "name": "invoice_userId_idx_a489d58a",
+                          "prefix": "invoice_userId_idx",
+                          "unique": false,
+                          "columns": [
+                            "userId"
+                          ]
+                        }
+                      ],
+                      "uniques": [],
+                      "primaryKey": {
+                        "columns": [
+                          "id"
+                        ]
+                      },
+                      "foreignKeys": [
+                        {
+                          "index": {
+                            "name": "invoice_userId_idx_a489d58a"
+                          },
+                          "source": {
+                            "columns": [
+                              "userId"
+                            ],
+                            "tableName": "invoice",
+                            "namespaceId": "billing"
+                          },
+                          "target": {
+                            "columns": [
+                              "id"
+                            ],
+                            "tableName": "user",
+                            "namespaceId": "public"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "policy": {
+                    "paid_invoices": {
+                      "kind": "policy",
+                      "name": "paid_invoices_87abeae2",
+                      "roles": [
+                        "app_user"
+                      ],
+                      "using": "(state = 'paid')",
+                      "prefix": "paid_invoices",
+                      "operation": "select",
+                      "tableName": "invoice",
+                      "permissive": true,
+                      "namespaceId": "billing"
+                    }
+                  },
+                  "valueSet": {
+                    "InvoiceState": {
+                      "kind": "valueSet",
+                      "values": [
+                        "draft",
+                        "paid"
+                      ]
+                    }
+                  },
+                  "native_enum": {
+                    "invoice_state": {
+                      "kind": "postgres-enum",
+                      "members": [
+                        "draft",
+                        "paid"
+                      ],
+                      "typeName": "invoice_state"
+                    }
+                  }
+                }
               }
             },
-            "storageHash": "c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a"
+            "storageHash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9"
           },
           "execution": {
             "mutations": {
@@ -1787,6 +2370,13 @@
             "regenerate": "To regenerate, run: prisma contract emit"
           },
           "extensions": {
+            "audit": {
+              "id": "audit",
+              "kind": "extension",
+              "version": "0.0.1",
+              "familyId": "sql",
+              "targetId": "postgres"
+            },
             "pgvector": {
               "id": "pgvector",
               "kind": "extension",
@@ -1856,7 +2446,7 @@
       {
         "id": 1,
         "space": "_prisma",
-        "created_at": "2026-12-22T13:45:10.858+00:00",
+        "created_at": "2026-12-22T14:10:14.779+00:00",
         "operations": [
           {
             "id": "_prisma.check-release-candidate-columns.marker",
@@ -2965,9 +3555,122 @@
       },
       {
         "id": 2,
-        "space": "app",
-        "created_at": "2026-12-22T13:45:11.471+00:00",
+        "space": "audit",
+        "created_at": "2026-12-22T14:10:14.99+00:00",
         "operations": [
+          {
+            "id": "schema.audit",
+            "label": "Create schema \"audit\"",
+            "target": {
+              "id": "postgres"
+            },
+            "execute": [
+              {
+                "sql": "CREATE SCHEMA IF NOT EXISTS \"audit\"",
+                "params": [],
+                "description": "Create schema \"audit\""
+              }
+            ],
+            "precheck": [],
+            "postcheck": [],
+            "operationClass": "additive"
+          },
+          {
+            "id": "schema.public",
+            "label": "Create schema \"public\"",
+            "target": {
+              "id": "postgres"
+            },
+            "execute": [
+              {
+                "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+                "params": [],
+                "description": "Create schema \"public\""
+              }
+            ],
+            "precheck": [],
+            "postcheck": [],
+            "operationClass": "additive"
+          },
+          {
+            "id": "table.audit_event",
+            "label": "Create table \"audit_event\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "audit_event",
+                "schema": "audit",
+                "objectType": "table"
+              }
+            },
+            "execute": [
+              {
+                "sql": "CREATE TABLE \"audit\".\"audit_event\" (\n  \"action\" text NOT NULL,\n  \"actor\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+                "params": [],
+                "description": "create table \"audit_event\""
+              }
+            ],
+            "summary": "Creates table \"audit_event\"",
+            "precheck": [
+              {
+                "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+                "params": [
+                  "\"audit\".\"audit_event\""
+                ],
+                "description": "ensure table \"audit_event\" does not exist",
+                "expectation": {
+                  "object": "table \"audit_event\"",
+                  "expects": "absent"
+                }
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+                "params": [
+                  "\"audit\".\"audit_event\"",
+                  "r",
+                  "p"
+                ],
+                "description": "verify table \"audit_event\" exists",
+                "expectation": {
+                  "object": "table \"audit_event\"",
+                  "expects": "present"
+                }
+              }
+            ],
+            "operationClass": "additive"
+          }
+        ],
+        "migration_hash": "3b7c6043bf3d6089187de7aa7e457a647c22d30033546fc4052e3e7e65c25981",
+        "migration_name": "20261222T1410_create_audit_event",
+        "origin_core_hash": "empty",
+        "origin_profile_hash": null,
+        "destination_core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
+        "destination_profile_hash": null
+      },
+      {
+        "id": 3,
+        "space": "app",
+        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "operations": [
+          {
+            "id": "schema.billing",
+            "label": "Create schema \"billing\"",
+            "target": {
+              "id": "postgres"
+            },
+            "execute": [
+              {
+                "sql": "CREATE SCHEMA IF NOT EXISTS \"billing\"",
+                "params": [],
+                "description": "Create schema \"billing\""
+              }
+            ],
+            "precheck": [],
+            "postcheck": [],
+            "operationClass": "additive"
+          },
           {
             "id": "schema.public",
             "label": "Create schema \"public\"",
@@ -3024,6 +3727,77 @@
                 "description": "confirm extension \"vector\" is installed",
                 "expectation": {
                   "object": "extension \"vector\"",
+                  "expects": "present"
+                }
+              }
+            ],
+            "operationClass": "additive"
+          },
+          {
+            "id": "createNativeEnumType.invoice_state",
+            "label": "Create enum type \"invoice_state\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "invoice_state",
+                "schema": "billing",
+                "objectType": "type"
+              }
+            },
+            "execute": [
+              {
+                "sql": "CREATE TYPE \"billing\".\"invoice_state\" AS ENUM ('draft', 'paid')",
+                "params": [],
+                "description": "create enum type \"invoice_state\""
+              }
+            ],
+            "precheck": [],
+            "postcheck": [],
+            "operationClass": "additive"
+          },
+          {
+            "id": "table.invoice",
+            "label": "Create table \"invoice\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "invoice",
+                "schema": "billing",
+                "objectType": "table"
+              }
+            },
+            "execute": [
+              {
+                "sql": "CREATE TABLE \"billing\".\"invoice\" (\n  \"id\" BIGSERIAL NOT NULL,\n  \"state\" \"billing\".\"invoice_state\" NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+                "params": [],
+                "description": "create table \"invoice\""
+              }
+            ],
+            "summary": "Creates table \"invoice\"",
+            "precheck": [
+              {
+                "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+                "params": [
+                  "\"billing\".\"invoice\""
+                ],
+                "description": "ensure table \"invoice\" does not exist",
+                "expectation": {
+                  "object": "table \"invoice\"",
+                  "expects": "absent"
+                }
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+                "params": [
+                  "\"billing\".\"invoice\"",
+                  "r",
+                  "p"
+                ],
+                "description": "verify table \"invoice\" exists",
+                "expectation": {
+                  "object": "table \"invoice\"",
                   "expects": "present"
                 }
               }
@@ -3275,6 +4049,55 @@
             "operationClass": "additive"
           },
           {
+            "id": "index.invoice.invoice_userId_idx_a489d58a",
+            "label": "Create index \"invoice_userId_idx_a489d58a\" on \"invoice\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "invoice_userId_idx_a489d58a",
+                "table": "invoice",
+                "schema": "billing",
+                "objectType": "index"
+              }
+            },
+            "execute": [
+              {
+                "sql": "CREATE INDEX \"invoice_userId_idx_a489d58a\" ON \"billing\".\"invoice\" (\"userId\")",
+                "params": [],
+                "description": "create index \"invoice_userId_idx_a489d58a\""
+              }
+            ],
+            "precheck": [
+              {
+                "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+                "params": [
+                  "\"billing\".\"invoice_userId_idx_a489d58a\""
+                ],
+                "description": "ensure index \"invoice_userId_idx_a489d58a\" does not exist",
+                "expectation": {
+                  "object": "index \"invoice_userId_idx_a489d58a\"",
+                  "expects": "absent"
+                }
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+                "params": [
+                  "\"billing\".\"invoice_userId_idx_a489d58a\"",
+                  "i",
+                  "I",
+                  "\"billing\".\"invoice\"",
+                  "btree",
+                  "[\"userId\"]",
+                  "[0]"
+                ],
+                "description": "verify index \"invoice_userId_idx_a489d58a\" exists on \"invoice\" with the planned definition"
+              }
+            ],
+            "operationClass": "additive"
+          },
+          {
             "id": "index.post.post_authorId_expiresAt_idx_215a8294",
             "label": "Create index \"post_authorId_expiresAt_idx_215a8294\" on \"post\"",
             "target": {
@@ -3469,6 +4292,58 @@
             "operationClass": "additive"
           },
           {
+            "id": "foreignKey.invoice.invoice_userId_fkey",
+            "label": "Add foreign key \"invoice_userId_fkey\" on \"invoice\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "invoice_userId_fkey",
+                "table": "invoice",
+                "schema": "billing",
+                "objectType": "foreignKey"
+              }
+            },
+            "execute": [
+              {
+                "sql": "ALTER TABLE \"billing\".\"invoice\"\nADD CONSTRAINT \"invoice_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")",
+                "description": "add FK \"invoice_userId_fkey\""
+              }
+            ],
+            "precheck": [
+              {
+                "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+                "params": [
+                  "invoice_userId_fkey",
+                  "billing",
+                  "\"billing\".\"invoice\""
+                ],
+                "description": "ensure FK \"invoice_userId_fkey\" does not exist",
+                "expectation": {
+                  "object": "FK \"invoice_userId_fkey\" on \"invoice\"",
+                  "expects": "absent"
+                }
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+                "params": [
+                  "invoice_userId_fkey",
+                  "billing",
+                  "\"billing\".\"invoice\"",
+                  "f",
+                  "[\"userId\"]",
+                  "\"public\".\"user\"",
+                  "[\"id\"]",
+                  "a",
+                  "a"
+                ],
+                "description": "verify FK \"invoice_userId_fkey\" exists with the planned columns, referenced table and actions"
+              }
+            ],
+            "operationClass": "additive"
+          },
+          {
             "id": "foreignKey.bug.bug_id_fkey",
             "label": "Add foreign key \"bug_id_fkey\" on \"bug\"",
             "target": {
@@ -3623,19 +4498,108 @@
               }
             ],
             "operationClass": "additive"
+          },
+          {
+            "id": "rowLevelSecurity.billing.invoice",
+            "label": "Enable row-level security on \"invoice\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "invoice",
+                "schema": "billing",
+                "objectType": "rowLevelSecurity"
+              }
+            },
+            "execute": [
+              {
+                "sql": "ALTER TABLE \"billing\".\"invoice\" ENABLE ROW LEVEL SECURITY",
+                "description": "enable row-level security on \"invoice\""
+              }
+            ],
+            "precheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+                "params": [
+                  "billing",
+                  "invoice"
+                ],
+                "description": "check RLS is not already enabled on \"invoice\""
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+                "params": [
+                  "billing",
+                  "invoice"
+                ],
+                "description": "verify row-level security is enabled on \"invoice\""
+              }
+            ],
+            "operationClass": "additive"
+          },
+          {
+            "id": "rlsPolicy.billing.invoice.paid_invoices_87abeae2",
+            "label": "Create RLS policy \"paid_invoices_87abeae2\" on \"invoice\"",
+            "target": {
+              "id": "postgres",
+              "details": {
+                "name": "paid_invoices_87abeae2",
+                "table": "invoice",
+                "schema": "billing",
+                "objectType": "rlsPolicy"
+              }
+            },
+            "execute": [
+              {
+                "sql": "CREATE POLICY \"paid_invoices_87abeae2\" ON \"billing\".\"invoice\" AS PERMISSIVE FOR SELECT TO app_user USING ((state = 'paid'))",
+                "params": [],
+                "description": "create RLS policy \"paid_invoices_87abeae2\""
+              }
+            ],
+            "precheck": [
+              {
+                "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+                "params": [
+                  "billing",
+                  "invoice",
+                  "paid_invoices_87abeae2"
+                ],
+                "description": "ensure RLS policy \"paid_invoices_87abeae2\" does not exist",
+                "expectation": {
+                  "object": "RLS policy \"paid_invoices_87abeae2\" on \"invoice\"",
+                  "expects": "absent"
+                }
+              }
+            ],
+            "postcheck": [
+              {
+                "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+                "params": [
+                  "billing",
+                  "invoice",
+                  "paid_invoices_87abeae2",
+                  "SELECT",
+                  "PERMISSIVE",
+                  "[\"app_user\"]"
+                ],
+                "description": "verify RLS policy \"paid_invoices_87abeae2\" exists with the planned command, roles and permissiveness"
+              }
+            ],
+            "operationClass": "additive"
           }
         ],
-        "migration_hash": "d68e75beed264d1e8be3e8ae8c0bc10007c6ab6c87cbcd3ca77b393202ecacd8",
-        "migration_name": "20261222T1345_init",
+        "migration_hash": "aa099487d170095c2a8e8d588b2f351250267f8ecea15404ebe67781c4ce275a",
+        "migration_name": "20261222T1410_init",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
-        "destination_core_hash": "75bf4deb5039ec01bd42f1e78bf234f04232c858956c488b2ad7b484b565e182",
+        "destination_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
         "destination_profile_hash": null
       },
       {
-        "id": 3,
+        "id": 4,
         "space": "app",
-        "created_at": "2026-12-22T13:45:44.327+00:00",
+        "created_at": "2026-12-22T14:10:25.383+00:00",
         "operations": [
           {
             "id": "column.public.user.plan",
@@ -3802,11 +4766,11 @@
             "operationClass": "widening"
           }
         ],
-        "migration_hash": "c2fb0b755e86867fea3f99d1d590729f5f7b5d8370b8e5bbb44200f63f413210",
-        "migration_name": "20261222T1345_add_plan",
-        "origin_core_hash": "75bf4deb5039ec01bd42f1e78bf234f04232c858956c488b2ad7b484b565e182",
+        "migration_hash": "6db84aa6d9316704f77f2b5e882be38a2d2a1cd48a393b18f1d2bfe51f773515",
+        "migration_name": "20261222T1410_add_plan",
+        "origin_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
         "origin_profile_hash": null,
-        "destination_core_hash": "c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a",
+        "destination_core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
         "destination_profile_hash": null
       }
     ],
@@ -3814,14 +4778,21 @@
       {
         "space": "_prisma",
         "core_hash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307",
-        "signed_at": "2026-12-22T13:45:10.858+00:00",
+        "signed_at": "2026-12-22T14:10:14.779+00:00",
         "invariants": [],
         "profile_hash": "9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204"
       },
       {
+        "space": "audit",
+        "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
+        "signed_at": "2026-12-22T14:10:14.99+00:00",
+        "invariants": [],
+        "profile_hash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7"
+      },
+      {
         "space": "app",
-        "core_hash": "c99b9a0b4a1d81c30695c35cd61474e8fd654fb4fdd7f7cf5d737f61e68b689a",
-        "signed_at": "2026-12-22T13:45:44.327+00:00",
+        "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
+        "signed_at": "2026-12-22T14:10:25.383+00:00",
         "invariants": [
           "user-plan-filled"
         ],

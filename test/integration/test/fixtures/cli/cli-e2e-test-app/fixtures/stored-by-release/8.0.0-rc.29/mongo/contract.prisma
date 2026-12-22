@@ -20,7 +20,7 @@ model User {
   id        ObjectId @id @map("_id")
   email     String   @unique
   age       Int?
-  plan String
+  plan      String
   visits    BigInt?
   nicknames String[]
   scores    Int?[]
