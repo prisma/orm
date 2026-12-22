@@ -170,6 +170,7 @@ describe('table aliases in includes', () => {
     const child = createIncludeTables(contract, tables, relation);
     const assignee: IncludeExpr = {
       relationName: 'assignee',
+      alias: 'assignee',
       ...relation,
       nested: { ...emptyState(child.tables), selectedFields: ['id'] },
       scalar: undefined,

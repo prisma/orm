@@ -881,6 +881,8 @@ The reach is one hop: the related model's own relations are not exposed. A to-on
 
 Every table a collection chain puts in a statement gets its alias from that scope. Relation filters, relation orders and includes at any depth take theirs from the scope of the collection they are called on. `createCollectionTables` starts a new scope, so build an include whose table already appears in the parent chain through `collection.include(...)` and read `collection.state`, not by hand.
 
+`IncludeExpr.alias` is the name an include's value has in a storage row. It is the relation's name, unless a column of the table or another include of the collection has that name in any case; then it is numbered, as in `author_2`, so a column named `author` and a relation named `author` both reach the caller. Rows returned to the caller have the value under `relationName`.
+
 ## Codec Roundtrip
 
 Included JSON payloads are read with each column's `codec.fromWire`, the method that reads an ordinary row, including nested relations and scalar/combine branches; each column's JSON projection writes the value a row of it carries ([ADR 254](../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#reading-and-writing-a-stored-value)). An aggregate over no rows answers with its descriptor's `emptyResultWire`, read with the same `fromWire`. Prepared descriptions precompute nested codec bindings and row mappers. Fixed non-polymorphic child selections are read directly into model-field names, without an intermediate storage object. Polymorphic or unexpected row shapes retain generic reading and mapping. Envelope snapshots remain intact.

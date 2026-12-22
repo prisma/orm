@@ -131,6 +131,8 @@ describe('the name an include has in a storage row', () => {
             posts.select('authorId').include('author', (author) => author.select('name')),
           ),
       ),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(
+      `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('author', "posts__rows"."author", 'author_2', "posts__rows"."author_2")), json_build_array()) AS "posts" FROM (SELECT "posts"."author" AS "author", (SELECT coalesce(json_agg(json_build_object('name', "author__rows"."name")), json_build_array()) AS "author" FROM (SELECT "users_2"."name" AS "name" FROM "public"."users" AS "users_2" WHERE "users_2"."id" = "posts"."author") AS "author__rows") AS "author_2" FROM "public"."posts" WHERE "posts"."author" = "users"."id") AS "posts__rows") AS "posts" FROM "public"."users""`,
+    );
   });
 });

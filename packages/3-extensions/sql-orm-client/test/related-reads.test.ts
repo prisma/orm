@@ -18,6 +18,7 @@ function combinedInclude(relationName: string, branchName: string): IncludeExpr 
   return {
     ...relation,
     relationName,
+    alias: relationName,
     nested: state,
     scalar: undefined,
     combine: { [branchName]: { kind: 'rows', state } },

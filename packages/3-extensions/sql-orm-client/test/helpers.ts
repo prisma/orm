@@ -123,6 +123,7 @@ export function relationInclude(
     const child = createIncludeTables(contract, parent, relation);
     return {
       relationName,
+      alias: relationName,
       relatedModelName: relation.relatedModelName,
       relatedTableName: relation.relatedTableName,
       relatedNamespaceId: relation.relatedNamespaceId,

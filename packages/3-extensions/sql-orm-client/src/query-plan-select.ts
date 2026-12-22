@@ -1602,7 +1602,7 @@ function buildCorrelatedIncludeProjection(
       include.scalar,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(scalarSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(scalarSelect)),
     };
   }
 
@@ -1616,7 +1616,7 @@ function buildCorrelatedIncludeProjection(
       include.combine,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(combineSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(combineSelect)),
     };
   }
 
@@ -1628,7 +1628,7 @@ function buildCorrelatedIncludeProjection(
     include,
   );
   return {
-    projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(aggregateQuery)),
+    projection: ProjectionItem.of(include.alias, SubqueryExpr.of(aggregateQuery)),
   };
 }
 
