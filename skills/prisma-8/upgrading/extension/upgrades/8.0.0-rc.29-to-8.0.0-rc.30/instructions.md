@@ -46,20 +46,22 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*,?\s*\})'
+        - '(?<![\w$.])prisma7Schema\s*\('
   - id: built-source-lists-capabilities
     summary: |
       A contract source built with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider`, as the config of an extension's contract space builds it, is now refused with `CONTRACT.ARGUMENT_INVALID` when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. List the capabilities the contract uses, or pass `requiredCapabilities: []` when it uses none.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()'
   - id: built-prisma7-source-lists-capabilities
     summary: |
       `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prisma7Contract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prisma7Contract\s*\()'
   - id: capability-lists-gain-outer-joins
     summary: |
       Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
@@ -642,7 +644,7 @@ export const contract = defineContract(
 
 `[...postgres18, ...postgresDriver]` is the list the contract required before by default. Writing the list does not change what the contract requires. This release does add keys to the PostgreSQL lists, though, so the contract's profile hash changes once, and each database is signed again, as "Emit, plan and sign" says. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
 
-The PostgreSQL configs of the extension's example and test projects need the list too. `detection` does not find these:
+The PostgreSQL configs of the extension's example and test projects need the list too. `detection` finds a config whose contract entry is a schema path, and every file that calls `prisma7Schema`; a source the config builds itself is found by `built-source-lists-capabilities`:
 
 - **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: if neither the schema nor the config entry lists capabilities, add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
 - **`prisma7Schema(path)`:** pass `{ requiredCapabilities: [...postgres18, ...postgresDriver] }` as its second argument, with both lists from `@prisma/orm-postgres/config`. Without it, the call is a type error and is refused.
@@ -650,7 +652,7 @@ The PostgreSQL configs of the extension's example and test projects need the lis
 
 ## `built-source-lists-capabilities`
 
-`detection` finds each file that calls `prismaContract` and names no `requiredCapabilities`: the config of the extension's contract space, and the configs and tests of its example projects. If the schema the call names has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from that database's `/config`. Otherwise:
+`detection` finds each file that calls `prismaContract`, even one that also names `requiredCapabilities`; check each call's options: the config of the extension's contract space, and the configs and tests of its example projects. If the schema the call names has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from that database's `/config`. Otherwise:
 
 - **A contract space the extension ships** lists only what its own tables use, so that it does not require more of an application's database than it needs. Pass those keys in the options, such as `requiredCapabilities: ['db.scalarList']` for a schema with a scalar list. If its tables use none, pass `requiredCapabilities: []`. Under the core `defineConfig` the emitted contract is then the one it emitted before. Under the PostgreSQL `defineConfig` it got the default list before, so its profile hash changes: its databases are signed again, as "Emit, plan and sign" says.
 - **A contract of an example project or a test** lists what an application would: `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`, or the lists of the database it uses, from that database's `/config`. A `capabilities` block that includes the lists by name works too, when the options also have `capabilityMixins` from the same `/config`.
@@ -1133,7 +1135,7 @@ For each variant model in the schema of a test or an example, find the code that
 - A variant without its own `@@map`: its collection used to cover every row of the shared table, and now covers only the variant's. Where the code means every row, use the base model's collection.
 - A variant with its own `@@map`: its rows now have the base model's fields too, a create takes the base model's required fields and writes both tables, and a delete removes both rows.
 - An `include` of a relation to a variant returns the variant's full row, and a nested create on it takes the base model's required fields.
-- After `variant('bug')`, most ORM errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. Some that give the variant in `meta.variant`, such as `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED`, have the base model in `meta.model`.
+- After `.variant('bug')`, `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. A call on `db.orm.public.Bug` already gave `Bug`. `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED` still give the base model in `meta.model`, with the variant's discriminator value in `meta.variant`.
 - `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`.
 
 ## `undefined-in-filter-objects`

@@ -7,6 +7,8 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*,?\s*\})'
+        - '(?<![\w$.])prisma7Schema\s*\('
   - id: missing-capability-list-default-removed
     summary: |
       `MissingRequiredCapabilities`, the `missingRequiredCapabilities` option of `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }` is removed, and the refusal `{ kind: 'refuse', message }` loses its `kind`. `rebuildOfSourceGivenNoCapabilities`, `SourceRebuild`, `RebuildWithRequiredCapabilities`, `RebuildWithTargetCapabilities` and `TargetCapabilityOptions` are removed from the same path, with no replacement. A target's config refuses a Prisma schema that lists no capabilities, with the block to add, and passes its `capabilityMixins` to `prismaContract` itself.
@@ -51,7 +53,7 @@ export const contract = defineContract(
 
 `[...postgres18, ...postgresDriver]` is the list the contract required before by default. Writing the list does not change what the contract requires. This release does add keys to the PostgreSQL lists, though, so the contract's profile hash changes once, and each database is signed again, as `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order` say. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
 
-The PostgreSQL configs of the extension's example and test projects need the list too. `detection` does not find these:
+The PostgreSQL configs of the extension's example and test projects need the list too. `detection` finds a config whose contract entry is a schema path, and every file that calls `prisma7Schema`; a source the config builds itself is found by `built-source-lists-capabilities`:
 
 - **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: if neither the schema nor the config entry lists capabilities, add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
 - **`prisma7Schema(path)`:** pass `{ requiredCapabilities: [...postgres18, ...postgresDriver] }` as its second argument, with both lists from `@prisma/orm-postgres/config`. Without it, the call is a type error and is refused.
