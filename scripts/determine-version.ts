@@ -40,17 +40,18 @@ import { dirname, join } from 'pathe';
 import type { PreviousVersionLookup, VersionResult } from './determine-version-utils.ts';
 import {
   assertCanonicalBase,
+  latestDevVersionOf,
   planDispatchPublish,
   planPushPublish,
   RELEASE_TAG,
 } from './determine-version-utils.ts';
 
-// The counter reads one package's `dev` dist-tag as the high-water mark, so
+// Beside the git tags, the counter reads one package's `dev` dist-tag, and
 // that package must be one this repo still publishes on every dev build.
 // The standalone bin used to be it, but #30005 retired it and stopped
 // publishing it — leaving its `dev` tag frozen one build behind the packages
-// that do ship. A frozen anchor re-issues a development version npm already holds
-// and fails the publish, so anchor on the toolchain shell instead.
+// that do ship. A frozen anchor can re-issue a development version npm already
+// holds and fail the publish, so anchor on the toolchain shell instead.
 const PACKAGE_NAME = process.argv[2] ?? '@prisma/orm-toolchain';
 
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -77,7 +78,15 @@ function run(command: string): string | undefined {
 }
 
 function getLatestDevVersion(): string | undefined {
-  return run(`npm view "${PACKAGE_NAME}" dist-tags.dev`);
+  const distTag = run(`npm view "${PACKAGE_NAME}" dist-tags.dev`);
+  const gitTags = execFileSync('git', ['tag', '--list', 'v*-dev.*'], {
+    cwd: rootDir,
+    encoding: 'utf-8',
+  });
+  return latestDevVersionOf(baseVersion, [
+    ...(distTag === undefined ? [] : [distTag]),
+    ...gitTags.split('\n').map((tag) => tag.replace(/^v/, '')),
+  ]);
 }
 
 /**

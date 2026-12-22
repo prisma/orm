@@ -159,7 +159,7 @@ import { resolveConflict, variantInOwnTableOf } from './statement-graph/conflict
 import { Graph } from './statement-graph/graph';
 import { describeCollectionRead } from './statement-graph/read-graph';
 import { executeGraph, queryGraph } from './statement-graph/run-graph';
-import { mtiCreateContextOf, updatesNothing, updateValuesOf } from './statement-graph/storage-rows';
+import { ownTableVariantOf, updatesNothing, updateValuesOf } from './statement-graph/storage-rows';
 import {
   type AggregateBuilder,
   type AggregateIncludeReducers,
@@ -2432,11 +2432,11 @@ export class CollectionBase<
       readonly Record<string, unknown>[],
       'resolved create inputs are model-field records for storage mapping'
     >(data);
-    const mtiContext = mtiCreateContextOf(this.#descriptionOptions());
-    if (mtiContext) {
+    const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
+    if (ownTableVariant) {
       const graph = createVariantGraph(
         this.#descriptionOptions(),
-        mtiContext,
+        ownTableVariant,
         rows.map((scalarData) => ({ scalarData, relationMutations: [] })),
         'createAll',
       );
@@ -2482,7 +2482,7 @@ export class CollectionBase<
   }
 
   #refuseOnMtiVariant(method: string, message: string): void {
-    if (!mtiCreateContextOf(this.#descriptionOptions())) return;
+    if (!ownTableVariantOf(this.#descriptionOptions())) return;
     throw ormError('ORM.OPERATION_UNSUPPORTED', message, {
       meta: {
         method,
@@ -2590,10 +2590,11 @@ export class CollectionBase<
    *
    * // Conditional create: with `update: {}` the row is returned whether it
    * // was inserted or already existed. When it already exists, the conflict
-   * // clause assigns the first conflict column its own value, which is an
-   * // update: update triggers fire, the row is locked until the transaction
-   * // ends, the caller needs UPDATE privilege on the table, and the call
-   * // fails if that column is generated. `conflictOn` must reference the
+   * // clause assigns the first conflict column (on a polymorphic model, the
+   * // discriminator) its own value, which is an update: update triggers
+   * // fire, the row is locked until the transaction ends, the caller needs
+   * // UPDATE privilege on the table, and the call fails if that column is
+   * // generated. `conflictOn` must reference the
    * // constraint that makes the row "already exist"; omit it only when the
    * // conflict is on the primary key.
    * await db.orm.User.upsert({
@@ -2603,7 +2604,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
+   * After `variant(...)`, a key a row of another variant holds is refused with `ORM.VARIANT_KEY_CONFLICT`, and a variant stored in its own table is written in both tables. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2631,7 +2632,6 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    this.#assertNotMtiVariant('upsert()');
     assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
