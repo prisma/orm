@@ -99,11 +99,11 @@ model Bug {
 }
 ```
 
-On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table that Prisma does not manage, such as one with `@@control(external)`, and always on SQLite, MySQL and MariaDB. There, the database accepts a bug with no severity.
+On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table whose control policy is not `managed`: `managed` is the default, unless `@@control(...)` or the project's default control policy sets another. On SQLite, MySQL and MariaDB, always do it. There, the database accepts a bug with no severity.
 
 Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
 
-For each required field of such a variant, list the rows. Use the table and column names of the schema's `@@map` and `@map`, and the value from `@@base(...)`:
+List the rows, once for each required field of each such variant. Use the names of the base table, the discriminator column and the field's column in the database, which `@@map` and `@map` give, and the variant's discriminator value from `@@base(...)`:
 
 ```sql
 select * from tasks where type = 'bug' and severity is null;

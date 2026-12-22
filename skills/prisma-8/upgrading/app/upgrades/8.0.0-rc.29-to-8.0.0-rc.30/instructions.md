@@ -32,20 +32,21 @@ changes:
       glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*,?\s*\})'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*(?::\s*(?:[\w$(]|\{\s*path\s*(?::\s*[\w$(]|[,}]))|,|\})'
   - id: postgres-define-contract-lists-capabilities
     summary: |
       The PostgreSQL `defineContract` now requires `requiredCapabilities`: leaving it out is a type error, and is refused when the contract is built with `CONTRACT.ARGUMENT_INVALID`. Before, such a contract got the newest PostgreSQL version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Add `requiredCapabilities: [...postgres18, ...postgresDriver]`, and import both lists from `@prisma/orm-postgres/contract-builder`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$])defineContract\s*(?:[(<]|as\b))'
   - id: prisma7-schema-lists-capabilities
     summary: |
       `prisma7Schema` now requires its options and their `requiredCapabilities`, since a Prisma 7 schema has no `capabilities` block: a call without them is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID`. Before, it got the newest PostgreSQL version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Write `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`, and import both lists from `@prisma/orm-postgres/config`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\w$.])prisma7Schema\s*\('
+        - '(?<![\w$])prisma7Schema\s*(?:\(|as\b)'
   - id: postgres-built-source-lists-capabilities
     summary: |
       A contract source a config builds itself and passes to the PostgreSQL `defineConfig`, `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`, without `requiredCapabilities`, no longer gets PostgreSQL's mixins or the default list. A schema whose `capabilities` block includes `+postgres18` now needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract`, or the inclusion is a mixin that cannot be found. A source with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`. Pass `capabilityMixins`, and list the capabilities in the schema's block or in `requiredCapabilities`.
@@ -53,6 +54,7 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*@prisma/orm-family-sql/contract-(?:psl|prisma7)/provider[''"])'
   - id: built-source-lists-capabilities
     summary: |
       A contract source a config builds itself with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` is now refused with `CONTRACT.ARGUMENT_INVALID`, on every SQL database, when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Add the block to the schema and pass `capabilityMixins`, or pass `requiredCapabilities`. The block and the lists' names are the database package's.
@@ -60,6 +62,7 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()'
+        - '@prisma/orm-family-sql/contract-psl/provider[''"]'
   - id: built-prisma7-source-lists-capabilities
     summary: |
       `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
@@ -67,6 +70,7 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prisma7Contract\s*\()'
+        - '@prisma/orm-family-sql/contract-prisma7/provider[''"]'
   - id: capability-lists-gain-outer-joins
     summary: |
       Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
@@ -214,7 +218,7 @@ changes:
         - '\bindex\s*\([\s\S]{0,300}?\bunique\s*:\s*true'
   - id: required-variant-field-check
     summary: |
-      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (its control policy is `managed`, the default), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
     detection:
       glob: "**/*.prisma"
       matches:
@@ -799,7 +803,7 @@ A contract requires capabilities by naming lists: the database version's, such a
 
 This and the next three entries are for PostgreSQL. A PostgreSQL contract that lists no capabilities got the list of the newest version and the driver's by default. That default is gone: until the source has a list, `prisma contract emit` refuses it, so do this first. The list you add is the one the contract already required, so on its own it changes no hash. A project whose schema has a `capabilities` block, or whose `prisma.config.ts` has a `requiredCapabilities` list beside the contract path, needs nothing. Only the source is checked: leave each stored `contract.json` and the snapshots of past migrations alone.
 
-`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It does not find a contract path the config computes, such as one held in a variable or chosen by a condition; for such a config, open each schema it can name. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a glob, open every `.prisma` file it matches. A path that names a folder is refused: change it to a glob such as `./prisma/*.prisma` first. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
+`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It also finds each PostgreSQL config whose contract entry is a name or a call, such as `contract: schema`, `{ contract }` or `contract: prisma7Schema(...)`, because the pattern cannot see what that gives. Look it up. If it is a path to a Prisma schema, or a choice between several, open each schema it can name. If it is a TypeScript contract, a `prisma7Schema(...)` call or a source the config builds itself, this entry does not apply, and the next three cover it. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a glob, open every `.prisma` file it matches. A path that names a folder is refused: change it to a glob such as `./prisma/*.prisma` first. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
 
 ```prisma
 capabilities {
@@ -846,7 +850,7 @@ export const contract = defineContract(
 );
 ```
 
-`detection` finds a file only when no call in it has the list. A file with several calls can still have one without it; type-check the project, which reports each one. At run time, a call without the list throws `CONTRACT.ARGUMENT_INVALID`:
+`detection` finds every file that calls the PostgreSQL `defineContract`, including one where a call already has the list: check each call. Type-checking the project also reports each call without it. At run time, a call without the list throws `CONTRACT.ARGUMENT_INVALID`:
 
 ```text
 State the capabilities your contract requires in requiredCapabilities in defineContract. The list is missing. Write this in defineContract, with its import:
@@ -895,7 +899,7 @@ export default definePrismaConfig({
 
 ## `postgres-built-source-lists-capabilities`
 
-`detection` finds every such config, including one that already passes `requiredCapabilities` or `capabilityMixins`: read each call's options, and its schema, to see whether it already lists its capabilities. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
+`detection` finds every such config that calls or imports one of the two providers, so a call through a renamed or namespace import is found too. It also finds one that already passes `requiredCapabilities` or `capabilityMixins`: read each call's options, and its schema, to see whether it already lists its capabilities. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
 
 - For `prismaContract`, add `capabilityMixins` to its options, imported from `@prisma/orm-postgres/config`, so the schema's `capabilities` block can include `+postgres18` and `+postgresDriver`. If the schema has no block, add the block from `postgres-schema-lists-capabilities` to it, or add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options instead, not both.
 - For `prisma7Contract`, add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, imported from `@prisma/orm-postgres/config`. Or replace the source with `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`.
@@ -933,7 +937,7 @@ A source left with neither a block nor a list is refused with `CONTRACT.ARGUMENT
 
 This entry is for MySQL, MariaDB and SQLite, where such a source used to emit a contract that requires no capabilities. On PostgreSQL, do `postgres-built-source-lists-capabilities` instead. It applies only to a config that calls `prismaContract` itself; a config that gives `defineConfig` a schema path is not affected.
 
-`detection` finds each file that calls `prismaContract`, even one that also names `requiredCapabilities`; check each call's options. Open the schema the call names; when the path is a glob, open every file it matches. If one of them has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from the database package's `/config`. Otherwise do one of these, not both, with the lists of the project's database:
+`detection` finds each file that calls `prismaContract`, even one that also names `requiredCapabilities`; check each call's options. `detection` also finds each file that imports the provider, so a call through a renamed or namespace import is found too. Open the schema the call names; when the path is a glob, open every file it matches. If one of them has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from the database package's `/config`. Otherwise do one of these, not both, with the lists of the project's database:
 
 | Database | Import from | Lists |
 | --- | --- | --- |
@@ -958,7 +962,7 @@ If the emitted `contract.json` listed no capabilities before, it lists them afte
 
 ## `built-prisma7-source-lists-capabilities`
 
-PostgreSQL only. Do what `postgres-built-source-lists-capabilities` says for `prisma7Contract`. Then type-check the project, which reports each call without the list, also in a file where another call has it.
+PostgreSQL only. `detection` finds each file that calls `prisma7Contract` or imports its provider. Do what `postgres-built-source-lists-capabilities` says for `prisma7Contract`. Then type-check the project, which reports each call without the list, also in a file where another call has it.
 
 ## `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order`
 
@@ -1285,7 +1289,7 @@ No database holds the index from such a migration, because applying it failed. I
 
 ## `required-variant-field-check`
 
-Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (the base has no `@@control(external)`, and the project sets no other default control policy), such as:
+Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (its control policy is `managed`: the default, unless `@@control(...)` or the project's default control policy sets another), such as:
 
 ```prisma
 model Bug {
@@ -1599,11 +1603,11 @@ model Bug {
 }
 ```
 
-On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table that Prisma does not manage, such as one with `@@control(external)`, and always on SQLite, MySQL and MariaDB. There, the database accepts a bug with no severity.
+On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table whose control policy is not `managed`: `managed` is the default, unless `@@control(...)` or the project's default control policy sets another. On SQLite, MySQL and MariaDB, always do it. There, the database accepts a bug with no severity.
 
 Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
 
-For each required field of such a variant, list the rows. Use the table and column names of the schema's `@@map` and `@map`, and the value from `@@base(...)`:
+List the rows, once for each required field of each such variant. Use the names of the base table, the discriminator column and the field's column in the database, which `@@map` and `@map` give, and the variant's discriminator value from `@@base(...)`:
 
 ```sql
 select * from tasks where type = 'bug' and severity is null;
