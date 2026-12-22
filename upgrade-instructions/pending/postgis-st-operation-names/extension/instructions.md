@@ -6,17 +6,15 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - '\bfns\s*\.\s*(?:contains|distance|within|intersects)\s*\('
-        - '[\w$\])]\s*\.\s*[\w$]+\s*\.\s*(?:contains|distance|within|intersects)\s*\('
+        - '[''"]@prisma/orm-extension-postgis(?:/[^''"]*)?[''"]'
         - '\.\s*(?:distanceSphere|dwithin|intersectsBbox)\s*\('
-        - '\[\s*[''"](?:contains|distance|distanceSphere|dwithin|within|intersects|intersectsBbox)[''"]\s*\]'
 ---
 
 # PostGIS operations have the `st` prefix
 
 ## `postgis-operations-named-after-st-functions`
 
-This applies only to code that uses `@prisma/orm-extension-postgis`.
+This applies only to code that uses `@prisma/orm-extension-postgis`. The detection finds the files that import the package, and calls of the three names only PostGIS has. A file that queries a geometry field without importing the package may not be listed, so also look for the calls yourself: find the fields typed `postgis.Geometry` in the contract, then search for the old names called on those fields, and for `fns.<old name>(` with such a field or a geometry value as its first argument.
 
 | Before | After |
 | --- | --- |
@@ -38,4 +36,4 @@ db.orm.public.Cafe.where((c) => c.location.stWithin(area));
 db.sql.public.cafe.select('metres', (f, fns) => fns.stDistanceSphere(f.location, here));
 ```
 
-Rename a call only when its field, or the first argument of the `fns` call, is a PostGIS geometry. Methods of the same name on other objects, such as a DOM node's `contains`, stay, and so do the names you gave to selected columns. The arguments, the SQL, the contract and the database are unchanged.
+Rename a call only when its field, or the first argument of the `fns` call, is a PostGIS geometry. Methods of the same name on anything else, such as another extension's operation or a DOM node's `contains`, stay, and so do the names you gave to selected columns. The arguments, the SQL, the contract and the database are unchanged.
