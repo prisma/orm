@@ -83,8 +83,8 @@
     }
   },
   "extensions": {},
-  "requiredCapabilities": [],
-  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
   "meta": {},
   "storage": {
     "storageHash": "0c9f0cfe2ca868509a34d7b1e9eb1e82742e85c3ff268ab43824c9334b5c3afa",

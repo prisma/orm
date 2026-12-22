@@ -426,7 +426,8 @@ export namespace Models {
   export type b_Owner = {
     id: FieldOutputTypes['b']['Owner']['id'];
     name: FieldOutputTypes['b']['Owner']['name'];
-    readonly [RelationKeys]?: never;
+    chores: b_Chore[];
+    readonly [RelationKeys]?: 'chores';
   };
   export type b_AnyDoc = b_Memo;
   export type c_Doc = {
@@ -1069,7 +1070,16 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly chores: {
+                readonly to: { readonly namespace: 'b' & NamespaceId; readonly model: 'Chore' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['ownerId'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'owners';
               readonly namespaceId: 'b';

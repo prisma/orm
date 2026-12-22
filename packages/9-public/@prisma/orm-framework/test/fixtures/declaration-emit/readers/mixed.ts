@@ -12,7 +12,7 @@ const plan = db.sql.public.item
   )
   .build();
 
-export const distances = async (): Promise<{ fromPgvector: number; fromPostgis: number }> =>
+export const distances = async (): Promise<{ fromPgvector: number; fromPostgis: number | null }> =>
   db.query(plan).firstOrThrow();
 
 db.sql.public.item.select('unknown', (_f, fns) =>

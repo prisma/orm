@@ -12570,5 +12570,55 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "reason": "The `lints()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/sql-dsl.integration.test.ts",
+    "line": 176,
+    "code": "TS2345",
+    "message": "Argument of type 'number | null' is not assignable to parameter of type 'number | bigint'. Type 'null' is not assignable to type 'number | bigint'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "app/page.tsx",
+    "line": 441,
+    "code": "TS2322",
+    "message": "Type '{ kind: \"near\"; rows: { id: NonNullable<Char<36>>; name: string; meters: number | null; }[]; }' is not assignable to type 'ActiveResult'. Types of property 'rows' are incompatible. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }[]' is not assignable to type 'NearRow[]'. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }' is not assignable to type 'NearRow'. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }' is not assignable to type '{ meters: number; }'. Types of property 'meters' are incompatible. Type 'number | null' is not assignable to type 'number'. Type 'null' is not assignable to type 'number'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 105,
+    "code": "TS18047",
+    "message": "'m' is possibly 'null'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 106,
+    "code": "TS18047",
+    "message": "'a' is possibly 'null'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 106,
+    "code": "TS18047",
+    "message": "'b' is possibly 'null'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
   }
 ]

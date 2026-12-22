@@ -14,6 +14,7 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
+import { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -55,8 +56,16 @@ async function author(
   const result = await prismaContract(
     schemaPath,
     target === 'postgres'
-      ? { target: postgresPackRef, createNamespace: postgresCreateNamespace }
-      : { target: sqlitePackRef, createNamespace: sqliteCreateNamespace },
+      ? {
+          target: postgresPackRef,
+          createNamespace: postgresCreateNamespace,
+          requiredCapabilities: [...postgres18, ...postgresDriver],
+        }
+      : {
+          target: sqlitePackRef,
+          createNamespace: sqliteCreateNamespace,
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+        },
   ).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,

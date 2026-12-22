@@ -382,7 +382,23 @@
                 }
               }
             },
-            "relations": {},
+            "relations": {
+              "chores": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "ownerId"
+                  ]
+                },
+                "to": {
+                  "model": "Chore",
+                  "namespace": "b"
+                }
+              }
+            },
             "storage": {
               "fields": {
                 "id": {

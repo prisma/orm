@@ -11,6 +11,8 @@
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
 const APPLICATION_SPACE = 'app';
+const UPGRADE_INSTRUCTIONS =
+  'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 
 type TableName = 'prisma_signatures' | 'prisma_config' | 'prisma_ledger';
 type ReleaseCandidateTableName = '_prisma_marker' | '_prisma_ledger';
@@ -155,6 +157,9 @@ const holdsPrismaSignatures = `(
   WHERE (lower(name), upper(type)) IN (VALUES ('space', 'TEXT'), ('core_hash', 'TEXT'), ('profile_hash', 'TEXT'), ('invariants', 'TEXT'))
 ) = 4`;
 
+const projectTableRename = (table: string): string =>
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with ALTER TABLE "${table}" RENAME TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${UPGRADE_INSTRUCTIONS} say, then upgrade and run the command again.`;
+
 function nullability(column: ExpectedColumn): string {
   return column.notNull ? 'NOT NULL' : 'nullable';
 }
@@ -192,7 +197,7 @@ export default class M extends Migration {
   override describe() {
     return {
       from: null,
-      to: '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507',
+      to: '739fdda6ebbb590075bafede5d1c4bdeb2072c02da4f2869f9ee630b35ab1f20',
     };
   }
 
@@ -254,7 +259,7 @@ export default class M extends Migration {
             meta: { tableNameTaken: { table: table.name } },
           },
           {
-            description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with ALTER TABLE "${table.name}" RENAME TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+            description: `Table "${table.name}" must have no columns but Prisma's, ${table.columns.map(({ name }) => `"${name}"`).join(', ')}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. ${projectTableRename(table.name)}`,
             sql: `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns} AS "result"`,
             params: [table.name, columnNamesJson(table)],
             meta: { tableHoldsOnlyColumns: { table: table.name, columns: columnNames(table) } },

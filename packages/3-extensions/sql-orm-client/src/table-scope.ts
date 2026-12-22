@@ -38,6 +38,17 @@ function shortenToBytes(value: string, maxBytes: number): string {
   return shortened;
 }
 
+/** `preferred`, shortened to 63 bytes, or its first numbered form that is not taken. */
+export function untakenAlias(preferred: string, isTaken: (alias: string) => boolean): string {
+  for (let n = 1; ; n += 1) {
+    const suffix = n === 1 ? '' : `_${n}`;
+    const candidate = `${shortenToBytes(preferred, MAX_ALIAS_BYTES - suffix.length)}${suffix}`;
+    if (!isTaken(candidate)) {
+      return candidate;
+    }
+  }
+}
+
 class TableScopeImpl implements TableScope {
   readonly #aliases: Set<string>;
 
@@ -46,14 +57,9 @@ class TableScopeImpl implements TableScope {
   }
 
   alias(preferred: string): string {
-    for (let n = 1; ; n += 1) {
-      const suffix = n === 1 ? '' : `_${n}`;
-      const candidate = `${shortenToBytes(preferred, MAX_ALIAS_BYTES - suffix.length)}${suffix}`;
-      if (!this.#aliases.has(candidate)) {
-        this.#aliases.add(candidate);
-        return candidate;
-      }
-    }
+    const alias = untakenAlias(preferred, (candidate) => this.#aliases.has(candidate));
+    this.#aliases.add(alias);
+    return alias;
   }
 
   aliasTable(storage: TableStorageCoordinate): AliasedTable {

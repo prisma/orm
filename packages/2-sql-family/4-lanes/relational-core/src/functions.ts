@@ -27,6 +27,7 @@ import {
 } from './ast/types';
 import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
+  anyNullable,
   type CodecExpression,
   type CodecTypesBase,
   type ComparisonOperand,
@@ -34,6 +35,7 @@ import {
   createRawSql,
   type Expression,
   isExpression,
+  isNullableOperand,
   type RawCodecInferer,
   type RawSqlTag,
   type ScopeField,
@@ -85,6 +87,20 @@ export type FunctionCondition<CT extends CodecTypes, N extends boolean = boolean
   BooleanCodecType<CT, N>
 >;
 
+export type ConditionTypes = {
+  readonly nullable: unknown;
+  readonly notNullable: unknown;
+};
+
+export type FunctionConditionTypes<CT extends CodecTypes> = {
+  readonly nullable: FunctionCondition<CT, true>;
+  readonly notNullable: FunctionCondition<CT, false>;
+};
+
+type ConditionOf<C extends ConditionTypes, N extends boolean> = true extends N
+  ? C['nullable']
+  : C['notNullable'];
+
 export declare const SubqueryMarker: unique symbol;
 
 export type Subquery<RowType extends Record<string, ScopeField>> = {
@@ -114,59 +130,61 @@ type CodecInput<
   CT extends Record<string, { readonly input: unknown }>,
 > = CodecId extends keyof CT ? CT[CodecId]['input'] : never;
 
-type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
-  CodecId extends string,
-  N extends boolean,
-  Input = CodecInput<CodecId, CT>,
->(
+type Comparison<
+  CT extends Record<string, { readonly input: unknown }>,
+  C extends ConditionTypes,
+> = <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
   a: ComparisonOperand<CodecId, N, Input>,
   b: ComparisonOperand<CodecId, N, Input>,
-) => FunctionCondition<CT, AnyTrue<N>>;
+) => ConditionOf<C, N>;
 
 type ListInput<CodecId extends string, CT extends CodecTypes> = ReadonlyArray<CodecInput<
   CodecId,
   CT
 > | null>;
 
-type Equality<CT extends CodecTypes> = {
+type Equality<CT extends CodecTypes, C extends ConditionTypes> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, boolean, Input>,
     b: null,
-  ): FunctionCondition<CT, false>;
+  ): ConditionOf<C, false>;
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: null,
     b: ComparisonOperand<CodecId, boolean, Input>,
-  ): FunctionCondition<CT, false>;
+  ): ConditionOf<C, false>;
   <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, N, Input> | null,
     b: ComparisonOperand<CodecId, N, Input> | null,
-  ): FunctionCondition<CT, AnyTrue<N>>;
+  ): ConditionOf<C, N>;
   <CodecId extends string, Input = ListInput<CodecId, CT>>(
     a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
     b: null,
-  ): FunctionCondition<CT, false>;
+  ): ConditionOf<C, false>;
   <CodecId extends string, N extends boolean, M extends boolean>(
     a: Expression<{ codecId: CodecId; nullable: N; many: true }>,
     b: Expression<{ codecId: NoInfer<CodecId>; nullable: M; many: true }>,
-  ): FunctionCondition<CT, AnyTrue<N | M>>;
+  ): ConditionOf<C, N | M>;
   <CodecId extends string, N extends boolean, Input = ListInput<CodecId, CT>>(
     a: Expression<{ codecId: CodecId; nullable: N; many: true; input?: Input }>,
     b: NoInfer<Input>,
-  ): FunctionCondition<CT, AnyTrue<N>>;
+  ): ConditionOf<C, N>;
   <CodecId extends string, Input = ListInput<CodecId, CT>>(
     a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
     b:
       | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
       | NoInfer<Input>
       | null,
-  ): FunctionCondition<CT, true>;
+  ): ConditionOf<C, true>;
 };
 
-type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
+type MembershipTest<
+  CT extends Record<string, { readonly input: unknown }>,
+  C extends ConditionTypes,
+> = {
   <CodecId extends string, N extends boolean, M extends boolean>(
     expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
-  ): FunctionCondition<CT, AnyTrue<N | M>>;
+  ): ConditionOf<C, N | M>;
   <
     CodecId extends string,
     N extends boolean,
@@ -178,11 +196,16 @@ type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   >(
     expr: Expression<{ codecId: CodecId; nullable: N; many?: never; input?: Input }>,
     values: V[],
-  ): FunctionCondition<CT, AnyTrue<N | OperandsNullable<V>>>;
-  <CodecId extends string, N extends boolean, L extends boolean>(
+  ): ConditionOf<C, N | OperandsNullable<V>>;
+  <CodecId extends string, N extends boolean, L extends boolean, E extends boolean>(
     expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
-    list: Expression<{ codecId: NoInfer<CodecId>; nullable: L; many: true }>,
-  ): FunctionCondition<CT, AnyTrue<N | L>>;
+    list: Expression<{
+      codecId: NoInfer<CodecId>;
+      nullable: L;
+      many: true;
+      elementNullable?: E;
+    }>,
+  ): ConditionOf<C, N | L | E>;
 };
 
 type Logical<CT extends CodecTypes> = <
@@ -191,21 +214,24 @@ type Logical<CT extends CodecTypes> = <
   ...operands: T
 ) => FunctionCondition<CT, OperandsNullable<T[number]>>;
 
-export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
-  eq: Equality<CT>;
-  ne: Equality<CT>;
-  gt: Comparison<CT>;
-  gte: Comparison<CT>;
-  lt: Comparison<CT>;
-  lte: Comparison<CT>;
+export type BuiltinFunctions<
+  CT extends Record<string, { readonly input: unknown }>,
+  C extends ConditionTypes = FunctionConditionTypes<CT>,
+> = {
+  eq: Equality<CT, C>;
+  ne: Equality<CT, C>;
+  gt: Comparison<CT, C>;
+  gte: Comparison<CT, C>;
+  lt: Comparison<CT, C>;
+  lte: Comparison<CT, C>;
   and: Logical<CT>;
   or: Logical<CT>;
 
-  exists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
-  notExists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
+  exists: (subquery: Subquery<Record<string, ScopeField>>) => C['notNullable'];
+  notExists: (subquery: Subquery<Record<string, ScopeField>>) => C['notNullable'];
 
-  in: MembershipTest<CT>;
-  notIn: MembershipTest<CT>;
+  in: MembershipTest<CT, C>;
+  notIn: MembershipTest<CT, C>;
 
   readonly raw: RawSqlTag;
 };
@@ -243,14 +269,6 @@ function toLiteralExpr(value: unknown): AstExpression {
   return new LiteralExpr(value);
 }
 
-function isNullableOperand(operand: unknown): boolean {
-  return operand === null || (isExpression(operand) && operand.returnType.nullable);
-}
-
-function anyNullable(operands: readonly unknown[]): boolean {
-  return operands.some(isNullableOperand);
-}
-
 type MembershipOperand =
   | Subquery<Record<string, ScopeField>>
   | Expression<ScopeField>
@@ -259,7 +277,13 @@ type MembershipOperand =
 function membershipNullable(expr: Expression<ScopeField>, operand: MembershipOperand): boolean {
   if (isNullableOperand(expr)) return true;
   if (Array.isArray(operand)) return anyNullable(operand);
-  if ('returnType' in operand) return operand.returnType.nullable;
+  if ('returnType' in operand) {
+    const { returnType } = operand;
+    return (
+      returnType.nullable ||
+      !('elementNullable' in returnType && returnType.elementNullable === false)
+    );
+  }
   return Object.values(operand.getRowFields()).some((field) => field.nullable);
 }
 

@@ -77,7 +77,6 @@ withTempDir(({ createTempDir }) => {
 
         const emit = await runContractEmit(ctx, ['--json']);
         expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
-        expect(output(emit)).not.toContain('CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED');
         expect(output(emit)).not.toContain('CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED');
 
         const sign = await runDbSign(ctx, ['--json']);

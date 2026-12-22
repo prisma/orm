@@ -52,19 +52,20 @@ export async function interpretPrisma7Fixture(fixture: string): Promise<Contract
     driver: postgresDriver,
     extensions: fixtureExtensionPacks(fixture),
   });
-  const loaded = await prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load(
-    {
-      composedExtensions: stack.extensions.map((extension) => extension.id),
-      defaultNamespaceId: stack.target.defaultNamespaceId,
-      composedExtensionContracts: stack.extensionContracts,
-      authoringContributions: stack.authoringContributions,
-      codecLookup: stack.codecLookup,
-      dataTypes: stack.dataTypes,
-      controlMutationDefaults: stack.controlMutationDefaults,
-      generatorFunctions: stack.generatorFunctions,
-      resolvedInputs: [schemaPath],
-    },
-  );
+  const loaded = await prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
+  }).source.load({
+    composedExtensions: stack.extensions.map((extension) => extension.id),
+    defaultNamespaceId: stack.target.defaultNamespaceId,
+    composedExtensionContracts: stack.extensionContracts,
+    authoringContributions: stack.authoringContributions,
+    codecLookup: stack.codecLookup,
+    dataTypes: stack.dataTypes,
+    controlMutationDefaults: stack.controlMutationDefaults,
+    generatorFunctions: stack.generatorFunctions,
+    resolvedInputs: [schemaPath],
+  });
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
   return loaded.value as Contract<SqlStorage>;
 }

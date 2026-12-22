@@ -345,13 +345,57 @@ describe.each(includeStrategies)('integration/polymorphism-namespaces (%s)', (st
   );
 
   it(
-    'whereUnique() refuses the inherited key on a variant model whose base table has the same name in another namespace',
+    'a variant in a namespace other than its base is a collection that reads and writes the base table in the namespace of the base',
     async () => {
       await withTasks(strategy, async (runtime) => {
-        const db = orm({ runtime, context });
-        const incompleteKey = expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' });
-        expect(() => db.a.Feature.whereUnique({ id: 2 })).toThrow(incompleteKey);
-        expect(() => db.b.Chore.whereUnique({ id: 3 })).toThrow(incompleteKey);
+        const { b, a } = orm({ runtime, context });
+        expect(await b.Chore.orderBy((chore) => chore.id.asc()).all()).toEqual([dishes, laundry]);
+        expect(await b.Chore.whereUnique({ id: 3 }).first()).toEqual(dishes);
+        expect(await b.Epic.all()).toEqual([roadmap]);
+        expect(await b.Chore.create({ id: 7, title: 'Vacuum', effort: 1 })).toEqual({
+          id: 7,
+          title: 'Vacuum',
+          type: 'chore',
+          projectId: null,
+          effort: 1,
+          ownerId: null,
+        });
+        expect(await b.Chore.where({ id: 4 }).updateFirst({ title: 'Ironing', effort: 9 })).toEqual(
+          { ...laundry, title: 'Ironing', effort: 9 },
+        );
+        expect(await b.Chore.where({ title: 'Ironing' }).deleteAndCount()).toBe(1);
+        expect(await a.Task.where({ id: 4 }).all()).toEqual([]);
+        expect(await runtime.query('select id from b.tasks order by id')).toEqual([
+          { id: 3 },
+          { id: 7 },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a relation to a variant in a namespace other than its base reads and writes both tables',
+    async () => {
+      await withTasks(strategy, async (runtime) => {
+        const { b } = orm({ runtime, context });
+        const ada = b.Owner.where({ id: 1 });
+        expect(await ada.include('chores').all()).toEqual([
+          { id: 1, name: 'Ada', chores: [dishes] },
+        ]);
+        expect(
+          await b.Owner.where((o) => o.chores.some({ title: 'Dishes', effort: 5 })).all(),
+        ).toEqual([{ id: 1, name: 'Ada' }]);
+        await ada.updateFirst({
+          chores: (chores) => chores.create({ id: 7, title: 'Vacuum', effort: 1 }),
+        });
+        await ada.updateFirst({ chores: (chores) => chores.where({ effort: 5 }).deleteAll() });
+        expect(
+          await ada.include('chores', (chores) => chores.select('id', 'title', 'effort')).all(),
+        ).toEqual([{ id: 1, name: 'Ada', chores: [{ id: 7, title: 'Vacuum', effort: 1 }] }]);
+        expect(await runtime.query('select id from a.tasks where id in (3, 7)')).toEqual([
+          { id: 7 },
+        ]);
       });
     },
     timeouts.spinUpPpgDev,

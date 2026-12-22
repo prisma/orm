@@ -2,12 +2,18 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { resolveModelTableName, resolvePolymorphismInfo } from './collection-contract';
+import {
+  getAllTableColumns,
+  POLYMORPHIC_DISCRIMINATOR_ALIAS,
+  resolveModelTableName,
+  resolvePolymorphismInfo,
+} from './collection-contract';
 import {
   type AliasedTable,
   createTableScope,
   type TableScope,
   type TableStorageCoordinate,
+  untakenAlias,
 } from './table-scope';
 
 export interface CollectionTables {
@@ -86,7 +92,10 @@ export function withScopeCopy(tables: CollectionTables): CollectionTables {
   return { ...tables, scope: tables.scope.copy() };
 }
 
-export function requireVariantTable(tables: CollectionTables, variantValue: string): AliasedTable {
+export function requireVariantTable(
+  tables: Pick<CollectionTables, 'variants'>,
+  variantValue: string,
+): AliasedTable {
   const variantTable = tables.variants.get(variantValue);
   if (variantTable === undefined) {
     throw new InvariantError(`Collection state has no aliased table for variant "${variantValue}"`);
@@ -140,4 +149,26 @@ export function variantColumnLabelPrefix(variantTable: AliasedTable): string {
 
 export function variantColumnLabel(variantTable: AliasedTable, column: string): string {
   return `${variantColumnLabelPrefix(variantTable)}${column}`;
+}
+
+/** The name an include of `relationName` has in a storage row of `tables`, apart from the row's columns and its other includes. Names that differ only in case are one name to SQLite and MySQL, so they count as equal. */
+export function includeAlias(
+  contract: Contract<SqlStorage>,
+  { root, variants }: CollectionTables,
+  includes: readonly { readonly alias: string }[],
+  relationName: string,
+): string {
+  const columnsOf = ({ storage }: AliasedTable) =>
+    getAllTableColumns(contract, storage.namespaceId, storage.tableName);
+  const taken = new Set(
+    [
+      ...columnsOf(root),
+      ...[...variants.values()].flatMap((variant) =>
+        columnsOf(variant).map((column) => variantColumnLabel(variant, column)),
+      ),
+      ...includes.map(({ alias }) => alias),
+      POLYMORPHIC_DISCRIMINATOR_ALIAS,
+    ].map((name) => name.toLowerCase()),
+  );
+  return untakenAlias(relationName, (alias) => taken.has(alias.toLowerCase()));
 }

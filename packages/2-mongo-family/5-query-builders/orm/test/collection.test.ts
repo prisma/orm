@@ -526,7 +526,8 @@ describe('MongoCollection variant()', () => {
         meta: {
           method: 'variant',
           model: 'Task',
-          variant: 'Bug',
+          variant: 'bug',
+          variantModel: 'Bug',
           selectedValue: 'bug',
           reason: 'variant-already-selected',
         },

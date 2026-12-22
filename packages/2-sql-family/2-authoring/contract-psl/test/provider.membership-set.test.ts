@@ -11,6 +11,7 @@ const DIRECTIVE = '// use prisma-8\n';
 const baseOptions = {
   target: postgresTarget,
   createNamespace: createTestSqlNamespace,
+  requiredCapabilities: ['db.returning'],
 } as const;
 
 describe('prismaContract membership set', () => {

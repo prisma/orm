@@ -324,6 +324,36 @@
               }
             },
             "relations": {
+              "bugs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "assigneeId"
+                  ]
+                },
+                "to": {
+                  "model": "Bug",
+                  "namespace": "public"
+                }
+              },
+              "features": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "assigneeId"
+                  ]
+                },
+                "to": {
+                  "model": "Feature",
+                  "namespace": "public"
+                }
+              },
               "pinnedTask": {
                 "cardinality": "1:1",
                 "nullable": true,

@@ -17,16 +17,18 @@ it('accepts a contract path and a ContractConfig', () => {
   defineConfig({ contract: 42 });
 });
 
-it('reads prisma7Schema from the schema path and the required capabilities, which a call written before the list existed leaves out; the output directory is set on defineConfig', () => {
+it('reads prisma7Schema from the schema path and the required capabilities, which it requires; the output directory is set on defineConfig', () => {
   prisma7Schema('x.prisma', { requiredCapabilities: ['db.returning'] });
+  // @ts-expect-error the options are required
   prisma7Schema('x.prisma');
+  // @ts-expect-error the list of required capabilities is required
   prisma7Schema('x.prisma', {});
   prisma7Schema('x.prisma', { requiredCapabilities: ['any.key'] });
   // @ts-expect-error the database version is not an option
   prisma7Schema('x.prisma', { databaseVersion: 18 });
 });
 
-it('takes a Prisma schema path without a list, as a release candidate wrote it, and refuses a TypeScript entry with one', () => {
+it('takes a Prisma schema path without a list, since the schema lists them in its block, and refuses a TypeScript entry with one', () => {
   defineConfig({ contract: './prisma/contract.prisma' });
   defineConfig({ contract: { path: './prisma/contract.prisma' } });
   // @ts-expect-error a TypeScript contract lists its required capabilities in defineContract

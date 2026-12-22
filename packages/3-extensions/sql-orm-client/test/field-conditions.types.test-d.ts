@@ -2,7 +2,12 @@ import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { BindSiteParams } from '@internal/sql-runtime';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { ComparisonMethods, ModelAccessor } from '../src/types';
+import type {
+  CodecField,
+  ComparisonMethods,
+  HavingComparisonMethods,
+  ModelAccessor,
+} from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
 
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
@@ -13,9 +18,9 @@ declare const lists: BindSiteParams<{
   ids: { codecId: 'pg/int4@1'; many: { elementNullable: false } };
 }>;
 
-type BooleanCondition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
+type BooleanCondition<N extends boolean> = CodecField<Contract, 'pg/bool@1', N>;
 
-describe('a comparison on a field is a condition of the boolean codec', () => {
+describe('a comparison on a field is a field of the boolean codec', () => {
   test('a null check or an equality with null is never nullable', () => {
     expectTypeOf(user.invitedById.isNull()).toEqualTypeOf<BooleanCondition<false>>();
     expectTypeOf(user.invitedById.isNotNull()).toEqualTypeOf<BooleanCondition<false>>();
@@ -46,10 +51,31 @@ describe('a comparison on a field is a condition of the boolean codec', () => {
     expectTypeOf(user.invitedById.notIn(lists.ids)).toEqualTypeOf<BooleanCondition<true>>();
   });
 
-  test('ComparisonMethods without a condition codec returns nodes', () => {
+  test('ComparisonMethods without a contract returns nodes', () => {
     type Methods = ComparisonMethods<number, 'equality' | 'order', 'pg/int4@1'>;
     expectTypeOf<ReturnType<Methods['eq']>>().toEqualTypeOf<AnyExpression>();
     expectTypeOf<ReturnType<Methods['gt']>>().toEqualTypeOf<AnyExpression>();
     expectTypeOf<ReturnType<Methods['isNull']>>().toEqualTypeOf<AnyExpression>();
+  });
+});
+
+describe('a comparison on a condition is a field of the boolean codec', () => {
+  test('a null check of a condition is never nullable, an equality has the condition nullability', () => {
+    expectTypeOf(post.views.gt(10).isNull()).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(user.invitedById.gt(1).isNull()).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(post.views.gt(10).eq(true)).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(user.invitedById.gt(1).eq(true)).toEqualTypeOf<BooleanCondition<true>>();
+  });
+});
+
+describe('a relation filter and a comparison in having are still nodes', () => {
+  test('some returns a node', () => {
+    expectTypeOf(user.posts.some()).toEqualTypeOf<AnyExpression>();
+  });
+
+  test('a comparison of having returns a node', () => {
+    expectTypeOf<
+      ReturnType<HavingComparisonMethods<number>['gt']>
+    >().toEqualTypeOf<AnyExpression>();
   });
 });
