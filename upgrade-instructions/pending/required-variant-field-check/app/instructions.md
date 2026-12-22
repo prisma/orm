@@ -2,7 +2,7 @@
 changes:
   - id: required-variant-field-check
     summary: |
-      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (its control policy is `managed`, the default), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
     detection:
       glob: "**/*.prisma"
       matches:
@@ -18,7 +18,7 @@ changes:
 
 ## `required-variant-field-check`
 
-Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (the base has no `@@control(external)`, and the project sets no other default control policy), such as:
+Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (its control policy is `managed`: the default, unless `@@control(...)` or the project's default control policy sets another), such as:
 
 ```prisma
 model Bug {
