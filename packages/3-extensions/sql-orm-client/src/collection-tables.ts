@@ -93,6 +93,31 @@ export function requireVariantTable(tables: CollectionTables, variantValue: stri
   return variantTable;
 }
 
+/** The table of `tables` a column reference names by its alias. */
+export function tableOfColumnRef(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string },
+): AliasedTable {
+  const table = [tables.root, ...tables.variants.values()].find(({ alias }) => alias === ref.table);
+  if (table === undefined) {
+    throw new InvariantError(
+      `Column reference names table alias "${ref.table}", which the collection does not have`,
+    );
+  }
+  return table;
+}
+
+/** The namespace and table name of the table that holds `ref`, or of the root table when there is no column. */
+export function storageOfColumn(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string } | undefined,
+): { readonly namespaceId: string; readonly tableName: string } {
+  const { namespaceId, tableName } = (
+    ref === undefined ? tables.root : tableOfColumnRef(tables, ref)
+  ).storage;
+  return { namespaceId, tableName };
+}
+
 export function tableAliases(
   tables: CollectionTables,
 ): ReadonlyMap<string, TableStorageCoordinate> {

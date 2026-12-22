@@ -45,6 +45,7 @@ import {
 import {
   type CollectionTables,
   requireVariantTable,
+  storageOfColumn,
   variantColumnLabel,
 } from './collection-tables';
 import { combineBranchEntries } from './combine-branches';
@@ -1131,7 +1132,6 @@ function buildDistinctNonLeafChildRowsSelect(options: {
 function scalarAggregateOf(
   contract: Contract<SqlStorage>,
   aggregates: SqlAggregateDescriptorRegistry,
-  include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
 ) {
   const { state } = scalar;
@@ -1142,18 +1142,10 @@ function scalarAggregateOf(
   return resolveAggregate({
     aggregates,
     contract,
-    namespaceId: scalar.table?.storage.namespaceId ?? include.relatedNamespaceId,
-    tableName: scalar.table?.storage.tableName ?? include.relatedTableName,
+    ...storageOfColumn(scalar.state.tables, scalar.column),
     fn: scalar.fn,
-    column: scalar.column,
+    column: scalar.column?.column,
   });
-}
-
-/** The column a scalar include reduces, on the table that holds it. */
-function scalarColumnRef(scalar: IncludeScalar<unknown>): ColumnRef | undefined {
-  return scalar.column === undefined
-    ? undefined
-    : ColumnRef.of((scalar.table ?? scalar.state.tables.root).alias, scalar.column);
 }
 
 /** The joins of the own table of the variant a scalar include's rows are narrowed to, which its condition and its column may read. */
@@ -1186,7 +1178,7 @@ function relatedScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const rows = buildIncludeChildRowsSelect(
@@ -1198,7 +1190,7 @@ function relatedScalarSelect(
       ...include,
       nested: {
         ...state,
-        selectedFields: scalar.column === undefined ? [] : [scalar.column],
+        selectedFields: scalar.column === undefined ? [] : [scalar.column.column],
         includes: [],
       },
       scalar: undefined,
@@ -1208,12 +1200,7 @@ function relatedScalarSelect(
   );
   const { parentKey } = rows;
   if (!pagesOrRemovesDuplicates(state)) {
-    const aggregate = buildIncludeAggregateExpr(
-      scalar,
-      scalarColumnRef(scalar),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregate = buildIncludeAggregateExpr(scalar, scalar.column, resultLowering, inputCodec);
     return rows.childRows
       .withProjection([
         ...parentKey,
@@ -1226,7 +1213,7 @@ function relatedScalarSelect(
   const groupKeys = parentKey.map((key) =>
     ProjectionItem.of(key.alias, ColumnRef.of(scalarAlias, key.alias), key.codec),
   );
-  const scalarRef = scalarColumnRef(scalar);
+  const scalarRef = scalar.column;
   const aggregate = buildIncludeAggregateExpr(
     scalar,
     scalarRef === undefined
@@ -1286,7 +1273,7 @@ function buildIncludeChildScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const parentLocalRefs = resolveParentLocalRefs(
@@ -1321,7 +1308,7 @@ function buildIncludeChildScalarSelect(
   const needsInnerScoping = hasPagination || hasDistinct;
 
   junctionJoins = [...scalarVariantJoins(contract, include, state), ...junctionJoins];
-  const scalarRef = scalarColumnRef(scalar);
+  const scalarRef = scalar.column;
   const innerColumn = scalarRef === undefined ? undefined : aggregateInputAlias(child, scalarRef);
 
   if (!needsInnerScoping) {

@@ -8,15 +8,13 @@ interface CollectionStateCarrier {
 export function createIncludeScalar<Result>(
   fn: IncludeScalar<Result>['fn'],
   state: CollectionState,
-  column?: string,
-  table?: IncludeScalar<Result>['table'],
+  column?: IncludeScalar<Result>['column'],
 ): IncludeScalar<Result> {
   return {
     kind: 'includeScalar',
     fn,
     state,
     ...(column !== undefined ? { column } : {}),
-    ...(table !== undefined ? { table } : {}),
   } satisfies StripRowType<IncludeScalar<Result>> as IncludeScalar<Result>;
 }
 

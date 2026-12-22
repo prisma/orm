@@ -243,7 +243,7 @@ describe('the aggregate input wrap of a collection narrowed to a variant with it
         limit: 10,
       }),
       [ColumnRef.of('features', 'assignee_id')],
-      { total: { kind: 'aggregate', fn: 'max', column: 'assignee_id' } },
+      { total: { kind: 'aggregate', fn: 'max', column: ColumnRef.of('tasks', 'assignee_id') } },
       undefined,
       'Task',
     );

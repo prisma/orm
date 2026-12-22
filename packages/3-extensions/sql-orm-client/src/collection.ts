@@ -82,6 +82,7 @@ import {
   type CollectionTables,
   createCollectionTables,
   createIncludeTables,
+  storageOfColumn,
   tableAliases,
   withScopeCopy,
 } from './collection-tables';
@@ -483,12 +484,7 @@ export class CollectionBase<
       variantValue,
       field,
     );
-    return createIncludeScalar(
-      operation,
-      this.state,
-      column,
-      table === tables.root ? undefined : table,
-    );
+    return createIncludeScalar(operation, this.state, table.column(column));
   }
 
   /**
@@ -2214,10 +2210,9 @@ export class CollectionBase<
       const resolved = resolveAggregate({
         aggregates: this.ctx.context.aggregateDescriptors,
         contract: this.contract,
-        namespaceId: selector.table?.storage.namespaceId ?? this.namespaceId,
-        tableName: selector.table?.storage.tableName ?? this.tableName,
+        ...storageOfColumn(this.state.tables, selector.column),
         fn: selector.fn,
-        column: selector.column,
+        column: selector.column?.column,
       });
       return {
         alias,

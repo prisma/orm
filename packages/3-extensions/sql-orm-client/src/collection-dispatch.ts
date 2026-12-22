@@ -49,6 +49,7 @@ import {
 } from './collection-runtime';
 import {
   requireVariantTable,
+  storageOfColumn,
   variantColumnLabel,
   variantColumnLabelPrefix,
 } from './collection-tables';
@@ -234,7 +235,6 @@ async function relatedReadShaper(
     const { resolved, codec } = resolveScalarIncludeMetadata(
       context.contract,
       context,
-      include,
       include.scalar,
     );
     const empty = await emptyAggregateResult(resolved, codec);
@@ -490,7 +490,7 @@ function createPreparedScalarConsumer(
   scalar: IncludeScalar<unknown>,
 ): IncludeConsumer['consume'] {
   const metadata = deferResolution(() =>
-    resolveScalarIncludeMetadata(context.contract, context, include, scalar),
+    resolveScalarIncludeMetadata(context.contract, context, scalar),
   );
   return (raw) => {
     const { resolved, codec } = metadata();
@@ -1033,23 +1033,21 @@ function decodeScalarIncludePayload(
   scalar: IncludeScalar<unknown>,
   raw: unknown,
 ): Promise<unknown> {
-  const { resolved, codec } = resolveScalarIncludeMetadata(contract, context, include, scalar);
+  const { resolved, codec } = resolveScalarIncludeMetadata(contract, context, scalar);
   return consumeScalarInclude(include, resolved, codec, raw);
 }
 
 function resolveScalarIncludeMetadata(
   contract: Contract<SqlStorage>,
   context: CodecExecutionContext,
-  include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
 ): { resolved: ReturnType<typeof resolveAggregate>; codec: Codec } {
   const resolved = resolveAggregate({
     aggregates: context.aggregateDescriptors,
     contract,
-    namespaceId: scalar.table?.storage.namespaceId ?? include.relatedNamespaceId,
-    tableName: scalar.table?.storage.tableName ?? include.relatedTableName,
+    ...storageOfColumn(scalar.state.tables, scalar.column),
     fn: scalar.fn,
-    column: scalar.column,
+    column: scalar.column?.column,
   });
   return { resolved, codec: context.contractCodecs.forCodecRef(resolved.codec) };
 }

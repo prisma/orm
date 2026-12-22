@@ -162,7 +162,9 @@ describe('distinctOn() and the orders it needs', () => {
       code: 'ORM.ARGUMENT_INVALID',
       message: expect.stringContaining('orderBy item 2'),
     });
-    const sum = { totalViews: { kind: 'aggregate' as const, fn: 'sum', column: 'views' } };
+    const sum = {
+      totalViews: { kind: 'aggregate' as const, fn: 'sum', column: ColumnRef.of('posts', 'views') },
+    };
 
     it('refuses to build the select', () => {
       expect(() => compileSelect(baseContract, 'Post', postsState())).toThrow(refusal);

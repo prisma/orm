@@ -66,9 +66,8 @@ export interface IncludeScalar<Result> extends HasRow<Result> {
   readonly kind: 'includeScalar';
   /** An operation name from the contract's emitted aggregate map — an open vocabulary. */
   readonly fn: string;
-  readonly column?: string;
-  /** The table that holds `column` when it is not the related collection's root table, such as the own table of the variant it is narrowed to. */
-  readonly table?: Pick<AliasedTable, 'alias' | 'storage'>;
+  /** The column reduced, with the alias of the table that holds it, such as the own table of the variant the related collection is narrowed to. */
+  readonly column?: ColumnRef;
   readonly state: CollectionState;
 }
 
@@ -1318,9 +1317,8 @@ export interface AggregateSelector<Result> {
   readonly kind: 'aggregate';
   /** An operation name from the contract's emitted aggregate map — an open vocabulary. */
   readonly fn: string;
-  readonly column?: string;
-  /** The table that holds `column` when it is not the collection's root table, such as the own table of the variant the collection is narrowed to. */
-  readonly table?: Pick<AliasedTable, 'alias' | 'storage'>;
+  /** The column aggregated, with the alias of the table that holds it, such as the own table of the variant the collection is narrowed to. */
+  readonly column?: ColumnRef;
   readonly [aggregateResultBrand]?: Result;
 }
 

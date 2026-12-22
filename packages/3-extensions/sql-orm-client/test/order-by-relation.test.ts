@@ -331,7 +331,7 @@ describe('orderBy a relation under a paginated aggregate', () => {
       baseContract,
       getTestAggregates(),
       state,
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       'Post',
     );
 
@@ -353,7 +353,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
       baseContract,
       getTestAggregates(),
       state,
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       'Post',
     );
 
@@ -371,7 +371,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
       getTestAggregates(),
       state,
       [ColumnRef.of('posts', 'user_id')],
-      { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+      { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
       undefined,
       'Post',
     );
