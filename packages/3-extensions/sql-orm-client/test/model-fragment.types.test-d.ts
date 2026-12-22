@@ -107,6 +107,32 @@ describe('collection.fragment', () => {
     tasks.variant('bug').with(taskTitles);
   });
 
+  test('made from a variant, types the body against the variant and applies to that variant only', async () => {
+    const bugSummary = tasks
+      .variant('bug')
+      .fragment((bugs) => bugs.where({ severity: 'high' }).select('id', 'severity', 'type'));
+    expectTypeOf(await tasks.variant('bug').with(bugSummary).all()).toEqualTypeOf<
+      { id: number; severity: string; type: 'bug' }[]
+    >();
+    expectTypeOf(await tasks.variant('bug').where({ id: 1 }).with(bugSummary).all()).toEqualTypeOf<
+      { id: number; severity: string; type: 'bug' }[]
+    >();
+    // @ts-expect-error the fragment was made for the Bug variant
+    tasks.with(bugSummary);
+    // @ts-expect-error the fragment was made for the Bug variant
+    tasks.variant('feature').with(bugSummary);
+    // @ts-expect-error the rows no longer have every Bug field
+    tasks.variant('bug').select('id').with(bugSummary);
+  });
+
+  test('is refused after a filter on a variant collection', () => {
+    // @ts-expect-error the fragment is built from the model alone
+    tasks
+      .variant('bug')
+      .where({ id: 1 })
+      .fragment((bugs) => bugs);
+  });
+
   test('does not make a collection of one model unassignable to a collection of any model', () => {
     const takesAnyModel = (collection: Collection<Contract<SqlStorage>, string>) => collection;
     takesAnyModel(vehicles);

@@ -44,7 +44,9 @@ import {
 } from './collection-contract';
 import {
   type CollectionTables,
+  columnKey,
   requireVariantTable,
+  storageOfColumn,
   variantColumnLabel,
 } from './collection-tables';
 import { combineBranchEntries } from './combine-branches';
@@ -664,10 +666,7 @@ function buildIncludeChildRowsSelect(
 
   const partitionByParent = tied.parentKey.map((key) => key.expr);
   if (childState.distinctOn && childState.distinctOn.length > 0) {
-    childRows = childRows.withDistinctOn([
-      ...partitionByParent,
-      ...childState.distinctOn.map((column) => child.column(column)),
-    ]);
+    childRows = childRows.withDistinctOn([...partitionByParent, ...childState.distinctOn]);
     if (childOrderBy) {
       childRows = childRows.withOrderBy(childOrderBy);
     }
@@ -683,10 +682,7 @@ function buildIncludeChildRowsSelect(
     const rankedAlias = scope.alias(`${include.relationName}__distinct`);
     childRows = wrapWithRowNumberDedup({
       base: childRows,
-      distinctColumnRefs: [
-        ...partitionByParent,
-        ...childState.distinct.map((column) => child.column(column)),
-      ],
+      distinctColumnRefs: [...partitionByParent, ...childState.distinct],
       rankingOrderBy: childOrderBy ?? [],
       rankedAlias,
     });
@@ -1046,7 +1042,7 @@ function buildDistinctNonLeafChildRowsSelect(options: {
   const rankedAlias = scope.alias(`${include.relationName}__ranked`);
   let innerSelect = wrapWithRowNumberDedup({
     base: baseInner,
-    distinctColumnRefs: distinctColumns.map((column) => child.column(column)),
+    distinctColumnRefs: distinctColumns,
     rankingOrderBy: childOrderBy ?? [],
     rankedAlias,
   });
@@ -1136,7 +1132,6 @@ function buildDistinctNonLeafChildRowsSelect(options: {
 function scalarAggregateOf(
   contract: Contract<SqlStorage>,
   aggregates: SqlAggregateDescriptorRegistry,
-  include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
 ) {
   const { state } = scalar;
@@ -1147,11 +1142,27 @@ function scalarAggregateOf(
   return resolveAggregate({
     aggregates,
     contract,
-    namespaceId: include.relatedNamespaceId,
-    tableName: include.relatedTableName,
+    ...storageOfColumn(scalar.state.tables, scalar.column),
     fn: scalar.fn,
-    column: scalar.column,
+    column: scalar.column?.column,
   });
+}
+
+/** The joins of the own table of the variant a scalar include's rows are narrowed to, which its condition and its column may read. */
+function scalarVariantJoins(
+  contract: Contract<SqlStorage>,
+  include: IncludeExpr,
+  state: CollectionState,
+): JoinAst[] {
+  if (state.variantValue === undefined) return [];
+  const polyInfo = resolvePolymorphismInfo(
+    contract,
+    include.relatedNamespaceId,
+    include.relatedModelName,
+  );
+  return polyInfo === undefined
+    ? []
+    : buildMtiJoins(contract, state.tables, polyInfo, state.variantValue, undefined).joins;
 }
 
 /** The statement of a scalar include read one query per relation: the aggregate of each parent's rows, grouped by the parent key. */
@@ -1167,7 +1178,7 @@ function relatedScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const rows = buildIncludeChildRowsSelect(
@@ -1179,7 +1190,7 @@ function relatedScalarSelect(
       ...include,
       nested: {
         ...state,
-        selectedFields: scalar.column === undefined ? [] : [scalar.column],
+        selectedFields: scalar.column === undefined ? [] : [scalar.column.column],
         includes: [],
       },
       scalar: undefined,
@@ -1189,12 +1200,7 @@ function relatedScalarSelect(
   );
   const { parentKey } = rows;
   if (!pagesOrRemovesDuplicates(state)) {
-    const aggregate = buildIncludeAggregateExpr(
-      scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregate = buildIncludeAggregateExpr(scalar, scalar.column, resultLowering, inputCodec);
     return rows.childRows
       .withProjection([
         ...parentKey,
@@ -1207,9 +1213,10 @@ function relatedScalarSelect(
   const groupKeys = parentKey.map((key) =>
     ProjectionItem.of(key.alias, ColumnRef.of(scalarAlias, key.alias), key.codec),
   );
+  const scalarRef = scalar.column;
   const aggregate = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(scalarAlias, scalar.column),
+    scalarRef === undefined ? undefined : ColumnRef.of(scalarAlias, columnKey(child, scalarRef)),
     resultLowering,
     inputCodec,
   );
@@ -1264,7 +1271,7 @@ function buildIncludeChildScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const parentLocalRefs = resolveParentLocalRefs(
@@ -1298,13 +1305,12 @@ function buildIncludeChildScalarSelect(
     (state.distinctOn !== undefined && state.distinctOn.length > 0);
   const needsInnerScoping = hasPagination || hasDistinct;
 
+  junctionJoins = [...scalarVariantJoins(contract, include, state), ...junctionJoins];
+  const scalarRef = scalar.column;
+  const innerColumn = scalarRef === undefined ? undefined : columnKey(child, scalarRef);
+
   if (!needsInnerScoping) {
-    const aggregateExpr = buildIncludeAggregateExpr(
-      scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregateExpr = buildIncludeAggregateExpr(scalar, scalarRef, resultLowering, inputCodec);
     const jsonObjectExpr = JsonObjectExpr.fromEntries([
       JsonObjectExpr.entry('value', jsonEntryProjection(aggregateExpr, { codec: resultCodec })),
     ]);
@@ -1343,8 +1349,8 @@ function buildIncludeChildScalarSelect(
       )
     : [];
   const innerProjection: ProjectionItem[] = [
-    ...(scalar.column !== undefined
-      ? [ProjectionItem.of(scalar.column, child.column(scalar.column))]
+    ...(scalarRef !== undefined && innerColumn !== undefined
+      ? [ProjectionItem.of(innerColumn, scalarRef)]
       : [ProjectionItem.of('__row', LiteralExpr.of(1))]),
     ...hiddenOrderProjection,
   ];
@@ -1357,7 +1363,7 @@ function buildIncludeChildScalarSelect(
   }
 
   if (state.distinctOn !== undefined && state.distinctOn.length > 0) {
-    inner = inner.withDistinctOn(state.distinctOn.map((column) => child.column(column)));
+    inner = inner.withDistinctOn(state.distinctOn);
     if (state.orderBy !== undefined && state.orderBy.length > 0) {
       inner = inner.withOrderBy(state.orderBy);
     }
@@ -1370,7 +1376,7 @@ function buildIncludeChildScalarSelect(
     const rankedAlias = scope.alias(`${include.relationName}__scalar_distinct`);
     inner = wrapWithRowNumberDedup({
       base: inner,
-      distinctColumnRefs: state.distinct.map((column) => child.column(column)),
+      distinctColumnRefs: state.distinct,
       rankingOrderBy: state.orderBy ?? [],
       rankedAlias,
     });
@@ -1395,7 +1401,7 @@ function buildIncludeChildScalarSelect(
   // Outer aggregating SELECT over the shaped inner row set.
   const outerAggregateExpr = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(innerAlias, scalar.column),
+    innerColumn === undefined ? undefined : ColumnRef.of(innerAlias, innerColumn),
     resultLowering,
     inputCodec,
   );
@@ -1657,6 +1663,7 @@ function buildSelectAst(
     state,
     where,
     modelColumnsProjection,
+    state.variantValue === undefined ? undefined : options.joins,
   );
 
   let ast = SelectAst.from(fromSource).withProjection(projection);
@@ -1667,7 +1674,7 @@ function buildSelectAst(
     ast = ast.withOrderBy(state.orderBy);
   }
   if (state.distinctOn && state.distinctOn.length > 0) {
-    ast = ast.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
+    ast = ast.withDistinctOn(state.distinctOn);
   }
   // `state.distinct` is handled via the `usesRowNumberDistinct` wrap
   // above; we do not apply SQL `DISTINCT` here.
