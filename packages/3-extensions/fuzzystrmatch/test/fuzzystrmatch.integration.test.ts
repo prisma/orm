@@ -91,6 +91,22 @@ describe('fuzzystrmatch against a database', { concurrent: false }, () => {
     });
   });
 
+  it('refuses a text longer than 255 characters', async () => {
+    const failure = await db.orm.public.Person.where((p) =>
+      p.name.fuzzyLevenshtein('a'.repeat(256)).lte(1),
+    )
+      .all()
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    expect(failure).toMatchObject({
+      name: 'SqlQueryError',
+      message: expect.stringContaining('maximum length of 255 characters'),
+    });
+  });
+
   it('filters and orders with the operations in the ORM', async () => {
     const ids = (query: ReturnType<typeof db.orm.public.Person.where>) =>
       query

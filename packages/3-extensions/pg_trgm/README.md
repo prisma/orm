@@ -138,7 +138,7 @@ const plan = db.sql.public.post
   }))
   .orderBy('id')
   .build();
-const rows = await db.runtime().query(plan).toArray();
+const rows = await db.query(plan).toArray();
 ```
 
 The similarity functions are never served by an index. To use one, filter with a predicate (`trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`) and order by a distance.

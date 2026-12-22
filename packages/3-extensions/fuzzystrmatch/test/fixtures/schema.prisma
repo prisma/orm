@@ -12,5 +12,6 @@ model Person {
   name     String
   nickname String?
 
+  @@index(expression: sql`dmetaphone("name")`, name: "person_name_dmetaphone")
   @@map("person")
 }

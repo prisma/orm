@@ -95,6 +95,20 @@ describe('an index on unaccented text', { concurrent: false }, () => {
     });
   });
 
+  it('finds unaccent and its dictionary through the wrapper when the search path does not', async () => {
+    const result = await withClient(database.connectionString, async (client) => {
+      await client.query('BEGIN');
+      try {
+        await client.query('SET LOCAL search_path = pg_catalog');
+        return await client.query("SELECT public.immutable_unaccent('Chloé') AS plain");
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    expect(result.rows).toEqual([{ plain: 'Chloe' }]);
+  });
+
   it('serves ilike over the wrapper, and not over unaccent', async () => {
     const byWrapper = db.orm.public.Person.select('id').where((p, { fns }) =>
       fns.ilike(

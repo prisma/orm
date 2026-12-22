@@ -3,10 +3,16 @@ import {
   extension,
   postgres18,
   postgresDriver,
+  sql,
 } from '@internal/postgres/contract-builder';
 import fuzzystrmatch from '../../src/exports/pack';
 
-export const personContract = (options: { readonly extension: boolean }) =>
+interface Options {
+  readonly extension: boolean;
+  readonly codeIndex?: boolean;
+}
+
+export const personContract = (options: Options) =>
   defineContract(
     {
       requiredCapabilities: [...postgres18, ...postgresDriver],
@@ -21,7 +27,18 @@ export const personContract = (options: { readonly extension: boolean }) =>
             name: field.column(type.String()),
             nickname: field.column(type.String()).optional(),
           },
-        }).sql({ table: 'person' }),
+        }).sql(({ constraints }) => ({
+          table: 'person',
+          indexes:
+            options.codeIndex === true
+              ? [
+                  constraints.index({
+                    expression: sql`dmetaphone("name")`,
+                    name: 'person_name_dmetaphone',
+                  }),
+                ]
+              : [],
+        })),
       },
     }),
   );

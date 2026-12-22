@@ -6,11 +6,13 @@ capabilities {
 }
 
 extension unaccent {}
+extension pg_trgm {}
 
 model Person {
   id       Int     @id
   name     String
   nickname String?
 
+  @@index(expression: sql`immutable_unaccent("name") gin_trgm_ops`, type: "gin", name: "person_name_unaccent")
   @@map("person")
 }
