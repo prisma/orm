@@ -17,7 +17,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | 2 | Merged (#31552) |
 | 2b | Merged (#31553) |
 | 4 | Merged (#31555) |
-| 3 | Merged (#<n>) |
+| 3 | Merged (#31565) |
 | 3a | Merged (#31516) |
 | 5 | Merged (#31521) |
 | 6 | Merged (#31541) |
