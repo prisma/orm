@@ -75,6 +75,7 @@ function generatedTarget(
     | 'PartlyCodedCounter'
     | 'LowerCodedCounter'
     | 'Note'
+    | 'Setting'
     | 'Owner',
 ) {
   return {
@@ -402,19 +403,29 @@ describe('write graphs as they run, on a contract without returning', () => {
   );
 
   it.each([
-    ['updates a conflict column', { label: 'a', slug: 'a' }, { slug: 'b' }],
-    ['gives a conflict column no create value', { label: 'a' }, { label: 'b' }],
-  ])('upsert() that %s is refused before running anything', async (_case, create, update) => {
-    expect(
-      await refusalOf(upsertGraph(generatedTarget('Counter'), create, update, ['slug'])),
-    ).toMatchObject({
-      error: {
-        code: 'ORM.CAPABILITY_MISSING',
-        meta: { capability: 'returning', action: 'upsert()' },
-      },
-      executions: [],
-    });
-  });
+    ['updates a conflict column', 'Counter', { label: 'a', slug: 'a' }, { slug: 'b' }, 'slug'],
+    [
+      'leaves a conflict column to its database default',
+      'Setting',
+      { theme: 'dark' },
+      { theme: 'light' },
+      'id',
+    ],
+  ] as const)(
+    'upsert() that %s is refused before running anything',
+    async (_case, modelName, create, update, conflictColumn) => {
+      const target = generatedTarget(modelName);
+      expect(
+        await refusalOf(upsertGraph(target, create, update, [conflictColumn]), target),
+      ).toMatchObject({
+        error: {
+          code: 'ORM.CAPABILITY_MISSING',
+          meta: { capability: 'returning', action: 'upsert()' },
+        },
+        executions: [],
+      });
+    },
+  );
 
   it('updateAll() finds the keys, updates and reads the rows back, and updateAndCount() only updates', () => {
     expect({

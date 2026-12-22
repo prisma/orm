@@ -443,7 +443,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
   });
 
   it('refuses upsert() whose update sets a conflict column, or whose create leaves one out', async () => {
-    await withDatabase(async ({ db }) => {
+    await withDatabase(async ({ db, statements }) => {
       await expect(
         db.User.upsert({
           create: ada,
@@ -457,7 +457,11 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       });
       await expect(
         db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: ['id'] }),
-      ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { problem: 'row-cannot-conflict', conflictKeys: [['id']] },
+      });
+      expect(statements).toEqual([]);
     });
   });
 

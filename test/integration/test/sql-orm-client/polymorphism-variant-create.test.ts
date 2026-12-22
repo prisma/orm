@@ -342,7 +342,7 @@ describe('integration/polymorphism-variant-create', () => {
   );
 
   it(
-    'a filtered upsert on a nullable unique conflict column checks the row it wrote whether the value is null or not',
+    'a filtered upsert on a nullable unique conflict column checks the row it wrote, and refuses a null value',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupPolySchema(runtime);
@@ -358,21 +358,18 @@ describe('integration/polymorphism-variant-create', () => {
             conflictOn: ['pinnedById'],
           });
 
+        await expect(upsert(null)).rejects.toMatchObject({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: { problem: 'row-cannot-conflict', conflictKeys: [['pinned_by_id']] },
+        });
         expect({
-          unpinned: await upsert(null),
           pinned: await upsert(5),
           pinnedAgain: await upsert(5),
-          stored: await runtime.query(
-            'select title, pinned_by_id from tasks order by pinned_by_id nulls first',
-          ),
+          stored: await runtime.query('select title, pinned_by_id from tasks'),
         }).toEqual({
-          unpinned: { title: 'Crash', pinnedById: null },
           pinned: { title: 'Crash', pinnedById: 5 },
           pinnedAgain: { title: 'Crash', pinnedById: 5 },
-          stored: [
-            { title: 'Crash', pinned_by_id: null },
-            { title: 'Crash', pinned_by_id: 5 },
-          ],
+          stored: [{ title: 'Crash', pinned_by_id: 5 }],
         });
       }, polyContext.contract);
     },
@@ -380,7 +377,7 @@ describe('integration/polymorphism-variant-create', () => {
   );
 
   it(
-    'an upsert with includes on a null nullable unique conflict value reads back the row it wrote, filtered or not',
+    'an upsert with includes on a nullable unique conflict column reads back the row it wrote, filtered or not',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupPolySchema(runtime);
@@ -391,25 +388,26 @@ describe('integration/polymorphism-variant-create', () => {
         const bugs = new Collection({ runtime, context: polyContext }, 'Task', {
           namespaceId: 'public',
         }).variant('bug');
-        const upsert = (collection: typeof bugs, title: string) =>
+        const upsert = (collection: typeof bugs, title: string, pinnedById: number) =>
           collection
             .select('title', 'pinnedById')
             .include('comments', (comments) => comments.select('body'))
             .upsert({
-              create: { title, severity: 'low', pinnedById: null },
+              create: { title, severity: 'low', pinnedById },
               update: { title },
               conflictOn: ['pinnedById'],
             });
 
         expect({
-          unfiltered: await upsert(bugs, 'Plain'),
+          unfiltered: await upsert(bugs, 'Plain', 1),
           filtered: await upsert(
             bugs.where((task) => task.title.eq('Scoped')),
             'Scoped',
+            2,
           ),
         }).toEqual({
-          unfiltered: { title: 'Plain', pinnedById: null, comments: [] },
-          filtered: { title: 'Scoped', pinnedById: null, comments: [] },
+          unfiltered: { title: 'Plain', pinnedById: 1, comments: [] },
+          filtered: { title: 'Scoped', pinnedById: 2, comments: [] },
         });
       }, polyContext.contract);
     },

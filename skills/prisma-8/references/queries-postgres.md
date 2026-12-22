@@ -413,6 +413,8 @@ await db.orm.public.User
   });
 ```
 
+`upsert` finds the existing row by the `create` values of its conflict fields: the primary key, or the unique key named in `conflictOn: ['email']`. Give each of them a value that is not null. With a null, or an auto-increment `id` left out, no row could match and every call would insert another one, so the call throws `ORM.ARGUMENT_INVALID`.
+
 The ORM returns inserted / updated rows by default. The `.returning(...)` selector lives on the SQL builder (next section), where you build a plan and execute it explicitly.
 
 **A write needs a filter on every code path.** `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` compile only on a collection that is known to be filtered. A collection that is filtered on one path and not on another is not:

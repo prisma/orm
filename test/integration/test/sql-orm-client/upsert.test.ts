@@ -1,4 +1,16 @@
+import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
+import postgresAdapter from '@internal/adapter-postgres/runtime';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import { autoincrement } from '@internal/sql-contract-ts/contract-builder';
 import { Collection } from '@internal/sql-orm-client';
+import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { withReturningCapability } from './collection-fixtures';
 import {
@@ -12,8 +24,35 @@ import {
   createReturningUsersCollection,
   timeouts,
   withCollectionRuntime,
+  withPushedContractRuntime,
 } from './integration-helpers';
-import { seedUsers } from './runtime-helpers';
+import { type PgIntegrationRuntime, seedUsers } from './runtime-helpers';
+
+const Device = model('Device', {
+  fields: {
+    id: field.column(int4Column).default(autoincrement()).id(),
+    serial: field.column(textColumn).optional().unique(),
+    site: field.column(textColumn).default('main'),
+    slot: field.column(int4Column).optional(),
+    checkins: field.column(int4Column).default(0),
+  },
+})
+  .attributes(({ fields, constraints }) => ({
+    uniques: [constraints.unique([fields.site, fields.slot])],
+  }))
+  .sql({ table: 'devices' });
+const deviceContract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
+  models: { Device },
+});
+const deviceContext = createExecutionContext({
+  contract: deviceContract,
+  stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),
+});
+
+function devicesOn(runtime: PgIntegrationRuntime) {
+  return new Collection({ runtime, context: deviceContext }, 'Device', { namespaceId: 'public' });
+}
 
 describe('integration/upsert', () => {
   it(
@@ -154,6 +193,64 @@ describe('integration/upsert', () => {
 
         expect(existing).toEqual(alice);
         expect(await users.all()).toEqual([alice]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'upsert() refuses a create that gives no value for a conflict column, before any statement',
+    async () => {
+      await withPushedContractRuntime(deviceContract, async (runtime) => {
+        const devices = devicesOn(runtime);
+        const update = { checkins: 99 };
+        const refusal = (columns: readonly string[]) => ({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: { problem: 'row-cannot-conflict', conflictKeys: [columns] },
+        });
+
+        runtime.resetExecutions();
+        await expect(
+          devices.upsert({ create: { serial: null }, update, conflictOn: ['serial'] }),
+        ).rejects.toMatchObject(refusal(['serial']));
+        await expect(
+          devices.upsert({ create: { checkins: 1 }, update, conflictOn: ['serial'] }),
+        ).rejects.toMatchObject(refusal(['serial']));
+        await expect(
+          devices.upsert({
+            create: { site: 'main', slot: null },
+            update,
+            conflictOn: ['site', 'slot'],
+          }),
+        ).rejects.toMatchObject(refusal(['site', 'slot']));
+        await expect(devices.upsert({ create: { serial: 'a' }, update })).rejects.toMatchObject(
+          refusal(['id']),
+        );
+
+        expect(runtime.executions).toHaveLength(0);
+        expect(await runtime.query('select id from devices')).toEqual([]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'upsert() updates the existing row when create leaves a conflict column to its literal default',
+    async () => {
+      await withPushedContractRuntime(deviceContract, async (runtime) => {
+        const devices = devicesOn(runtime).select('site', 'slot', 'checkins');
+        const upsert = () =>
+          devices.upsert({
+            create: { slot: 1, checkins: 1 },
+            update: { checkins: 99 },
+            conflictOn: ['site', 'slot'],
+          });
+
+        expect(await upsert()).toEqual({ site: 'main', slot: 1, checkins: 1 });
+        expect(await upsert()).toEqual({ site: 'main', slot: 1, checkins: 99 });
+        expect(await runtime.query('select site, slot, checkins from devices')).toEqual([
+          { site: 'main', slot: 1, checkins: 99 },
+        ]);
       });
     },
     timeouts.spinUpPpgDev,

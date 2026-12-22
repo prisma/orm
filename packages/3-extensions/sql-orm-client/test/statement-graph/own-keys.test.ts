@@ -106,6 +106,19 @@ describe('a key or discriminator column named constructor that the data leaves o
     expect(rowThatCannotConflict([{ label: 'a' }], [['constructor']], new Set())).toBe(0);
   });
 
+  it('is refused as the conflict column of an upsert whose create gives it no value', () => {
+    expect(() =>
+      upsertGraph(targetOf(withoutReturning, 'Tag'), { label: 'a', slug: 'a' }, { label: 'b' }, [
+        'constructor',
+      ]),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'row-cannot-conflict' }),
+      }),
+    );
+  });
+
   it('is no other unique key an upsert without insertOnConflictTarget can collide on', () => {
     expect(() =>
       upsertGraph(targetOf(withoutReturning, 'Tag'), { label: 'a', slug: 'a' }, { label: 'b' }, [

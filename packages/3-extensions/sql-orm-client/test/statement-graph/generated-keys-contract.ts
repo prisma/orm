@@ -52,6 +52,12 @@ const Note = model('Note', {
     body: field.column(textColumn),
   },
 }).sql({ table: 'notes' });
+const Setting = model('Setting', {
+  fields: {
+    id: field.column(int4Column).default(1).id(),
+    theme: field.column(textColumn),
+  },
+}).sql({ table: 'settings' });
 
 const OwnerBase = model('Owner', {
   fields: { id: field.column(int4Column).id() },
@@ -86,6 +92,7 @@ const generatedContract: Contract<SqlStorage> = defineContract({
     PartlyCodedCounter,
     LowerCodedCounter,
     Note,
+    Setting,
     Owner,
     Folder,
     Page,
