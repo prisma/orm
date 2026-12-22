@@ -206,7 +206,7 @@ Where to put them:
 
 - **Database changed by `db init` / `db update`:** run the SQL as `postgres`, for example in Supabase's SQL editor.
 - **New table, deployed with `db migrate`:** add a `rawSql` step at the end of the `migration.ts` that creates the table.
-- **Table already deployed:** run the SQL once in each existing database, and add the step to the next migration that changes the contract, so new databases get it too. Do not edit an applied migration. A migration with only this step is refused, because its contract does not change.
+- **Table already deployed:** run the SQL once in each database, and add the step to the next migration that changes the contract. Until that migration exists, run the SQL in each new database too. Do not edit an applied migration. Do not write a migration with only this step: `db migrate` refuses it, and every later deploy, until you delete it.
 
 ```typescript
 // `rawSql` comes from '@prisma/orm-postgres/migration'
@@ -256,7 +256,7 @@ alter role prisma set search_path = public, extensions;
 
 - **The grant.** Prisma creates its own schema `prisma`, and a planned migration runs `CREATE SCHEMA IF NOT EXISTS` for every namespace, `public` included. PostgreSQL requires this privilege even when the schema exists; without it: `permission denied for database postgres`.
 - **The search path.** The default is `"$user", public`, and for this role `"$user"` is Prisma's own schema, so unqualified names in raw SQL would resolve there. A role with another name uses `"$user", public, extensions`. It applies to new connections only.
-- **For an extension such as `vector`**, also run `grant usage on schema extensions to prisma`; without it PostgreSQL skips that schema (`type "vector" does not exist`). Declare it as `namespace extensions { extension vector {} }`. The migration installs it there, or keeps the one Supabase's dashboard installed.
+- **For an extension such as `vector`**, also run `grant usage on schema extensions to prisma`; without it PostgreSQL skips that schema (`type "vector" does not exist`). Declare it as `namespace extensions { extension vector {} }`. The migration installs it there, or keeps the one already there. If `vector` is already in `public`, declare `extension vector {}` at the top level instead.
 - The session pooler username is `prisma.<project-ref>`.
 
 ## Common Pitfalls
@@ -295,5 +295,5 @@ alter role prisma set search_path = public, extensions;
 - [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only.
 - [ ] Each of your tables is granted to the roles that use it, only on models with `@@rls`, and in the migration when `db migrate` deploys.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
-- [ ] The CLI and the runtime connect as `postgres`, not as Supabase's `prisma` role.
+- [ ] With this extension, the CLI and the runtime connect as `postgres`, not as Supabase's `prisma` role.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.
