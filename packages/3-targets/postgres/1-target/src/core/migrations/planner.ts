@@ -410,7 +410,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const variantMoves = planVariantStorageMoves(options);
     const variantStart =
       options.fromContract === null
-        ? { calls: [], clearedFields: new Map() }
+        ? { checks: [], clears: [], clearedFields: new Map() }
         : postgresVariantStartCalls(
             variantMoves,
             planVariantColumnClears(options),
@@ -586,10 +586,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
-      ...variantStart.calls,
+      ...variantStart.checks,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
+      ...variantStart.clears,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,

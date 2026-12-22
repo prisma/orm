@@ -10,6 +10,7 @@
  * - V5: `Bug`, with no fields, gains a table of its own while bug rows exist: the check stops the plan.
  * - V6: `Bug.severity` and `Chore.severity` are both required in column `severity`; `Bug` gains a table of its own with no bug rows. The column stays, and its check is replaced by one that requires it in chore rows only.
  * - R1: `Bug.note` becomes `Bug.remark` while `Chore.note` keeps column `note`. The plan asks before it clears the bugs' notes, with `--delete Bug.note` and the hand-written route; with `--delete Bug.note` the notes of bugs are cleared and the chores keep theirs.
+ * - R2: the same change with `Bug.note` required, once with `Chore.note` optional and once required. The plan drops the required check of `note`, or rewrites it to require the column in chore rows only, before it clears the bugs' notes.
  *
  * Every journey runs through `migration plan` and `db migrate`, and through `db update`.
  */
@@ -189,7 +190,7 @@ withTempDir(({ createTempDir }) => {
           await emit(journey, OWN_TABLE, 'V1.02');
           const summary = await stopsAtCheck(journey, TO_OWN_TABLE, 'V1.03');
           expect(summary).toBe(
-            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration: add a step that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. Then delete the check, and run node on migration.ts to write ops.json again. With \`prisma db update\`, write that migration with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, then apply it with \`prisma db migrate\`.`,
+            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration that holds this check. With \`prisma db update\` there is none yet: write it with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, and apply it with \`prisma db migrate\`. In it, add a data transform that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. Then delete the operation \`requireNoVariantRows.task.bug\`, which holds this check, and run node on migration.ts to write ops.json again.`,
           );
 
           await moveByHand(
@@ -269,7 +270,7 @@ withTempDir(({ createTempDir }) => {
           await emit(journey, SHARED, 'V3.02');
           const summary = await stopsAtCheck(journey, TO_BASE_TABLE, 'V3.03');
           expect(summary).toContain(
-            `add a step that copies the values of each Bug row from table "bug" into "task" by "id". It must run after the steps that add the columns of Bug to "task" and before the step that drops "bug" and any check over those columns, so move those steps after it.`,
+            `add a data transform that copies the values of each Bug row from table "bug" into "task" by "id". It must run after the steps that add the columns of Bug to "task" and before the step that drops "bug" and any check over those columns, so move those steps after it.`,
           );
 
           await moveByHand(
@@ -434,5 +435,69 @@ withTempDir(({ createTempDir }) => {
         timeouts.spinUpPpgDev * 2,
       );
     });
+
+    for (const chore of [
+      {
+        note: 'String?',
+        checks: ['Drop check constraint "task_note_required_4ca8c2b0" on "task"'],
+        check: [],
+      },
+      {
+        note: 'String',
+        checks: [
+          'Drop check constraint "task_note_required_a9a8e709" on "task"',
+          'Add check constraint "task_note_required_76b129b5" on "task"',
+        ],
+        check: [{ definition: `CHECK (((type <> 'chore'::text) OR (note IS NOT NULL)))` }],
+      },
+    ]) {
+      describe(`R2 (${command}): Bug.note, required, becomes Bug.remark while Chore.note ${chore.note} keeps the column`, () => {
+        const db = useDevDatabase();
+
+        it(
+          'clears the notes of bugs after the required check stops covering them',
+          async () => {
+            const journey = postgresJourney(db.connectionString, createTempDir, command);
+            const choreFields = `  note ${chore.note}\n`;
+            await start(
+              journey,
+              tasks({ fields: '  note String\n', table: false }, choreFields),
+              `INSERT INTO task (id, title, type, note) VALUES (1, 'crash', 'bug', 'n1'), (2, 'sweep', 'chore', 'n2')`,
+              'R2.01',
+            );
+            await emit(
+              journey,
+              tasks({ fields: '  remark String?\n', table: false }, choreFields),
+              'R2.02',
+            );
+            const asked = await refusal(journey, [], 'R2.03');
+            expect(asked.meta).toMatchObject({ subject: 'Bug.note', verbs: ['rename', 'delete'] });
+
+            const planned = await planAndApply(journey, ['--delete', 'Bug.note'], 'R2.04');
+            const [dropCheck, ...addCheck] = chore.checks;
+            expect(planned.map(({ label }) => label)).toEqual([
+              dropCheck,
+              'Add column "remark" to "task"',
+              ...addCheck,
+              `Clear "note" in the rows of "task" whose "type" is 'bug'`,
+            ]);
+            expect(
+              await rows(journey, 'SELECT id, type, note, remark FROM task ORDER BY id'),
+            ).toEqual([
+              { id: 1, type: 'bug', note: null, remark: null },
+              { id: 2, type: 'chore', note: 'n2', remark: null },
+            ]);
+            expect(
+              await rows(
+                journey,
+                `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname LIKE 'task_note_required_%'`,
+              ),
+            ).toEqual(chore.check);
+            await expectSettled(journey, 'R2.05');
+          },
+          timeouts.spinUpPpgDev * 2,
+        );
+      });
+    }
   }
 });

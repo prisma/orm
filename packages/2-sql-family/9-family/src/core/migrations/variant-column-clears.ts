@@ -22,8 +22,9 @@ import { baseOf, destinationOf, modelAt, originVariants, variantValue } from './
  * A field of a variant that shares its base's table, stored in a column the destination keeps for
  * other fields but no longer stores the variant's field in, because the field was removed or
  * renamed. The plan sets the column to NULL in the variant's rows, which loses the field's values,
- * so the plan asks about it. It runs before anything else, so its table and column are named as
- * the origin contract names them.
+ * so the plan asks about it. It runs after the plan's structural changes, which drop or rewrite a
+ * derived required check over the column; the plan renames neither its table nor its column, and
+ * names the discriminator column as the destination does.
  */
 export interface VariantColumnClear {
   /** The field, as the origin contract names it. */
@@ -62,7 +63,6 @@ function clearsOf(
   const value = variantValue(fromContract, model);
   const base = baseOf(fromContract, model);
   const from = sqlModelStorage(fromContract, model);
-  const baseModel = base === undefined ? undefined : modelAt(fromContract, base);
   const baseStorage = base === undefined ? undefined : sqlModelStorage(fromContract, base);
   if (value === undefined || from === undefined || baseStorage === undefined) return [];
   if (!sameTable(from, baseStorage)) return [];
@@ -73,9 +73,12 @@ function clearsOf(
     destinationBase === undefined ? undefined : sqlModelStorage(contract, destinationBase);
   if (to === undefined || toBase === undefined || !sameTable(to, toBase)) return [];
   if (!sameTable(to, from) || tableControlPolicy(fromContract, from) !== 'managed') return [];
-  const discriminator = baseModel?.discriminator?.field;
+  const discriminator =
+    destinationBase === undefined
+      ? undefined
+      : modelAt(contract, destinationBase)?.discriminator?.field;
   const discriminatorColumn =
-    discriminator === undefined ? undefined : baseStorage.fields[discriminator]?.column;
+    discriminator === undefined ? undefined : toBase.fields[discriminator]?.column;
   if (discriminatorColumn === undefined) return [];
   const kept = new Set(
     [...Object.values(to.fields), ...Object.values(toBase.fields)].map(({ column }) => column),

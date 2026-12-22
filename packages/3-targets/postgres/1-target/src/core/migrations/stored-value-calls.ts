@@ -190,14 +190,15 @@ export function postgresMarkedRemoval(
 }
 
 /**
- * The calls a plan starts with for its variants that move between their base's table and a table of their own, each a check that the variant has no rows, and for the variant fields whose shared column the plan clears, each with the field and how to keep its values. Both name tables as the origin contract does, since they run before anything else.
+ * For the variants that move between their base's table and a table of their own, the checks a plan starts with, each that the variant has no rows; and for the variant fields whose shared column the plan clears, the clears, each with the field and how to keep its values. Both name tables as the origin contract does: the checks run before anything else, and the clears name a table and column the plan neither renames nor drops. The clears run after the structural calls, which drop or rewrite a derived required check that would refuse them.
  */
 export function postgresVariantStartCalls(
   moves: readonly VariantStorageMove[],
   clears: readonly VariantColumnClear[],
   fromContract: Contract<SqlStorage>,
 ): {
-  readonly calls: readonly PostgresOpFactoryCall[];
+  readonly checks: readonly PostgresOpFactoryCall[];
+  readonly clears: readonly PostgresOpFactoryCall[];
   readonly clearedFields: ReadonlyMap<OpFactoryCall, VariantColumnClear>;
 } {
   const schemaOf = (namespaceId: string) => emissionSchemaForNamespace(fromContract, namespaceId);
@@ -217,7 +218,8 @@ export function postgresVariantStartCalls(
       ] as const,
   );
   return {
-    calls: [...checks, ...cleared.map(([call]) => call)],
+    checks,
+    clears: cleared.map(([call]) => call),
     clearedFields: new Map(cleared),
   };
 }
