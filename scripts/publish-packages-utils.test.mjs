@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import {
   classifyPublishResult,
   publishTagFor,
-  publishUntilSettled,
   releaseTagsFor,
   wasEverGa,
 } from './publish-packages-utils.mjs';
@@ -64,57 +63,6 @@ describe('classifyPublishResult', () => {
       output: 'spawn error: ENOENT',
     });
     assert.deepEqual(result, { ok: false, alreadyPublished: false, retryable: false });
-  });
-});
-
-describe('publishUntilSettled', () => {
-  const staged = {
-    name: '@prisma/orm-toolchain',
-    code: 1,
-    output:
-      'npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/@prisma%2form-toolchain - Cannot publish over previously staged version "8.0.1-dev.142".',
-  };
-  const published = {
-    name: '@prisma/orm-toolchain',
-    code: 1,
-    output: 'npm error You cannot publish over the previously published versions: 8.0.1-dev.142.',
-  };
-
-  function registryAnswering(...results) {
-    const waits = [];
-    let calls = 0;
-    return {
-      waits,
-      calls: () => calls,
-      publish: async () => results[Math.min(calls++, results.length - 1)],
-      wait: async (ms) => {
-        waits.push(ms);
-      },
-    };
-  }
-
-  it('publishes a staged version again until the registry says it is published', async () => {
-    const registry = registryAnswering(staged, staged, published);
-    const settled = await publishUntilSettled(registry.publish, registry.wait);
-    assert.deepEqual(settled, {
-      result: published,
-      classification: { ok: true, alreadyPublished: true, retryable: false },
-    });
-    assert.deepEqual(registry.waits, [5_000, 15_000]);
-  });
-
-  it('fails when the registry never publishes the staged version', async () => {
-    const registry = registryAnswering(staged);
-    const { classification } = await publishUntilSettled(registry.publish, registry.wait);
-    assert.equal(classification.ok, false);
-    assert.deepEqual(registry.waits, [5_000, 15_000, 30_000]);
-  });
-
-  it('does not repeat a failure that is not retryable', async () => {
-    const registry = registryAnswering({ name: 'x', code: 1, output: 'npm error code ENEEDAUTH' });
-    const { classification } = await publishUntilSettled(registry.publish, registry.wait);
-    assert.equal(classification.ok, false);
-    assert.equal(registry.calls(), 1);
   });
 });
 

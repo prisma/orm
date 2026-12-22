@@ -28,20 +28,11 @@ const REPUBLISH_BLOCKED_MESSAGE = /You cannot publish over the previously publis
  * exists"). This is NOT a success: the log has the entry but the
  * version may never have reached the registry (observed live — the
  * 409 fired and the version was absent afterwards). It is a transient
- * race worth a retry; on the retry the registry either accepts the
+ * race worth one retry; on the retry the registry either accepts the
  * publish or answers with the republish-blocked message above, and
  * that result is the truth.
  */
 const TLOG_CONFLICT_MESSAGE = /TLOG_CREATE_ENTRY_ERROR|creating tlog entry - \(409\)/;
-
-/**
- * The registry holds an upload of this version that it has not published
- * yet, usually the npm client's own first attempt. Only the
- * republish-blocked message above proves that it was published.
- */
-const STAGED_MESSAGE = /Cannot publish over previously staged version/;
-
-const RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
 
 /**
  * Decide whether a `pnpm publish` invocation should count as a success.
@@ -65,26 +56,10 @@ export function classifyPublishResult({ code, output }) {
   if (REPUBLISH_BLOCKED_MESSAGE.test(output)) {
     return { ok: true, alreadyPublished: true, retryable: false };
   }
-  if (TLOG_CONFLICT_MESSAGE.test(output) || STAGED_MESSAGE.test(output)) {
+  if (TLOG_CONFLICT_MESSAGE.test(output)) {
     return { ok: false, alreadyPublished: false, retryable: true };
   }
   return { ok: false, alreadyPublished: false, retryable: false };
-}
-
-/** Publishes, and publishes again after a wait while the result is retryable. */
-export async function publishUntilSettled(publish, wait) {
-  let result = await publish();
-  let classification = classifyPublishResult(result);
-  for (const delay of RETRY_DELAYS_MS) {
-    if (!classification.retryable) break;
-    console.log(
-      `retrying ${result.name} in ${delay / 1000} s after transient publish failure (exit ${result.code})`,
-    );
-    await wait(delay);
-    result = await publish();
-    classification = classifyPublishResult(result);
-  }
-  return { result, classification };
 }
 
 /**
