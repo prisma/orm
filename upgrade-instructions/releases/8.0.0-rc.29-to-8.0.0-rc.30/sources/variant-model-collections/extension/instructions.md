@@ -1,5 +1,12 @@
 ---
 changes:
+  - id: variant-model-collection-is-its-base-narrowed
+    summary: |
+      In the SQL ORM client, the collection of a variant model (declared with `@@base`), such as `db.orm.public.Bug`, is now `db.orm.public.Task.variant('bug')`. It reads and writes only rows of the variant, with the base model's fields and its own. Relations to a variant change the same way. This affects the tests and examples of an extension that use a polymorphic model.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
   - id: include-of-a-variant-names-its-base
     summary: |
       In the SQL ORM client's collection state, an include of a relation whose target is a variant model names the base model: `IncludeExpr.relatedModelName`, `relatedNamespaceId` and `relatedTableName` are the base's, and `nested.variantValue` is the variant's discriminator value. When the relation joins on a field of the variant's own table, the new `targetVariantValue` says that `targetColumns` are on that table.
@@ -8,6 +15,16 @@ changes:
       matches:
         - '\brelated(?:ModelName|NamespaceId|TableName)\b'
 ---
+
+## `variant-model-collection-is-its-base-narrowed`
+
+For each variant model in the schema of a test or an example, find the code that uses its collection, and every relation whose type is a variant.
+
+- A variant without its own `@@map`: its collection used to cover every row of the shared table, and now covers only the variant's. Where the code means every row, use the base model's collection.
+- A variant with its own `@@map`: its rows now have the base model's fields too, a create takes the base model's required fields and writes both tables, and a delete removes both rows.
+- An `include` of a relation to a variant returns the variant's full row, and a nested create on it takes the base model's required fields.
+- `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model.
+- `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`.
 
 ## `include-of-a-variant-names-its-base`
 

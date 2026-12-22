@@ -265,6 +265,13 @@ changes:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: own-table-variant-missing-row
+    summary: |
+      Earlier releases could leave a row in a base model's table whose discriminator names a variant stored in its own table, with no row in the variant's table. Deleting through the variant's collection (`db.orm.public.Feature.deleteAll()`) or through a relation to it deleted only the variant's row, and creating on the base model without `variant(value)` wrote only the base row. The variant's collection does not show such rows, so check for them once after upgrading.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
   - id: variant-keeps-select-and-include
     summary: |
       In the SQL ORM client, `variant(...)` after `select(...)` or `include(...)` keeps the selected fields and the included relations in the result type, as the rows already did. Code that reads a field the selection leaves out no longer compiles, and casts that worked around the old type can be removed.
@@ -301,6 +308,9 @@ changes:
       matches:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
+        - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
+        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=[^;=]*\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
   - id: undefined-in-filter-objects
     summary: |
       In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
@@ -1214,8 +1224,8 @@ This applies to PostgreSQL, SQLite, MySQL and MariaDB projects. Skip it for a Mo
 For each use of a variant's collection:
 
 - **Check every read and bulk write of a variant without its own `@@map` first.** Nothing reports these, and they change which rows are read, updated and deleted. The collection used to cover every row of the shared table, and now covers only the variant's. If the code meant every row, use the base model's collection, such as `db.orm.public.Task`. If you can't tell which was meant, ask the user.
-- **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards.
-- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. Code that created the base row and then the variant row becomes one `create` on the variant's collection.
+- **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards. The rows earlier deletes left behind are not in the variant's collection: follow `own-table-variant-missing-row` in this upgrade to find them.
+- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. `createAndCount()` is not available on a variant with its own `@@map`: use `createAll()` and count the rows it returns. Code that created the base row and then the variant row becomes one `create` on the variant's collection.
 - **Remove a raw SQL condition on the discriminator** that limited the collection to this variant's rows. The collection adds it. If that condition was the only filter before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`, write `.where(all())` in its place, with `all` from the client's `orm-client` entry, such as `@prisma/orm-postgres/orm-client`. Before `updateFirst` or `deleteFirst`, `.where(all())` would pick any one row of the variant, so work out which row the code meant and filter to it; if you can't tell, ask the user.
 - **Remove casts that added the base model's fields to the row.** The row has them, and its type is `Scalars<Models.public_Bug>`.
 
@@ -1233,7 +1243,7 @@ For each relation to a variant:
 - A nested `deleteAll` or `deleteFirst` also deletes the base row of a variant with its own `@@map`.
 - A relation filter, a count and an include see only rows of the variant.
 
-Code that compares the `message` or `meta.model` of an ORM error should expect the variant's name (`Bug`) for a call on `db.orm.public.Bug` or after `.variant('bug')`, where it was the base model's (`Task`). `ORM.VARIANT_KEY_CONFLICT` still gives the base model in `meta.model`, with the variant in `meta.variant`, because its key belongs to the base model.
+Code that compares the `message` or `meta.model` of an ORM error should expect the variant's name (`Bug`) after `.variant('bug')`, where it was the base model's (`Task`). Errors on `db.orm.public.Bug` already named `Bug`. Some errors that give the variant in `meta.variant`, such as `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED`, have the base model in `meta.model`, whichever way you reached the collection.
 
 Type-check the project, and run the tests that cover these calls.
 
@@ -1334,6 +1344,59 @@ where t.type = 'feature' and t.title = f.title;
 When both columns are nullable, compare them with `is not distinct from` instead of `=`, so that rows where both are null are listed too.
 
 A row in the result is only a candidate: the two fields may have been given the same value on purpose. In a damaged row the value is right for one of the two fields and wrong for the other, and the database does not say which. A row that was damaged and later updated is not listed. The lost value is not in the database, so do not change these rows yourself. Show the user the list with both fields, and ask which field each value belongs to and where the other value can come from, such as a backup, a log or another system.
+
+## `own-table-variant-missing-row`
+
+This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, which stores its fields in a table of its own. In this schema, a feature is one row in `tasks` and one in `features`:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Feature {
+  priority Int
+  @@base(Task, "feature")
+  @@map("features")
+}
+```
+
+Earlier releases could leave the `tasks` row without its `features` row. The base collection still returns that row, but `Feature`'s collection and `variant('feature')` do not. No code has to change, and the upgrade does not repair these rows.
+
+For each such model, list them. Join on the base table's primary key, and take the discriminator value from `@@base(...)`:
+
+```sql
+select t.*
+from tasks t
+left join features f on f.id = t.id
+where t.type = 'feature' and f.id is null;
+```
+
+If the query returns no rows, there is nothing to do. Otherwise the database does not say which of two things happened to a row, so show the user the list and ask, for each row:
+
+- **It was deleted, and the base row was left behind.** Delete the base row: `await db.orm.public.Task.where({ id }).deleteAll()`. First check which other tables reference it, because a foreign key with a cascading delete removes those rows too.
+- **It was created without its variant's values.** Ask the user for those values, then add the missing row. An `upsert` keeps the base row as it is and creates only the variant's row:
+
+  ```ts
+  await db.orm.public.Task.variant('feature').upsert({
+    create: { id, title, priority },
+    update: {},
+  });
+  ```
+
+  Take `id` and `title` from the row the query returned, and `priority` from the user.
+
+Do not delete or complete any of these rows without the user's decision.
+
+Where that `upsert()` is refused with `ORM.CAPABILITY_MISSING`, as on MySQL and MariaDB, insert the missing row into the variant's table with the SQL query builder.
+
+## Rows of a variant with no value in a required field
+
+<!-- TO FILL BEFORE RELEASE: text from menelaus-48. The query for null in a field a variant declares required, for a variant without `@@map`, on SQLite, MySQL and MariaDB, where no database check exists. -->
 
 ## `variant-keeps-select-and-include`
 
@@ -1623,6 +1686,8 @@ await db.transaction(async (tx) => {
 ```
 
 `updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
+
+On a table with a unique index on an expression, every `upsert()` is refused: the client cannot tell which values collide on the expression. Use the transaction above there.
 
 ## `cross-space-relation-not-followed`
 

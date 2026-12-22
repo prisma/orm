@@ -323,6 +323,13 @@ changes:
         - '(?<![\w$])(?:rebuildOfSourceGivenNoCapabilities|SourceRebuild|RebuildWithRequiredCapabilities|RebuildWithTargetCapabilities|TargetCapabilityOptions)(?![\w$])'
         - '(?<![\w$])kind\s*:\s*[''"]default[''"]\s*,\s*requiredCapabilities(?![\w$])'
         - '(?<![\w$])missingRequiredCapabilities\s*:\s*\{\s*kind\s*:'
+  - id: variant-model-collection-is-its-base-narrowed
+    summary: |
+      In the SQL ORM client, the collection of a variant model (declared with `@@base`), such as `db.orm.public.Bug`, is now `db.orm.public.Task.variant('bug')`. It reads and writes only rows of the variant, with the base model's fields and its own. Relations to a variant change the same way. This affects the tests and examples of an extension that use a polymorphic model.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
   - id: undefined-in-filter-objects
     summary: |
       In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
@@ -450,6 +457,9 @@ changes:
       matches:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
+        - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
+        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=[^;=]*\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
   - id: upsert-conflict-on-is-a-list
     summary: |
       In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
@@ -1077,7 +1087,19 @@ Delete code that called `rebuildOfSourceGivenNoCapabilities` to build a ready so
 
 # ORM client, SQL
 
-These entries apply to the ORM client of PostgreSQL, MySQL, MariaDB and SQLite, in the extension, its example projects and its test projects. Type-check first, then search for the calls the compiler cannot see, as each entry says. If a schema has `@@base`, first check every use of a variant's own collection, such as `db.orm.public.Bug`: it is now `db.orm.public.Task.variant('bug')`, so it covers only that variant's rows, where it covered every row of the shared table, and nothing reports the change. Where the code meant every row, use the base model's collection. A delete on a variant with its own table now deletes the base row too, and its creates take the base model's required fields. The type `Collection<Contract, 'Bug'>` for it becomes `VariantCollection<Contract, 'Bug', 'public'>`. `all`, `and`, `or`, `not` and `optionalFilters` are exported from `@prisma/orm-family-sql/orm-client`, and from each database package's `/orm-client` entry.
+These entries apply to the ORM client of PostgreSQL, MySQL, MariaDB and SQLite, in the extension, its example projects and its test projects. Type-check first, then search for the calls the compiler cannot see, as each entry says. `all`, `and`, `or`, `not` and `optionalFilters` are exported from `@prisma/orm-family-sql/orm-client`, and from each database package's `/orm-client` entry.
+
+## `variant-model-collection-is-its-base-narrowed`
+
+Do this entry first: neither the compiler nor an error reports that a collection now covers other rows.
+
+For each variant model in the schema of a test or an example, find the code that uses its collection, and every relation whose type is a variant.
+
+- A variant without its own `@@map`: its collection used to cover every row of the shared table, and now covers only the variant's. Where the code means every row, use the base model's collection.
+- A variant with its own `@@map`: its rows now have the base model's fields too, a create takes the base model's required fields and writes both tables, and a delete removes both rows.
+- An `include` of a relation to a variant returns the variant's full row, and a nested create on it takes the base model's required fields.
+- After `variant('bug')`, most ORM errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. Some that give the variant in `meta.variant`, such as `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED`, have the base model in `meta.model`.
+- `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`.
 
 ## `undefined-in-filter-objects`
 
@@ -1329,6 +1351,8 @@ await db.transaction(async (tx) => {
 ```
 
 `updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
+
+On a table with a unique index on an expression, every `upsert()` is refused: the client cannot tell which values collide on the expression. Use the transaction above there.
 
 ## `variant-collection-class-refused`
 
