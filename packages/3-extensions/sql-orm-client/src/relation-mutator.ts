@@ -4,6 +4,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
+import { addressedName } from './collection-contract';
 import { withScopeCopy } from './collection-tables';
 import { createModelAccessor, createModelCallbackTools } from './model-accessor';
 import { ormError } from './orm-errors';
@@ -83,6 +84,15 @@ function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string
   };
 }
 
+function nameOf<TContract extends Contract<SqlStorage>, ModelName extends string>({
+  ctx,
+  namespaceId,
+  modelName,
+  state,
+}: RelationCollection<TContract, ModelName>): string {
+  return addressedName(ctx.context.contract, namespaceId, modelName, state.variantValue);
+}
+
 type DisconnectArguments = [criteria?: readonly Record<string, unknown>[]];
 
 function createFilteredRelationMutator<
@@ -94,7 +104,7 @@ function createFilteredRelationMutator<
   return {
     where(input) {
       if (typeof input !== 'function' && !isWhereDirectInput(input)) {
-        assertFilter(input, { model: related.modelName, method: 'where', nestedWrite: true });
+        assertFilter(input, { model: nameOf(related), method: 'where', nestedWrite: true });
       }
       markNestedWrite(related);
       return createFilteredRelationMutator<TContract, ModelName>(
@@ -160,14 +170,14 @@ function createVariantAwareMutator<
       if (args.length > 0 && !Array.isArray(criteria)) {
         throw ormError(
           'ORM.ARGUMENT_INVALID',
-          `Cannot disconnect ${related.modelName}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
+          `Cannot disconnect ${nameOf(related)}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
           {
             why: 'Without criteria, disconnect unlinks every related row.',
             fix: isPromise(criteria)
               ? 'Await the promise, and pass its result.'
               : `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
             meta: {
-              model: related.modelName,
+              model: nameOf(related),
               method: 'disconnect',
               problem: criteria === undefined ? 'undefined-filter-value' : 'not-a-filter',
             },

@@ -24,6 +24,7 @@ import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder
 import { resolveAggregate } from './aggregate-codecs';
 import { aggregateOperationNames } from './aggregate-operations';
 import { callerColumn } from './collection-column-mapping';
+import { addressedName } from './collection-contract';
 import { runQuery } from './collection-dispatch';
 import { columnKey, withScopeCopy } from './collection-tables';
 import { createModelAccessor } from './model-accessor';
@@ -123,6 +124,15 @@ export class GroupedCollection<
     this.postGroup = options.postGroup;
   }
 
+  #addressedModelName(): string {
+    return addressedName(
+      this.contract,
+      this.namespaceId,
+      this.modelName,
+      this.preGroupState.variantValue,
+    );
+  }
+
   #clone<NextHasOrderBy extends boolean = HasOrderBy>(
     overrides: Partial<GroupedCollectionInit>,
   ): GroupedCollection<TContract, ModelName, GroupFields, NsId, NextHasOrderBy, VariantValue> {
@@ -155,7 +165,7 @@ export class GroupedCollection<
         this.preGroupState,
       ),
     );
-    assertReturnedCondition(havingExpr, { model: this.modelName, method: 'having' });
+    assertReturnedCondition(havingExpr, { model: this.#addressedModelName(), method: 'having' });
     return this.#clone({ havingFilters: [...this.havingFilters, havingExpr] });
   }
 
@@ -194,8 +204,8 @@ export class GroupedCollection<
     if (selectors.length === 0) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `orderBy() for model "${this.modelName}" requires at least one selector`,
-        { meta: { method: 'orderBy', model: this.modelName } },
+        `orderBy() for model "${this.#addressedModelName()}" requires at least one selector`,
+        { meta: { method: 'orderBy', model: this.#addressedModelName() } },
       );
     }
     const tables = withScopeCopy(this.preGroupState.tables);
@@ -324,7 +334,7 @@ export class GroupedCollection<
       throw ormError(
         'ORM.AGGREGATE_SELECTOR_MISSING',
         'groupBy().aggregate() requires at least one aggregation selector',
-        { meta: { method: 'groupBy.aggregate', model: this.modelName } },
+        { meta: { method: 'groupBy.aggregate', model: this.#addressedModelName() } },
       );
     }
 
@@ -333,7 +343,7 @@ export class GroupedCollection<
         throw ormError(
           'ORM.AGGREGATE_SELECTOR_INVALID',
           `groupBy().aggregate() selector "${alias}" is invalid`,
-          { meta: { method: 'groupBy.aggregate', model: this.modelName, alias } },
+          { meta: { method: 'groupBy.aggregate', model: this.#addressedModelName(), alias } },
         );
       }
     }

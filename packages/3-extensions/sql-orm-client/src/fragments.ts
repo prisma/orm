@@ -8,7 +8,7 @@ import type { Direction, OrderByItem } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { isOrderByDirection } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { addressedModel, getModelFields, modelOf } from './collection-contract';
+import { addressedModel, addressedName, getModelFields, modelOf } from './collection-contract';
 import type { Filtered, HasTypeState, Ordered } from './collection-types';
 import { hasTrait, resolveColumn } from './column-codec';
 import { ormError } from './orm-errors';
@@ -923,8 +923,14 @@ function orderableFieldNames(collection: RuntimeModelCollection): readonly strin
 }
 
 function whyNotOrderable(collection: RuntimeModelCollection, name: string): string {
-  const { modelName } = collection;
-  const model = modelOf(collection.ctx.context.contract, collection.namespaceId, modelName);
+  const { contract } = collection.ctx.context;
+  const [namespaceId, modelName] = addressedModel(
+    contract,
+    collection.namespaceId,
+    collection.modelName,
+    collection.state?.variantValue,
+  );
+  const model = modelOf(contract, namespaceId, modelName);
   const quoted = shown(name).text;
   if (Object.hasOwn(model?.relations ?? {}, name)) {
     return `${quoted} is a relation of ${modelName}, not a field.`;
@@ -969,7 +975,12 @@ export function orderByField<
       },
     );
   }
-  const { modelName } = collection;
+  const modelName = addressedName(
+    receiver.ctx.context.contract,
+    receiver.namespaceId,
+    receiver.modelName,
+    receiver.state?.variantValue,
+  );
   const requestedName: unknown = name;
   const requestedDirection: unknown = direction === undefined ? 'asc' : direction;
   const allowedList: unknown = allowed;

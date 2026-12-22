@@ -42,6 +42,7 @@ import {
 } from './collection-column-mapping';
 import {
   addressedModel,
+  addressedName,
   assertDistinctOnCapability,
   assertLockCapability,
   hasCompleteUniqueKey,
@@ -2562,12 +2563,7 @@ export class CollectionBase<
 
   /** The model's name for messages: the variant's, on a collection narrowed to one. */
   #addressedModelName(): string {
-    return addressedModel(
-      this.contract,
-      this.namespaceId,
-      this.modelName,
-      this.state.variantValue,
-    )[1];
+    return addressedName(this.contract, this.namespaceId, this.modelName, this.state.variantValue);
   }
 
   /**

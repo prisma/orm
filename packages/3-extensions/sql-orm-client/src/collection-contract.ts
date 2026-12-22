@@ -629,6 +629,16 @@ export function addressedModel(
     : [variant.namespaceId, variant.modelName];
 }
 
+/** The name of the model a query or write addresses, for messages: the variant's, on a collection narrowed to one. */
+export function addressedName(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  variantValue: string | undefined,
+): string {
+  return addressedModel(contract, namespaceId, modelName, variantValue)[1];
+}
+
 export interface ResolvedThrough extends ContractRelationThrough {
   readonly requiredPayloadColumns: readonly string[];
 }
@@ -658,7 +668,7 @@ export function relationTargetName(
   contract: Contract<SqlStorage>,
   { to, toNamespace, toVariant }: RelationTargetReference,
 ): string {
-  return addressedModel(contract, toNamespace, to, toVariant)[1];
+  return addressedName(contract, toNamespace, to, toVariant);
 }
 
 export interface ResolvedIncludeRelation {
@@ -712,10 +722,11 @@ export function resolveIncludeRelation(
   const baseRelations = resolveModelRelations(contract, namespaceId, baseModelName);
   relation ??= Object.hasOwn(baseRelations, relationName) ? baseRelations[relationName] : undefined;
   if (!relation) {
+    const model = addressedName(contract, namespaceId, baseModelName, variantValue);
     throw ormError(
       'ORM.RELATION_UNKNOWN',
-      `Relation '${relationName}' not found on model '${baseModelName}'`,
-      { meta: { model: baseModelName, relation: relationName } },
+      `Relation '${relationName}' not found on model '${model}'`,
+      { meta: { model, relation: relationName } },
     );
   }
   assertRelationInThisSpace(declaringModelName, relationName, relation);

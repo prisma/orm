@@ -131,7 +131,7 @@ db.Post
   For `orderBy`, a value that a query operation returns and that is not a condition has `asc()` and `desc()`, beside the methods it already has. Every result of `fns.raw` has them too.
 
   `fns.raw` renders an interpolated field as its column and binds an interpolated plain value through the adapter's codec inferer, which the execution context carries when it is built from an execution stack, as a database client's `db.context` is. Without one, interpolating a bare value throws `ORM.ARGUMENT_INVALID`; wrap the value with `param(value, { codecId })` instead.
-- `indexes` holds the indexes of the model's table, keyed by the name the contract source gave each, as the SQL query builder's `table.indexes` gives them. Each index's columns are bound to the table reference the query uses, so inside an include refinement or a relation filter they follow the alias the ORM gives the related table. A name that more than one index shares is left out of the type; at run time it is a key whose getter throws `ORM.ARGUMENT_INVALID` when read. On a collection narrowed by `variant`, `indexes` is the base model's table's indexes. The body of a fragment for any model receives an `indexes` with no members, since it does not know its model.
+- `indexes` holds the indexes of the model's table, keyed by the name the contract source gave each, as the SQL query builder's `table.indexes` gives them. Each index's columns are bound to the table reference the query uses, so inside an include refinement or a relation filter they follow the alias the ORM gives the related table. A name that more than one index shares is left out of the type; at run time it is a key whose getter throws `ORM.ARGUMENT_INVALID` when read. On a collection narrowed to a variant with its own table, `indexes` holds the indexes of both tables, and the variant's wins on a shared name. The body of a fragment for any model receives an `indexes` with no members, since it does not know its model.
 
 A reusable condition types its second parameter as `ModelCallbackTools<Contract, 'Post'>`, beside `ModelAccessor<Contract, 'Post'>` for the first. `OrmFunctions<Contract>` and `ModelIndexReferences<Contract, 'Post'>` name its two members.
 
@@ -220,7 +220,7 @@ await db.orm.public.User.include('posts', (posts) => posts.using.post_search(q).
 - The pgvector package contributes `<field>_nearest(vector, maxDistance?)` for each vector field. It orders by cosine distance to `vector`, nearest first, and keeps only the rows within `maxDistance` when one is given. Without `maxDistance` it only orders, so rows whose field is null are returned too, last. The vector's length is typed from the field. It declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile after it.
 - A method returns the collection it was called on, with `Filtered` and `Ordered` added as the method declares: a custom class stays the class. It works on a root collection, after other methods, inside an include refinement, inside `with` and a fragment for one model, and on `this` in a custom class. In the body of a fragment for any model (`db.fragment(fields, body)`), the collection's type has no `using` member, and at run time its `using` is an empty object.
 - Its order is an ordinary order, added where it is called: an `orderBy` before it comes first, and one after it comes after.
-- A model that no contribution serves has a `using` with no members. On a collection narrowed by `variant`, a contribution sees the base model.
+- A model that no contribution serves has a `using` with no members. A collection narrowed to a variant has the methods contributed for the base model and for the variant, and the variant's win on a shared name.
 - `using` is a member of every collection: a custom class cannot declare its own `using`, and an aggregate operation named `using` is refused.
 
 A contribution has two halves with the same id, both typed in `@internal/sql-relational-core/collection-methods` (published as `@prisma/orm-family-sql/relational-core/collection-methods`):
@@ -255,7 +255,7 @@ db.Post.include('user').withTitle('orm');
 
 Every SQL client takes the option: `postgres()`, `postgresServerless()` (every connection), `sqlite()` and `supabase()` (every role-bound client). The classes reach every ORM the client offers, including `tx.orm` inside `client.transaction(...)`, where `tx` offers the client's query members (`sql`, `orm`, `raw`, `prepare`, `query`, `execute`) with the same types, and the client's type carries them as its second type parameter, such as `PostgresClient<Contract, { Post: typeof PostCollection }>`. The clients are built on `orm({ runtime, context, collections })`, which takes the same classes; an application has no reason to call it.
 
-Register a class only for a model that is not a variant. A variant model, one declared with `@@base`, takes no class of its own: `collections: { Bug: BugCollection }` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Register the class for the base model, such as `collections: { Task: TaskCollection }`, and reach the variant with `variant('bug')`, where `'bug'` is the value from `@@base(Task, "bug")`. After `variant(...)` the class's methods are gone, as below. Only methods that use the base model's fields fit on that class. A query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection (see [Query fragments](#query-fragments)): `const critical = db.Task.variant('bug').fragment((bugs) => bugs.where({ severity: 'critical' }))`, applied as `db.Task.variant('bug').with(critical)`.
+Register a class only for a model that is not a variant. A variant model, one declared with `@@base`, takes no class of its own: `collections: { Bug: BugCollection }` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Register the class for the base model, such as `collections: { Task: TaskCollection }`, and reach the variant with `variant('bug')`, where `'bug'` is the value from `@@base(Task, "bug")`, or with `db.Bug`, which is the same collection (see [Variant collections](#variant-collections)). After `variant(...)` the class's methods are gone, as below. Only methods that use the base model's fields fit on that class. A query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection (see [Query fragments](#query-fragments)): `const critical = db.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, applied as `db.Bug.with(critical)`.
 
 `where`, `orderBy`, `limit`, `offset`, `distinct`, `distinctOn`, `cursor` and `include` return the collection they were called on, so the class's methods stay available. What a chain has established is added to the type as a fact: `where` gives `Filtered<Self>`, `orderBy` gives `Ordered<Self>`, and `include` gives `Including<Self, ...>`, whose rows also have the included relation. Write a filtered collection's type as `Filtered<C>`; it is `C & HasWhere`. `select` changes the row and `variant` changes the collection's type argument, so both return the base `Collection` type and the class's methods are gone after them.
 
@@ -374,7 +374,7 @@ db.User.include('posts', (posts) => posts.with(summary));
 db.Post.select('id').with(summary); // error: the rows no longer have every Post field
 ```
 
-Define a fragment on the model's root collection, such as `db.Post`, or on `variant(...)` of it, such as `db.Task.variant('bug')`, which makes a fragment for that variant. The fragment is built from the model alone, so other calls chained before `.fragment(...)` would be ignored: on a collection with such chained calls, such as `db.Post.where(...)`, `fragment` throws `ORM.ARGUMENT_INVALID`. The type check catches part of this. A collection whose type records a filter, an order or an include is a compile error, and so is a collection typed by a type parameter, such as `this` in a class method or `C` in a generic function, because it may be chained. The type check does not see `limit`, `offset`, `select`, `cursor`, `distinct` or a lock, a union with a root collection, or a value typed as the plain collection; the run-time check does. Inside a class method, chain on `this` directly instead of defining a fragment from it.
+Define a fragment on the model's root collection, such as `db.Post`, or on a variant's collection, `db.Task.variant('bug')` or `db.Bug`, which makes a fragment for that variant. The fragment is built from the model alone, so other calls chained before `.fragment(...)` would be ignored: on a collection with such chained calls, such as `db.Post.where(...)`, `fragment` throws `ORM.ARGUMENT_INVALID`. The type check catches part of this. A collection whose type records a filter, an order or an include is a compile error, and so is a collection typed by a type parameter, such as `this` in a class method or `C` in a generic function, because it may be chained. The type check does not see `limit`, `offset`, `select`, `cursor`, `distinct` or a lock, a union with a root collection, or a value typed as the plain collection; the run-time check does. Inside a class method, chain on `this` directly instead of defining a fragment from it.
 
 The body receives the plain collection of the model, in the namespace of the collection `fragment` is called on, even when that is a custom class, so the class's methods are not available in it. A fragment can be applied, with `with`, to a root, filtered, ordered or included collection of the model, a custom class, an include refinement, or `this` in a custom class: `this.with(summary)` works, while `this.fragment(...)` does not compile. A fragment made from a collection in one namespace refuses a collection of the same model name in another. It refuses a collection of another model, and one narrowed by `select`, whose rows lack fields the body's result would claim. A fragment made from the model refuses a collection narrowed by `variant`, and one made from `variant('bug')` is typed against the bugs' collection and applies to collections of bugs only. Its result is always the body's result on the plain collection, even when the body keeps the row: a custom class's methods and a filter or order applied before it are not in the result's type, although they still run. So `updateFirst` and `cursor` are refused after it unless the body itself calls `where` or `orderBy`, which the result records. Use a class method or a fragment for any model for a filter on one model. At run time the fragment refuses a collection of another model or namespace with `ORM.ARGUMENT_INVALID`. A custom collection class carries no namespace in its type, so with the same model name in several namespaces it is checked only at run time.
 
@@ -534,9 +534,26 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 
 The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way, except `updateAndCount` on a variant stored in its own table, which finds the rows and then writes each table (see [Updating rows of a variant](#updating-rows-of-a-variant)). MTI variant collections still need `returning` to create rows.
 
+## Variant collections
+
+A variant model, one declared with `@@base`, has a collection of its own, and it is the base model's collection narrowed to the variant: `db.Bug` is `db.Task.variant('bug')` ([ADR 352](../../../docs/architecture%20docs/adrs/ADR%20352%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
+
+```typescript
+await db.Bug.where({ title: 'Crash', severity: 'high' }).all(); // only bugs, with Task's fields and Bug's
+await db.Bug.create({ title: 'Freeze', severity: 'low' });      // sets the discriminator
+await db.Feature.where({ id: 1 }).deleteAll();                  // the base row and the row in `features`
+```
+
+- It has every field and relation of the base model and of the variant, and its rows are `Scalars<Models.public_Bug>`.
+- `variant()` on it is a type error and throws `ORM.OPERATION_UNSUPPORTED`, because the variant is already selected.
+- A bulk write on it needs a `where`. To write every row of the variant, use `where(all())`.
+- `whereUnique` also takes a unique key of the variant's own table.
+
+A relation whose target is a variant reaches the same collection. With `features Feature[]` on `Person`, `include('features')` returns full feature rows, the refinement, relation filters and counts take inherited fields and the variant's own, and nested writes act on rows of the variant, as `r.variant(value)` does on a relation to the base model. The mutator of such a relation has no `variant()`.
+
 ## Updating rows of a variant
 
-After `variant(...)`, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
+After `variant(...)` and on a variant's collection, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
 
 ```ts
 await db.orm.public.Task.variant('feature')
@@ -614,7 +631,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 
 `r.create(data)` without `variant()` on a polymorphic target is a type error, as a collection's `create()` on a polymorphic base model without `variant()` is. Use `r.variant(value).create(data)`.
 
-The data of a variant's row takes relation callbacks for the base model's relations, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
+The data of a variant's row takes relation callbacks for the base model's relations and the variant's own, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
 
 ```ts
 await db.Task.variant('feature').create({
@@ -625,7 +642,7 @@ await db.Task.variant('feature').create({
 });
 ```
 
-A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the base row as for any other model. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
+A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the row that holds the relation's key: the base row for a relation of the base model, and the variant row for one of the variant. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
 
 #### Upserting a row of a variant
 
