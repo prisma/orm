@@ -363,7 +363,7 @@ describe.each(includeStrategies)('includes named like a column of the table (%s)
             title: 'D',
             reviewerId: 1,
             editorId: 1,
-            author: (author) => author.create({ id: 3, name: 'Cy', legacy: null }),
+            author: (author) => author.create({ id: 3, name: 'Cy', legacy: {} }),
           }),
           updated: await returned.where({ id: 12 }).updateFirst({ authorId: 1 }),
           deleted: await returned.where({ id: 12 }).deleteFirst(),
