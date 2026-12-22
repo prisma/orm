@@ -41,4 +41,4 @@ Nothing has to change unless you rely on that warning to notice new policies, wh
 prisma db verify --strict
 ```
 
-`--strict` also reports other undeclared objects. On `managed` tables those fail the check.
+`--strict` also reports other undeclared objects, and those can fail the check: for example, a table that no contract declares, or an extra column or index on a `managed` table.
