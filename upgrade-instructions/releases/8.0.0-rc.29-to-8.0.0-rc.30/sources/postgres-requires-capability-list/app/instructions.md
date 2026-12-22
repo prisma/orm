@@ -23,7 +23,7 @@ changes:
         - '(?<![\w$.])prisma7Schema\s*\(\s*(?:[''"`][^''"`]*[''"`]|[\w$.]+)\s*,?\s*\)'
   - id: postgres-built-source-lists-capabilities
     summary: |
-      A contract source a config builds itself and passes to the PostgreSQL `defineConfig`, `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`, without `requiredCapabilities`, no longer gets PostgreSQL's mixins or the default list. A schema whose `capabilities` block includes `+postgres18` now needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract`, or the inclusion is a mixin that cannot be found. A source with neither a block nor a list now emits a contract that requires no capabilities. Pass `capabilityMixins`, and list the capabilities in the schema's block or in `requiredCapabilities`.
+      A contract source a config builds itself and passes to the PostgreSQL `defineConfig`, `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`, without `requiredCapabilities`, no longer gets PostgreSQL's mixins or the default list. A schema whose `capabilities` block includes `+postgres18` now needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract`, or the inclusion is a mixin that cannot be found. A source with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`. Pass `capabilityMixins`, and list the capabilities in the schema's block or in `requiredCapabilities`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -171,7 +171,7 @@ import { capabilityMixins, defineConfig as ormConfig } from '@prisma/orm-postgre
     }),
 ```
 
-Then run `prisma contract emit`, and check that the emitted `contract.json` still lists the capabilities it listed before. A source left with neither a block nor a list emits `"requiredCapabilities": []`, so `transaction()` and the other features that need a capability are refused.
+Then run `prisma contract emit`. A source left with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`, which names both places to write the list; `built-source-lists-capabilities` covers the same refusal on MySQL, MariaDB and SQLite. Do not pass `requiredCapabilities: []` to get past it: the contract then requires nothing, so `transaction()` and the other features that need a capability are refused.
 
 ## `postgres-adapter-capabilities-removed`
 

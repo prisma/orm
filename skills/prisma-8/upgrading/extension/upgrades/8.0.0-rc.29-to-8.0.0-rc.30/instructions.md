@@ -46,6 +46,20 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+  - id: built-source-lists-capabilities
+    summary: |
+      A contract source built with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider`, as the config of an extension's contract space builds it, is now refused with `CONTRACT.ARGUMENT_INVALID` when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, through `defineConfig` from `@prisma/orm-postgres/config`, one with the default list. List the capabilities the contract uses, or pass `requiredCapabilities: []` when it uses none.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+  - id: built-prisma7-source-lists-capabilities
+    summary: |
+      `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, through `defineConfig` from `@prisma/orm-postgres/config`, one with the default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prisma7Contract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: capability-lists-gain-outer-joins
     summary: |
       Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
@@ -624,7 +638,20 @@ The PostgreSQL configs of the extension's example and test projects need the lis
 
 - **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: if neither the schema nor the config entry lists capabilities, add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
 - **`prisma7Schema(path)`:** pass `{ requiredCapabilities: [...postgres18, ...postgresDriver] }` as its second argument, with both lists from `@prisma/orm-postgres/config`. Without it, the call is a type error and is refused.
-- **A source the config builds itself** with `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`: add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, unless the schema has a `capabilities` block. A schema whose block includes `+postgres18` needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract` instead. Nothing refuses such a source without the list: it emits a contract that requires no capabilities.
+- **A source the config builds itself** with `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`: add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, unless the schema has a `capabilities` block. A schema whose block includes `+postgres18` needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract` instead. Such a source without the list is refused: see `built-source-lists-capabilities`.
+
+## `built-source-lists-capabilities`
+
+`detection` finds each file that calls `prismaContract` and names no `requiredCapabilities`: the config of the extension's contract space, and the configs and tests of its example projects. If the schema the call names has a top-level `capabilities` block, leave it as it is, except that on PostgreSQL a block that includes `+postgres18` now needs `capabilityMixins` in the options, as `postgres-define-contract-lists-capabilities` says. Otherwise:
+
+- **A contract space the extension ships** lists only what its own tables use, so that it does not require more of an application's database than it needs. Pass those keys in the options, such as `requiredCapabilities: ['db.scalarList']` for a schema with a scalar list. If its tables use none, pass `requiredCapabilities: []`: the emitted contract is then the one it emitted before, with the same profile hash. The exception is a config that uses `defineConfig` from `@prisma/orm-postgres/config`, where the contract had the default list: compare the emitted `contract.json` with the committed one, and list the keys its tables use.
+- **A contract of an example project or a test** lists what an application would: `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`, or the lists of the database it uses, from that database's `/config`. A `capabilities` block that includes the lists by name works too, when the options also have `capabilityMixins` from the same `/config`.
+
+A target package that gives `prismaContract` its own refusal, in `missingRequiredCapabilities`, changes nothing: its message is still the one shown.
+
+## `built-prisma7-source-lists-capabilities`
+
+Add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options of each `prisma7Contract` call, with both lists imported from `@prisma/orm-postgres/config`. A file with several calls can still have one without it; type-check the extension, which reports each one.
 
 ## `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order`
 
