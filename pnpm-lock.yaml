@@ -1823,8 +1823,8 @@ importers:
         specifier: workspace:8.0.0-rc.29
         version: link:../../0-foundation/utils
       '@vercel/detect-agent':
-        specifier: ^1.2.4
-        version: 1.2.4
+        specifier: 1.2.3
+        version: 1.2.3
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -7157,8 +7157,8 @@ importers:
         specifier: 0.12.5
         version: 0.12.5(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@vercel/detect-agent':
-        specifier: ^1.2.4
-        version: 1.2.4
+        specifier: 1.2.3
+        version: 1.2.3
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -11533,8 +11533,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vercel/detect-agent@1.2.4':
-    resolution: {integrity: sha512-euARTdvCVoi2k7/mqRUGyareO98jiVjwUyfJ8VFpN53aUv3R6ZgwSpU3ErOwFQKT6Fq8dOplEsy+DSmEoJPQdQ==}
+  '@vercel/detect-agent@1.2.3':
+    resolution: {integrity: sha512-VYNCgUc0nOmC4WJmWw9GkrKdfr8Zl4/rxhC5SvgacBgxiW9W/9NRttUoHHXV8xdII3MaRgkZZVX8Ikzc/Jmjag==}
     engines: {node: '>=14'}
 
   '@vercel/nft@1.10.2':
@@ -12839,6 +12839,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   global-directory@4.0.1:
     resolution: {integrity: sha512-wHTUcDUoZ1H5/0iVqEudYW4/kAlN5cZ3j/bXn0Dpbizl9iaUVeWSHqiOjsgk6OW2bkLclbBjzewBz6weQ1zA2Q==}
@@ -18121,7 +18122,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vercel/detect-agent@1.2.4': {}
+  '@vercel/detect-agent@1.2.3': {}
 
   '@vercel/nft@1.10.2(encoding@0.1.13)(rollup@4.59.0)':
     dependencies:
