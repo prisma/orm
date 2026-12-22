@@ -218,6 +218,7 @@ describe('the SQL of <field>_nearest', () => {
   it.each([
     [Number.NaN, 'maxDistance NaN is not a number'],
     ['3', 'maxDistance "3" is not a number'],
+    [-1, 'maxDistance -1 is negative'],
   ])('refuses maxDistance %j', (maxDistance, message) => {
     expect(nearest({ maxDistance })).toThrow(
       expect.objectContaining({

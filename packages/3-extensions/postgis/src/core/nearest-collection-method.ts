@@ -110,6 +110,9 @@ function checkedMaxDistance(call: Call, field: string | undefined, value: unknow
   if (typeof value !== 'number' || Number.isNaN(value)) {
     throw invalidOption(call, field, `maxDistance ${shown(value)} is not a number`, value);
   }
+  if (value < 0) {
+    throw invalidOption(call, field, `maxDistance ${value} is negative`, value);
+  }
   return value;
 }
 

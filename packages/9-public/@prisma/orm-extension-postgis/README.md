@@ -322,7 +322,7 @@ In `postgisMakePoint`, `x` is the longitude and `y` the latitude. Without `srid`
 
 `<field>_nearest(geometry, maxDistanceOrOptions?)` is a collection method for each `geometry` field. It orders by `distance`, the `<->` operator, nearest first. Its second argument is `maxDistance` as a bare number, as in pgvector, or an options object `{ maxDistance }`. Without `maxDistance`, a GiST index on the field serves the order, and rows whose field is null come last.
 
-`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN` or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
+`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN`, negative or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
 
 ```typescript
 await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
@@ -406,6 +406,11 @@ Place: model('Place', {
 - Declare an SRID at the column level (`postgis.Geometry(4326)` / `geometry({ srid: 4326 })`) to constrain the column and have the runtime preserve the SRID through writes.
 - `point(lng, lat, srid)`, `polygon(rings, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
 - `distance`, `dwithin`, `area`, `length`, `perimeter`, `buffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. For metres on longitude and latitude, use `distanceMeters`, `dwithinMeters` or `distanceSphere`, or `transform` to a projected SRID first.
+
+## Wire format
+
+- **JS → SQL**: values are emitted as EWKT (`SRID=4326;POINT(-122.39 37.79)`) and cast to `::geometry`. SRID is preserved through the `SRID=…;` prefix.
+- **SQL → JS**: `node-postgres` returns `geometry` columns as hex-encoded EWKB. The codec parses Point, LineString, Polygon, MultiPoint, MultiLineString, and MultiPolygon. Z and M coordinates are **not** supported in this release; if a column carries them, decoding throws so the mismatch is visible rather than silent.
 
 ## Types
 
