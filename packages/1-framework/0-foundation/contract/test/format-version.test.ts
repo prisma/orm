@@ -107,11 +107,23 @@ describe('readFormatVersion', () => {
     const upgradeAdvice = {
       fix: upgradeFix(''),
       nextActions: [
-        { kind: 'open-url', label: 'Follow the upgrade instructions', url: UPGRADE_GUIDES_URL },
+        {
+          kind: 'open-url',
+          label:
+            'Run the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide',
+          url: UPGRADE_GUIDES_URL,
+        },
       ],
     };
     const contractUpgradeAdvice = {
-      ...upgradeAdvice,
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'Run the `stored-files-format-version` script, then the `contract-hash-inputs` script, of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide',
+          url: UPGRADE_GUIDES_URL,
+        },
+      ],
       fix: upgradeFix(
         ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
       ),
