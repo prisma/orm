@@ -28,6 +28,7 @@ import {
   assertRelationInThisSpace,
   columnOfCallerField,
   columnOfContractField,
+  domainFieldOf,
   type FieldColumn,
   getModelAndVariantFieldColumns,
   isToOneCardinality,
@@ -324,7 +325,8 @@ function createModelAccessorInScope<
         return createScalarFieldAccessor(
           fieldTable.column(columnName),
           column.codecId,
-          column.nullable,
+          domainFieldOf(contract, addressedNamespaceId, addressed, prop)?.nullable ??
+            column.nullable,
           codec,
           context,
           { ...place, model: addressed, field: prop },

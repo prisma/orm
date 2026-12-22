@@ -109,6 +109,7 @@ Measured as type instantiations on 2026-12-22, with TypeScript 5.9.3, against th
 - `db.Bug` and `db.Task.variant('bug')` are interchangeable. A fragment made from one applies to the other, and a value of one type is assignable to the other.
 - A custom collection class cannot be registered for a variant, because `variant()` returns the base `Collection` type (ADR 265, "Later decisions"). Register it for the base model.
 - A relation to a variant hides rows that are not of the variant. For a variant in the base table, a row of another variant whose foreign key column happens to hold a value is not a related row.
+- In a callback, a variant's field has the nullability the variant declares, as in its row type: `b.severity` is not nullable on `db.Bug`, although its column is. An update of it refuses an expression that can be null.
 - `db.fragment` matches a variant's own field on the nullability the variant declares (ADR 259). A fragment that declares a required field of `Bug` as optional, which matched `db.Bug` by its nullable column, no longer does.
 - A row in `tasks` whose discriminator says `feature` and that has no row in `features` is not in `db.Feature`. The client does not create such rows, because it writes only through a variant.
 

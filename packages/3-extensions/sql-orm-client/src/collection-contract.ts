@@ -337,6 +337,23 @@ export interface RequiredField {
   readonly hasDefault: boolean;
 }
 
+/** The domain declaration of a model's own or inherited field. */
+export function domainFieldOf(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  name: string,
+): { readonly many?: unknown; readonly nullable?: boolean } | undefined {
+  let model = modelOf(contract, namespaceId, modelName);
+  while (model !== undefined) {
+    const fields = model.fields ?? {};
+    if (Object.hasOwn(fields, name)) return fields[name];
+    const base = model.base;
+    model = base === undefined ? undefined : modelOf(contract, base.namespace, base.model);
+  }
+  return undefined;
+}
+
 /** The model's own fields that the contract declares required. The declaration is the domain field's: the column of a variant that shares its base's table is nullable. */
 export function getOwnRequiredFields(
   contract: Contract<SqlStorage>,

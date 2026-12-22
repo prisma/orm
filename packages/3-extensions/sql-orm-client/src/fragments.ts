@@ -8,7 +8,13 @@ import type { Direction, OrderByItem } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { isOrderByDirection } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { addressedModel, addressedName, getModelFields, modelOf } from './collection-contract';
+import {
+  addressedModel,
+  addressedName,
+  domainFieldOf,
+  getModelFields,
+  modelOf,
+} from './collection-contract';
 import type { Filtered, HasTypeState, Ordered } from './collection-types';
 import { hasTrait, resolveColumn } from './column-codec';
 import { ormError } from './orm-errors';
@@ -159,18 +165,17 @@ export type MissingDeclaredFieldsFragmentFields<
   ModelName extends string,
   NsId extends string,
   Fields extends Readonly<Record<string, AnyDeclaredField>>,
-  Nullability extends 'column' | 'field' = 'column',
 > = ModelName extends string
   ? {
       [K in keyof Fields & string]: K extends keyof FieldsOf<TContract, ModelName, NsId>
         ? [
             FieldCodecId<TContract, ModelName, K, NsId>,
-            MatchedNullability<TContract, ModelName, K, NsId, Nullability>,
+            FieldNullable<TContract, ModelName, K, NsId>,
             ContractFieldMultiplicity<FieldsOf<TContract, ModelName, NsId>[K]>,
           ] extends [Fields[K]['codecId'], Fields[K]['nullable'], DeclaredMultiplicity<Fields[K]>]
           ? [Fields[K]['codecId'], Fields[K]['nullable'], DeclaredMultiplicity<Fields[K]>] extends [
               FieldCodecId<TContract, ModelName, K, NsId>,
-              MatchedNullability<TContract, ModelName, K, NsId, Nullability>,
+              FieldNullable<TContract, ModelName, K, NsId>,
               ContractFieldMultiplicity<FieldsOf<TContract, ModelName, NsId>[K]>,
             ]
             ? never
@@ -179,19 +184,6 @@ export type MissingDeclaredFieldsFragmentFields<
         : K;
     }[keyof Fields & string]
   : never;
-
-/** The nullability a declared field is matched on: its column's, or, for the own field of a narrowed variant, the field's declared one. */
-type MatchedNullability<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  K extends string,
-  NsId extends string,
-  Nullability extends 'column' | 'field',
-> = Nullability extends 'field'
-  ? FieldsOf<TContract, ModelName, NsId>[K] extends { readonly nullable: infer N extends boolean }
-    ? N
-    : FieldNullable<TContract, ModelName, K, NsId>
-  : FieldNullable<TContract, ModelName, K, NsId>;
 
 /** What a fragment for any model requires of its receiver beyond the collection's own members: nothing when the model has the declared fields, otherwise a property whose name says why it is refused. */
 export type DeclaredFieldsFragmentFieldsCheck<
@@ -231,8 +223,7 @@ type MissingCollectionFields<
           TContract,
           Variant['model'],
           Variant['namespace'],
-          Fields,
-          'field'
+          Fields
         >
   : MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields>;
 
@@ -884,23 +875,6 @@ function fieldCodecId(collection: RuntimeModelCollection, field: string): string
   if (fieldColumn === undefined) return undefined;
   return resolveColumn(contract, fieldColumn.namespaceId, fieldColumn.table, fieldColumn.column)
     ?.codecId;
-}
-
-/** The domain declaration of a model's own or inherited field. */
-function domainFieldOf(
-  contract: RuntimeModelCollection['ctx']['context']['contract'],
-  namespaceId: string,
-  modelName: string,
-  name: string,
-): { readonly many?: unknown; readonly nullable?: unknown } | undefined {
-  let model = modelOf(contract, namespaceId, modelName);
-  while (model !== undefined) {
-    const fields = model.fields ?? {};
-    if (Object.hasOwn(fields, name)) return fields[name];
-    const base = model.base;
-    model = base === undefined ? undefined : modelOf(contract, base.namespace, base.model);
-  }
-  return undefined;
 }
 
 /**
