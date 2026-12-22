@@ -78,6 +78,12 @@ describe('the list of known target packages', () => {
     ).toBe(specifier);
   });
 
+  it('asks by its name for a driver named like a member every object has', () => {
+    expect(driverSpecifier(unlistedTargetPackage('prisma-orm-somedb'), 'constructor')).toBe(
+      'constructor',
+    );
+  });
+
   it.each([
     ['at the range of the facade on disk', { 'somedb-driver': '^2.0.0' }, 'somedb-driver@^2.0.0'],
     ['by its name when that facade names no range', {}, 'somedb-driver'],

@@ -134,7 +134,8 @@ export function driverSpecifier(
   driver: string,
   facadePeers: ReadonlyMap<string, string> = new Map(),
 ): string {
-  const range = facadePeers.get(driver) ?? firstInstallDrivers(target)[driver];
+  const listRanges = new Map(Object.entries(firstInstallDrivers(target)));
+  const range = facadePeers.get(driver) ?? listRanges.get(driver);
   return range === undefined ? driver : `${driver}@${range}`;
 }
 
