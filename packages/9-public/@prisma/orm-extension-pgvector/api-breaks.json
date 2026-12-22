@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "47778b77724a114d",
+    "fingerprint": "961fc2966a6f0132",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {

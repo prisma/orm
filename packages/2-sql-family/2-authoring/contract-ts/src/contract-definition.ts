@@ -311,7 +311,7 @@ export interface ModelNode extends TableProperties {
   readonly discriminator?: ContractDiscriminator;
   /** The variants of this model, keyed by the discriminator value as the column stores it. */
   readonly variants?: Readonly<Record<string, CrossReference>>;
-  /** The model this one is a variant of. */
+  /** The model this one is a variant of. A variant with a table of its own declares the base's primary key columns as its primary key, and a foreign key on them to the base's table. */
   readonly base?: CrossReference;
 }
 

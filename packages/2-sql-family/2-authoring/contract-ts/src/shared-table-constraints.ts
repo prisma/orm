@@ -9,7 +9,7 @@ import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import type { NonExhaustive } from '@internal/utils/types';
-import type { IndexNode, UniqueConstraintNode } from './contract-definition';
+import type { ForeignKeyNode, IndexNode, UniqueConstraintNode } from './contract-definition';
 import { authoredIndexInput } from './lower-table';
 
 /** What the shared-table rules read from a foreign key, whatever form the source gives it in. */
@@ -236,4 +236,23 @@ function foreignKeyIdentity(view: SharedForeignKeyView): string {
     .map((column, position) => [column, view.targetColumns[position]] as const)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
   return canonicalStringify({ pairs, rest: view.rest });
+}
+
+/** What the shared-table rules read from a foreign key a contract source declares. */
+export function foreignKeyNodeView(foreignKey: ForeignKeyNode): SharedForeignKeyView {
+  const { columns, references, constraint, index, ...rest } = foreignKey;
+  const { columns: targetColumns, ...target } = references;
+  return {
+    columns,
+    targetColumns,
+    rest: { ...rest, target, constraint: constraint ?? true, index: index ?? true },
+    constraint: constraint !== false,
+    derivesIndex: index === undefined || index === true,
+    namedIndex: typeof index === 'string' ? index : undefined,
+  };
+}
+
+/** Whether two foreign keys a contract source declares are the same foreign key, as the shared-table rules compare them: the same column pairs in any order, and the same rest. */
+export function sameForeignKeyNode(a: ForeignKeyNode, b: ForeignKeyNode): boolean {
+  return foreignKeyIdentity(foreignKeyNodeView(a)) === foreignKeyIdentity(foreignKeyNodeView(b));
 }

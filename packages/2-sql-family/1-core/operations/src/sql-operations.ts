@@ -90,6 +90,32 @@ const targetOperationNames: ReadonlySet<string> = new Set([
 const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['arktype-json', new Set()],
   ['citext', new Set()],
+  [
+    'fuzzystrmatch',
+    new Set([
+      'fuzzyDifference',
+      'fuzzyDmetaphone',
+      'fuzzyDmetaphoneAlt',
+      'fuzzyLevenshtein',
+      'fuzzyLevenshteinLessEqual',
+      'fuzzyMetaphone',
+      'fuzzySoundex',
+    ]),
+  ],
+  [
+    'pg_trgm',
+    new Set([
+      'trgmDistance',
+      'trgmSimilar',
+      'trgmSimilarity',
+      'trgmStrictWordDistance',
+      'trgmStrictWordSimilar',
+      'trgmStrictWordSimilarity',
+      'trgmWordDistance',
+      'trgmWordSimilar',
+      'trgmWordSimilarity',
+    ]),
+  ],
   ['pgvector', new Set(['cosineDistance', 'cosineSimilarity'])],
   [
     'postgis',
@@ -104,6 +130,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   ['supabase', new Set()],
+  ['unaccent', new Set(['unaccent'])],
 ]);
 
 function givesWayToExtensions(name: string, contributedBy: string, targetId: string): boolean {

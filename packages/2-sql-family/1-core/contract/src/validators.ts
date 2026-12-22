@@ -39,6 +39,13 @@ import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
 
+export { missingBaseKeyLink } from './base-key-link';
+export {
+  describeSqlFieldType,
+  type SqlFieldType,
+  sameSqlFieldElementType,
+  sameSqlFieldType,
+} from './field-type';
 export {
   CheckConstraintSchema,
   ColumnDefaultFunctionSchema,
@@ -52,6 +59,7 @@ export {
   StorageTableSchema,
   StorageValueSetSchema,
 } from './ir/storage-entry-schemas';
+export { validateSqlFieldsAndVariantStorage } from './variant-validation';
 
 import type {
   CheckConstraint,
@@ -1171,6 +1179,8 @@ export interface ValidateSqlContractFullyOptions {
  * base on top of this helper.
  *
  * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version, and converted to the newest one, before it is validated. A value with neither is an in-memory contract.
+ *
+ * This is everything a stored migration snapshot must pass, not everything a contract the runtime runs must: that also passes {@link validateSqlFieldsAndVariantStorage}.
  */
 export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   value: unknown,

@@ -354,6 +354,40 @@ describe('interpretPslDocumentToSqlContract cross-contract-space FK (PSL colon-p
     ]);
   });
 
+  it('does not take a reference to another contract space for one to a local variant of the same name', () => {
+    const result = interpretSqlContract(
+      `namespace auth {
+  model Account {
+    id   Int    @id
+    kind String
+
+    @@discriminator(kind)
+    @@map("accounts")
+  }
+
+  model User {
+    id Int @id
+
+    @@base(Account, "user")
+  }
+}
+
+model Profile {
+  id Int @id
+  userId Int
+  user supabase:auth.User @relation(fields: [userId], references: [id])
+}
+`,
+      {
+        ...baseInput,
+        composedExtensions: ['supabase'],
+        composedExtensionContracts: new Map([['supabase', makeSupabaseExtensionContract()]]),
+      },
+    );
+
+    expect(result.ok, result.ok ? '' : JSON.stringify(result.failure.diagnostics)).toBe(true);
+  });
+
   it('lowers supabase:auth.User to a FK with spaceId=supabase and namespaceId=auth', () => {
     const result = interpretSqlContract(
       `model Profile {

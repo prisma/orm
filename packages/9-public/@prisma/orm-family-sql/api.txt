@@ -92,7 +92,6 @@
 (not exported) class CollectionBase<TContract extends Contract<SqlStorage>, ModelName extends string, Row = SimplifyDeep<InferRootRow<TContract, ModelName>>, State extends CollectionTypeState = DefaultCollectionTypeState> implements HasRow<Row>, HasTypeState<State>
 (not exported) class EnumScalarFieldBuilder, constructor(state: State, handle: Handle)
 (not exported) class EnumScalarFieldBuilder, required method default<Self extends { readonly __state: AnyScalarFieldState; }>(this: Self, value: DefaultArgumentOf<Self['__state']>): EnumScalarFieldBuilder<Handle, WithColumnDefault<State>>
-(not exported) class EnumScalarFieldBuilder, required method defaultSql(_expression: never): never
 (not exported) class EnumScalarFieldBuilder<Handle extends EnumTypeHandle, State extends AnyScalarFieldState = ScalarFieldState<ColumnTypeDescriptor, Handle, false, undefined>> extends ScalarFieldBuilder<State>
 (not exported) class Expression_2, abstract required method accept<R>(visitor: ExprVisitor<R>): R
 (not exported) class Expression_2, abstract required method fold<T>(folder: ExpressionFolder<T>): T
@@ -369,6 +368,7 @@
 (not exported) interface SubjectContext, readonly required property byHand: TableRenameByHand
 (not exported) interface SubjectContext, readonly required property contract: ContractWithDomain
 (not exported) interface SubjectContext, readonly required property fromContract: ContractWithDomain | null
+(not exported) interface SubjectContext, readonly required property movedVariants: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property origins: WorkingSchemaOrigins
 (not exported) interface SubjectContext, readonly required property removedVariants: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property storageRenames: StorageRenames | undefined
@@ -1275,7 +1275,6 @@
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method build(): State
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method column<ColumnName extends string>(name: ColumnName): ScalarFieldBuilder<State extends ScalarFieldState<infer Descriptor, infer EnumHandle, infer Nullable, string | undefined, infer IdSpec, infer UniqueSpec, infer Many, infer Defaults> ? ScalarFieldState<Descriptor, EnumHandle, Nullable, ColumnName, IdSpec, UniqueSpec, Many, Defaults> : AnyScalarFieldState>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method default<Self extends { readonly __state: AnyScalarFieldState; }>(this: Self, value: DefaultArgumentOf<Self['__state']>): ScalarFieldBuilder<WithColumnDefault<State>>
-./contract-ts/contract-builder: class ScalarFieldBuilder, required method defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method id<const Name extends string | undefined = undefined>(options?: NamedConstraintSpec<Name>): ScalarFieldBuilder<State extends ScalarFieldState<infer Descriptor, infer EnumHandle, infer Nullable, infer ColumnName, NamedConstraintSpec | undefined, infer UniqueSpec, infer Many, infer Defaults> ? ScalarFieldState<Descriptor, EnumHandle, Nullable, ColumnName, NamedConstraintSpec<Name>, UniqueSpec, Many, Defaults> : AnyScalarFieldState>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method many(): ScalarFieldBuilder<ApplyMany<State, false>>
 ./contract-ts/contract-builder: class ScalarFieldBuilder, required method many(options: { readonly elementsNullable: false; }): ScalarFieldBuilder<ApplyMany<State, false>>
@@ -1291,7 +1290,6 @@
 ./contract-ts/contract-builder: const field: { column: ColumnFieldHelper<CodecTypesOfNoPacks>; namedType: NamedTypeFieldHelper; }
 ./contract-ts/contract-builder: const rel: { belongsTo: typeof belongsTo; hasMany: typeof hasMany; hasOne: typeof hasOne; manyToMany: typeof manyToMany; }
 ./contract-ts/contract-builder: const unbound: unique symbol
-./contract-ts/contract-builder: deprecated: class ScalarFieldBuilder, required method defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>>
 ./contract-ts/contract-builder: export type class ContractModelBuilder<ModelName extends string | undefined, Fields extends Record<string, ScalarFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<never, never>, AttributesSpec extends ModelAttributesSpec | undefined = undefined, SqlSpec extends SqlStageSpec | undefined = undefined, IndexTypes extends IndexTypeMap_2 = Record<never, never>, TSpaceId extends string = '<self>', Namespace extends string | undefined = string | undefined>
 ./contract-ts/contract-builder: export type class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFieldState> implements ScalarFieldDeclarationBuilder
 ./contract-ts/contract-builder: export type class SqlExpression
@@ -2310,6 +2308,9 @@
 ./family/control: function planFieldEventCalls(options: PlanFieldEventOperationsOptions): readonly FieldEventCall[]
 ./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
+./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
+./family/control: function planVariantStorageMoves(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantStorageMove[]
+./family/control: function plannedStatementsAfter(planned: readonly PlannedStatement[], count: number): readonly PlannedStatement[]
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
 ./family/control: function prismaTablesMissingFailure(options: PrismaTablesMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
@@ -2343,7 +2344,13 @@
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: function variantRequiredColumn(contract: ContractWithDomain, namespaceId: string, table: string, column: string): VariantRequiredColumn | undefined
+./family/control: function variantRowsNotMovedMeta(move: VariantStorageMove): { readonly variantRowsNotMoved: VariantRowsNotMoved; }
+./family/control: function variantRowsNotMovedOf(step: SqlMigrationPlanOperationStep): VariantRowsNotMoved | undefined
+./family/control: function variantRowsNotMovedSummary(mark: VariantRowsNotMoved, rows: number, description: string): string
 ./family/control: function variantRowsText(variants: RequiredInVariants): string
+./family/control: function variantStorageMoveCheckId(table: string, rows: RequiredInVariants): string
+./family/control: function variantStorageMoveCheckText(move: VariantStorageMove): string
+./family/control: function variantStorageMoveNotice(move: VariantStorageMove): SqlPlannerConflict
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2723,6 +2730,7 @@
 ./family/control: interface StoredValueSubject, readonly required property enumValue: EnumValueCoordinate
 ./family/control: interface SubjectStorage
 ./family/control: interface SubjectStorage, readonly optional property enumValue?: EnumValueCoordinate
+./family/control: interface SubjectStorage, readonly optional property field?: FieldCoordinate
 ./family/control: interface SubjectStorage, readonly optional property model?: ModelCoordinate
 ./family/control: interface SubjectStorage, readonly optional property valueObjectField?: ValueObjectFieldCoordinate
 ./family/control: interface SubjectStorage, readonly required property storageName: string
@@ -2755,6 +2763,13 @@
 ./family/control: interface UnknownKeyProbe
 ./family/control: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
 ./family/control: interface UnknownKeyProbe, readonly required property objects: number
+./family/control: interface VariantColumnClear
+./family/control: interface VariantColumnClear, readonly required property column: string
+./family/control: interface VariantColumnClear, readonly required property field: FieldCoordinate
+./family/control: interface VariantColumnClear, readonly required property keepDataAdvice: string | undefined
+./family/control: interface VariantColumnClear, readonly required property namespaceId: string
+./family/control: interface VariantColumnClear, readonly required property rows: RequiredInVariants
+./family/control: interface VariantColumnClear, readonly required property table: string
 ./family/control: interface VariantRequiredColumn
 ./family/control: interface VariantRequiredColumn, readonly required property fields: readonly { readonly value: string; readonly field: FieldCoordinate; }[]
 ./family/control: interface VariantRequiredColumn, readonly required property rows: RequiredInVariants
@@ -2769,6 +2784,16 @@
 ./family/control: interface VariantRowRewrite, readonly required property statement: ResolvedModelRenameStatement | ResolvedVariantConvertStatement | undefined
 ./family/control: interface VariantRowRewrite, readonly required property table: string
 ./family/control: interface VariantRowRewrite, readonly required property to: string | undefined
+./family/control: interface VariantRowsNotMoved
+./family/control: interface VariantRowsNotMoved, readonly required property rows: RequiredInVariants
+./family/control: interface VariantRowsNotMoved, readonly required property table: string
+./family/control: interface VariantStorageMove
+./family/control: interface VariantStorageMove, readonly required property model: ModelCoordinate
+./family/control: interface VariantStorageMove, readonly required property namespaceId: string
+./family/control: interface VariantStorageMove, readonly required property route: string
+./family/control: interface VariantStorageMove, readonly required property rows: RequiredInVariants
+./family/control: interface VariantStorageMove, readonly required property summary: string
+./family/control: interface VariantStorageMove, readonly required property table: string
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
@@ -2819,6 +2844,7 @@
 ./family/ir: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
 ./family/ir: class SqlContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family/ir: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
+./family/ir: class SqlContractSerializerBase, required method deserializeContractAndCheckStorage<T extends TContract = TContract>(json: unknown): T
 ./family/ir: class SqlContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyCommonSqlSchema(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]

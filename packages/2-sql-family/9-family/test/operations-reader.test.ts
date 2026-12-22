@@ -42,6 +42,10 @@ function operation(): Record<string, unknown> {
         meta: {
           rowsHoldingValue,
           requiredColumn: { table: 'user', column: 'mood', reason: 'nullValues' },
+          variantRowsNotMoved: {
+            table: 'user',
+            rows: { discriminatorColumn: 'kind', values: ['admin'] },
+          },
           targetOnly: { schema: 'public' },
           note: { what: 'a planner note no reader acts on', nested: { free: 1 } },
         },
@@ -116,6 +120,16 @@ describe('createSqlOperationsReader', () => {
       'precheck[0].meta.rowsHoldingValue.codecRef.unexpected',
     ],
     [
+      'a variant rows mark',
+      ['precheck', 0, 'meta', 'variantRowsNotMoved'],
+      'precheck[0].meta.variantRowsNotMoved.unexpected',
+    ],
+    [
+      "a variant rows mark's rows",
+      ['precheck', 0, 'meta', 'variantRowsNotMoved', 'rows'],
+      'precheck[0].meta.variantRowsNotMoved.rows.unexpected',
+    ],
+    [
       "a target's own step mark",
       ['precheck', 0, 'meta', 'targetOnly'],
       'precheck[0].meta.targetOnly.unexpected',
@@ -134,7 +148,7 @@ describe('createSqlOperationsReader', () => {
         SQL_OPERATIONS_OPEN_PLACES,
       ),
     ).toEqual({
-      objects: 23,
+      objects: 25,
       accepted: ['[0].precheck[0].meta.note', '[0].precheck[0].meta.note.nested'],
     });
   });

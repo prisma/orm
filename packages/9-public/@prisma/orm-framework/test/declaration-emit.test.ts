@@ -1,5 +1,7 @@
 /**
  * An application that exports a contract written with `defineContract`, a row read through an emitted contract, or a value taken from an open set of values (ADR 341), and builds with `declaration: true` needs TypeScript to name every type the contract's inferred type mentions. TypeScript names a type only through a module specifier that works from the application, such as an entrypoint the file imports that re-exports the type. Under pnpm's isolated layout the platform packages a facade names as peers are reached from the facade through `.pnpm/…` paths, so a type only they export cannot be named (TS2742), although the application lists them. Each source here imports only facade and extension entrypoints, as an outside application does, and is compiled inside a project that installed the packed packages the way ADR 329 says an application lists them.
+ *
+ * An emit without errors can still lose a pack's query operations. So `readers/read-extension-packs.ts` calls an operation of each pack through the declarations emitted for `sources/extension-packs.ts`. An extension with operations adds itself to both files.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -22,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(testDir, '..', '..', '..', '..', '..');
 const sourcesDir = join(testDir, 'fixtures', 'declaration-emit', 'sources');
+const readersDir = join(testDir, 'fixtures', 'declaration-emit', 'readers');
 const indexTypeExtensionDir = join(testDir, 'fixtures', 'declaration-emit', 'index-type-extension');
 const emittedPostgisContractDir = join(repoRoot, 'examples/prisma-8-postgis-demo/src/prisma');
 const sources = readdirSync(sourcesDir)
@@ -69,6 +72,7 @@ function platformImports(text: string): string[] {
 
 const applicationFiles: readonly { readonly name: string; readonly path: string }[] = [
   ...sources.map((name) => ({ name, path: join(sourcesDir, name) })),
+  { name: 'read-extension-packs.ts', path: join(readersDir, 'read-extension-packs.ts') },
   { name: 'emitted/contract.d.ts', path: join(emittedPostgisContractDir, 'contract.d.ts') },
 ];
 
@@ -137,11 +141,14 @@ function packIndexTypeExtension(outDir: string): PackedShell {
   return packShell(packageDir, outDir);
 }
 
-function declarationErrors(applicationSourcesDir: string, source: string): readonly string[] {
-  const fileName = join(applicationSourcesDir, source);
-  const program = ts.createProgram([fileName], applicationOptions);
+function compilerErrors(
+  fileName: string,
+  options: ts.CompilerOptions,
+  onDeclaration: (text: string) => void = () => {},
+): readonly string[] {
+  const program = ts.createProgram([fileName], options);
   const sourceFile = program.getSourceFile(fileName);
-  const result = program.emit(sourceFile, () => {}, undefined, true);
+  const result = program.emit(sourceFile, (_path, text) => onDeclaration(text), undefined, true);
   const diagnostics = [...ts.getPreEmitDiagnostics(program, sourceFile), ...result.diagnostics];
   return [
     ...new Set(
@@ -189,6 +196,7 @@ describe('declaration emit of an exported contract, of rows read through one, or
     expect(sources).toEqual([
       'citext.ts',
       'decimal-rows.ts',
+      'extension-packs.ts',
       'index-type-mariadb.ts',
       'index-type-mysql.ts',
       'index-type-postgres.ts',
@@ -262,6 +270,25 @@ describe('declaration emit of an exported contract, of rows read through one, or
   });
 
   it.each(sources)('%s', (source) => {
-    expect(declarationErrors(applicationSourcesDir, source)).toEqual([]);
+    expect(compilerErrors(join(applicationSourcesDir, source), applicationOptions)).toEqual([]);
+  });
+
+  it('keeps the query operations of every extension pack in the contract it emits', () => {
+    const readBackDir = join(scratch, 'read-back');
+    mkdirSync(readBackDir);
+    compilerErrors(join(applicationSourcesDir, 'extension-packs.ts'), applicationOptions, (text) =>
+      writeFileSync(join(readBackDir, 'extension-packs.d.ts'), text),
+    );
+    const reader = join(readBackDir, 'read-extension-packs.ts');
+    copyFileSync(join(readersDir, 'read-extension-packs.ts'), reader);
+
+    expect(
+      compilerErrors(reader, {
+        ...applicationOptions,
+        declaration: false,
+        emitDeclarationOnly: false,
+        noEmit: true,
+      }),
+    ).toEqual([]);
   });
 });
