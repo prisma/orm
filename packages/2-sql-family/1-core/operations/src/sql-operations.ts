@@ -103,6 +103,19 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   [
+    'ltree',
+    new Set([
+      'isAncestorOf',
+      'isDescendantOf',
+      'lca',
+      'matchesLquery',
+      'matchesLtxtquery',
+      'nlevel',
+      'subltree',
+      'subpath',
+    ]),
+  ],
+  [
     'pg_trgm',
     new Set([
       'trgmDistance',

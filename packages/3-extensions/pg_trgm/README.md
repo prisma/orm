@@ -17,7 +17,7 @@ The pack adds no type. It adds query operations on every text field, and you dec
 
 ## Declare the extension
 
-The package does not create the `pg_trgm` extension. Your contract declares it:
+Your contract declares the extension:
 
 ```prisma
 extension pg_trgm {}
