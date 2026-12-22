@@ -20,9 +20,9 @@ const WRITTEN_BY_EARLIER_RELEASE =
   'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.VALIDATION_FAILED';
 
 describe('the required capabilities of a stored contract', () => {
-  it('are read as the list of keys the file stores, in a file of either format version', () => {
+  it('are read as the list of keys the file stores, in a stored file or in memory', () => {
     const requiredCapabilities = ['conn.interactiveTransactions', 'db.returning'];
-    for (const version of [{ formatVersion: 1 }, { schemaVersion: '1' }, {}]) {
+    for (const version of [{ formatVersion: 1 }, {}]) {
       expect(
         validateSqlContractFully({ ...version, ...contract, requiredCapabilities })
           .requiredCapabilities,
@@ -33,7 +33,7 @@ describe('the required capabilities of a stored contract', () => {
   it('are refused, with what to run, when the file stores them as capabilities', () => {
     expect(() =>
       validateSqlContractFully({
-        schemaVersion: '1',
+        formatVersion: 1,
         ...contract,
         capabilities: { sql: { returning: true }, postgres: { distinctOn: true } },
       }),
