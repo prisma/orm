@@ -209,7 +209,20 @@ describe('ltree against a database', {
     expect(await db.query(plan).toArray()).toEqual([{ id: 2, common: 'Top' }]);
   });
 
-  it('gives no common ancestor when a path is null or empty', async () => {
+  it('gives the empty path when the paths share no ancestor, and drops labels for a negative length', async () => {
+    const plan = db.sql.public.category
+      .select((f, fns) => ({
+        otherTree: fns.lca(f.path, 'Other.Thing'),
+        ofRoot: fns.lca(f.path, 'Top'),
+        parent: fns.subpath(f.path, 0, -1),
+      }))
+      .where((f, fns) => fns.eq(f.id, 2))
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([{ otherTree: '', ofRoot: '', parent: 'Top' }]);
+  });
+
+  it('gives null from lca when a path is null or empty', async () => {
     const plan = db.sql.public.category
       .select('id')
       .select((f, fns) => ({
@@ -311,15 +324,24 @@ describe('ltree against a database', {
       .orderBy((c) => c.path.nlevel().asc())
       .all();
 
+    const roots = await db.orm.public.Category.where((c) => c.path.nlevel().eq(1)).all();
+    const rootBreadcrumb = await db.orm.public.Category.where((c) => c.path.isAncestorOf('Top'))
+      .orderBy((c) => c.path.nlevel().asc())
+      .all();
+
     const names = (rows: readonly { readonly name: string }[]) => rows.map((row) => row.name);
     expect({
       children: names(children),
       below: names(below),
       breadcrumb: names(breadcrumb),
+      roots: names(roots),
+      rootBreadcrumb: names(rootBreadcrumb),
     }).toEqual({
       children: ['Astronomy'],
       below: ['Astronomy', 'Cosmology'],
       breadcrumb: ['Top', 'Science', 'Astronomy'],
+      roots: ['Top'],
+      rootBreadcrumb: ['Top'],
     });
   });
 

@@ -63,11 +63,9 @@
 ./citext/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./citext/codec-types: type CodecTypes = CodecTypes_3
-./citext/column-types: const citextColumn: () => ColumnSpec<CitextCodec, undefined>
 ./citext/column-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/column-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./citext/column-types: function citext(): ColumnTypeDescriptor<typeof CITEXT_CODEC_ID>
-./citext/control: const citextExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./citext/control: export default = const citextExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./citext/control: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/control: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -79,7 +77,6 @@
 ./citext/runtime: export default = const citextRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./citext/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./citext/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./fuzzystrmatch/control: const fuzzystrmatchExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./fuzzystrmatch/control: export default = const fuzzystrmatchExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./fuzzystrmatch/control: export type FutureCase from @prisma/orm-framework/utils/types
 ./fuzzystrmatch/control: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -100,11 +97,9 @@
 ./ltree/codec-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./ltree/codec-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./ltree/codec-types: type CodecTypes = CodecTypes_2
-./ltree/column-types: const ltreeColumn: () => ColumnSpec<LtreeTextCodec<"pg/ltree@1", readonly ["equality", "order"]>, undefined>
 ./ltree/column-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./ltree/column-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./ltree/column-types: function ltree(): ColumnTypeDescriptor<typeof LTREE_CODEC_ID>
-./ltree/control: const ltreeExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./ltree/control: export default = const ltreeExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./ltree/control: export type FutureCase from @prisma/orm-framework/utils/types
 ./ltree/control: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -123,7 +118,6 @@
 ./ltree/runtime: export default = const ltreeRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./ltree/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./ltree/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./pg_trgm/control: const pgTrgmExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./pg_trgm/control: export default = const pgTrgmExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./pg_trgm/control: export type FutureCase from @prisma/orm-framework/utils/types
 ./pg_trgm/control: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -141,7 +135,6 @@
 ./pg_trgm/runtime: export default = const pgTrgmRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./pg_trgm/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./pg_trgm/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./unaccent/control: const unaccentExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./unaccent/control: export default = const unaccentExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'>
 ./unaccent/control: export type FutureCase from @prisma/orm-framework/utils/types
 ./unaccent/control: export type NonExhaustive from @prisma/orm-framework/utils/types

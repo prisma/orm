@@ -80,6 +80,40 @@ describe('moving a branch', { concurrent: false, timeout: timeouts.spinUpPpgDev 
     expect(await byId()).toEqual(paths.map((path) => `World.${path}`));
   });
 
+  it('makes a node a root when the new parent is the empty path', async () => {
+    await moveBranch('Top.Science', '');
+
+    expect((await byId()).slice(2, 5)).toEqual([
+      'Science',
+      'Science.Astronomy',
+      'Science.Astronomy.Cosmology',
+    ]);
+  });
+
+  it('fails, and changes nothing, when the new parent already has a child with that label', async () => {
+    await db.orm.public.Category.create({ id: 7, name: 'Taken', path: 'Top.Hobbies.Science' });
+
+    await expect(moveBranch('Top.Science', 'Top.Hobbies')).rejects.toMatchObject({
+      name: 'SqlQueryError',
+      sqlState: '23505',
+    });
+    expect(await byId()).toEqual([...paths, 'Top.Hobbies.Science']);
+  });
+
+  it('adds a node under a parent, and refuses a display name as its label', async () => {
+    const parent = 'Top.Hobbies';
+    await db.orm.public.Category.create({
+      id: 7,
+      name: 'Arts & Crafts',
+      path: `${parent}.arts_crafts`,
+    });
+
+    expect((await byId()).at(-1)).toBe('Top.Hobbies.arts_crafts');
+    await expect(
+      db.orm.public.Category.create({ id: 8, name: 'Bad', path: `${parent}.Arts & Crafts` }),
+    ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '42601' });
+  });
+
   it('refuses a move under itself, and allows one under a sibling whose name starts the same', async () => {
     await expect(moveBranch('Top.Science', 'Top.Science')).rejects.toThrow('under itself');
     await expect(moveBranch('Top.Science', 'Top.Science.Astronomy')).rejects.toThrow(

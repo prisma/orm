@@ -19,7 +19,7 @@ export const contract = defineContract(
         fields: {
           id: field.column(type.Int()).id(),
           name: field.column(type.String()),
-          path: field.column(ltree()),
+          path: field.column(ltree()).unique(),
         },
       }).sql(({ cols, constraints }) => ({
         table: 'category',

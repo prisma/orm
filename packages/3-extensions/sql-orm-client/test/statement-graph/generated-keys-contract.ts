@@ -48,7 +48,7 @@ const LowerCodedCounter = counterWithIndex(
 );
 const Note = model('Note', {
   fields: {
-    id: field.column(textColumn).defaultSql('gen_random_uuid()').id(),
+    id: field.column(textColumn).default(sql`gen_random_uuid()`).id(),
     body: field.column(textColumn),
   },
 }).sql({ table: 'notes' });
@@ -58,7 +58,7 @@ const OwnerBase = model('Owner', {
 });
 const FolderBase = model('Folder', {
   fields: {
-    id: field.column(textColumn).defaultSql('gen_random_uuid()').id(),
+    id: field.column(textColumn).default(sql`gen_random_uuid()`).id(),
     name: field.column(textColumn),
     ownerId: field.column(int4Column).column('owner_id'),
   },
