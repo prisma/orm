@@ -52,17 +52,17 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()'
   - id: built-source-lists-capabilities
     summary: |
-      A contract source a config builds itself with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` is now refused with `CONTRACT.ARGUMENT_INVALID`, on every SQL database, when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, through `defineConfig` from `@prisma/orm-postgres/config`, one with the default list. Add the block to the schema and pass `capabilityMixins`, or pass `requiredCapabilities`. The block and the lists' names are the database package's.
+      A contract source a config builds itself with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` is now refused with `CONTRACT.ARGUMENT_INVALID`, on every SQL database, when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Add the block to the schema and pass `capabilityMixins`, or pass `requiredCapabilities`. The block and the lists' names are the database package's.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: built-prisma7-source-lists-capabilities
     summary: |
-      `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, through `defineConfig` from `@prisma/orm-postgres/config`, one with the default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
+      `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -842,7 +842,7 @@ A call with an empty second argument, `prisma7Schema(path, {})`, or whose path i
 
 ## `postgres-built-source-lists-capabilities`
 
-`detection` finds every such config that does not pass `requiredCapabilities`, including one that already passes `capabilityMixins`: read its schema to see whether it has a `capabilities` block. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
+`detection` finds every such config, including one that already passes `requiredCapabilities` or `capabilityMixins`: read each call's options, and its schema, to see whether it already lists its capabilities. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
 
 - For `prismaContract`, add `capabilityMixins` to its options, imported from `@prisma/orm-postgres/config`, so the schema's `capabilities` block can include `+postgres18` and `+postgresDriver`. If the schema has no block, add the block from `postgres-schema-lists-capabilities` to it, or add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options instead, not both.
 - For `prisma7Contract`, add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, imported from `@prisma/orm-postgres/config`. Or replace the source with `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`.
@@ -880,7 +880,7 @@ A source left with neither a block nor a list is refused with `CONTRACT.ARGUMENT
 
 This entry is for MySQL, MariaDB and SQLite, where such a source used to emit a contract that requires no capabilities. On PostgreSQL, do `postgres-built-source-lists-capabilities` instead. It applies only to a config that calls `prismaContract` itself; a config that gives `defineConfig` a schema path is not affected.
 
-`detection` finds each file that calls `prismaContract` and names no `requiredCapabilities`. Open the schema the call names; when the path is a glob, open every file it matches. If one of them has a top-level `capabilities` block, leave the project as it is. Otherwise do one of these, not both, with the lists of the project's database:
+`detection` finds each file that calls `prismaContract` and names no `requiredCapabilities`. Open the schema the call names; when the path is a glob, open every file it matches. If one of them has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from the database package's `/config`. Otherwise do one of these, not both, with the lists of the project's database:
 
 | Database | Import from | Lists |
 | --- | --- | --- |
@@ -901,7 +901,7 @@ This entry is for MySQL, MariaDB and SQLite, where such a source used to emit a 
 
 The refusal names both places. To include the lists by name in the block, as `+mysql8_4`, the source also needs `capabilityMixins` from the same `/config`. Without it, the inclusion fails with `Cannot find mixin "mysql8_4"`, and the `PSL_CAPABILITIES_UNKNOWN` error beside it says to pass `capabilityMixins`.
 
-If the emitted `contract.json` listed no capabilities before, it lists them after the emit and has a new `profileHash`, so each database is signed again in the deploy. Do not pass `requiredCapabilities: []` to get past the refusal: it is accepted, but the contract then requires nothing, and `transaction()` and the other features that need a capability are refused.
+If the emitted `contract.json` listed no capabilities before, it lists them after the emit and has a new `profileHash`, which "Deploy and sign every database" covers. Do not pass `requiredCapabilities: []` to get past the refusal: it is accepted, but the contract then requires nothing, and `transaction()` and the other features that need a capability are refused.
 
 ## `built-prisma7-source-lists-capabilities`
 
@@ -914,7 +914,7 @@ PostgreSQL only. Do what `postgres-built-source-lists-capabilities` says for `pr
 | `postgres15` to `postgres18` | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
 | `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
 
-You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the `db sign` in "Deploy and sign every database". An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
+You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the signing that "Deploy and sign every database" describes. An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
 
 A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
 
