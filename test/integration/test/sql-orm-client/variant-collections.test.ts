@@ -703,7 +703,7 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
           .where({ id: 7 })
           .updateFirst({
             // @ts-expect-error city is required on Errand
-            depot: (d) => d.disconnect([{ code: 6 }]),
+            depot: (d) => d.disconnect([{ city: 5, code: 6 }]),
           }),
       ).rejects.toMatchObject(refusal);
       await expect(
