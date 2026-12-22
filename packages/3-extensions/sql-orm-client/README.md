@@ -565,9 +565,9 @@ await db.orm.public.Task.variant('feature')
 `Feature` is stored in its own table, `features`, joined to `tasks` by the key, so this update writes both tables, in one transaction. In general an update that sets at least one field or foreign key writes each table that has a value to set or an update default; `updateAll({})` writes neither. One that writes only `tasks` is an ordinary update of `tasks`. One that writes `features` works like this:
 
 - **Finding the rows.** It finds the rows first, locked with `FOR UPDATE OF tasks` where the contract has `db.forUpdate`. `updateFirst` after `distinct` or `distinctOn`, which cannot carry the lock, finds its row again by its key with the filter, locked, before either write.
-- **Writing `tasks`.** `updateAll` and `updateAndCount` keep the filter on this `UPDATE`. `updateFirst` updates the row it found by its key, and keeps the filter too when the filter names a unique key and the call has no `offset` or `cursor`.
+- **Writing `tasks`.** `updateAll` and `updateAndCount` keep the filter on this `UPDATE`. `updateFirst` updates the row it found by its key.
 - **Writing `features`.** It is written for the rows the `UPDATE` of `tasks` changed, or for the rows found when only `features` changes.
-- **Without `db.forUpdate`.** The rows are not locked, and `updateAndCount` may find them inside the `UPDATE` of `tasks` instead of in a statement of its own. So another transaction can change a row after it is found. The filter is checked again only where the `UPDATE` of `tasks` keeps it. An update that writes only `features` does not check it again.
+- **Without `db.forUpdate`.** The rows are not locked, and `updateAndCount` may find them inside the `UPDATE` of `tasks` instead of in a statement of its own. So another transaction can change a row after it is found. `updateAll` and `updateAndCount` check the filter again on the `UPDATE` of `tasks`. `updateFirst` does not check it again, and neither does an update that writes only `features`.
 
 A row of such a variant is one row in two tables, which decides what an update may read and which defaults it applies:
 

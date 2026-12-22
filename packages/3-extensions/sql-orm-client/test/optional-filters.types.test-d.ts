@@ -126,6 +126,21 @@ test('works after include, select and variant', () => {
   bugs.with(optionalFilters({ bogus: title }));
 });
 
+test('takes the fields of the variant a collection is narrowed to', () => {
+  const bugs = tasks.variant('bug');
+  const features = tasks.variant('feature');
+  expectTypeOf(bugs.with(optionalFilters({ severity: title }))).toEqualTypeOf<typeof bugs>();
+  expectTypeOf(features.with(optionalFilters({ priority: views, title }))).toEqualTypeOf<
+    typeof features
+  >();
+  // @ts-expect-error priority is a number
+  features.with(optionalFilters({ priority: title }));
+  // @ts-expect-error priority is a field of Feature
+  bugs.with(optionalFilters({ priority: views }));
+  // @ts-expect-error severity is a field of Bug, and this collection is not narrowed to it
+  tasks.with(optionalFilters({ severity: title }));
+});
+
 test('works in a named namespace', () => {
   const audits = scopeNamespaceClient.scope.Audit;
   expectTypeOf(audits.with(optionalFilters({ message }))).toEqualTypeOf<typeof audits>();
