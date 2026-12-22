@@ -9,7 +9,10 @@ import fuzzystrmatch from '../src/exports/runtime';
 import { personContract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
 
-describe('fuzzystrmatch used without declaring the extension', { concurrent: false }, () => {
+describe('fuzzystrmatch used without declaring the extension', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
 

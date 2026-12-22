@@ -65,7 +65,10 @@ const frameworkComponents = [
   unaccentDescriptor,
 ] as const;
 
-describe('the index on the wrapper through a planned migration', { concurrent: false }, () => {
+describe('the index on the wrapper through a planned migration', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let driver: Awaited<ReturnType<typeof postgresDriverDescriptor.create>>;
 
@@ -128,9 +131,7 @@ describe('the index on the wrapper through a planned migration', { concurrent: f
     });
   }
 
-  it('creates the index when a raw SQL step creates the wrapper after the extension, and plans nothing more', {
-    timeout: timeouts.spinUpPpgDev,
-  }, async () => {
+  it('creates the index when a raw SQL step creates the wrapper after the extension, and plans nothing more', async () => {
     const planned = await plan();
     const planOperations = await Promise.all(planned.operations);
     const afterExtension =
@@ -174,9 +175,7 @@ describe('the index on the wrapper through a planned migration', { concurrent: f
     });
   });
 
-  it('fails at the index without the raw SQL step, and rolls back', {
-    timeout: timeouts.spinUpPpgDev,
-  }, async () => {
+  it('fails at the index without the raw SQL step, and rolls back', async () => {
     const applied = await apply(await plan());
     const { rows } = await driver.query("SELECT 1 FROM pg_tables WHERE tablename = 'person'");
 

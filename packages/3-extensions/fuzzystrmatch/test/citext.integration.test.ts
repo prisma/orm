@@ -11,7 +11,10 @@ import fuzzystrmatch from '../src/exports/runtime';
 import { varcharContract } from './fixtures/varchar-contract';
 import { controlClient } from './helpers/control';
 
-describe('fuzzystrmatch on a citext column', { concurrent: false }, () => {
+describe('fuzzystrmatch on a citext column', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
   let db: ReturnType<typeof postgres<typeof varcharContract>>;

@@ -16,7 +16,10 @@ const people = [
   { id: 4, name: 'Johnson', nickname: 'Jon' },
 ];
 
-describe('fuzzystrmatch against a database', { concurrent: false }, () => {
+describe('fuzzystrmatch against a database', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let db: ReturnType<typeof postgres<typeof contract>>;
   let control: Awaited<ReturnType<typeof controlClient>>;

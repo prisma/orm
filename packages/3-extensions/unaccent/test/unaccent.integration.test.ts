@@ -16,7 +16,10 @@ const people = [
   { id: 4, name: 'Chloé Dubois', nickname: 'Clo' },
 ];
 
-describe('unaccent against a database', { concurrent: false }, () => {
+describe('unaccent against a database', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let db: ReturnType<typeof postgres<typeof contract>>;
   let control: Awaited<ReturnType<typeof controlClient>>;

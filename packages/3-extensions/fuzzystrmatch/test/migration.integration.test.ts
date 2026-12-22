@@ -39,6 +39,7 @@ const frameworkComponents = [
 
 describe('an index on a Double Metaphone code through a planned migration', {
   concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
 }, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let driver: Awaited<ReturnType<typeof postgresDriverDescriptor.create>>;
@@ -78,9 +79,7 @@ describe('an index on a Double Metaphone code through a planned migration', {
     return result.plan;
   }
 
-  it('creates the extension and the index, and plans nothing more', {
-    timeout: timeouts.spinUpPpgDev,
-  }, async () => {
+  it('creates the extension and the index, and plans nothing more', async () => {
     const planned = await plan();
     const applied = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
