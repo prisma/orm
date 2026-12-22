@@ -22,7 +22,7 @@ The command is written for release 8.0. For a later release, such as 8.3, write 
 
 ## Responsibilities
 
-Ships a faithful contract of everything Supabase owns in the database — every `auth` and `storage` table of the reference platform version, their native enum types, and the `anon` / `authenticated` / `service_role` roles — all marked `external`. The migration planner emits no DDL for them because Supabase manages them; `db verify` confirms they exist while tolerating the Supabase-internal schemas the pack does not declare.
+Ships a faithful contract of Supabase's `auth` and `storage` schemas — every `auth` and `storage` table of the reference platform version, their native enum types, and the `anon` / `authenticated` / `service_role` roles. The migration planner emits no DDL for them because Supabase manages them. In `db verify`, a difference in one of the tables is a warning, because Supabase changes them and you cannot change them back; a missing role, or a missing target of your own foreign key, is a failure. Schemas the pack does not declare are not reported.
 
 The runtime binds a Postgres role and JWT claims to each session, and `asServiceRole().supabase.{sql,orm}` exposes the pack's own `auth` and `storage` tables as a `service_role`-only secondary root.
 

@@ -78,7 +78,7 @@ type MaybeAsyncPlannerResult = MigrationPlannerResult | Promise<MigrationPlanner
  * - The app space by default (CLI policy
  *   `ignoreGraphFor: { app.spaceId }`).
  * - Any extension space whose `headRef.invariants` is empty and whose
- *   graph is non-empty (the all-external, zero-migration-package case is
+ *   graph is non-empty (the read-only, zero-migration-package case is
  *   handled directly by the aggregate planner without calling this).
  */
 export async function planFromDiff<TFamilyId extends string, TTargetId extends string>(

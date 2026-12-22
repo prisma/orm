@@ -1,5 +1,5 @@
 /**
- * Classification e2e: Supabase-shaped DB — public managed, auth/storage external.
+ * Classification e2e: Supabase-shaped DB — public managed, auth/storage observed.
  *
  * Proves that when a composed contract uses `supabasePack`, the framework
  * correctly classifies storage elements:
@@ -8,16 +8,15 @@
  *     emits a `CREATE TABLE` op for it and the verifier confirms it is owned
  *     by the app contract space.
  *   - `auth.users`, `auth.identities`, `storage.buckets`, `storage.objects`
- *     are classified **external**: the planner emits zero DDL ops targeting
- *     those tables, and the verifier treats them as external-present (not
- *     app-owned) when they exist in the database.
+ *     are classified **observed**: the planner emits zero DDL ops targeting
+ *     those tables, and the verifier passes without warnings when they match.
  *
- * The test seeds a PGlite database with the external tables (mimicking the
+ * The test seeds a PGlite database with the Supabase tables (mimicking the
  * state a real Supabase project starts in), then runs `db init` and `db
  * verify` via the control client and asserts the per-space plan operations
  * and per-space verify results.
  *
- * Seed strategy: the external table seed SQL lives in the reference fixture
+ * Seed strategy: the Supabase table seed SQL lives in the reference fixture
  * (`./fixtures/supabase-reference/`, applied via `setUpSupabaseMockSchema`)
  * and is shared with the sibling integration tests (including the walking
  * skeleton in ./skeleton.integration.test.ts).
@@ -83,7 +82,7 @@ function buildAppContract(): Contract<SqlStorage> {
   };
 }
 
-describe('supabase external-schema classification (db init + db verify)', () => {
+describe('supabase platform-schema classification (db init + db verify)', () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let migrationsDir: string;
 
@@ -98,28 +97,26 @@ describe('supabase external-schema classification (db init + db verify)', () => 
   }, timeouts.spinUpPpgDev);
 
   it(
-    'public.profile is app-managed (has plan op); auth.* and storage.* are external (zero ops; verify passes)',
+    'public.profile is app-managed (has plan op); auth.* and storage.* are observed (zero ops; verify passes)',
     async () => {
       const { connectionString } = database;
       const appContract = buildAppContract();
 
-      // 1. Seed the external Supabase tables.
+      // 1. Seed the Supabase tables and roles.
       //
-      // The verifier's `external` policy confirms declared tables exist.
-      // Without this seed, `db verify` would fail with `declaredMissing`
-      // for every auth.*/storage.* table.
+      // Without this seed, `db verify` would fail on the missing roles and
+      // warn about every auth.*/storage.* table.
       await withClient(connectionString, async (client) => {
         await setUpSupabaseMockSchema(client);
       });
 
       // 2. Materialise the supabase extension contract space on disk.
       //
-      // The supabase pack is migration-less: it declares only external schema
+      // The supabase pack is migration-less: it declares only a schema Prisma never writes to
       // (auth.* / storage.* are Supabase-managed tables). We emit the space
       // artifacts (contract.json, refs/head.json) so `db init` discovers the
-      // extension space. No migration packages are written — the loader treats a
-      // zero-package space as all-external and the planner falls through to synth
-      // strategy (zero ops).
+      // extension space. No migration packages are written — the loader accepts a
+      // zero-package space and the planner declares its state (zero ops).
       const space = supabasePack.contractSpace;
       if (!space) throw new Error('supabasePack must carry a contractSpace');
 
@@ -132,7 +129,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
       // 3. db init — plan mode.
       //
       // Assert: public.profile gets a `createTable` op (managed),
-      // and zero ops target auth.* or storage.* (external).
+      // and zero ops target auth.* or storage.* (observed).
       const client = createControlClient({
         family: sql,
         target: postgres,
@@ -192,7 +189,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
         ).toBeDefined();
         expect(
           supabaseSpaceEntry?.operations ?? [],
-          'Expected supabase extension space to have zero plan ops (all tables are external)',
+          'Expected supabase extension space to have zero plan ops (all tables are observed)',
         ).toHaveLength(0);
 
         // 4. db init — apply mode.
@@ -208,8 +205,8 @@ describe('supabase external-schema classification (db init + db verify)', () => 
 
         // 5. db verify.
         //
-        // With the external shim in place, the verifier confirms all declared
-        // `external` tables exist. The per-space result for `supabase` must
+        // With the Supabase tables in place, nothing differs from the pack's
+        // contract. The per-space result for `supabase` must
         // pass, and the per-space result for `app` must also pass.
         const serializer = new PostgresContractSerializer();
         const deserializedContract = serializer.deserializeContract(
@@ -237,9 +234,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
             ).toBe(true);
           }
 
-          // The supabase space's verify result must reflect external-present
-          // status: it passes, meaning auth.* / storage.* are confirmed present
-          // and were not flagged as missing owned tables.
+          // The supabase space's verify result must pass.
           const supabaseVerifyResult = verifyResult.value.schemaResults.get('supabase');
           expect(
             supabaseVerifyResult,
@@ -247,11 +242,11 @@ describe('supabase external-schema classification (db init + db verify)', () => 
           ).toBeDefined();
           expect(
             supabaseVerifyResult?.ok,
-            `supabase space schema verification must pass when external tables are present; got: ${JSON.stringify(supabaseVerifyResult)}`,
+            `supabase space schema verification must pass when the Supabase tables are present; got: ${JSON.stringify(supabaseVerifyResult)}`,
           ).toBe(true);
 
           // The supabase space issues list must be empty: no DDL errors, no
-          // missing tables, no column drift for the external tables.
+          // missing tables, no column drift for the Supabase tables.
           expect(
             supabaseVerifyResult?.schema.issues ?? [],
             `supabase space must have zero schema issues; got: ${JSON.stringify(supabaseVerifyResult?.schema.issues)}`,

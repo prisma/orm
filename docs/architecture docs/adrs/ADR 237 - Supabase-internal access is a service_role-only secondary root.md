@@ -29,7 +29,7 @@ Admin access to Supabase-internal tables is exposed as a secondary root on `asSe
 - The `.supabase` facet is the extension contract's **own intact execution context** — its own `ExecutionContext` and a second runtime bound to it — sharing the app runtime's driver/pool.
 - Its queries run as the login role: they do not set `role` or `request.jwt.claims`. The app root of `asServiceRole()` still runs as `service_role`.
 - The app contract and the extension contract are **never merged**. Each runtime stays bound to exactly one contract.
-- Contract signature verification is off for the extension-bound runtime: the extension contract is `external` and owns no signature in the app's database.
+- Contract signature verification is off for the extension-bound runtime: that check compares a contract with the application's signature, and the extension contract is a different contract with a signature of its own.
 - `asUser` / `asAnon` have no `.supabase` at the type level, and `asServiceRole()`'s primary `.sql` / `.orm` stay scoped to the app contract.
 
 Cross-space *querying* — reaching another contract's tables from the app contract's own query surface — is deliberately not built. Cross-space **FK references** (`supabase:auth.AuthUser` in a relation) are the supported boundary crossing: they let the app's schema point at extension-owned rows, while each contract keeps its own query surface.
@@ -56,7 +56,7 @@ Because they share the driver, they close together. Neither runtime owns the dri
 
 - **No transaction spans the two roots.** The app root and the `.supabase` root are separate runtimes that do not share a pinned connection; `RoleBoundDb.transaction(...)` exists on the app root only. Work that must be atomic across app and `auth.*` tables doesn't fit this surface.
 - **Admin reads, not user management.** Supabase-internal schemas can drift across platform upgrades. Direct SQL through `.supabase` is appropriate for ad-hoc and admin reads; for creating users, password resets, and similar lifecycle operations, the Supabase Auth admin API is the stable interface. The login role can write to `auth.*`, so this is documentation-level guidance, not enforced.
-- **The extension's schema fidelity is verifiable.** Because the extension contract is a real contract with its own context, `db verify` can check the live database against it (shape of `auth.*` / `storage.*`, presence of the platform roles) under the `external` control policy — no DDL is ever planned for those objects.
+- **The extension's schema fidelity is verifiable.** Because the extension contract is a real contract with its own context, `db verify` can check the live database against it (shape of `auth.*` / `storage.*`, presence of the platform roles) under the `observed` control policy: a difference in a table is a warning, a missing role is a failure, and no DDL is ever planned for those objects.
 - **A future aggregate-contract runtime has a clean upgrade path.** A single runtime bound to a composed app + extension contract aggregate would serve both roots natively and provide the substrate for real cross-space querying. The secondary-root surface is forward-compatible with that: `admin.supabase.*` call sites would keep working with the facade re-implemented over the aggregate.
 
 ## Alternatives considered

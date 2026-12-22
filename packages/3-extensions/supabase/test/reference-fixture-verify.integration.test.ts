@@ -9,7 +9,7 @@
  *      (`ok: true`) — every table/column/native-enum/role this pack
  *      declares is present and matches, and the reference fixture's
  *      undeclared schemas (realtime, vault, extensions, graphql, …) are
- *      tolerated extras under `external` control.
+ *      not reported.
  *
  *      A framework gap this fixture surfaced is now resolved:
  *        - Foreign-key-derived columns default to requiring a backing index
@@ -26,9 +26,10 @@
  *          as `@internal/sql-contract/foreign-key-materialization`,
  *          `packages/2-sql-family/1-core/contract/src/foreign-key-materialization.ts`).
  *
- *   2. Negative: on a second database, `auth.refresh_tokens` is dropped
+ *   2. Difference: on a second database, `auth.refresh_tokens` is dropped
  *      after restoring the fixture; `dbVerify` on the `supabase` space
- *      fails with a `not-found` issue naming `refresh_tokens`.
+ *      passes with a `not-found` warning naming `refresh_tokens`, because
+ *      the pack's tables are `observed`.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -158,7 +159,7 @@ describe('reference fixture round-trip verify', () => {
   );
 
   it(
-    'a table the pack declares but the live database drops fails verify naming that table',
+    'a table the pack declares but the live database lacks is a warning naming that table',
     async () => {
       const { connectionString } = database;
 
@@ -199,13 +200,14 @@ describe('reference fixture round-trip verify', () => {
         if (!verifyResult.ok) return;
 
         const supabaseResult = verifyResult.value.schemaResults.get('supabase');
-        expect(supabaseResult?.ok).toBe(false);
-        const missingTableIssue = supabaseResult?.schema.issues.find(
+        expect(supabaseResult?.ok).toBe(true);
+        expect(supabaseResult?.schema.issues).toEqual([]);
+        const missingTableWarning = supabaseResult?.schema.warnings?.issues.find(
           (issue) => issueOutcome(issue) === 'not-found' && issue.path.includes('refresh_tokens'),
         );
         expect(
-          missingTableIssue,
-          'expected a not-found issue naming "refresh_tokens"',
+          missingTableWarning,
+          'expected a not-found warning naming "refresh_tokens"',
         ).toBeDefined();
       } finally {
         await client.close();
