@@ -1,0 +1,14 @@
+# Upgrade instructions for applications
+
+Each folder in [`upgrades/`](upgrades/) covers one step between two releases, named `<from>-to-<to>`, and its `instructions.md` says what to change. To upgrade a project, follow [Upgrade Prisma 8 (user app)](../../references/upgrade-app.md), which says which steps to take and in what order.
+
+## An error says that a project's own table, collection or schema has one of Prisma's names
+
+The command stopped before it changed the database. Do not rename anything by hand before you have read the section for the project's database:
+
+| Database | Name | Section |
+| --- | --- | --- |
+| PostgreSQL | the schema `prisma` or `prisma_contract` | `rename-a-namespace-named-prisma` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#rename-a-namespace-named-prisma) |
+| SQLite | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | "Renaming a project's own table of one of Prisma's names", under `sqlite-prisma-tables-renamed` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#sqlite-prisma-tables-renamed) |
+| MySQL, MariaDB | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mysql-prisma-tables-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mysql-prisma-tables-renamed) |
+| MongoDB | the collection `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mongo-prisma-collections-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mongo-prisma-collections-renamed) |
