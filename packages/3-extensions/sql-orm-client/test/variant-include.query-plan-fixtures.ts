@@ -57,6 +57,7 @@ export function includeExpr(options: {
     const nested = specState(child.tables, options.nested);
     return {
       relationName: options.relationName,
+      alias: options.relationName,
       relatedModelName: options.relatedModelName,
       relatedNamespaceId: 'public',
       relatedTableName: options.relatedTableName,
