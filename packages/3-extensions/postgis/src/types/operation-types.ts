@@ -1,7 +1,4 @@
-import type {
-  QueryOperationTypesFunction,
-  SqlQueryOperationTypes,
-} from '@internal/sql-contract/types';
+import type { QueryOperationTypesFunction } from '@internal/sql-contract/types';
 import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
 
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
@@ -40,7 +37,6 @@ export type OperationTypes = {
   };
 };
 
-// Arguments and results name `CodecExpression` and `Expression` themselves: behind a private alias, an application's exported contract spells out their internals, which its declaration output cannot name.
 type Unary<CT extends CodecTypesBase, ResultCodecId extends string> = {
   readonly self: GeometrySelf;
   readonly impl: (
@@ -73,56 +69,58 @@ type WithSrid<CT extends CodecTypesBase> = {
   ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
 };
 
-export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
-  CT,
-  {
-    readonly distance: Binary<CT, 'pg/float8@1'>;
-    readonly distanceSphere: Binary<CT, 'pg/float8@1'>;
-    readonly dwithin: WithDistance<CT>;
-    readonly contains: Binary<CT, 'pg/bool@1'>;
-    readonly within: Binary<CT, 'pg/bool@1'>;
-    readonly intersects: Binary<CT, 'pg/bool@1'>;
-    readonly intersectsBbox: Binary<CT, 'pg/bool@1'>;
-    readonly postgisMakePoint: {
-      readonly impl: (
-        x: CodecExpression<'pg/float8@1', boolean, CT>,
-        y: CodecExpression<'pg/float8@1', boolean, CT>,
-        srid?: CodecExpression<'pg/int4@1', boolean, CT>,
-      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
-    };
-    readonly postgisMakeEnvelope: {
-      readonly impl: (
-        xmin: CodecExpression<'pg/float8@1', boolean, CT>,
-        ymin: CodecExpression<'pg/float8@1', boolean, CT>,
-        xmax: CodecExpression<'pg/float8@1', boolean, CT>,
-        ymax: CodecExpression<'pg/float8@1', boolean, CT>,
-        srid: CodecExpression<'pg/int4@1', boolean, CT>,
-      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
-    };
-    readonly setSrid: WithSrid<CT>;
-    readonly transform: WithSrid<CT>;
-    readonly area: Unary<CT, 'pg/float8@1'>;
-    readonly length: Unary<CT, 'pg/float8@1'>;
-    readonly perimeter: Unary<CT, 'pg/float8@1'>;
-    readonly distanceMeters: Binary<CT, 'pg/float8@1'>;
-    readonly dwithinMeters: WithDistance<CT>;
-    readonly covers: Binary<CT, 'pg/bool@1'>;
-    readonly coveredBy: Binary<CT, 'pg/bool@1'>;
-    readonly touches: Binary<CT, 'pg/bool@1'>;
-    readonly crosses: Binary<CT, 'pg/bool@1'>;
-    readonly overlaps: Binary<CT, 'pg/bool@1'>;
-    readonly disjoint: Binary<CT, 'pg/bool@1'>;
-    readonly equals: Binary<CT, 'pg/bool@1'>;
-    readonly buffer: {
-      readonly self: GeometrySelf;
-      readonly impl: (
-        self: CodecExpression<'pg/geometry@1', boolean, CT>,
-        radius: CodecExpression<'pg/float8@1', boolean, CT>,
-      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
-    };
-    readonly centroid: Unary<CT, 'pg/geometry@1'>;
-  }
->;
+/**
+ * The operations, as an object type of its own: a contract that an application exports then names this type once in its emitted declarations, where a type that resolves to another one is written out in full, past the length TypeScript emits.
+ *
+ * It must stay a type alias. An interface is not assignable to `Record<string, unknown>`, so the contract would silently have none of these operations.
+ */
+export type QueryOperationTypes<CT extends CodecTypesBase> = {
+  readonly distance: Binary<CT, 'pg/float8@1'>;
+  readonly distanceSphere: Binary<CT, 'pg/float8@1'>;
+  readonly dwithin: WithDistance<CT>;
+  readonly contains: Binary<CT, 'pg/bool@1'>;
+  readonly within: Binary<CT, 'pg/bool@1'>;
+  readonly intersects: Binary<CT, 'pg/bool@1'>;
+  readonly intersectsBbox: Binary<CT, 'pg/bool@1'>;
+  readonly postgisMakePoint: {
+    readonly impl: (
+      x: CodecExpression<'pg/float8@1', boolean, CT>,
+      y: CodecExpression<'pg/float8@1', boolean, CT>,
+      srid?: CodecExpression<'pg/int4@1', boolean, CT>,
+    ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
+  };
+  readonly postgisMakeEnvelope: {
+    readonly impl: (
+      xmin: CodecExpression<'pg/float8@1', boolean, CT>,
+      ymin: CodecExpression<'pg/float8@1', boolean, CT>,
+      xmax: CodecExpression<'pg/float8@1', boolean, CT>,
+      ymax: CodecExpression<'pg/float8@1', boolean, CT>,
+      srid: CodecExpression<'pg/int4@1', boolean, CT>,
+    ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
+  };
+  readonly setSrid: WithSrid<CT>;
+  readonly transform: WithSrid<CT>;
+  readonly area: Unary<CT, 'pg/float8@1'>;
+  readonly length: Unary<CT, 'pg/float8@1'>;
+  readonly perimeter: Unary<CT, 'pg/float8@1'>;
+  readonly distanceMeters: Binary<CT, 'pg/float8@1'>;
+  readonly dwithinMeters: WithDistance<CT>;
+  readonly covers: Binary<CT, 'pg/bool@1'>;
+  readonly coveredBy: Binary<CT, 'pg/bool@1'>;
+  readonly touches: Binary<CT, 'pg/bool@1'>;
+  readonly crosses: Binary<CT, 'pg/bool@1'>;
+  readonly overlaps: Binary<CT, 'pg/bool@1'>;
+  readonly disjoint: Binary<CT, 'pg/bool@1'>;
+  readonly equals: Binary<CT, 'pg/bool@1'>;
+  readonly buffer: {
+    readonly self: GeometrySelf;
+    readonly impl: (
+      self: CodecExpression<'pg/geometry@1', boolean, CT>,
+      radius: CodecExpression<'pg/float8@1', boolean, CT>,
+    ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
+  };
+  readonly centroid: Unary<CT, 'pg/geometry@1'>;
+};
 
 /** {@link QueryOperationTypes} as a function of the contract's codec types, for a contract written in TypeScript. */
 export interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction {
