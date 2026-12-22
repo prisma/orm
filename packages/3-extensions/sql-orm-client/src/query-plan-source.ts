@@ -29,7 +29,9 @@ import {
 } from './collection-contract';
 import {
   type CollectionTables,
+  columnKey,
   requireVariantTable,
+  tableOfColumnRef,
   variantColumnLabel,
 } from './collection-tables';
 import { assertCursorCompatibleOrder } from './order-by-guards';
@@ -40,27 +42,26 @@ import { paramRefForStorageColumn } from './where-binding';
 import { combineWhereExprs } from './where-utils';
 
 type CursorOrderEntry = {
+  readonly table: AliasedTable;
   readonly column: string;
   readonly direction: 'asc' | 'desc';
   readonly value: unknown;
 };
 
+function cursorValue(contract: Contract<SqlStorage>, { table, column, value }: CursorOrderEntry) {
+  return paramRefForStorageColumn(contract, table.storage, column, value);
+}
+
 function createBoundaryExpr(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
   entry: CursorOrderEntry,
 ): AnyExpression {
   const comparator: BinaryOp = entry.direction === 'asc' ? 'gt' : 'lt';
-  return new BinaryExpr(
-    comparator,
-    table.column(entry.column),
-    paramRefForStorageColumn(contract, table.storage, entry.column, entry.value),
-  );
+  return new BinaryExpr(comparator, entry.table.column(entry.column), cursorValue(contract, entry));
 }
 
 function buildLexicographicCursorWhere(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
   entries: readonly CursorOrderEntry[],
 ): AnyExpression {
   const branches = entries.map((entry, index): AnyExpression => {
@@ -69,13 +70,13 @@ function buildLexicographicCursorWhere(
     for (const prefixEntry of entries.slice(0, index)) {
       branchExprs.push(
         BinaryExpr.eq(
-          table.column(prefixEntry.column),
-          paramRefForStorageColumn(contract, table.storage, prefixEntry.column, prefixEntry.value),
+          prefixEntry.table.column(prefixEntry.column),
+          cursorValue(contract, prefixEntry),
         ),
       );
     }
 
-    branchExprs.push(createBoundaryExpr(contract, table, entry));
+    branchExprs.push(createBoundaryExpr(contract, entry));
     if (branchExprs.length === 1) {
       const branch = branchExprs[0];
       assertDefined(branch, 'cursor branch contains its boundary expression');
@@ -96,7 +97,7 @@ function buildLexicographicCursorWhere(
 
 function buildCursorWhere(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
+  tables: CollectionTables,
   orderBy: readonly OrderByItem[] | undefined,
   cursor: Readonly<Record<string, unknown>> | undefined,
 ): AnyExpression | undefined {
@@ -111,7 +112,8 @@ function buildCursorWhere(
       throw new InvariantError('assertCursorCompatibleOrder admits only column orders');
     }
     const column = order.expr.column;
-    const value = Object.hasOwn(cursor, column) ? cursor[column] : undefined;
+    const key = columnKey(tables.root, order.expr);
+    const value = Object.hasOwn(cursor, key) ? cursor[key] : undefined;
     if (value === undefined) {
       throw ormError(
         'ORM.CURSOR_VALUE_MISSING',
@@ -122,6 +124,7 @@ function buildCursorWhere(
       );
     }
     entries.push({
+      table: tableOfColumnRef(tables, order.expr),
       column,
       direction: order.dir,
       value,
@@ -130,17 +133,17 @@ function buildCursorWhere(
 
   const firstEntry = entries[0];
   if (entries.length === 1 && firstEntry !== undefined) {
-    return createBoundaryExpr(contract, table, firstEntry);
+    return createBoundaryExpr(contract, firstEntry);
   }
 
-  return buildLexicographicCursorWhere(contract, table, entries);
+  return buildLexicographicCursorWhere(contract, entries);
 }
 
 function buildStateWhere(
   contract: Contract<SqlStorage>,
   state: CollectionState,
 ): AnyExpression | undefined {
-  const cursorWhere = buildCursorWhere(contract, state.tables.root, state.orderBy, state.cursor);
+  const cursorWhere = buildCursorWhere(contract, state.tables, state.orderBy, state.cursor);
   return combineWhereExprs(cursorWhere ? [...state.filters, cursorWhere] : state.filters);
 }
 
@@ -220,7 +223,7 @@ function buildDedupedTableSource(
     return { source: root.tableSource(contract), where };
   }
 
-  const distinctColumnRefs = state.distinct.map((column) => root.column(column));
+  const distinctColumnRefs = state.distinct;
   const rankingOrderBy = hasEntries(state.orderBy)
     ? state.orderBy
     : distinctColumnRefs.map((expr) => OrderByItem.asc(expr));
@@ -361,18 +364,24 @@ function buildAggregateInput(
       : [];
 
   const where = buildStateWhere(contract, state);
-  const hiddenOrders = hasEntries(state.distinct)
-    ? projectExpressionOrders(root, state.orderBy)
+  const aboveDistinct = hasEntries(state.distinct)
+    ? ordersAboveDistinct(root, state.orderBy)
     : undefined;
   const { source, where: effectiveWhere } = buildDedupedTableSource(
     contract,
     state,
     where,
-    [...projection, ...(hiddenOrders?.projection ?? [])],
+    [...projection, ...(aboveDistinct?.hidden ?? [])],
     variantJoins,
   );
 
-  let inner = SelectAst.from(source).withProjection(projection);
+  let inner = SelectAst.from(source).withProjection(
+    aboveDistinct === undefined
+      ? projection
+      : projection.map((item) =>
+          ProjectionItem.of(item.alias, root.column(item.alias), item.codec),
+        ),
+  );
   // Only the pass-through case needs joins applied here; the wrap already folded them in.
   if (!hasEntries(state.distinct) && variantJoins.length > 0) {
     inner = inner.withJoins(variantJoins);
@@ -382,9 +391,9 @@ function buildAggregateInput(
   }
 
   if (hasEntries(state.distinctOn)) {
-    inner = inner.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
+    inner = inner.withDistinctOn(state.distinctOn);
   }
-  const orderBy = hiddenOrders?.orderBy ?? state.orderBy;
+  const orderBy = aboveDistinct?.orderBy ?? state.orderBy;
   if (hasEntries(orderBy)) {
     inner = inner.withOrderBy(orderBy);
   }
@@ -399,22 +408,22 @@ function buildAggregateInput(
 }
 
 /**
- * The dedup wrap exposes only its projection, so an order over an expression (a relation order, a count, an operation result) cannot be evaluated above it. Each such order is projected inside the wrap as a hidden `__order_N` column and the outer order reads that column.
+ * The dedup wrap exposes only its projection, under the root alias, so an order above it reads a projected column: a column by its `columnKey`, and an expression (a relation order, a count, an operation result), which cannot be evaluated there, by a hidden `__order_N` column projected inside the wrap.
  */
-function projectExpressionOrders(
+function ordersAboveDistinct(
   root: AliasedTable,
   orderBy: readonly OrderByItem[] | undefined,
-): { readonly projection: ProjectionItem[]; readonly orderBy: OrderByItem[] } {
-  const projection: ProjectionItem[] = [];
+): { readonly hidden: ProjectionItem[]; readonly orderBy: OrderByItem[] } {
+  const hidden: ProjectionItem[] = [];
   const outerOrderBy = (orderBy ?? []).map((item, index) => {
     if (item.expr.kind === 'column-ref') {
-      return item;
+      return item.withExpr(root.column(columnKey(root, item.expr)));
     }
     const alias = `__order_${index}`;
-    projection.push(ProjectionItem.of(alias, item.expr));
+    hidden.push(ProjectionItem.of(alias, item.expr));
     return item.withExpr(root.column(alias));
   });
-  return { projection, orderBy: outerOrderBy };
+  return { hidden, orderBy: outerOrderBy };
 }
 
 export {

@@ -1,0 +1,17 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension ltree {}
+
+model Category {
+  id   Int         @id
+  name String
+  path ltree.Ltree @unique
+
+  @@index([path], type: "gist", name: "category_path")
+  @@map("category")
+}

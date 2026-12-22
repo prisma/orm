@@ -33,10 +33,10 @@ describe('readFormatVersion', () => {
   });
 
   describe('a version higher than any it knows', () => {
-    it('names only the versions a file can declare', () => {
+    it('names the versions it reads', () => {
       expect(
         caught(() =>
-          readFormatVersion({ formatVersion: 2 }, { kind: 'migration', knownVersions: [0, 1] }),
+          readFormatVersion({ formatVersion: 2 }, { kind: 'migration', knownVersions: [1] }),
         ),
       ).toMatchObject({
         why: 'It is in format version 2, and this release of Prisma reads format version 1 only.',
@@ -102,11 +102,31 @@ describe('readFormatVersion', () => {
       message: 'The contract file "/p/contract.json" has no format version',
       where: { path: '/p/contract.json' },
     };
+    const upgradeFix = (contractNote: string) =>
+      `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`;
     const upgradeAdvice = {
-      fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; they add the format version: ${UPGRADE_GUIDES_URL}`,
+      fix: upgradeFix(''),
       nextActions: [
-        { kind: 'open-url', label: 'Follow the upgrade instructions', url: UPGRADE_GUIDES_URL },
+        {
+          kind: 'open-url',
+          label:
+            'Follow the upgrade guide of each release since the one that wrote the file; the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version',
+          url: UPGRADE_GUIDES_URL,
+        },
       ],
+    };
+    const contractUpgradeAdvice = {
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` and `contract-hash-inputs` scripts',
+          url: UPGRADE_GUIDES_URL,
+        },
+      ],
+      fix: upgradeFix(
+        ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
+      ),
     };
     const emitAdvice = {
       fix: 'No release of Prisma wrote this file. Restore it from version control. If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.',
@@ -119,11 +139,11 @@ describe('readFormatVersion', () => {
         },
       ],
     };
-    const read = (document: unknown, knownVersions: readonly number[] = [1]) =>
+    const read = (document: unknown) =>
       caught(() =>
         readFormatVersion(document, {
           kind: 'contract',
-          knownVersions,
+          knownVersions: [1],
           path: '/p/contract.json',
         }),
       );
@@ -157,26 +177,28 @@ describe('readFormatVersion', () => {
     it('is refused when the file has the old schemaVersion field, as a file a pre-release wrote', () => {
       expect(read({ schemaVersion: '1', target: 'postgres' })).toMatchObject({
         ...missing,
-        ...upgradeAdvice,
+        ...contractUpgradeAdvice,
         why: 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".',
       });
     });
 
-    it('is refused as a contract no release wrote when the release candidate form is read and schemaVersion is not "1"', () => {
-      expect(read({ schemaVersion: '2' }, [0, 1])).toMatchObject({
-        ...missing,
-        ...emitAdvice,
-        why: 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".',
-        meta: { knownFormatVersions: [1] },
-      });
-    });
+    it.each([[{ schemaVersion: '2' }], [{ schemaVersion: 1 }]])(
+      'is refused as a contract no release wrote when its schemaVersion is %j, not the "1" a release candidate wrote',
+      (version) => {
+        expect(read({ ...version, target: 'postgres' })).toMatchObject({
+          ...missing,
+          ...emitAdvice,
+          why: 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".',
+        });
+      },
+    );
 
     it('advises the upgrade instructions for a migration file with no format version', () => {
       expect(
         caught(() => readFormatVersion({}, { kind: 'migration', knownVersions: [1] })),
       ).toMatchObject({
         ...upgradeAdvice,
-        why: 'It has no "formatVersion" field. Files that Prisma 8.0.0 and later write have one; files that a pre-release of Prisma 8 wrote do not.',
+        why: 'It has no "formatVersion" field. Prisma writes one from 8.0.0-rc.26 on; files that 8.0.0-rc.25 or an earlier release wrote do not have it.',
       });
     });
 
@@ -193,17 +215,14 @@ describe('readFormatVersion', () => {
         ...bothFieldsAdvice,
       };
 
-      it.each([[[1]], [[0, 1]]])(
-        'is refused as a contract with both fields, advising to delete schemaVersion, reading versions %j',
-        (knownVersions) => {
-          expect(read({ formatVersion: 1, schemaVersion: '1' }, knownVersions)).toMatchObject({
-            ...missing,
-            message:
-              'The contract file "/p/contract.json" has both "formatVersion" and "schemaVersion"',
-            ...bothFields,
-          });
-        },
-      );
+      it('is refused as a contract with both fields, advising to delete schemaVersion', () => {
+        expect(read({ formatVersion: 1, schemaVersion: '1' })).toMatchObject({
+          ...missing,
+          message:
+            'The contract file "/p/contract.json" has both "formatVersion" and "schemaVersion"',
+          ...bothFields,
+        });
+      });
 
       it.each(['migration', 'ref'] as const)(
         'is refused as a %s file with both fields, advising to delete schemaVersion',
@@ -212,7 +231,7 @@ describe('readFormatVersion', () => {
             caught(() =>
               readFormatVersion(
                 { formatVersion: 1, schemaVersion: '1' },
-                { kind, knownVersions: [0, 1] },
+                { kind, knownVersions: [1] },
               ),
             ),
           ).toMatchObject({
@@ -240,7 +259,7 @@ describe('readFormatVersion', () => {
       });
 
       it('reports a formatVersion that is not valid before the schemaVersion beside it', () => {
-        expect(read({ formatVersion: '1', schemaVersion: '1' }, [0, 1])).toMatchObject({
+        expect(read({ formatVersion: '1', schemaVersion: '1' })).toMatchObject({
           message: 'The contract file "/p/contract.json" has a format version that is not valid',
           ...emitAdvice,
         });
@@ -249,7 +268,7 @@ describe('readFormatVersion', () => {
 
     it('throws an internal error for a formatVersion that is neither known nor newer', () => {
       expect(() =>
-        readFormatVersion({ formatVersion: 1 }, { kind: 'migration', knownVersions: [0, 2] }),
+        readFormatVersion({ formatVersion: 1 }, { kind: 'migration', knownVersions: [2, 3] }),
       ).toThrow(InvariantError);
     });
 
@@ -318,7 +337,7 @@ describe('readFormatVersion', () => {
         ],
       };
       const readFile = (kind: 'migration' | 'ref', document: unknown) =>
-        caught(() => readFormatVersion(document, { kind, knownVersions: [0, 1] }));
+        caught(() => readFormatVersion(document, { kind, knownVersions: [1] }));
 
       it.each([
         ['migration', migrationAdvice],
@@ -352,7 +371,7 @@ describe('readFormatVersion', () => {
         });
       });
 
-      it('still advises the upgrade instructions for a file with neither field once version 0 is not read', () => {
+      it('advises the upgrade instructions for a ref file with neither field', () => {
         expect(
           caught(() => readFormatVersion({}, { kind: 'ref', knownVersions: [1] })),
         ).toMatchObject(upgradeAdvice);

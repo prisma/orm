@@ -1,0 +1,56 @@
+// use prisma-8
+
+// A variant stored in its own table, where both tables of a row have an update
+// default, and the variant maps a field to a column name its base also uses.
+
+model Task {
+  id        Int                @id
+  title     String
+  type      String
+  updatedAt temporal.UpdatedAt @map("updated_at")
+  ownerId   Int?               @map("owner_id")
+
+  owner    Person?       @relation("Owner", fields: [ownerId], references: [id])
+  comments TaskComment[]
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String?
+
+  @@base(Task, "bug")
+}
+
+model Feature {
+  priority     Int
+  estimate     Int
+  label        String             @map("title")
+  featureStamp temporal.UpdatedAt @map("updated_at")
+  assigneeId   Int?               @map("assignee_id")
+
+  assignee Person? @relation(fields: [assigneeId], references: [id])
+
+  @@base(Task, "feature")
+  @@map("features")
+}
+
+model Person {
+  id   Int    @id
+  name String
+
+  owned Task[] @relation("Owner")
+
+  @@map("people")
+}
+
+model TaskComment {
+  id     Int    @id
+  body   String
+  taskId Int?   @map("task_id")
+
+  task Task? @relation(fields: [taskId], references: [id])
+
+  @@map("task_comments")
+}

@@ -12,10 +12,7 @@ const NOTHING_CHANGED =
 const CONTRACT = 'src/prisma/contract.json';
 const DTS = 'src/prisma/contract.d.ts';
 const MIGRATIONS = 'migrations/app';
-const releaseCandidateDir = join(
-  import.meta.dirname,
-  '../../release-candidate-projects/fixtures/8.0.0-rc.25',
-);
+const releaseCandidateDir = join(import.meta.dirname, 'fixtures/written-by-8.0.0-rc.25');
 
 function readJson(root: string, path: string) {
   return JSON.parse(readFileSync(join(root, path), 'utf8'));
