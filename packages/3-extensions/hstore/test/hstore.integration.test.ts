@@ -1,0 +1,294 @@
+/**
+ * hstore against a real database: `db init` creates the extension, the hstore columns and the GIN and GiST indexes from the contract, a second plan is empty, values round-trip, each operation returns what PostgreSQL computes, and each index serves `contains` and `hasKey`.
+ */
+
+import postgres from '@internal/postgres/runtime';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import hstore from '../src/exports/runtime';
+import { contract } from './fixtures/contract';
+import { controlClient } from './helpers/control';
+
+type Database = Awaited<ReturnType<typeof createDevDatabase>>;
+
+const products = [
+  { id: 1, name: 'shirt', attributes: { colour: 'red', size: 'XL' }, overrides: { colour: 'red' } },
+  { id: 2, name: 'mug', attributes: { colour: 'blue', note: null }, overrides: null },
+  { id: 3, name: 'blank', attributes: {}, overrides: {} },
+  {
+    id: 4,
+    name: 'odd',
+    attributes: Object.fromEntries([
+      ['', ''],
+      ['NULL', 'NULL'],
+      ['q"k\\', 'a, "b"=>\\'],
+      ['ünï 😀', 'line\nbreak'],
+      ['__proto__', 'p'],
+      ['constructor', 'c'],
+    ]),
+    overrides: { '': null },
+  },
+];
+
+/** Every `Index Name` anywhere in an EXPLAIN plan tree. */
+function indexNames(node: unknown): readonly string[] {
+  if (Array.isArray(node)) return node.flatMap(indexNames);
+  if (node === null || typeof node !== 'object') return [];
+  const record: Record<string, unknown> = { ...node };
+  const own = typeof record['Index Name'] === 'string' ? [record['Index Name']] : [];
+  return [...own, ...Object.values(record).flatMap(indexNames)];
+}
+
+/** `toEqual` ignores a `__proto__` own property's presence on neither side reliably, so compare entries. */
+const entries = (value: Record<string, string | null> | null) =>
+  value === null ? null : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+
+describe('hstore against a database', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  let database: Database;
+  let db: ReturnType<typeof postgres<typeof contract>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+  let init: Awaited<ReturnType<typeof control.dbInit>>;
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+    init = await control.dbInit(contract);
+    db = postgres({ contract, url: database.connectionString, extensions: [hstore] });
+    await db.orm.public.Product.createAndCount(products);
+  }, timeouts.spinUpPpgDev);
+
+  afterAll(async () => {
+    await db?.close();
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  const ids = (query: ReturnType<typeof db.orm.public.Product.where>) =>
+    query
+      .select('id')
+      .orderBy((c) => c.id.asc())
+      .all()
+      .then((rows) => rows.map((row) => row.id));
+
+  it('creates the columns and both indexes, verifies clean, and plans nothing more', async () => {
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    const indexes = await withClient(database.connectionString, (client) =>
+      client.query<{ indexdef: string }>(
+        "SELECT indexdef FROM pg_indexes WHERE tablename = 'product' AND indexname <> 'product_pkey' ORDER BY indexname",
+      ),
+    );
+    const update = await control.planUpdate(contract);
+    const verified = await control.verify(contract);
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+    if (!verified.ok) expect.unreachable(JSON.stringify(verified.failure, null, 2));
+
+    expect({
+      indexes: indexes.rows.map((row) => row.indexdef),
+      secondPlan: update.value.plan.operations,
+      issues: [...verified.value.schemaResults.values()].flatMap((result) => result.schema.issues),
+    }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX product_attributes_[0-9a-f]{8} ON public\.product USING gin \(attributes\)$/,
+        ),
+        expect.stringMatching(
+          /^CREATE INDEX product_overrides_[0-9a-f]{8} ON public\.product USING gist \(overrides\)$/,
+        ),
+      ],
+      secondPlan: [],
+      issues: [],
+    });
+  });
+
+  it('reads each value back as written, including an empty hstore and special keys', async () => {
+    const rows = await db.orm.public.Product.select('attributes', 'overrides')
+      .orderBy((c) => c.id.asc())
+      .all();
+
+    expect(rows.map((row) => [entries(row.attributes), entries(row.overrides)])).toEqual(
+      products.map((row) => [entries(row.attributes), entries(row.overrides)]),
+    );
+  });
+
+  it('compares with eq and in, whatever order the keys are written in', async () => {
+    const product = db.orm.public.Product;
+
+    expect({
+      eq: await ids(product.where((c) => c.attributes.eq({ size: 'XL', colour: 'red' }))),
+      empty: await ids(product.where((c) => c.attributes.eq({}))),
+      in: await ids(product.where((c) => c.attributes.in([{}, { note: null, colour: 'blue' }]))),
+    }).toEqual({ eq: [1], empty: [3], in: [2, 3] });
+  });
+
+  it('filters with each predicate, including empty operands and a null column', async () => {
+    const product = db.orm.public.Product;
+
+    expect({
+      hasKey: await ids(product.where((c) => c.attributes.hasKey('colour'))),
+      hasKeyOfNullValue: await ids(product.where((c) => c.attributes.hasKey('note'))),
+      hasEmptyKey: await ids(product.where((c) => c.attributes.hasKey(''))),
+      hasAllKeys: await ids(product.where((c) => c.attributes.hasAllKeys(['colour', 'size']))),
+      hasAllOfNone: await ids(product.where((c) => c.attributes.hasAllKeys([]))),
+      hasAnyKeys: await ids(product.where((c) => c.attributes.hasAnyKeys(['size', 'note']))),
+      hasAnyOfNone: await ids(product.where((c) => c.attributes.hasAnyKeys([]))),
+      contains: await ids(product.where((c) => c.attributes.contains({ colour: 'red' }))),
+      containsNullValue: await ids(product.where((c) => c.attributes.contains({ note: null }))),
+      containsNothing: await ids(product.where((c) => c.attributes.contains({}))),
+      containedIn: await ids(
+        product.where((c) => c.attributes.containedIn({ colour: 'blue', note: null, extra: 'x' })),
+      ),
+      nullableColumn: await ids(product.where((c) => c.overrides.containedIn({}))),
+    }).toEqual({
+      hasKey: [1, 2],
+      hasKeyOfNullValue: [2],
+      hasEmptyKey: [4],
+      hasAllKeys: [1],
+      hasAllOfNone: [1, 2, 3, 4],
+      hasAnyKeys: [1, 2],
+      hasAnyOfNone: [],
+      contains: [1],
+      containsNullValue: [2],
+      containsNothing: [1, 2, 3, 4],
+      containedIn: [2, 3],
+      nullableColumn: [3],
+    });
+  });
+
+  it('computes get, keys, values and toJsonb, for a missing key, a null value, an empty hstore and a null column', async () => {
+    const plan = db.sql.public.product
+      .select('id')
+      .select((f, fns) => ({
+        note: fns.get(f.attributes, 'note'),
+        colour: fns.get(f.attributes, 'colour'),
+        keys: fns.keys(f.attributes),
+        values: fns.values(f.attributes),
+        json: fns.toJsonb(f.attributes),
+        overrideKeys: fns.keys(f.overrides),
+        overrideJson: fns.toJsonb(f.overrides),
+      }))
+      .where((f, fns) => fns.lte(f.id, 3))
+      .orderBy('id')
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([
+      {
+        id: 1,
+        note: null,
+        colour: 'red',
+        keys: ['size', 'colour'],
+        values: ['XL', 'red'],
+        json: { colour: 'red', size: 'XL' },
+        overrideKeys: ['colour'],
+        overrideJson: { colour: 'red' },
+      },
+      {
+        id: 2,
+        note: null,
+        colour: 'blue',
+        keys: ['note', 'colour'],
+        values: [null, 'blue'],
+        json: { colour: 'blue', note: null },
+        overrideKeys: null,
+        overrideJson: null,
+      },
+      {
+        id: 3,
+        note: null,
+        colour: null,
+        keys: [],
+        values: [],
+        json: {},
+        overrideKeys: [],
+        overrideJson: {},
+      },
+    ]);
+  });
+
+  it('filters and orders by get in the ORM, and compares a list of keys through fns', async () => {
+    const product = db.orm.public.Product;
+
+    expect({
+      eq: await ids(product.where((c) => c.attributes.get('colour').eq('red'))),
+      missing: await ids(product.where((c) => c.attributes.get('colour').isNull())),
+      keys: await ids(product.where((c, { fns }) => fns.eq(fns.keys(c.attributes), []))),
+      ordered: (
+        await product
+          .select('id')
+          .where((c) => c.attributes.hasKey('colour'))
+          .orderBy((c) => c.attributes.get('colour').asc())
+          .all()
+      ).map((row) => row.id),
+    }).toEqual({ eq: [1], missing: [3, 4], keys: [3], ordered: [2, 1] });
+  });
+
+  it('keeps the grouping of raw SQL given as either operand, and of a result used inside raw SQL', async () => {
+    const plan = db.sql.public.product
+      .select('id')
+      .select((f, fns) => {
+        const more = fns.raw`${f.attributes} || 'extra=>1'::hstore`.returns('pg/hstore@1');
+        const key = fns.raw`'col' || 'our'`.returns('pg/text@1');
+        return {
+          value: fns.get(more, key),
+          has: fns.hasKey(more, key),
+          contains: fns.contains(more, more),
+          text: fns.raw`${fns.get(f.attributes, 'colour')} || '!'`.returns('pg/text@1'),
+        };
+      })
+      .where((f, fns) => fns.eq(f.id, 1))
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([
+      { id: 1, value: 'red', has: true, contains: true, text: 'red!' },
+    ]);
+  });
+
+  describe('with sequential scans disabled', () => {
+    async function explainedIndexes(rendered: { sql: string; params: readonly unknown[] }) {
+      return withClient(database.connectionString, async (client) => {
+        await client.query('BEGIN');
+        try {
+          await client.query('SET LOCAL enable_seqscan = off');
+          const result = await client.query(`EXPLAIN (FORMAT JSON) ${rendered.sql}`, [
+            ...rendered.params,
+          ]);
+          return indexNames(result.rows[0]['QUERY PLAN']);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+    }
+
+    const explained = (query: {
+      prepared: { all(): { plan: Parameters<typeof db.toSql>[0] } };
+    }) => {
+      const { sql, params } = db.toSql(query.prepared.all().plan);
+      return explainedIndexes({
+        sql,
+        params: params.map((param) =>
+          param !== null && typeof param === 'object' ? '"colour"=>"red"' : param,
+        ),
+      });
+    };
+
+    it('uses the GIN index and the GiST index for contains and hasKey', async () => {
+      const where = db.orm.public.Product.select('id');
+      const gin = expect.stringMatching(/^product_attributes_[0-9a-f]{8}$/);
+      const gist = expect.stringMatching(/^product_overrides_[0-9a-f]{8}$/);
+
+      expect({
+        ginContains: await explained(where.where((c) => c.attributes.contains({ colour: 'red' }))),
+        ginHasKey: await explained(where.where((c) => c.attributes.hasKey('colour'))),
+        gistContains: await explained(where.where((c) => c.overrides.contains({ colour: 'red' }))),
+        gistHasKey: await explained(where.where((c) => c.overrides.hasKey('colour'))),
+      }).toEqual({
+        ginContains: [gin],
+        ginHasKey: [gin],
+        gistContains: [gist],
+        gistHasKey: [gist],
+      });
+    });
+  });
+});
