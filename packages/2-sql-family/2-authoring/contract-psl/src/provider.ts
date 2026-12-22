@@ -30,9 +30,7 @@ import { interpretPslDocumentToSqlContract } from './interpreter';
 import {
   type MissingRequiredCapabilities,
   requiredCapabilitiesOfSchema,
-  takesDefaultRequiredCapabilities,
 } from './required-capabilities-of-schema';
-import { recordSourceGivenNoCapabilities } from './sources-given-no-capabilities';
 
 export interface PrismaContractOptions {
   readonly output?: string;
@@ -46,7 +44,7 @@ export interface PrismaContractOptions {
   readonly requiredCapabilities?: RequiredCapabilities;
   /** The named lists of capability keys a `capabilities` block can include, as `+<name>`. A target's config supplies its own. */
   readonly capabilityMixins?: readonly CapabilityMixin[];
-  /** What the target does when the schema has no `capabilities` block and the author lists none: a default list, or a refusal. Kept apart from `requiredCapabilities`, which is the author's. */
+  /** What the target does when the schema has no `capabilities` block and the author lists none: a refusal that shows the block to add. Kept apart from `requiredCapabilities`, which is the author's. */
   readonly missingRequiredCapabilities?: MissingRequiredCapabilities;
 }
 
@@ -93,15 +91,6 @@ function defaultOutputFromSchemaPath(schemaPath: string): string {
 }
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-
-/** A source's own mixins win over the target's of the same name. */
-function withOwnMixinsFirst(
-  own: readonly CapabilityMixin[],
-  target: readonly CapabilityMixin[],
-): readonly CapabilityMixin[] {
-  const ownNames = new Set(own.map(({ name }) => name));
-  return [...own, ...target.filter(({ name }) => !ownNames.has(name))];
-}
 
 function isDirectoryError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EISDIR';
@@ -262,35 +251,10 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         options.defaultControlPolicy,
         options.createNamespace,
       );
-      const missing = options.missingRequiredCapabilities;
-      if (
-        missing?.kind === 'default' &&
-        takesDefaultRequiredCapabilities({
-          capabilities: symbolTable.capabilities,
-          listed: options.requiredCapabilities,
-          missing,
-        })
-      ) {
-        missing.onDefaulted(contract, context);
-      }
       return ok(contract);
     },
   };
 
-  if (
-    options.requiredCapabilities === undefined &&
-    options.missingRequiredCapabilities === undefined
-  ) {
-    recordSourceGivenNoCapabilities(source, {
-      kind: 'schema',
-      rebuild: (target) =>
-        prismaContract(schemaPath, {
-          ...options,
-          ...target,
-          capabilityMixins: withOwnMixinsFirst(capabilityMixins, target.capabilityMixins),
-        }),
-    });
-  }
   return {
     source,
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),

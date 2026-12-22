@@ -5,10 +5,5 @@
     "types": ["vitest/globals", "node"]
   },
   "include": ["test/**/*", "vitest.config.ts", "scripts/**/*"],
-  "exclude": [
-    "**/node_modules",
-    "dist",
-    "test/fixtures/release-candidate/ready-source/prisma.config.ts",
-    "test/fixtures/release-candidate/typescript/contract.ts"
-  ]
+  "exclude": ["**/node_modules", "dist"]
 }

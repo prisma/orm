@@ -1373,18 +1373,6 @@
       "type": "SqliteVersion",
       "status": "type-parameter",
       "reason": "It keys sqliteCapabilitiesByVersion, one key per row. A minor release adds a row when a feature needs a newer SQLite (ADR 335), which adds a key without changing any other, so code that reads a known row keeps compiling; no value of it is handed to users to switch over, and a catch-all member would make the table an index signature."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "MissingRequiredCapabilities",
-      "status": "input",
-      "reason": "A target's config passes it to `prismaContract` to say what a schema that lists no capabilities gets; only the provider reads it."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "SourceRebuild",
-      "status": "closed",
-      "reason": "A contract source given no list is a Prisma 8 schema, rebuilt with a target's options, or a Prisma 7 schema, rebuilt with a list; the stopgap that records it ends at Prisma 9.0, so no kind is added."
     }
   ]
 }

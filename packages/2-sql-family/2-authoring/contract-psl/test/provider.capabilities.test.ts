@@ -1,5 +1,4 @@
 import type { CapabilityMixin, ContractSourceDiagnostic } from '@internal/config/config-types';
-import type { Contract } from '@internal/contract/types';
 import { buildSymbolTable, createBinder } from '@internal/psl-parser';
 import { hasPslInterpreter } from '@internal/psl-parser/interpret';
 import { parse } from '@internal/psl-parser/syntax';
@@ -10,7 +9,6 @@ import {
   type MissingRequiredCapabilities,
   type PrismaContractOptions,
   prismaContract,
-  rebuildOfSourceGivenNoCapabilities,
 } from '../src/exports/provider';
 import { createPostgresTestContext, postgresTarget } from './fixtures';
 
@@ -206,19 +204,6 @@ describe('prismaContract capabilities', () => {
     ).toEqual(['CONTRACT.ARGUMENT_INVALID']);
   });
 
-  it('applies the default of the rule when the contract lists nothing', () => {
-    const missing: MissingRequiredCapabilities = {
-      kind: 'default',
-      requiredCapabilities: ['db.returning'],
-      onDefaulted: () => {},
-    };
-
-    expect({
-      none: requiredCapabilities(noBlock, { missingRequiredCapabilities: missing }),
-      block: requiredCapabilities(normalBlock, { missingRequiredCapabilities: missing }),
-    }).toEqual({ none: ['db.returning'], block: [...listedRoute].sort() });
-  });
-
   it('refuses with the message of the rule at the start of the first schema file in path order', () => {
     expect(
       diagnostics(
@@ -274,83 +259,27 @@ describe('prismaContract capabilities', () => {
 describe('prismaContract loading a schema with the rule for a missing list', () => {
   const fixtures = join(import.meta.dirname, 'capabilities-fixtures');
 
-  async function load(file: string, missing: MissingRequiredCapabilities) {
+  function load(file: string) {
     const path = join(fixtures, file);
-    const loaded = await contractWith({
+    return contractWith({
       capabilityMixins,
-      missingRequiredCapabilities: missing,
+      missingRequiredCapabilities: refusal,
       defaultControlPolicy: 'external',
     }).source.load(createPostgresTestContext({ resolvedInputs: [path] }));
-    if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
-    return loaded.value;
   }
 
-  it('calls back with the contract load returns, after the control policy, when it takes the default', async () => {
-    const defaulted: Contract[] = [];
-    const contract = await load('no-block.prisma', {
-      kind: 'default',
-      requiredCapabilities: ['db.returning'],
-      onDefaulted: (value) => defaulted.push(value),
-    });
+  it('refuses a schema with no block', async () => {
+    const loaded = await load('no-block.prisma');
 
-    expect(contract.defaultControlPolicy).toBe('external');
-    expect(defaulted).toHaveLength(1);
-    expect(defaulted[0]).toBe(contract);
+    expect(loaded.ok ? [] : loaded.failure.diagnostics.map(({ message }) => message)).toEqual([
+      'Add a capabilities block',
+    ]);
   });
 
-  it('does not call back when the schema has a block', async () => {
-    const defaulted: Contract[] = [];
-    const contract = await load('with-block.prisma', {
-      kind: 'default',
-      requiredCapabilities: ['db.returning'],
-      onDefaulted: (value) => defaulted.push(value),
-    });
+  it('requires what the block lists when the schema has one', async () => {
+    const loaded = await load('with-block.prisma');
+    if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
 
-    expect({ defaulted, required: contract.requiredCapabilities }).toEqual({
-      defaulted: [],
-      required: [...listedRoute].sort(),
-    });
-  });
-});
-
-describe('the record of sources given no capabilities', () => {
-  it.each([
-    ['no requiredCapabilities option and no rule', {}, true],
-    ['an empty list', { requiredCapabilities: [] }, false],
-    ['a rule for a missing list', { missingRequiredCapabilities: refusal }, false],
-  ])('records a source given %s', (_, options: Partial<PrismaContractOptions>, recorded) => {
-    expect(rebuildOfSourceGivenNoCapabilities(contractWith(options).source) !== undefined).toBe(
-      recorded,
-    );
-  });
-
-  it("builds the source again with a target's mixins and rule, never with a list of the author's", () => {
-    const rebuild = rebuildOfSourceGivenNoCapabilities(contractWith().source);
-    if (rebuild?.kind !== 'schema') throw new Error('expected a Prisma schema source');
-    const rebuilt = rebuild.rebuild({
-      capabilityMixins,
-      missingRequiredCapabilities: {
-        kind: 'default',
-        requiredCapabilities: ['db.returning'],
-        onDefaulted: () => {},
-      },
-    });
-
-    expect({
-      mixins: rebuilt.source,
-      recorded: rebuildOfSourceGivenNoCapabilities(rebuilt.source) !== undefined,
-    }).toMatchObject({ mixins: { capabilityMixins }, recorded: false });
-  });
-
-  it("keeps the source's own mixins when built again, adding the target's other ones", () => {
-    const own = { name: 'postgres17', keys: ['db.lateral'], description: 'Our own list' };
-    const extra = { name: 'reporting', keys: ['db.returning'], description: 'Our reporting list' };
-    const rebuild = rebuildOfSourceGivenNoCapabilities(
-      contractWith({ capabilityMixins: [own, extra] }).source,
-    );
-    if (rebuild?.kind !== 'schema') throw new Error('expected a Prisma schema source');
-    const rebuilt = rebuild.rebuild({ capabilityMixins, missingRequiredCapabilities: refusal });
-
-    expect(rebuilt.source).toMatchObject({ capabilityMixins: [own, extra, postgresDriver] });
+    expect(loaded.value.requiredCapabilities).toEqual([...listedRoute].sort());
   });
 });

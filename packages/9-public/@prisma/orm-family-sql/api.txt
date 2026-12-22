@@ -1219,7 +1219,9 @@
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
-./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): SourceRebuild | undefined
+./contract-psl/provider: interface MissingRequiredCapabilities
+./contract-psl/provider: interface MissingRequiredCapabilities, readonly required property kind: 'refuse'
+./contract-psl/provider: interface MissingRequiredCapabilities, readonly required property message: string
 ./contract-psl/provider: interface PrismaContractOptions
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property composedExtensionPackRefs?: readonly ExtensionPackRef<'sql', string>[]
@@ -1230,13 +1232,6 @@
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property requiredCapabilities?: RequiredCapabilities
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property target: TargetPackRef<'sql', string>
-./contract-psl/provider: interface TargetCapabilityOptions
-./contract-psl/provider: interface TargetCapabilityOptions, readonly required property capabilityMixins: readonly CapabilityMixin[]
-./contract-psl/provider: interface TargetCapabilityOptions, readonly required property missingRequiredCapabilities: MissingRequiredCapabilities
-./contract-psl/provider: type MissingRequiredCapabilities = { readonly kind: 'default'; readonly requiredCapabilities: RequiredCapabilities; readonly onDefaulted: (contract: Contract, context: ContractSourceContext) => void; } | { readonly kind: 'refuse'; readonly message: string; }
-./contract-psl/provider: type RebuildWithRequiredCapabilities = (requiredCapabilities: RequiredCapabilities) => ContractConfig
-./contract-psl/provider: type RebuildWithTargetCapabilities = (options: TargetCapabilityOptions) => ContractConfig
-./contract-psl/provider: type SourceRebuild = { readonly kind: 'list'; readonly rebuild: RebuildWithRequiredCapabilities; } | { readonly kind: 'schema'; readonly rebuild: RebuildWithTargetCapabilities; }
 ./contract-ts/config-types: function refuseOtherTargetOnLoad(config: ContractConfig, expected: ConfigTarget): ContractConfig
 ./contract-ts/config-types: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/config-types: function typescriptContractFromPath(contractPath: string, output: string | undefined, options: TypeScriptContractFromPathOptions): ContractConfig
@@ -4947,7 +4942,7 @@
 ./runtime: const ea_transactionStart: unique symbol
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
-./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
+./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; }): ExecutionContext<TContract>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId> & { readonly driver: SqlExecutionStackWithDriver<TTargetId>['driver']; }): SqlExecutionStackWithDriver<TTargetId>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId>): SqlExecutionStack<TTargetId>
 ./runtime: function createToSql<TTargetId extends string>(stack: SqlExecutionStack<TTargetId>, contract: Contract<SqlStorage>): ToSqlMember['toSql']

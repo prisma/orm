@@ -644,7 +644,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'default-table-name': 'only other packages of the SQL family import it',
             diagnostics: 'only other packages of the SQL family import it',
             resolution: 'only other packages of the SQL family import it',
-            'sources-given-no-capabilities': 'only other packages of the SQL family import it',
           },
         },
         {
