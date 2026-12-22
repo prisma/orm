@@ -21,16 +21,35 @@ export function schemaCreationRefusedWhy(failure: {
   return `${failure.message}. Creating schema ${schema} needs the CREATE privilege on the database, which the role that runs this command does not have. ${fix}`;
 }
 
+interface SqlStep {
+  readonly sql: string;
+  readonly params?: readonly unknown[];
+}
+
+const SCHEMA_EXISTS = 'SELECT to_regnamespace($1) IS NOT NULL AS "result"';
+
+/** A name `to_regnamespace` reads as it is written: it folds the case of any other unquoted name. */
+const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
+
 /**
- * Whether the runner skips the operation once the schema its `CREATE SCHEMA` step creates exists: it skips an operation whose postcheck already holds, and an operation whose only step creates a schema has a postcheck only to say the schema exists.
+ * Whether creating the schema by hand makes the runner skip the operation, with nothing left undone: the operation only creates that schema, and its only postcheck is the one Prisma's own migration uses to say the schema exists. Any other postcheck may need more than the schema, so it does not count.
  */
 export function skippedOnceSchemaExists(
-  operation: { readonly execute: readonly unknown[]; readonly postcheck: readonly unknown[] },
+  operation: { readonly execute: readonly SqlStep[]; readonly postcheck: readonly SqlStep[] },
   skipsOperationsWhosePostcheckHolds: boolean,
 ): boolean {
+  const [create, ...otherSteps] = operation.execute;
+  const [check, ...otherChecks] = operation.postcheck;
+  if (create === undefined || check === undefined) return false;
+  const [name, ...otherParams] = check.params ?? [];
   return (
     skipsOperationsWhosePostcheckHolds &&
-    operation.execute.length === 1 &&
-    operation.postcheck.length > 0
+    otherSteps.length === 0 &&
+    otherChecks.length === 0 &&
+    otherParams.length === 0 &&
+    check.sql === SCHEMA_EXISTS &&
+    typeof name === 'string' &&
+    PLAIN_NAME.test(name) &&
+    CREATE_SCHEMA.exec(create.sql)?.[1] === `"${name}"`
   );
 }

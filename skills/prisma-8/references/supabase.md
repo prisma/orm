@@ -209,7 +209,8 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 The concept: Supabase's own Prisma guide creates a role named `prisma` for the CLI. Decide first whether to use it:
 
 - **The contract reaches into `auth`** (a `supabase:auth.AuthUser` relation, or `auth.uid()` / any `auth.*` call in a policy), as RLS through `supabase()` almost always does: do not use the role. Connect the CLI and the runtime as `postgres`, through the one `DATABASE_URL`. The role cannot create those objects (`permission denied for schema auth`), and `postgres` cannot grant it USAGE on `auth` or REFERENCES on `auth.users`, since it holds them without grant option.
-- **Otherwise** the role works with the setup below.
+- **The contract has tables in a namespace other than `public`**: connect as `postgres` too. The role may not create that schema, and creating it by hand does not help, since `db migrate` still runs `CREATE SCHEMA`. Whichever role migrates, Supabase gives `anon` / `authenticated` / `service_role` no access to a schema the project creates: grant them usage on the schema and privileges on its tables.
+- **Otherwise** (`public` only, nothing in `auth`) the role works with the setup below.
 
 Run as `postgres` after the guide's setup, before `db init`; both kinds of statement need `postgres` to be a member of the role, which the guide's `grant prisma to postgres` gives:
 
@@ -220,7 +221,7 @@ alter default privileges for role prisma in schema public grant all on sequences
 alter default privileges for role prisma in schema public grant all on routines to anon, authenticated, service_role;
 ```
 
-- **The schema.** Prisma keeps its own records in schema `prisma`, which the first `db init` / `db update` / `db migrate` creates. The role may not create schemas, so without this the command fails with `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
+- **The schema.** Prisma keeps its own records in schema `prisma`, which the first `db init` / `db update` / `db migrate` creates. The role may not create schemas, so without this the command fails with `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more. If schema `prisma` already exists, `if not exists` leaves its owner as it is. When it is empty, run `alter schema prisma owner to prisma`. When it holds tables, do not change it: if they are Prisma's, another role has migrated this database, so keep migrating as that role; if they are the project's own, that schema needs another name, because Prisma keeps only its own tables in `prisma`.
 - **The grants.** Supabase's default privileges on `public` cover only tables `postgres` creates; without these, role-bound queries on the role's tables fail with `permission denied for table …`. For tables created earlier: `grant all on all tables in schema public to anon, authenticated, service_role` (and sequences, routines).
 - **Two connection strings.** The runtime still connects as `postgres`: binding `anon` / `authenticated` / `service_role` needs membership in them, which `postgres` has and the guide's role lacks (`permission denied to set role`). Granting them to `prisma` would give the CLI's role everything `service_role` may do. The session pooler username for the role is `prisma.<project-ref>`.
 

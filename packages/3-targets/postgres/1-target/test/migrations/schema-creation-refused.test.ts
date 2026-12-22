@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import ops from '../../migrations/20261126T1200_create_prisma_tables/ops.json' with {
+  type: 'json',
+};
 import {
   schemaCreationRefusedWhy,
   skippedOnceSchemaExists,
@@ -43,24 +46,54 @@ describe('the explanation of a refused CREATE SCHEMA', () => {
   });
 });
 
-describe('whether the runner skips a CREATE SCHEMA operation once the schema exists', () => {
-  const createSchema = { execute: ['CREATE SCHEMA'], postcheck: ['schema exists'] };
+describe('whether creating the schema by hand makes the runner skip the operation', () => {
+  const schemaExists = {
+    sql: 'SELECT to_regnamespace($1) IS NOT NULL AS "result"',
+    params: ['billing'],
+  };
+  const createSchema = {
+    execute: [{ sql: 'CREATE SCHEMA IF NOT EXISTS "billing"' }],
+    postcheck: [schemaExists],
+  };
 
-  it('does when its only step creates the schema and it has a postcheck the runner checks first', () => {
-    expect(skippedOnceSchemaExists(createSchema, true)).toBe(true);
+  it("does for the operation of Prisma's own migration that creates schema prisma", () => {
+    const operation = ops.find(({ id }) => id === '_prisma.create-schema');
+
+    expect(operation && skippedOnceSchemaExists(operation, true)).toBe(true);
   });
 
-  it('does not when the operation has other steps, whose postcheck checks more than the schema', () => {
+  it('does not when the run does not skip operations whose postcheck holds', () => {
+    expect(skippedOnceSchemaExists(createSchema, true)).toBe(true);
+    expect(skippedOnceSchemaExists(createSchema, false)).toBe(false);
+  });
+
+  it.each([
+    ['no postcheck', []],
+    [
+      'a postcheck of something else',
+      [{ sql: "SELECT has_database_privilege(current_database(), 'CREATE')" }],
+    ],
+    ['a second postcheck', [schemaExists, { sql: 'SELECT false' }]],
+    ['a postcheck of another schema', [{ ...schemaExists, params: ['sales'] }]],
+  ])('does not with %s', (_, postcheck) => {
+    expect(skippedOnceSchemaExists({ ...createSchema, postcheck }, true)).toBe(false);
+  });
+
+  it('does not when the operation has another step, which the skip would leave out', () => {
+    const execute = [...createSchema.execute, { sql: 'CREATE TABLE "billing"."invoice" ()' }];
+
+    expect(skippedOnceSchemaExists({ ...createSchema, execute }, true)).toBe(false);
+  });
+
+  it('does not for a name PostgreSQL reads as another when it is not quoted', () => {
     expect(
       skippedOnceSchemaExists(
-        { ...createSchema, execute: ['CREATE SCHEMA', 'CREATE TABLE'] },
+        {
+          execute: [{ sql: 'CREATE SCHEMA "Billing"' }],
+          postcheck: [{ ...schemaExists, params: ['Billing'] }],
+        },
         true,
       ),
     ).toBe(false);
-  });
-
-  it('does not without a postcheck, or when the run does not skip operations whose postcheck holds', () => {
-    expect(skippedOnceSchemaExists({ ...createSchema, postcheck: [] }, true)).toBe(false);
-    expect(skippedOnceSchemaExists(createSchema, false)).toBe(false);
   });
 });
