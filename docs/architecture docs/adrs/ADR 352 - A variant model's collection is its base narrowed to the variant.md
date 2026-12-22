@@ -89,7 +89,7 @@ This applies to the SQL ORM client. The MongoDB client has no collection for a v
 
 One function, `collectionTargetOf`, turns a model name into the collection it stands for: the base's namespace and name, and the variant's discriminator value. One type, `CollectionTargetOf`, does the same for the compiler. The namespace member and every relation go through them. A resolved relation names the base model and the variant (`to`, `toVariant`), so code that follows a relation reads the base and narrows it, and never sees the variant model as a target of its own.
 
-The columns a relation joins on can be on either of a variant's two tables. `Person.features` joins on `features.assigneeId`; a relation that references the variant's inherited key joins on `tasks.id`. `resolveRelationTargetColumns` says which table holds them. When it is the variant's own table:
+The columns a relation joins on can be on either of a variant's two tables. `Person.features` joins on `features.assigneeId`. A relation that references a key the variant inherits joins on `tasks.id`; the client follows one, but PSL does not accept it yet. `resolveRelationTargetColumns` says which table holds them. When it is the variant's own table:
 
 - a read joins that table to the base table, as `variant()` does, and correlates on it;
 - a nested create puts the parent's key on the insert into that table;

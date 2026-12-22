@@ -1,4 +1,4 @@
-import { all, orm } from '@internal/sql-orm-client';
+import { all, optionalFilters, orm } from '@internal/sql-orm-client';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from './fixtures/polymorphism-variant-relations/generated/contract';
@@ -211,6 +211,102 @@ describe('integration/variant-collections', () => {
         expect(await db.Feature.whereUnique({ code: 'export' }).first()).toEqual(exporting);
       });
     });
+  });
+
+  test('own fields work in every call that takes a field', async () => {
+    await withRows(async (runtime) => {
+      const { Bug, Feature } = clientOf(runtime);
+      const byPriority = Feature.orderBy([(f) => f.priority.asc(), (f) => f.id.asc()]);
+      expect({
+        grouped: await Feature.groupBy('priority')
+          .orderBy((g) => g.priority.asc())
+          .aggregate((a) => ({ count: a.count() })),
+        aggregated: await Feature.aggregate((a) => ({
+          sum: a.sum('priority'),
+          min: a.min('priority'),
+          max: a.max('priority'),
+        })),
+        distinct: await Feature.distinct('priority')
+          .orderBy((f) => f.priority.asc())
+          .select('priority')
+          .all(),
+        distinctOn: await byPriority.distinctOn('priority').select('id').all(),
+        afterCursor: await byPriority.cursor({ priority: 3, id: 4 }).select('id').all(),
+        severities: await Bug.distinct('severity')
+          .orderBy((b) => b.severity.asc())
+          .select('severity')
+          .all(),
+        optional: await Bug.with(optionalFilters({ severity: 'low', title: undefined }))
+          .select('id')
+          .all(),
+      }).toEqual({
+        grouped: [
+          { priority: 1, count: 1 },
+          { priority: 3, count: 2 },
+        ],
+        aggregated: { sum: 7, min: 1, max: 3 },
+        distinct: [{ priority: 1 }, { priority: 3 }],
+        distinctOn: [{ id: 3 }, { id: 4 }],
+        afterCursor: [{ id: 5 }],
+        severities: [{ severity: 'high' }, { severity: 'low' }],
+        optional: [{ id: 2 }],
+      });
+    });
+  });
+
+  describe('until upsert works on a variant with its own table', () => {
+    it.fails(
+      'updates an existing row in both tables, creates a new one in both, and refuses the key of another variant',
+      async () => {
+        await withRows(async (runtime) => {
+          const { Feature, Bug } = clientOf(runtime);
+          expect(
+            await Feature.upsert({
+              create: { id: 3, title: 'New', code: 'new', priority: 0 },
+              update: { title: 'Dark theme', priority: 2 },
+            }),
+          ).toEqual({ ...darkMode, title: 'Dark theme', priority: 2 });
+          expect(
+            await Feature.upsert({
+              create: { id: 9, title: 'New', code: 'new', priority: 0 },
+              update: { priority: 2 },
+            }),
+          ).toEqual({
+            id: 9,
+            title: 'New',
+            type: 'feature',
+            code: 'new',
+            priority: 0,
+            assigneeId: null,
+          });
+          await expect(
+            Feature.upsert({
+              create: { id: 1, title: 'Hijacked', code: 'hijacked', priority: 0 },
+              update: { title: 'Hijacked' },
+            }),
+          ).rejects.toMatchObject({ code: 'ORM.VARIANT_KEY_CONFLICT' });
+          expect(await Bug.first({ id: 1 })).toEqual(crash);
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('until a create without a required field of the variant is refused', () => {
+    it.fails(
+      'refuses it, naming the field',
+      async () => {
+        await withRows(async (runtime) => {
+          await expect(
+            clientOf(runtime).Bug.create({ title: 'Freeze' } as never),
+          ).rejects.toMatchObject({
+            code: 'ORM.FIELD_REQUIRED',
+            meta: { field: 'severity', variant: 'bug' },
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
   });
 
   test('make and take the same fragments as variant()', async () => {
