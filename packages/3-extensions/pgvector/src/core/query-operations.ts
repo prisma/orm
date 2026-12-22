@@ -1,5 +1,6 @@
 import type { CodecRef } from '@internal/framework-components/codec';
 import { buildOperation, codecOf, toExpr } from '@internal/sql-relational-core/expression';
+import { ifDefined } from '@internal/utils/defined';
 import type {
   QueryOperationTypes,
   VectorDistance,
@@ -25,7 +26,7 @@ function dimensionOf(codec: CodecRef | undefined): number | undefined {
   return typeof length === 'number' && Number.isInteger(length) && length > 0 ? length : undefined;
 }
 
-/** The type both vectors are cast to at half precision: `halfvec(n)` with the column's dimension, so the expression matches an index declared on `("column"::halfvec(n))`; plain `halfvec` for a column declared without one. */
+/** The type both vectors are cast to at half precision: `halfvec(n)` with the first vector's dimension, so the expression matches an index declared on `("column"::halfvec(n))`; plain `halfvec` when the dimension is not known. */
 function halfPrecisionType(
   method: string,
   codec: CodecRef | undefined,
@@ -97,14 +98,31 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     l1Distance: distance('l1Distance', (a, b) => `${a} <+> ${b}`),
     vectorDims: vectorFunction('vectorDims', 'vector_dims', 'pg/int4@1'),
     vectorNorm: vectorFunction('vectorNorm', 'vector_norm', 'pg/float8@1'),
-    l2Normalize: vectorFunction('l2Normalize', 'l2_normalize', VECTOR_CODEC_ID),
+    l2Normalize: {
+      self: { codecId: VECTOR_CODEC_ID },
+      impl: (self) => {
+        const selfCodec = codecOf(self);
+        return buildOperation({
+          method: 'l2Normalize',
+          args: [toExpr(self, selfCodec)],
+          returns: { codecId: VECTOR_CODEC_ID, nullable: false, ...ifDefined('codec', selfCodec) },
+          lowering: { targetFamily: 'sql', template: 'l2_normalize({{self}})' },
+        });
+      },
+    },
     subvector: {
       self: { codecId: VECTOR_CODEC_ID },
       impl: (self, start, count) =>
         buildOperation({
           method: 'subvector',
           args: [toExpr(self, codecOf(self)), toExpr(start, INT4_REF), toExpr(count, INT4_REF)],
-          returns: { codecId: VECTOR_CODEC_ID, nullable: false },
+          returns: {
+            codecId: VECTOR_CODEC_ID,
+            nullable: false,
+            ...(typeof count === 'number'
+              ? { codec: { codecId: VECTOR_CODEC_ID, typeParams: { length: count } } }
+              : {}),
+          },
           lowering: { targetFamily: 'sql', template: 'subvector({{self}}, {{arg0}}, {{arg1}})' },
         }),
     },

@@ -82,10 +82,31 @@ function isDistance(value: unknown): value is NearestDistance {
   return typeof value === 'string' && Object.hasOwn(distanceMethods, value);
 }
 
-function invalidOption(method: string, message: string, received: unknown): Error {
-  return pgVectorError('RUNTIME.ARGUMENT_INVALID', `${method}: ${message}`, {
-    meta: { helper: method, argument: 'options', received },
+interface Call {
+  readonly model: string;
+  readonly method: string;
+}
+
+const optionsFix =
+  "Pass distance as 'cosine', 'l2', 'innerProduct' or 'l1', precision as 'half', and maxDistance as a number, or leave an option out.";
+
+function invalidOption({ model, method }: Call, field: string, message: string, received: unknown) {
+  return pgVectorError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${model}: ${message}`, {
+    fix: optionsFix,
+    meta: { model, method, argument: 1, field, problem: 'option-invalid', received },
   });
+}
+
+function undefinedOption({ model, method }: Call, field: string) {
+  return pgVectorError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot call ${method} on ${model}: option ${field} is undefined`,
+    {
+      why: 'An undefined maxDistance would drop the filter and return rows at any distance.',
+      fix: `Leave ${field} out to search without a limit. If the limit may be missing, check it before the call.`,
+      meta: { model, method, argument: 1, field, problem: 'undefined-argument' },
+    },
+  );
 }
 
 interface Search {
@@ -94,27 +115,30 @@ interface Search {
   readonly options: VectorDistanceOptions | undefined;
 }
 
-function searchOf(
-  method: string,
-  maxDistanceOrOptions: number | NearestOptions | undefined,
-): Search {
+function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | undefined): Search {
   if (maxDistanceOrOptions === undefined || typeof maxDistanceOrOptions === 'number') {
     return { method: 'cosineDistance', maxDistance: maxDistanceOrOptions, options: undefined };
   }
   const { distance = 'cosine', maxDistance, precision } = maxDistanceOrOptions;
   if (!isDistance(distance)) {
     throw invalidOption(
-      method,
-      `the distance ${JSON.stringify(distance)} is not one of "cosine", "l2", "innerProduct" or "l1".`,
+      call,
+      'distance',
+      `the distance ${JSON.stringify(distance)} is not one of "cosine", "l2", "innerProduct" or "l1"`,
       distance,
     );
   }
-  if (Object.hasOwn(maxDistanceOrOptions, 'maxDistance') && maxDistance === undefined) {
+  const givenPrecision: unknown = precision;
+  if (givenPrecision !== undefined && givenPrecision !== 'half') {
     throw invalidOption(
-      method,
-      'maxDistance is undefined. Leave it out to search without a limit, so a missing limit is not dropped silently.',
-      maxDistance,
+      call,
+      'precision',
+      `the precision ${JSON.stringify(givenPrecision)} is not "half"`,
+      givenPrecision,
     );
+  }
+  if (Object.hasOwn(maxDistanceOrOptions, 'maxDistance') && maxDistance === undefined) {
+    throw undefinedOption(call, 'maxDistance');
   }
   return {
     method: distanceMethods[distance],
@@ -139,13 +163,13 @@ function distanceTo(
   return accessor[search.method](vector, search.options);
 }
 
-function nearestMethod(field: string): CollectionMethodBody {
+function nearestMethod(model: string, field: string): CollectionMethodBody {
   return (collection, ...args) => {
     const [vector, maxDistanceOrOptions] = blindCast<
       readonly [readonly number[], number | NearestOptions | undefined],
       'the type half declares a vector and an optional distance or options'
     >(args);
-    const search = searchOf(`${field}_nearest`, maxDistanceOrOptions);
+    const search = searchOf({ model, method: `${field}_nearest` }, maxDistanceOrOptions);
     let shared: Distance | undefined;
     const distance = (model: unknown): Distance => {
       shared ??= distanceTo(model, field, vector, search);
@@ -166,7 +190,7 @@ export const pgvectorNearestMethods: CollectionMethodContribution = {
     Object.fromEntries(
       Object.entries(model.fields).flatMap(([name, field]) =>
         !field.many && field.type.kind === 'scalar' && field.type.codecId === VECTOR_CODEC_ID
-          ? [[`${name}_nearest`, nearestMethod(name)]]
+          ? [[`${name}_nearest`, nearestMethod(model.name, name)]]
           : [],
       ),
     ),

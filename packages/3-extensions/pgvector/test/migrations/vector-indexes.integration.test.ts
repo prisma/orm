@@ -123,6 +123,27 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 
+  it('creates a half-precision index on the column cast to halfvec, and plans nothing more', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const contract = await loadPslContract(
+      itemSchema(
+        '  @@index(expression: sql`("embedding"::halfvec(3)) halfvec_cosine_ops`, type: "hnsw", name: "item_half_cosine")',
+      ),
+    );
+
+    await applyOrThrow(contract);
+
+    expect({ indexes: await indexDefinitions(), replanned: await operationIds(contract) }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX "?item_half_cosine_[0-9a-f]{8}"? ON public\.item USING hnsw \(\(\(embedding\)::halfvec\(3\)\) halfvec_cosine_ops\)$/,
+        ),
+      ],
+      replanned: [],
+    });
+  });
+
   it('uses the HNSW cosine index for the nearest-neighbour query of the ORM client', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {

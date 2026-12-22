@@ -115,7 +115,7 @@ const db = postgres({ contract, url, extensions: [pgvector] });
 
 ### Query Usage
 
-Each operation is a method of a vector field in the ORM client, and a function of `fns` in the query builder and in ORM `where` and `orderBy` callbacks. [Operations](#operations) lists them.
+Each operation is a method of a vector field in the ORM client, and a function of `fns`. In the query builder `fns` is the second argument of a callback, `(f, fns) => …`; in an ORM `where` or `orderBy` callback it is a property of the second argument, `(p, { fns }) => …`. [Operations](#operations) lists them.
 
 In the query builder:
 
@@ -133,10 +133,16 @@ In the ORM client:
 
 ```typescript
 await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
-await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(2)).select('id').all();
+await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(1)).select('id').all();
 ```
 
-In the ORM client the result of an operation offers only comparisons and ordering (`lt`, `gt`, `asc`, `desc` and the rest). To select an operation's value, or to pass it to another operation, use `fns` in the query builder: `fns.l2Distance(fns.l2Normalize(f.embedding), queryVector)`.
+In the ORM client the result of a field method offers only comparisons and ordering (`lt`, `gt`, `asc`, `desc` and the rest). To pass one operation's result to another, use the `fns` the callback receives, and compare with `fns.lt` and the other comparisons of `fns`:
+
+```typescript
+await db.orm.public.Item.where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), queryVector), 1)).select('id').all();
+```
+
+To select an operation's value, use the query builder.
 
 ### Nearest-neighbour search in the ORM
 
@@ -158,7 +164,7 @@ The second argument is a maximum distance, or an object with these options:
 | `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
 | `precision` | `'half'` | Compare at half precision, so the query uses a `halfvec` index (see [Half precision](#half-precision)). |
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws, so a missing limit is not dropped silently: pass it only when there is one.
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know throws the same code with `problem: 'option-invalid'`.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -232,7 +238,7 @@ fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
 // ("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)
 ```
 
-The column keeps full precision; only the comparison is rounded. For a column declared without a dimension, `vector()`, the cast is to `halfvec` with no dimension, which no index of this form covers.
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector: `l2Normalize` keeps its vector's dimension, and `subvector(start, count)` with a number `count` has dimension `count`. When the dimension is not known, for a column declared without one (`vector()`) or a `subvector` whose `count` is an expression, the cast is to `halfvec` with no dimension, which no index of this form covers.
 
 ### What to know about this form
 
@@ -294,33 +300,34 @@ Every operation is a method of a vector field (`p.embedding.l2Distance(v)`) and 
 
 Each returns a `number` and takes `{ precision: 'half' }` as an optional last argument (see [Half precision](#half-precision)).
 
-| Operation | SQL | Meaning |
-| --- | --- | --- |
-| `cosineDistance(v)` | `a <=> b` | Cosine distance, from 0 to 2. |
-| `cosineSimilarity(v)` | `1 - (a <=> b)` | Cosine similarity, from -1 to 1. |
-| `l2Distance(v)` | `a <-> b` | Euclidean distance. |
-| `negativeInnerProduct(v)` | `a <#> b` | The inner product, negated: the value pgvector orders by and indexes. |
-| `innerProduct(v)` | `(a <#> b) * -1` | The inner product. |
-| `l1Distance(v)` | `a <+> b` | Taxicab distance. |
+| Operation | SQL | Meaning | ORM client |
+| --- | --- | --- | --- |
+| `cosineDistance(v)` | `a <=> b` | Cosine distance, from 0 to 2. | `orderBy((p) => p.embedding.cosineDistance(v).asc())` |
+| `cosineSimilarity(v)` | `1 - (a <=> b)` | Cosine similarity, from -1 to 1. | `orderBy((p) => p.embedding.cosineSimilarity(v).desc())` |
+| `l2Distance(v)` | `a <-> b` | Euclidean distance. | `orderBy((p) => p.embedding.l2Distance(v).asc())` |
+| `negativeInnerProduct(v)` | `a <#> b` | The inner product, negated: the value pgvector orders by and indexes. | `orderBy((p) => p.embedding.negativeInnerProduct(v).asc())` |
+| `innerProduct(v)` | `(a <#> b) * -1` | The inner product. | `orderBy((p) => p.embedding.innerProduct(v).desc())` |
+| `l1Distance(v)` | `a <+> b` | Taxicab distance. | `orderBy((p) => p.embedding.l1Distance(v).asc())` |
+
+At half precision:
 
 ```typescript
-await db.orm.public.Item.orderBy((p) => p.embedding.l2Distance(queryVector).asc()).select('id').all();
-await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector).desc()).select('id').all();
-await db.orm.public.Item.orderBy((p) => p.embedding.l1Distance(queryVector, { precision: 'half' }).asc()).all();
+await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector, { precision: 'half' }).desc()).select('id').all();
 ```
 
 ### Functions
 
-| Operation | SQL | Returns |
-| --- | --- | --- |
-| `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. |
-| `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. |
-| `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. |
-| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, a `number[]`. |
-| `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. |
+| Operation | SQL | Returns | ORM client |
+| --- | --- | --- | --- |
+| `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. | `where((p) => p.embedding.vectorDims().eq(3))` |
+| `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. | `where((p) => p.embedding.vectorNorm().gt(1))` |
+| `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. | `where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), v), 1))` |
+| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, a `number[]`. | `orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc())` |
+| `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. | `where((p) => p.embedding.binaryQuantize().eq('110'))` |
+
+In the query builder:
 
 ```typescript
-await db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(2)).select('id').all();
 
 const plan = db.sql.public.item
   .select('dims', (f, fns) => fns.vectorDims(f.embedding))

@@ -141,8 +141,31 @@ describe('pgvector operations render through fns', () => {
       item.select('value', (f, fns) => fns.l2Distance(f.loose, q, half)),
       '("item"."loose")::halfvec <-> ($1::vector)::halfvec',
     ],
+    [
+      'a normalized vector, which keeps the dimension',
+      item.select('value', (f, fns) => fns.l2Distance(fns.l2Normalize(f.embedding), q, half)),
+      '(l2_normalize("item"."embedding"))::halfvec(3) <-> ($1::vector)::halfvec(3)',
+    ],
+    [
+      'a subvector, whose dimension is its count',
+      item.select('value', (f, fns) =>
+        fns.l2Distance(fns.subvector(f.embedding, 1, 2), [1, 0], half),
+      ),
+      '(subvector("item"."embedding", $1, $2))::halfvec(2) <-> ($3::vector)::halfvec(2)',
+    ],
   ])('%s at half precision', (_name, query, sql) => {
     expect(rendered(query)).toBe(selecting(sql));
+  });
+
+  it('orders by an operation', () => {
+    const query = item
+      .select('id')
+      .select('distance', (f, fns) => fns.l2Distance(f.embedding, q))
+      .orderBy((f, fns) => fns.l2Distance(f.embedding, q), { direction: 'asc' })
+      .limit(10);
+    expect(rendered(query)).toBe(
+      'SELECT "id" AS "id", "item"."embedding" <-> $1::vector AS "distance" FROM "public"."item" ORDER BY "item"."embedding" <-> $2::vector ASC LIMIT 10',
+    );
   });
 
   it('refuses a precision it does not know', () => {
@@ -150,34 +173,89 @@ describe('pgvector operations render through fns', () => {
       item.select('value', (f, fns) =>
         fns.l2Distance(f.embedding, q, { precision: 'single' as unknown as 'half' }),
       ),
-    ).toThrow(/l2Distance: the precision "single" is not one pgvector knows/);
+    ).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        message:
+          'l2Distance: the precision "single" is not one pgvector knows. Pass { precision: \'half\' }, or leave the option out.',
+        meta: { helper: 'l2Distance', argument: 'options', received: 'single' },
+      }),
+    );
   });
 });
 
-describe('pgvector operations render as ORM field methods', () => {
-  function ordered(order: Parameters<typeof db.orm.public.Item.orderBy>[0]): string {
-    return db.toSql(db.orm.public.Item.orderBy(order).select('id').prepared.all().plan).sql;
+describe('pgvector operations in the ORM client', () => {
+  const items = db.orm.public.Item;
+
+  function rendered(collection: {
+    select(field: 'id'): { prepared: { all(): { plan: Parameters<typeof db.toSql>[0] } } };
+  }): string {
+    return db.toSql(collection.select('id').prepared.all().plan).sql;
   }
 
-  it('l2Distance', () => {
-    expect(ordered((p) => p.embedding.l2Distance(q).asc())).toContain(
+  it.each([
+    [
+      'cosineDistance',
+      items.orderBy((p) => p.embedding.cosineDistance(q).asc()),
+      'ORDER BY "item"."embedding" <=> $1::vector ASC',
+    ],
+    [
+      'cosineSimilarity',
+      items.orderBy((p) => p.embedding.cosineSimilarity(q).desc()),
+      'ORDER BY 1 - ("item"."embedding" <=> $1::vector) DESC',
+    ],
+    [
+      'l2Distance',
+      items.orderBy((p) => p.embedding.l2Distance(q).asc()),
       'ORDER BY "item"."embedding" <-> $1::vector ASC',
-    );
-  });
-
-  it('innerProduct at half precision', () => {
-    expect(ordered((p) => p.embedding.innerProduct(q, { precision: 'half' }).desc())).toContain(
+    ],
+    [
+      'negativeInnerProduct',
+      items.orderBy((p) => p.embedding.negativeInnerProduct(q).asc()),
+      'ORDER BY "item"."embedding" <#> $1::vector ASC',
+    ],
+    [
+      'innerProduct',
+      items.orderBy((p) => p.embedding.innerProduct(q).desc()),
+      'ORDER BY ("item"."embedding" <#> $1::vector) * -1 DESC',
+    ],
+    [
+      'innerProduct at half precision',
+      items.orderBy((p) => p.embedding.innerProduct(q, { precision: 'half' }).desc()),
       'ORDER BY (("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)) * -1 DESC',
-    );
-  });
-
-  it('vectorNorm in a where callback', () => {
-    const sql = db.toSql(
-      db.orm.public.Item.where((p) => p.embedding.vectorNorm().gt(1))
-        .select('id')
-        .prepared.all().plan,
-    ).sql;
-    expect(sql).toContain('WHERE (vector_norm("item"."embedding")) > $1');
+    ],
+    [
+      'l1Distance',
+      items.orderBy((p) => p.embedding.l1Distance(q).asc()),
+      'ORDER BY "item"."embedding" <+> $1::vector ASC',
+    ],
+    [
+      'vectorDims',
+      items.where((p) => p.embedding.vectorDims().eq(3)),
+      'WHERE (vector_dims("item"."embedding")) = $1',
+    ],
+    [
+      'vectorNorm',
+      items.where((p) => p.embedding.vectorNorm().gt(1)),
+      'WHERE (vector_norm("item"."embedding")) > $1',
+    ],
+    [
+      'binaryQuantize',
+      items.where((p) => p.embedding.binaryQuantize().eq('110')),
+      'WHERE (binary_quantize("item"."embedding")) = $1',
+    ],
+    [
+      'l2Normalize, through the fns of a callback',
+      items.where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), q), 1)),
+      'WHERE (l2_normalize("item"."embedding") <-> $1::vector) < $2',
+    ],
+    [
+      'subvector, through the fns of a callback',
+      items.orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc()),
+      'ORDER BY subvector("item"."embedding", $1, $2) <-> $3::vector ASC',
+    ],
+  ])('%s', (_name, collection, sql) => {
+    expect(rendered(collection)).toContain(sql);
   });
 });
 
@@ -224,13 +302,52 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
 
   it('refuses a distance it does not know', () => {
     expect(() => nearest(q, { distance: 'hamming' as unknown as 'l2' })).toThrow(
-      /embedding_nearest: the distance "hamming" is not one of "cosine", "l2", "innerProduct" or "l1"/,
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'Cannot call embedding_nearest on Item: the distance "hamming" is not one of "cosine", "l2", "innerProduct" or "l1"',
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          field: 'distance',
+          problem: 'option-invalid',
+          received: 'hamming',
+        },
+      }),
+    );
+  });
+
+  it('refuses a precision it does not know', () => {
+    expect(() => nearest(q, { precision: 'single' as unknown as 'half' })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call embedding_nearest on Item: the precision "single" is not "half"',
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          field: 'precision',
+          problem: 'option-invalid',
+          received: 'single',
+        },
+      }),
     );
   });
 
   it('refuses maxDistance given as undefined, so the filter is not dropped', () => {
     expect(() => nearest(q, { maxDistance: undefined as unknown as number })).toThrow(
-      /embedding_nearest: maxDistance is undefined/,
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call embedding_nearest on Item: option maxDistance is undefined',
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          field: 'maxDistance',
+          problem: 'undefined-argument',
+        },
+      }),
     );
   });
 });
