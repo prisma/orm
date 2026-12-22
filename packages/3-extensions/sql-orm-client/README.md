@@ -534,6 +534,18 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 
 The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way (`updateAndCount` with nothing to set sends none), except `updateAndCount` on a variant stored in its own table when the update writes that table, which finds the rows and then writes each table that has a value to set (see [Updating rows of a variant](#updating-rows-of-a-variant)). Creating or upserting rows of a variant stored in its own table still needs `returning`.
 
+## Creating rows of a polymorphic model
+
+Every row of a polymorphic model is a row of one of its variants, so rows are created only through `variant(value)`, which sets the discriminator and writes the variant's own table when it has one:
+
+```ts
+await db.orm.public.Task.variant('bug').create({ title: 'Crash on login', severity: 'high' });
+```
+
+`create`, `createAll`, `createAndCount` and `upsert` on the base model without `variant()`, and a nested `r.create(...)` on a relation whose target is the base model, are type errors, and throw `ORM.VARIANT_REQUIRED` at run time before anything is written. A default on the discriminator does not choose a variant. Data typed `any` hides the mistake from the compiler, so only the run-time check refuses it.
+
+A field the variant declares required must be given, unless it has a default or a generator. The type of the row requires it, and a create without it, or with `null`, throws `ORM.FIELD_REQUIRED` before anything is written. The row given to `upsert`'s `create` is checked the same way, whether or not the row exists. This holds for a variant that shares the base model's table too, although its column is nullable there, because the rows of other variants leave it null. A missing required field of the base model, such as `title`, is a type error too, but `ORM.FIELD_REQUIRED` does not cover it: at run time the database refuses the row, as for any other model.
+
 ## Updating rows of a variant
 
 After `variant(...)`, a variant's own fields work wherever a field does: in update data, an object `where`, `optionalFilters`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
@@ -663,7 +675,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 });
 ```
 
-`r.create(data)` without `variant()` on a polymorphic target is a type error, as a collection's `create()` on a polymorphic base model without `variant()` is. Use `r.variant(value).create(data)`.
+`r.create(data)` without `variant()` on a polymorphic target is a type error and throws `ORM.VARIANT_REQUIRED`, as a collection's `create()` on a polymorphic base model without `variant()` does (see [Creating rows of a polymorphic model](#creating-rows-of-a-polymorphic-model)). Use `r.variant(value).create(data)`.
 
 The data of a variant's row takes relation callbacks for the base model's relations, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
 

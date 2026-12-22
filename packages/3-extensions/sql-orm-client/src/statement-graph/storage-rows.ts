@@ -18,6 +18,11 @@ import { mapModelDataToStorageRow } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import type { ParsedMutationInput } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
+import {
+  assertCreatesThroughVariant,
+  assertRequiredVariantFields,
+  type CreateMethod,
+} from '../write-guards';
 import type { Model } from './model-statements';
 import type { BeforeWrite } from './nested-mutations';
 
@@ -46,11 +51,19 @@ export function modelOf(collection: DescribeCollectionRowsOptions): Model {
 export function createRowsOf(
   collection: DescribeCollectionRowsOptions,
   rows: readonly ModelData[],
+  method: CreateMethod,
 ): Record<string, unknown>[] {
   const model = modelOf(collection);
   const defaultValueCache = new Map<string, unknown>();
   return rows.map((row) =>
-    createRowOf(collection.context, model, collection.state.variantValue, row, defaultValueCache),
+    createRowOf(
+      collection.context,
+      model,
+      collection.state.variantValue,
+      row,
+      defaultValueCache,
+      method,
+    ),
   );
 }
 
@@ -60,13 +73,14 @@ export function createRowOf(
   variantValue: string | undefined,
   row: ModelData,
   defaultValueCache: Map<string, unknown> | undefined,
+  method: CreateMethod,
 ): Record<string, unknown> {
   const { namespaceId, tableName } = model.tables.root.storage;
   return withCreateDefaults(
     context,
     namespaceId,
     tableName,
-    mappedCreateRow(context.contract, model, variantValue, row),
+    mappedCreateRow(context.contract, model, variantValue, row, method),
     defaultValueCache,
   );
 }
@@ -96,8 +110,10 @@ function mappedCreateRow(
   model: Model,
   variantValue: string | undefined,
   row: ModelData,
+  method: CreateMethod,
 ): Record<string, unknown> {
   const { namespaceId, modelName } = model;
+  assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
   const polyInfo =
     variantValue === undefined
       ? undefined
@@ -125,6 +141,7 @@ function mappedCreateRow(
       )
     ] = value;
   }
+  assertRequiredVariantFields(contract, modelName, variant, row, method);
   mapped[polyInfo.discriminatorColumn] = variant.value;
   return mapped;
 }
@@ -157,10 +174,18 @@ export function variantCreateRowsOf(
   ownTableVariant: OwnTableVariant,
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
+  method: CreateMethod,
 ): VariantCreateRow[] {
   const defaultValueCache = new Map<string, unknown>();
   return rows.map(({ scalarData, relationMutations }) => ({
-    ...variantCreateRowOf(collection, ownTableVariant, variantTable, scalarData, defaultValueCache),
+    ...variantCreateRowOf(
+      collection,
+      ownTableVariant,
+      variantTable,
+      scalarData,
+      defaultValueCache,
+      method,
+    ),
     relationMutations,
   }));
 }
@@ -171,6 +196,7 @@ export function variantCreateRowOf(
   variantTable: AliasedTable,
   data: ModelData,
   defaultValueCache: Map<string, unknown>,
+  method: CreateMethod,
 ): Pick<VariantCreateRow, 'base' | 'variant'> {
   const { context, modelName, namespaceId, state } = collection;
   const { root } = state.tables;
@@ -188,6 +214,7 @@ export function variantCreateRowOf(
     );
     (table === root ? baseRow : variantRow)[column] = value;
   }
+  assertRequiredVariantFields(context.contract, modelName, variant, data, method);
   baseRow[polyInfo.discriminatorColumn] = variant.value;
   const withDefaults = ({ storage }: AliasedTable, row: ModelData) =>
     withCreateDefaults(context, storage.namespaceId, storage.tableName, row, defaultValueCache);

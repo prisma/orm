@@ -506,7 +506,7 @@ A variant model (declared with `@@base`) takes no class: `collections: { Bug: Bu
 
 After `.variant(...)`, the variant's own fields work wherever a field does: in update data, an object `where`, `optionalFilters`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
 
-An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
+An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. The exception is an `updateFirst` that sets nothing else and only clears a key in the base table, with `disconnect` with criteria or `deleteFirst` on that relation: it moves the base table's update defaults, such as a `temporal.UpdatedAt` field, not the variant table's. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
 
 `.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
 
