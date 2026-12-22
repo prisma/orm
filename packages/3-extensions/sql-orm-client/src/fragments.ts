@@ -214,7 +214,7 @@ export type DeclaredFieldsFragmentFieldsCheck<
         >;
       };
 
-/** The declared fields that neither the model nor, after `variant()`, the variant has as declared. */
+/** The declared fields that neither the model nor, after `variant()`, the variant has as declared. It does not use `OrUnknown`: for the variant, `never` means that no declared field is missing. */
 type MissingCollectionFields<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,

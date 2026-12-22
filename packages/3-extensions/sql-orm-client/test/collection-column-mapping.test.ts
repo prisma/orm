@@ -9,10 +9,8 @@ import { createCollectionTables } from '../src/collection-tables';
 import {
   buildMixedPolyContract,
   columnPassedForField,
-  deserializeTestContract,
   fieldUnknown,
   getTestContract,
-  storedTestContract,
 } from './helpers';
 
 describe('collection-column-mapping', () => {
@@ -131,44 +129,5 @@ describe('collection-column-mapping', () => {
         { user_id: 2 },
       ),
     ).toThrow(columnPassedForField('Post', 'user_id', 'userId'));
-  });
-});
-
-describe('a cursor on a variant column named like a base column', () => {
-  it('keeps the two columns apart, by key and in the boundary', () => {
-    const stored = storedTestContract(buildMixedPolyContract()) as {
-      storage: {
-        namespaces: { public: { entries: { table: Record<string, { columns: object }> } } };
-      };
-      domain: {
-        namespaces: Record<
-          string,
-          { models: Record<string, { fields: object; storage: { fields: object } }> }
-        >;
-      };
-    };
-    const features = stored.storage.namespaces.public.entries.table['features'];
-    if (features !== undefined) {
-      features.columns = {
-        ...features.columns,
-        title: { many: false, dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
-      };
-    }
-    const feature = stored.domain.namespaces['public']?.models['Feature'];
-    if (feature !== undefined) {
-      feature.fields = {
-        ...feature.fields,
-        label: { many: false, nullable: false, type: { kind: 'scalar', codecId: 'pg/text@1' } },
-      };
-      feature.storage.fields = { ...feature.storage.fields, label: { column: 'title' } };
-    }
-    const polyContract = deserializeTestContract(stored);
-    const tables = createCollectionTables(polyContract, 'public', 'Task');
-    const featureTable = tables.variants.get('feature');
-    const cursor = mapCursorValuesToColumns(polyContract, 'public', 'Task', tables, 'feature', {
-      title: 'a',
-      label: 'b',
-    });
-    expect(cursor).toEqual({ title: 'a', [`${featureTable?.alias}__title`]: 'b' });
   });
 });

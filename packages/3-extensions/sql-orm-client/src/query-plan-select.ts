@@ -44,6 +44,7 @@ import {
 } from './collection-contract';
 import {
   type CollectionTables,
+  columnKey,
   requireVariantTable,
   storageOfColumn,
   variantColumnLabel,
@@ -54,7 +55,6 @@ import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from './query-plan-meta';
 import {
-  aggregateInputAlias,
   buildDedupedTableSource,
   buildMtiJoins,
   buildPrimaryKeyJoinOn,
@@ -1216,9 +1216,7 @@ function relatedScalarSelect(
   const scalarRef = scalar.column;
   const aggregate = buildIncludeAggregateExpr(
     scalar,
-    scalarRef === undefined
-      ? undefined
-      : ColumnRef.of(scalarAlias, aggregateInputAlias(child, scalarRef)),
+    scalarRef === undefined ? undefined : ColumnRef.of(scalarAlias, columnKey(child, scalarRef)),
     resultLowering,
     inputCodec,
   );
@@ -1309,7 +1307,7 @@ function buildIncludeChildScalarSelect(
 
   junctionJoins = [...scalarVariantJoins(contract, include, state), ...junctionJoins];
   const scalarRef = scalar.column;
-  const innerColumn = scalarRef === undefined ? undefined : aggregateInputAlias(child, scalarRef);
+  const innerColumn = scalarRef === undefined ? undefined : columnKey(child, scalarRef);
 
   if (!needsInnerScoping) {
     const aggregateExpr = buildIncludeAggregateExpr(scalar, scalarRef, resultLowering, inputCodec);

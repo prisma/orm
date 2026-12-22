@@ -20,16 +20,11 @@ import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { plainAggregateExpr, resolveAggregate } from './aggregate-codecs';
 import { assertDistinctOnCapability, resolvePolymorphismInfo } from './collection-contract';
-import { type CollectionTables, tableOfColumnRef } from './collection-tables';
+import { type CollectionTables, columnKey, tableOfColumnRef } from './collection-tables';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from './query-plan-meta';
-import {
-  aggregateInputAlias,
-  buildAggregateInput,
-  buildMtiJoins,
-  buildStateWhere,
-} from './query-plan-source';
+import { buildAggregateInput, buildMtiJoins, buildStateWhere } from './query-plan-source';
 import type { AliasedTable } from './table-scope';
 import {
   type AggregateSelector,
@@ -71,7 +66,7 @@ function toAggregateProjection(
   });
 
   const inputExpr =
-    ref === undefined || source === 'tables' ? ref : root.column(aggregateInputAlias(root, ref));
+    ref === undefined || source === 'tables' ? ref : root.column(columnKey(root, ref));
   const expr =
     lower !== undefined
       ? lower({ expr: inputExpr, inputCodec })
@@ -207,7 +202,7 @@ function aggregateInputColumns(
     // orderBy columns must be visible through the input wrap even if no selector aggregates them.
     ...(orderBy ?? []).flatMap((item) => (item.expr.kind === 'column-ref' ? [item.expr] : [])),
   ];
-  const columns = new Map(refs.map((ref) => [aggregateInputAlias(root, ref), ref]));
+  const columns = new Map(refs.map((ref) => [columnKey(root, ref), ref]));
 
   if (columns.size === 0) {
     return [ProjectionItem.of('__row', LiteralExpr.of(1))];
@@ -338,13 +333,13 @@ export function compileGroupedAggregate(
   const needsInputSelect = hasPagination || hasDistinct;
   const source = needsInputSelect ? 'input' : 'tables';
   const groupKeyOf = (ref: ColumnRef) =>
-    source === 'input' ? root.column(aggregateInputAlias(root, ref)) : ref;
+    source === 'input' ? root.column(columnKey(root, ref)) : ref;
   const groupKeys = groupByColumns.map(groupKeyOf);
   const projection: ProjectionItem[] = [
     ...groupByColumns.map((ref) => {
       const table = tableOfColumnRef(preGroupState.tables, ref);
       return ProjectionItem.of(
-        aggregateInputAlias(root, ref),
+        columnKey(root, ref),
         groupKeyOf(ref),
         codecRefForStorageColumn(
           contract.storage,
@@ -373,7 +368,7 @@ export function compileGroupedAggregate(
       : expr.rewrite({
           columnRef: (ref) => {
             readAbove.push(ref);
-            return root.column(aggregateInputAlias(root, ref));
+            return root.column(columnKey(root, ref));
           },
         });
   const having = havingExpr === undefined ? undefined : throughInput(havingExpr);

@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveModelTableName, resolvePolymorphismInfo } from './collection-contract';
 import {
@@ -105,6 +106,13 @@ export function tableOfColumnRef(
     );
   }
   return table;
+}
+
+/**
+ * One name for a column of any of the collection's tables: its own name on the root table, and on another table, such as a variant's own table, a name prefixed with that table's alias, so that two tables' columns of one name stay apart.
+ */
+export function columnKey(root: Pick<AliasedTable, 'alias'>, ref: ColumnRef): string {
+  return ref.table === root.alias ? ref.column : `${ref.table}__${ref.column}`;
 }
 
 /** The namespace and table name of the table that holds `ref`, or of the root table when there is no column. */

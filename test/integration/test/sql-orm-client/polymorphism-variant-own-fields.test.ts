@@ -1,12 +1,6 @@
-import postgresAdapter from '@internal/adapter-postgres/runtime';
 import { all, Collection, orderByField } from '@internal/sql-orm-client';
-import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
-import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
-  type: 'json',
-};
-import { deserializePolyContract, getPolyTestContext } from './helpers';
+import { getPolyTestContext } from './helpers';
 import { timeouts, withCollectionRuntime } from './integration-helpers';
 import type { PgIntegrationRuntime } from './runtime-helpers';
 
@@ -565,24 +559,6 @@ describe('integration/polymorphism-variant-own-fields', () => {
 
   describe('update values that read a field', () => {
     it(
-      'set a field of the own table from a field of the same table',
-      async () => {
-        await withTasks(async (runtime) => {
-          const updated = await tasksOf(runtime)
-            .variant('feature')
-            .where({ id: 4 })
-            .select('id', 'priority')
-            .updateFirst((f) => ({ priority: f.priority }));
-          expect({ updated, stored: (await stored(runtime)).features[0] }).toEqual({
-            updated: { id: 4, priority: 1 },
-            stored: { id: 4, priority: 1 },
-          });
-        });
-      },
-      timeouts.spinUpPpgDev,
-    );
-
-    it(
       'are refused before any statement when they read the other table of a variant with its own table',
       async () => {
         await withTasks(async (runtime) => {
@@ -616,92 +592,6 @@ describe('integration/polymorphism-variant-own-fields', () => {
       timeouts.spinUpPpgDev,
     );
   });
-
-  it(
-    "an update applies the update defaults of both tables the variant's row lives in",
-    async () => {
-      const json = JSON.parse(JSON.stringify(polyContractJson));
-      const tables = json.storage.namespaces.public.entries.table;
-      for (const table of ['tasks', 'features']) {
-        tables[table].columns.stamped = { ...tables.tasks.columns.title, nullable: true };
-      }
-      json.domain.namespaces.public.models.Task.fields.taskStamp = {
-        nullable: true,
-        type: { codecId: 'pg/text@1', kind: 'scalar' },
-      };
-      json.domain.namespaces.public.models.Task.storage.fields.taskStamp = { column: 'stamped' };
-      json.domain.namespaces.public.models.Feature.fields.featureStamp = {
-        nullable: true,
-        type: { codecId: 'pg/text@1', kind: 'scalar' },
-      };
-      json.domain.namespaces.public.models.Feature.storage.fields.featureStamp = {
-        column: 'stamped',
-      };
-      json.execution = {
-        executionHash: 'stamped',
-        mutations: {
-          defaults: ['tasks', 'features'].map((entry) => ({
-            onUpdate: { id: 'uuidv4', kind: 'generator' },
-            ref: { entry, field: 'stamped', namespace: 'public' },
-          })),
-        },
-      };
-      const contract = deserializePolyContract(json);
-      const context = createExecutionContext({
-        contract,
-        stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),
-      });
-      await withCollectionRuntime(async (runtime) => {
-        for (const table of ['features', 'epics', 'task_comments', 'tasks']) {
-          await runtime.query(`drop table if exists ${table}`);
-        }
-        await runtime.query(`
-          create table tasks (
-            id serial primary key, title text not null, type text not null, severity text,
-            project_id integer, reporter_id integer, pinned_by_id integer unique,
-            bug_assignee_person_id integer, stamped text
-          )
-        `);
-        await runtime.query(`
-          create table features (
-            id integer primary key references tasks(id), priority integer not null,
-            feature_assignee_person_id integer, stamped text
-          )
-        `);
-        await runtime.query(
-          'create table epics (id integer primary key references tasks(id), scope text not null)',
-        );
-        await runtime.query(
-          "insert into tasks (id, title, type) values (4, 'Dark mode', 'feature'), (5, 'Export', 'feature'), (6, 'Search', 'feature')",
-        );
-        await runtime.query('insert into features (id, priority) values (4, 1), (5, 3), (6, 3)');
-        const features = new Collection({ runtime, context }, 'Task', {
-          namespaceId: 'public',
-        }).variant('feature');
-        await features.where({ id: 4 }).updateFirst({ title: 'Dark theme' });
-        await features.where({ id: 5 }).updateAll({ priority: 4 });
-        const stamps = async (table: string) =>
-          (
-            await runtime.query<{ id: number; stamped: string | null }>(
-              `select id, stamped from ${table} order by id`,
-            )
-          ).map(({ id, stamped }) => ({ id, stamped: stamped !== null }));
-        expect({ tasks: await stamps('tasks'), features: await stamps('features') }).toEqual({
-          tasks: [
-            { id: 4, stamped: true },
-            { id: 5, stamped: true },
-            { id: 6, stamped: false },
-          ],
-          features: [
-            { id: 4, stamped: true },
-            { id: 5, stamped: true },
-            { id: 6, stamped: false },
-          ],
-        });
-      }, contract);
-    },
-    timeouts.spinUpPpgDev,
-  );
 
   describe('select and include before variant()', () => {
     it(

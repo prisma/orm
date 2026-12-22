@@ -244,19 +244,13 @@ export function updateValuesOf(
 ): UpdateValues {
   const { base, variant } = mappedUpdateRow(collection, data);
   const ownTable = ownTableOf(collection);
-  if (ownTable === undefined) {
-    return {
-      base: withUpdateDefaults(collection, base, nothingBefore),
-      variant,
-      variantTable: undefined,
-    };
-  }
-  if (Object.keys(base).length === 0 && Object.keys(variant).length === 0) {
-    return { base, variant, variantTable: undefined };
-  }
-  const variantValues = withVariantUpdateDefaults(collection, variant, ownTable);
+  const row = rowDefaults(collection.context, [base, variant], []);
+  const variantValues =
+    ownTable === undefined
+      ? {}
+      : row.withDefaults(onTable(modelOf(collection), ownTable), variant, nothingBefore);
   return {
-    base: { ...base, ...rowUpdateDefaultsOf(collection.context, modelOf(collection), base) },
+    base: row.withDefaults(modelOf(collection), base, nothingBefore),
     variant: variantValues,
     variantTable: Object.keys(variantValues).length === 0 ? undefined : ownTable,
   };
@@ -270,27 +264,15 @@ export function ownTableOf(collection: DescribeCollectionRowsOptions): AliasedTa
   return variantValue === undefined ? undefined : tables.variants.get(variantValue);
 }
 
-/** The values written to a variant's own table, with the defaults its columns take on an update of the row. */
-export function withVariantUpdateDefaults(
-  collection: DescribeCollectionRowsOptions,
-  values: Readonly<Record<string, unknown>>,
-  variantTable: AliasedTable,
-): Record<string, unknown> {
-  const model = modelOf(collection);
-  return {
-    ...values,
-    ...rowUpdateDefaultsOf(
-      collection.context,
-      { ...model, tables: { ...model.tables, root: variantTable } },
-      values,
-    ),
-  };
+/** `model` with its statements written to `table`, such as a variant's own table. */
+export function onTable(model: Model, table: AliasedTable): Model {
+  return { ...model, tables: { ...model.tables, root: table } };
 }
 
 export function mappedUpdateRow(
   collection: DescribeCollectionRowsOptions,
   data: ModelData,
-): UpdateValues {
+): Pick<UpdateValues, 'base' | 'variant'> {
   const { context, modelName, namespaceId, state } = collection;
   const discriminator = resolvePolymorphismInfo(
     context.contract,
@@ -310,7 +292,6 @@ export function mappedUpdateRow(
   }
   const base: Record<string, unknown> = {};
   const variant: Record<string, unknown> = {};
-  let variantTable: AliasedTable | undefined;
   for (const [fieldName, value] of Object.entries(data)) {
     if (value === undefined) continue;
     const { table, column } = callerColumn(
@@ -322,14 +303,9 @@ export function mappedUpdateRow(
       fieldName,
     );
     refuseValueFromOtherTable(collection, fieldName, value, table);
-    if (table === state.tables.root) {
-      base[column] = value;
-    } else {
-      variant[column] = value;
-      variantTable = table;
-    }
+    (table === state.tables.root ? base : variant)[column] = value;
   }
-  return { base, variant, variantTable };
+  return { base, variant };
 }
 
 /**
@@ -376,44 +352,54 @@ function refuseValueFromOtherTable(
   );
 }
 
-export function withUpdateDefaults(
-  collection: DescribeCollectionRowsOptions,
-  set: Readonly<Record<string, unknown>>,
-  before: BeforeWrite,
-): Record<string, unknown> {
-  const values: Record<string, unknown> = { ...set, ...before.nullColumns };
-  const keyColumns = before.keys.flatMap(({ columns }) =>
-    columns.map(([, target]) => target.alias),
-  );
-  const written = { ...Object.fromEntries(keyColumns.map((column) => [column, true])), ...values };
-  if (Object.keys(written).length === 0) {
-    return values;
-  }
-  return { ...values, ...updateDefaultsOf(collection.context, modelOf(collection), written) };
-}
-
 /** A key no column has, which tells `applyMutationDefaults` that the update writes the row, though it sets no column of this table. */
 const ROW_IS_WRITTEN = '\u0000';
 
 /**
- * The update defaults of the table `model` names, for an update of a variant's row that writes `values` to it. With no values, the update writes only the row's other table, and the row is still written, so this table's defaults apply too.
+ * Applies the update defaults of each table a row lives in, for one update of that row. The update writes the row when it sets a value or a foreign key in any of its tables, and then the defaults of all of them apply. An update that only writes related rows applies none.
  */
-export function rowUpdateDefaultsOf(
+export function rowDefaults(
   context: ExecutionContext,
-  model: Model,
-  values: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  return updateDefaultsOf(
-    context,
-    model,
-    Object.keys(values).length > 0 ? values : { [ROW_IS_WRITTEN]: true },
-  );
+  values: readonly Readonly<Record<string, unknown>>[],
+  befores: readonly BeforeWrite[],
+): {
+  readonly withDefaults: (
+    model: Model,
+    set: Readonly<Record<string, unknown>>,
+    before: BeforeWrite,
+  ) => Record<string, unknown>;
+} {
+  const writesRow =
+    values.some((set) => Object.keys(set).length > 0) ||
+    befores.some(({ keys, nullColumns }) => keys.length > 0 || Object.keys(nullColumns).length > 0);
+  const defaultValueCache = new Map<string, unknown>();
+  return {
+    withDefaults(model, set, before) {
+      const written = { ...set, ...before.nullColumns };
+      if (!writesRow) {
+        return written;
+      }
+      const keyColumns = before.keys.flatMap(({ columns }) =>
+        columns.map(([, target]) => [target.alias, true] as const),
+      );
+      return {
+        ...written,
+        ...updateDefaultsOf(
+          context,
+          model,
+          { [ROW_IS_WRITTEN]: true, ...Object.fromEntries(keyColumns), ...written },
+          defaultValueCache,
+        ),
+      };
+    },
+  };
 }
 
 export function updateDefaultsOf(
   context: ExecutionContext,
   model: Model,
   written: Readonly<Record<string, unknown>>,
+  defaultValueCache?: Map<string, unknown>,
 ): Record<string, unknown> {
   const { namespaceId, tableName } = model.tables.root.storage;
   return Object.fromEntries(
@@ -423,7 +409,21 @@ export function updateDefaultsOf(
         entry: tableName,
         namespace: namespaceId,
         values: written,
+        ...ifDefined('defaultValueCache', defaultValueCache),
       })
       .map((applied) => [applied.field, applied.value]),
+  );
+}
+
+/** Whether an update of a row in `table` gets a default value for one of its columns. */
+export function hasUpdateDefault(
+  contract: Contract<SqlStorage>,
+  { storage }: AliasedTable,
+): boolean {
+  return (contract.execution?.mutations.defaults ?? []).some(
+    ({ ref, onUpdate }) =>
+      onUpdate !== undefined &&
+      ref.namespace === storage.namespaceId &&
+      ref.entry === storage.tableName,
   );
 }

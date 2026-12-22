@@ -119,7 +119,6 @@ describe('a key or discriminator column named constructor that the data leaves o
     expect(mappedUpdateRow(targetOf(contract, 'Task'), { title: 'b' })).toEqual({
       base: { title: 'b' },
       variant: {},
-      variantTable: undefined,
     });
   });
 

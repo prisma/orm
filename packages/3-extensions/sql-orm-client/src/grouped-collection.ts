@@ -25,7 +25,7 @@ import { resolveAggregate } from './aggregate-codecs';
 import { aggregateOperationNames } from './aggregate-operations';
 import { callerColumn } from './collection-column-mapping';
 import { runQuery } from './collection-dispatch';
-import { withScopeCopy } from './collection-tables';
+import { columnKey, withScopeCopy } from './collection-tables';
 import { createModelAccessor } from './model-accessor';
 import {
   asPreparedOrmCall,
@@ -38,7 +38,6 @@ import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import { compileGroupedAggregate } from './query-plan';
-import { aggregateInputAlias } from './query-plan-source';
 import type {
   AggregateBuilder,
   AggregateResult,
@@ -351,7 +350,7 @@ export class GroupedCollection<
     );
     const { root } = this.preGroupState.tables;
     const groupKeys = this.groupByColumns.map(
-      (ref, index) => [this.groupByFields[index], aggregateInputAlias(root, ref)] as const,
+      (ref, index) => [this.groupByFields[index], columnKey(root, ref)] as const,
     );
     return {
       plan: compiled,

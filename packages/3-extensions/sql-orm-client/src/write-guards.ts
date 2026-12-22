@@ -41,12 +41,12 @@ function isTriviallyTrue(condition: AnyExpression): boolean {
   return condition.kind === 'and' && condition.exprs.every(isTriviallyTrue);
 }
 
-/** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
 /** The conditions the caller added: the collection's filters without the condition `variant()` added, which names a kind of row and is not a filter. */
 export function callerFilters(state: CollectionState): readonly AnyExpression[] {
   return state.filters.filter((condition) => condition !== state.variantFilter);
 }
 
+/** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
 export function hasCallerCondition(state: CollectionState): boolean {
   return callerFilters(state).some((condition) => !isTriviallyTrue(condition));
 }

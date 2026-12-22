@@ -11,9 +11,8 @@ import {
   getModelFieldColumns,
   getModelFields,
 } from './collection-contract';
-import type { CollectionTables } from './collection-tables';
+import { type CollectionTables, columnKey } from './collection-tables';
 import { ormError } from './orm-errors';
-import { aggregateInputAlias } from './query-plan-source';
 import type { AliasedTable } from './table-scope';
 import { describeGiven, isFilterObject, isPromise } from './undefined-values';
 
@@ -127,7 +126,7 @@ export function mapSelectedFieldsToColumns(
 }
 
 /**
- * The cursor's values, keyed by the column each field maps, named as `aggregateInputAlias` names it: a column of the root table by its name, and a column of a variant's own table with that table's alias, so that two tables' columns of one name stay apart.
+ * The cursor's values, keyed by the column each field maps, named as `columnKey` names it: a column of the root table by its name, and a column of a variant's own table with that table's alias, so that two tables' columns of one name stay apart.
  */
 export function mapCursorValuesToColumns(
   contract: Contract<SqlStorage>,
@@ -176,7 +175,7 @@ export function mapCursorValuesToColumns(
         },
       );
     }
-    mappedCursor[aggregateInputAlias(tables.root, table.column(column))] = value;
+    mappedCursor[columnKey(tables.root, table.column(column))] = value;
   }
 
   return mappedCursor;
