@@ -450,15 +450,60 @@ model Feature {
 }
 ```
 
-An STI variant's relations put their foreign keys on the base table. Its `@@unique`, `@unique` and `@@index` without `where:` are refused, because on the shared table they would also cover the other variants' rows; scope the index to the variant instead, as in ``@@index([severity], unique: true, where: sql`type = 'bug'`)``. Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted: the index its foreign key creates anyway, or the one its `index:` argument names. A unique is always refused, so a one-to-one relation from a single-table variant is not supported yet. A variant `@@index` with `where:` becomes a partial index on the base table; before, it was dropped from the contract. A variant relation is refused when another model of the table maps one of its columns without the same relation, or when its column has a `@default`, which every row of the table gets: give the variant's field its own column with `@map`, or remove the default. `@@check` on an STI variant is refused; declare it on the base.
+On SQL, only a Prisma schema can declare polymorphism. The SQL TypeScript builder's `model()` refuses `discriminator`, `variants` and `base` with `CONTRACT.VALIDATION_FAILED`.
 
-A variant's base can be in another namespace: write `@@base(ns.Model, "value")`. Such a variant must set `@@map(...)`, because a variant that shares its base's table has to be in the base's namespace.
+A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing.
+
+**A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to a base table whose control policy is `managed` (the default):
+
+```sql
+"type" NOT IN ('bug') OR "severity" IS NOT NULL
+```
+
+- The check is derived: don't write it as an `@@check`. An authored check may not take its name, `<table>_<column>_required` (`CONTRACT.CHECK_NAME_RESERVED`).
+- Adding the check to a database where bug rows hold NULL stops the migration, which names `Bug.severity`. See *A required field of a variant that shares its base model's table* in `references/migrations.md`.
+- SQLite, MySQL and MariaDB get no check. There only the ORM client requires the value.
+
+**`contract emit` refuses these shapes:**
+
+| Shape | Code | Do instead |
+| --- | --- | --- |
+| A variant field or relation with the name of a base field or relation, declared differently | `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE` | Remove it, or give it another name. |
+| An STI variant field `@map`ped to the column of a base field; an MTI variant field of another name stored in the column of the base's key | `PSL_DUPLICATE_STORED_NAME` | Give the field its own column, or use the base's field. |
+| Two STI variants that give one column different types | `PSL_VARIANT_COLUMN_TYPE_CONFLICT` | Give one field its own column with `@map`. Two variants may share a column of one type, required or optional. |
+| `@default(autoincrement())` on a field of an STI variant | `PSL_VARIANT_SHARED_AUTOINCREMENT` | Declare the field on the base, or give the variant a table with `@@map`. |
+| `@@map` on a variant whose base has no `@id` or `@@id` | `PSL_VARIANT_TABLE_NEEDS_BASE_KEY` | Give the base a primary key. |
+| A field an MTI variant restates exactly, used in the variant's `@id`, `@unique`, `@@unique`, `@@index` or relation; the base's key is allowed in all but a relation | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Declare the constraint, index or relation on the base. |
+| Another model's relation that references a field the variant restates, such as `bug Bug @relation(fields: [bugId], references: [id])` | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Point the relation at the base, here `Task`. |
+| `@unique`, `@@unique`, or `@@index` without `where:`, on an STI variant | `PSL_UNSCOPED_INDEX_ON_STI_VARIANT` | Add the condition, as below. |
+| A relation of an STI variant on a column that the base or another variant maps without the same relation, or that has a `@default` | `PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT` | Give the field its own column with `@map`, or remove the default. |
+| `@@check` on an STI variant | `PSL_CHECK_ON_STI_VARIANT` | Declare it on the base. |
+| `@@base(ns.Model, "value")` without `@@map`, when the base is in another namespace | `PSL_BASE_IN_OTHER_NAMESPACE_WITHOUT_MAP` | Add `@@map`: a variant can only share a table in its own namespace. |
+
+**Index an STI variant with a condition you write.** The index is on the shared table, so limit it to the variant's rows:
+
+```prisma
+model Bug {
+  severity String
+
+  @@base(Task, "bug")
+  @@index([severity], unique: true, where: sql`type = 'bug'`)
+}
+```
+
+- Prisma does not read the condition. When you change the variant's value in `@@base`, change the condition too: it still names the old value, also after `--convert Bug`, and nothing reports it.
+- Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted. A one-to-one relation from an STI variant needs a unique on its key, so it is not supported yet.
+- MySQL and MariaDB have no indexes with a condition here. Give the variant its own table if it needs a unique field.
+
+**Not supported yet on an STI variant:** a required relation (`contact Contact` with `contactId String`) is refused with `CONTRACT.VALIDATION_FAILED`, which says that a local FK column is nullable. Make the relation and its key optional, or give the variant its own table. A relation of another model that references a field of an STI variant does not work either: reference the base model.
+
+**Changing where a variant is stored.** Adding or removing `@@map` on a variant that has rows needs a hand-written migration. See *A variant that gains or loses a table of its own* in `references/migrations.md`.
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.
 
-Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. The TS builder's `discriminator` option on the model is the programmatic equivalent.
+Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
 
-Querying the variants is a runtime concern — see `references/queries.md`.
+To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
 
 ## Workflow — Value objects (composite types)
 

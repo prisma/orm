@@ -252,18 +252,17 @@ db.tasks.createIndex({ severity: 1 }, {
 })
 ```
 
-**No domain representation change is needed.** The contract already contains everything required to derive the filter: variant membership tells you which model owns the field, and `discriminator`/`variants` tells you the discriminator field and value. The emitter and migration system derive the partial index condition automatically from these domain facts.
+**No domain representation change is needed.** Variant membership tells you which model owns the field, and `discriminator`/`variants` gives the discriminator field and value. Who writes the condition depends on the family:
 
-This is handled in family-specific or target-specific logic:
-
-| Target | Partial index support | Migration output |
+| Target | Who writes the condition | How |
 |---|---|---|
-| Postgres | Yes | `WHERE type = 'bug'` clause on `CREATE INDEX` |
-| SQLite | Yes | Same `WHERE` clause syntax |
-| MySQL | No | No partial indexes — application-level enforcement or generated column workaround; migration system should warn |
-| MongoDB | Yes | `partialFilterExpression` on `createIndex` |
+| MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. |
+| Postgres, SQLite | The user | ``@@index([severity], unique: true, where: sql`type = 'bug'`)`` on the variant. |
+| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Give the variant its own table, or keep uniqueness in the application. |
 
-The emitter's rule is straightforward: if an index targets a field that belongs to a variant (not the base model), and the variant shares storage with the base, automatically scope the index to the variant's discriminator value. If the target doesn't support partial indexes, emit a warning.
+On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
+
+The SQL condition is an opaque expression ([ADR 244](ADR%20244%20-%20Check%20constraints%20are%20opaque%20wire-named%20expressions.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition, as MongoDB does, would only add something, so it can come later.
 
 ### Open questions
 
