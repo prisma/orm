@@ -205,7 +205,7 @@ constraints.index({
 })
 ```
 
-`prisma migration plan`, `db init`, `db update` and `db migrate` create the index, and a second plan from the same contract is empty.
+`db init` and `db update` create the index directly. With migrations, `prisma migration plan` writes a migration that creates it, and `db migrate` applies that migration. Once the index exists, planning the same contract again changes nothing.
 
 ### Options
 
@@ -253,7 +253,7 @@ The column keeps full precision; only the comparison is rounded. The dimension c
 
 - **Use `name:`, not `map:`.** The stored name is the `name:` with a hash of the index definition added, such as `item_embedding_cosine_cf62a0a1`. With `map:`, the schema check after the migration fails and the migration rolls back: Postgres stores the operator class on a plain column, and Prisma reads the index back without it, so it never matches the expression.
 - **The expression names the database column, quoted.** Write `"embedding"`, the column's name in the database (after `@map`), not the field's name. Renaming the column means editing the expression by hand. In TypeScript you can avoid that: an expression rendered from the field follows the column's name (see below).
-- **`db verify` does not compare the expression of an index declared with `name:`.** The hash at the end of its name covers the expression, so a change in the contract gives a new name and a rebuild. A change made by hand to the expression in the database is not detected. The index's type and options are still compared.
+- **`db verify` does not compare the expression of an index declared with `name:`.** The hash at the end of its name covers the expression, so a change in the contract, other than to the amount of whitespace, gives a new name and a rebuild. A change made by hand to the expression in the database is not detected. The index's type and options are still compared.
 - **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails with `MIGRATION.EXECUTION_FAILED`, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
 - **This is the current form.** A way to give an index column its own operator class is planned, and will come with upgrade instructions from this form.
 
@@ -290,7 +290,7 @@ That contract matches the database it was read from, and migrations plan nothing
   ```
 
   That gives the same name, so nothing is rebuilt and the next plan is empty.
-- **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` and a planned migration drop the old index and create the new one, once. `db init` only adds: it creates the new index and leaves the old one, which you then drop yourself.
+- **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` compares the contract with the database, so it drops the old index and creates the new one, once. `prisma migration plan` compares two contracts and does not read the database, so its migration drops the old index only if the contract it starts from records that index, as the inferred contract does. `db init` only adds. Where the old index is left in place, drop it yourself.
 
   Building the new index reads the whole table, and `CREATE INDEX` blocks writes to the table until it finishes. An HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`). On a busy table, create the index yourself first with `CREATE INDEX CONCURRENTLY` under the name Prisma would give it (the `name:` with its hash, which the plan shows), and the migration then has nothing to build.
 
