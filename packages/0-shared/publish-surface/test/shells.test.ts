@@ -153,10 +153,18 @@ describe('publicShells', () => {
       './citext/control',
       './citext/pack',
       './citext/runtime',
+      './fuzzystrmatch/control',
+      './fuzzystrmatch/operation-types',
+      './fuzzystrmatch/pack',
+      './fuzzystrmatch/runtime',
       './pg_trgm/control',
       './pg_trgm/operation-types',
       './pg_trgm/pack',
       './pg_trgm/runtime',
+      './unaccent/control',
+      './unaccent/operation-types',
+      './unaccent/pack',
+      './unaccent/runtime',
       './package.json',
     ]);
   });

@@ -1,0 +1,16 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension unaccent {}
+
+model Person {
+  id       Int     @id
+  name     String
+  nickname String?
+
+  @@map("person")
+}
