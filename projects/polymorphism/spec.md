@@ -141,7 +141,7 @@ Each has upgrade instructions and a release-note entry.
 | A custom class registered for a variant model | Refused when the client is created | Register the class for the base; call `variant()` |
 | `db.Task.create({ type, ... })`, base create with a discriminator default, base `createAll`, nested `r.create(...)` on a polymorphic target | Type error and `ORM.VARIANT_REQUIRED` | Use `variant('bug').create(...)` |
 | `variant('bug').create({ title })` without a required own field | Type error and `ORM.FIELD_REQUIRED` | Supply the field |
-| `create` on any model without a required foreign key, or with only the callback of another relation, compiled, and the database refused it | Type error | Supply the key or the callback of its own relation |
+| `create` on any model without a required foreign key or a relation callback compiled, and the database refused it | Type error | Supply the key or a callback |
 | `meta.variant` of `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` was the name of the variant's model | The discriminator value, as in every other ORM error; the model's name is in `meta.variantModel` | Read `meta.variantModel` |
 | `select`/`include` before `variant()` | Result type is the selection or keeps the include | Remove casts that worked around it |
 | `include` through a relation to an own-table variant returned own fields only; nested `deleteAll` left the base row | Full rows; deletes both | None |
@@ -151,6 +151,14 @@ Each has upgrade instructions and a release-note entry.
 | Four contract shapes accepted; `defineContract` ignored polymorphism keys | Refused at emit | Change the schema as the diagnostic says |
 
 The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, base rows whose discriminator names an own-table variant with no variant row, and rows of an own-table variant where a base field and a variant field map to the same column name, where an earlier `create()`, `createAll()` or nested `r.variant(value).create()` wrote one of the two values, the one given last, to both tables, with what to do about each. For the last kind a query can only find rows where the two columns are equal; it cannot prove that they are wrong.
+
+### After 8.0.1
+
+A bug fix that can stop a build, with upgrade instructions and a release-note entry in the release that ships it.
+
+| Today | New | What the user does |
+| --- | --- | --- |
+| `create` on any model with a relation callback compiles without a required key that the callback does not supply. The database refuses the row, unless a trigger or a default the contract does not declare fills the key | Type error | Supply the key or the callback of its own relation |
 
 ## Non-goals
 
@@ -217,7 +225,7 @@ Each holds on PostgreSQL, with an integration test against PGlite unless noted. 
 
 ## Constraints
 
-- The compatibility policy (`docs/oss/versioning.md`): after 8.0 no GA change may alter which code compiles or what a call does, except bug fixes. Everything in this spec lands before 8.0.
+- The compatibility policy (`docs/oss/versioning.md`): after 8.0 no GA change may alter which code compiles or what a call does, except bug fixes. Everything in this spec lands before 8.0, except the bug fix under "After 8.0.1".
 - Never change the framework domain (`packages/1-framework`). If a design here needs it, stop and raise it. The planner's backfill marking uses the framework's existing `RowsWithoutValue`.
 - One query, one statement (ADR 003) holds for a query plan; multi-statement writes are the statement graph's explicit orchestration in one transaction, as today.
 - No target branches in shared code; target behaviour goes through adapters.

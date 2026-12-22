@@ -22,6 +22,7 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | 5 | Merged (#31521) |
 | 6 | Merged (#31541) |
 | 7 | Not started |
+| Create keys, a bug fix after 8.0.1 | Built, in review. Must not merge until 8.0.1 is released |
 
 ## Pull requests from another author
 
@@ -115,6 +116,13 @@ Will approves each slice pull request when its four checks hold on the latest co
 - **Validation:** `doc-review` on every changed doc; `pnpm lint:skills`.
 - **Notes:** a known limit to file as a follow-up. A nested create may leave out a required key that nothing supplies: `db.TaskComment.create({ body, task: (t) => t.variant('bug').create({ title, severity }) })` compiles when `Task.projectId` is required, and so does a nested create that leaves out an `id` without a default. The database refuses the row. The nested types leave optional every field that a relation in the contract points to, because they do not take account of which key the parent supplies (the relation mutator has it, as `ParentLinkFields`). Refusing such rows after 8.0 breaks code that compiles. Also known: a `create()` callback that returns an empty array, such as `project: (p) => (id ? p.connect({ id }) : [])`, compiles and supplies no key.
 
+### Create keys — a relation callback in `create()` supplies only its own relation's key
+
+- **Outcome:** a `create()` row gives each required key, or the callback of the relation that uses it as its foreign key, on every model and on variants.
+- **Depends on:** slices 3 and 4, and the release of 8.0.1.
+- **Release:** a bug fix after 8.0.1. It must not merge until 8.0.1 is released: release preparation takes every pending upgrade note, so an earlier merge would put this change and its note into 8.0.1.
+- **Who it can stop:** code where a trigger, or a default the contract does not declare, fills the key works today and will stop compiling. The upgrade note and the release note say so.
+
 ## Documents and breaking changes by slice
 
 Each slice records upgrade instructions (the `record-upgrade-instructions` skill) and a release-note entry for its rows of the spec's breaking-changes table, because CI's `check:upgrade-coverage` fails a breaking pull request without them. Each pull request carries its own plan status line.
@@ -125,10 +133,11 @@ Each slice records upgrade instructions (the `record-upgrade-instructions` skill
 | 2b | — | README (upsert on own-table variants) |
 | 2 | `variant()` bulk writes need a `where`; `select`/`include` before `variant()` | ADR 265 amendment; ADR 259 fragment change |
 | 3a | Custom class for a variant | README note |
-| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED`; `create` on any model needs its required key fields, or the callback of the relation that holds each one; `meta.variant` is always the discriminator value | Error reference; ADR 265 amendment |
+| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED`; `create` on any model needs its required key fields or a relation callback; `meta.variant` is always the discriminator value | Error reference; ADR 265 amendment |
 | 3 | `db.Bug` scope and fields; `include` through an own-table variant relation; `db.fragment` declaring a shared-table variant's required own field `.optional()` stops matching `db.Bug` | New ADR; pointers from ADR 173, 174, 259 |
 | 5 | Four contract shapes; `defineContract` keys | Error reference |
 | 6 | `@@map` move; shared-column rename | `migrations.md` |
+| Create keys, after 8.0.1 | A relation callback in `create` supplies only the required key of its own relation | README, "Required keys in `create()`" |
 | 7 | — | ADR 173 index condition; `contract.md`; `queries-postgres.md`; README across slices; queries for damaged rows |
 
 ## Validation commands
