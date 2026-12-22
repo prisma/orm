@@ -36,6 +36,7 @@
 (not exported) interface ExecuteDbVerifySuccess, readonly required property unclaimed: readonly string[]
 (not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
+(not exported) interface MigrateOptions, readonly optional property emittedContractHash?: string
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
 (not exported) interface MigrateOptions, readonly optional property prismaContractSpaceApplied?: boolean

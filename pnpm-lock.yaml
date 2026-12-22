@@ -3792,6 +3792,12 @@ importers:
       '@internal/postgres-codec-testkit':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/4-codec-testkit
+      '@internal/psl-parser':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/2-authoring/psl-parser
+      '@internal/psl-printer':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/2-authoring/psl-printer
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils
@@ -3801,6 +3807,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.0-rc.29
         version: link:../../0-config/tsdown
+      pathe:
+        specifier: ^2.0.3
+        version: 2.0.3
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -3856,12 +3865,18 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/2-adapter
+      '@internal/driver-postgres':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../3-targets/postgres/3-driver
       '@internal/operations':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/operations
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade
+      '@internal/postgres-codec-testkit':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../3-targets/postgres/4-codec-testkit
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils

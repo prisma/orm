@@ -224,7 +224,7 @@ A contract authored half-and-half (some models in PSL, some in TS, against the s
 ### Negative
 
 - **The renderer is Postgres-shaped.** Other SQL adapters that want to read `type`/`options` need their own rendering path. The IR vocabulary is neutral; the rendering is per-adapter by design, but the cost of a new adapter going through these fields is real.
-- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface.
+- **PSL accepts only string-leaf options.** Until the PSL grammar is extended for non-string leaves, registrants whose options shape needs booleans or numbers must document that PSL authoring is not supported and direct authors at the TS surface. A registrant whose options are numbers can avoid this by also accepting a number written as a digit string, so PSL can write it: pgvector's `hnsw` and `ivfflat` do this. The name hash and the verifier's option comparison treat `16` and `"16"` alike.
 - **Tools that bypass the lowering bypass the registry check.** A tool that produces `contract.json` directly — without going through `defineContract` or PSL interpretation — does not get index-type validation. This is consistent with the layering (the registry isn't part of the JSON), but it is a real limit on JSON-as-an-API-surface.
 
 ## Non-goals

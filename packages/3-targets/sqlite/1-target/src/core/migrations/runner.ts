@@ -25,6 +25,8 @@ import {
   runnerFailure,
   runnerSuccess,
   unconvertedFieldOf,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import type {
   BlockingObject,
@@ -79,6 +81,7 @@ import {
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
+import { variantRowsCondition } from './operations/variant-rows';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
 import { SQLITE_RESERVED_TABLES } from './reserved-tables';
@@ -500,6 +503,21 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       if (!this.stepResultIsTrue(result.rows)) {
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
+        const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+        if (notMoved !== undefined) {
+          const counted = await driver.query<{ rows: number }>(
+            `SELECT COUNT(*) AS rows FROM ${quoteIdentifier(notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+          );
+          return runnerFailure(
+            code,
+            variantRowsNotMovedSummary(
+              notMoved,
+              Number(counted.rows[0]?.rows ?? 0),
+              step.description,
+            ),
+            { meta: { variantRowsNotMoved: notMoved } },
+          );
+        }
         const field = plan === undefined ? undefined : unconvertedFieldOf(step, plan.contract);
         const converted = convertedColumnOf(step);
         const failedCheck = {
