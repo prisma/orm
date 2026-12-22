@@ -18,6 +18,8 @@ interface VariantSpec {
   /** Each field, with the column of `tasks` it is stored in. */
   readonly fields: Readonly<Record<string, string>>;
   readonly table?: string;
+  /** The value of `type` in the variant's rows; `bug` by default. */
+  readonly value?: string;
 }
 
 /** `Task` in table `tasks`, discriminated by `type`, with `Bug` and `Chore`. */
@@ -85,7 +87,9 @@ function tasks(
               relations: {},
               discriminator: { field: 'type' },
               variants: {
-                ...(bug === undefined ? {} : { bug: { namespace: app, model: 'Bug' } }),
+                ...(bug === undefined
+                  ? {}
+                  : { [bug.value ?? 'bug']: { namespace: app, model: 'Bug' } }),
                 chore: { namespace: app, model: 'Chore' },
               },
               storage: {
@@ -133,6 +137,14 @@ describe('planVariantColumnClears', () => {
           'Column "note" of "tasks" also stores field "Chore.note", so it stays, and a rename of "Bug.note" cannot move it either: `--rename Bug.note:<new name>` is refused for that reason. Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the values of field "Bug.note" in column "note" into the column that now stores them yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
       },
     ]);
+  });
+
+  it("clears the variant's rows by the value they hold after the plan converts it", () => {
+    expect(
+      clears(tasks({ fields: { remark: 'remark' }, value: 'defect' }, chore)).map(
+        ({ rows }) => rows,
+      ),
+    ).toEqual([{ discriminatorColumn: 'type', values: ['defect'] }]);
   });
 
   it('clears nothing when the variant keeps a field in the column, or the column goes', () => {

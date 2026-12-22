@@ -23,8 +23,9 @@ import { baseOf, destinationOf, modelAt, originVariants, variantValue } from './
  * other fields but no longer stores the variant's field in, because the field was removed or
  * renamed. The plan sets the column to NULL in the variant's rows, which loses the field's values,
  * so the plan asks about it. It runs after the plan's structural changes, which drop or rewrite a
- * derived required check over the column; the plan renames neither its table nor its column, and
- * names the discriminator column as the destination does.
+ * derived required check over the column, and after the rewrites of a variant's stored value; the
+ * plan renames neither its table nor its column, and it names the discriminator column and the
+ * variant's value as the destination does.
  */
 export interface VariantColumnClear {
   /** The field, as the origin contract names it. */
@@ -60,13 +61,15 @@ function clearsOf(
   },
 ): readonly VariantColumnClear[] {
   const { fromContract, contract } = input;
-  const value = variantValue(fromContract, model);
   const base = baseOf(fromContract, model);
   const from = sqlModelStorage(fromContract, model);
   const baseStorage = base === undefined ? undefined : sqlModelStorage(fromContract, base);
-  if (value === undefined || from === undefined || baseStorage === undefined) return [];
+  if (variantValue(fromContract, model) === undefined) return [];
+  if (from === undefined || baseStorage === undefined) return [];
   if (!sameTable(from, baseStorage)) return [];
   const destination = destinationOf(model, input.statements).coordinate;
+  const value = variantValue(contract, destination);
+  if (value === undefined) return [];
   const to = sqlModelStorage(contract, destination);
   const destinationBase = baseOf(contract, destination);
   const toBase =
