@@ -35,7 +35,7 @@ Creating a feature used to store one value in both columns: the one whose field 
 | --- | --- | --- |
 | `title: 'Dark mode', label: 'ui'` | `'ui'` | `title` |
 | `label: 'ui', title: 'Dark mode'` | `'Dark mode'` | `label` |
-| `title: 'Dark mode'`, without `label` | `'Dark mode'` | `label`, which should be null or its default |
+| `title: 'Dark mode'` alone, which is possible when `label` is optional or has a default | `'Dark mode'` | `label`, which should be null or its default |
 
 Each field is now stored in its own table. No code has to change.
 
