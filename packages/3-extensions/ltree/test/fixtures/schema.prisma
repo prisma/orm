@@ -8,10 +8,9 @@ capabilities {
 extension ltree {}
 
 model Category {
-  id        Int          @id
-  name      String
-  path      ltree.Ltree
-  movedFrom ltree.Ltree?
+  id   Int         @id
+  name String
+  path ltree.Ltree
 
   @@index([path], type: "gist", name: "category_path")
   @@map("category")

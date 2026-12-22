@@ -87,13 +87,15 @@ export function ltreeQueryOperations<CT extends CodecTypesBase>(): QueryOperatio
       self: SELF,
       impl: (self, other, ...more) => {
         const others = [other, ...more];
-        return operation(
-          'lca',
-          `lca(ARRAY[${['{{self}}', ...placeholders(others.length)].join(', ')}])`,
-          LTREE_CODEC_ID,
-          others.map((value) => ({ ref: LTREE_REF, value })),
-          self,
-        );
+        return buildOperation({
+          method: 'lca',
+          args: [toExpr(self, LTREE_REF), ...others.map((path) => toExpr(path, LTREE_REF))],
+          returns: { codecId: LTREE_CODEC_ID, nullable: true },
+          lowering: {
+            targetFamily: 'sql',
+            template: `lca(${['{{self}}', ...placeholders(others.length)].join(', ')})`,
+          },
+        });
       },
     },
   };

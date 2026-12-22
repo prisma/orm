@@ -64,8 +64,15 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
     readonly impl: (
       self: CodecExpression<'pg/ltree@1', boolean, CT>,
       other: CodecExpression<'pg/ltree@1', boolean, CT>,
-      ...more: readonly CodecExpression<'pg/ltree@1', boolean, CT>[]
-    ) => Expression<{ codecId: 'pg/ltree@1'; nullable: false }>;
+      ...more: readonly [
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+        CodecExpression<'pg/ltree@1', boolean, CT>?,
+      ]
+    ) => Expression<{ codecId: 'pg/ltree@1'; nullable: true }>;
   };
 };
 
