@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'215213c0548419ec07d7e1f39d6f799ecfbb773252969536daca64c12e347220'>;
+  StorageHashBase<'95d0b19483c50b9ca87b069310da14160a48f71287f7a139e986011ff7d97252'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -296,8 +296,8 @@ type FieldTypeOverrides = {
     readonly models: {
       readonly Task: {
         readonly type: {
-          readonly output: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
-          readonly input: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+          readonly output: 'audit' | 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+          readonly input: 'audit' | 'bug' | 'chore' | 'errand' | 'feature' | 'story';
         };
       };
     };
@@ -323,8 +323,8 @@ type ColumnTypeOverrides = {
   readonly public: {
     readonly tasks: {
       readonly type: {
-        readonly output: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
-        readonly input: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+        readonly output: 'audit' | 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+        readonly input: 'audit' | 'bug' | 'chore' | 'errand' | 'feature' | 'story';
       };
     };
   };
@@ -345,6 +345,16 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_Audit = {
+    id: FieldOutputTypes['public']['Task']['id'];
+    title: FieldOutputTypes['public']['Task']['title'];
+    type: 'audit';
+    memberId: FieldOutputTypes['public']['Audit']['memberId'];
+    notes: public_Note[];
+    tags: public_Tag[];
+    member: public_Member;
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'member';
+  };
   export type public_Bug = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
@@ -401,6 +411,13 @@ export namespace Models {
     releases: public_Release[];
     readonly [RelationKeys]?: 'notes' | 'tags' | 'assignee' | 'releases';
   };
+  export type public_Member = {
+    id: FieldOutputTypes['public']['Member']['id'];
+    teamId: FieldOutputTypes['public']['Member']['teamId'];
+    audits: public_Audit[];
+    team: public_Team;
+    readonly [RelationKeys]?: 'audits' | 'team';
+  };
   export type public_Note = {
     id: FieldOutputTypes['public']['Note']['id'];
     taskId: FieldOutputTypes['public']['Note']['taskId'];
@@ -444,7 +461,7 @@ export namespace Models {
   export type public_Task = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
-    type: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+    type: 'audit' | 'bug' | 'chore' | 'errand' | 'feature' | 'story';
     notes: public_Note[];
     tags: public_Tag[];
     readonly [RelationKeys]?: 'notes' | 'tags';
@@ -456,18 +473,25 @@ export namespace Models {
     task: public_AnyTask;
     readonly [RelationKeys]?: 'tag' | 'task';
   };
+  export type public_Team = {
+    id: FieldOutputTypes['public']['Team']['id'];
+    members: public_Member[];
+    readonly [RelationKeys]?: 'members';
+  };
   export type public_AnyTask =
-    public_Bug | public_Chore | public_Errand | public_Feature | public_Story;
+    public_Audit | public_Bug | public_Chore | public_Errand | public_Feature | public_Story;
 }
 
 export declare const models: {
   public: {
+    Audit: Models.public_Audit;
     Bug: Models.public_Bug;
     Chapter: Models.public_Chapter;
     Chore: Models.public_Chore;
     Depot: Models.public_Depot;
     Errand: Models.public_Errand;
     Feature: Models.public_Feature;
+    Member: Models.public_Member;
     Note: Models.public_Note;
     Person: Models.public_Person;
     Release: Models.public_Release;
@@ -475,6 +499,7 @@ export declare const models: {
     Tag: Models.public_Tag;
     Task: Models.public_Task;
     TaskTag: Models.public_TaskTag;
+    Team: Models.public_Team;
     AnyTask: Models.public_AnyTask;
   };
 };
@@ -497,6 +522,58 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly audits: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly member_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'audits_member_id_idx_10d5a0e2';
+                  readonly prefix: 'audits_member_id_idx';
+                  readonly columns: readonly ['member_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'audits';
+                    readonly columns: readonly ['member_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'members';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'audits';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly chapters: {
               columns: {
                 readonly id: {
@@ -616,6 +693,46 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'tasks';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly members: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly team_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'members_team_id_idx_d177da93';
+                  readonly prefix: 'members_team_id_idx';
+                  readonly columns: readonly ['team_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'members';
+                    readonly columns: readonly ['team_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'teams';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -967,11 +1084,25 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly teams: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
           readonly valueSet: {
             readonly 'Task.type': {
               readonly kind: 'valueSet';
-              readonly values: readonly ['bug', 'chore', 'errand', 'feature', 'story'];
+              readonly values: readonly ['audit', 'bug', 'chore', 'errand', 'feature', 'story'];
             };
           };
         };
@@ -986,17 +1117,47 @@ type ContractBase = Omit<
   readonly roots: {
     readonly chapters: { readonly namespace: 'public' & NamespaceId; readonly model: 'Chapter' };
     readonly depots: { readonly namespace: 'public' & NamespaceId; readonly model: 'Depot' };
+    readonly members: { readonly namespace: 'public' & NamespaceId; readonly model: 'Member' };
     readonly notes: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
     readonly releases: { readonly namespace: 'public' & NamespaceId; readonly model: 'Release' };
     readonly tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
     readonly task_tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'TaskTag' };
     readonly tasks: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+    readonly teams: { readonly namespace: 'public' & NamespaceId; readonly model: 'Team' };
   };
   readonly domain: {
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Audit: {
+            readonly fields: {
+              readonly memberId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly member: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Member';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['memberId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'audits';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly memberId: { readonly column: 'member_id' } };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
           readonly Bug: {
             readonly fields: {
               readonly assigneeId: {
@@ -1199,6 +1360,48 @@ type ContractBase = Omit<
               };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Member: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly teamId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly audits: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Audit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['memberId'];
+                };
+              };
+              readonly team: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Team' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['teamId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'members';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly teamId: { readonly column: 'team_id' };
+              };
+            };
           };
           readonly Note: {
             readonly fields: {
@@ -1461,6 +1664,10 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
+              readonly audit: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Audit';
+              };
               readonly bug: { readonly namespace: 'public' & NamespaceId; readonly model: 'Bug' };
               readonly chore: {
                 readonly namespace: 'public' & NamespaceId;
@@ -1518,6 +1725,32 @@ type ContractBase = Omit<
                 readonly tagId: { readonly column: 'tag_id' };
                 readonly taskId: { readonly column: 'task_id' };
               };
+            };
+          };
+          readonly Team: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly members: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Member';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['teamId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'teams';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };
         };

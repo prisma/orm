@@ -62,6 +62,33 @@ model Story {
   @@map("stories")
 }
 
+model Audit {
+  memberId Int @map("member_id")
+
+  member Member @relation(fields: [memberId], references: [id])
+
+  @@base(Task, "audit")
+  @@map("audits")
+}
+
+model Team {
+  id Int @id
+
+  members Member[]
+
+  @@map("teams")
+}
+
+model Member {
+  id     Int @id
+  teamId Int @map("team_id")
+
+  team   Team    @relation(fields: [teamId], references: [id])
+  audits Audit[]
+
+  @@map("members")
+}
+
 model Person {
   id   Int    @id
   name String

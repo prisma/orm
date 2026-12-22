@@ -58,6 +58,8 @@ db.Bug.deleteAll();         // compile error: a variant is not a filter
 db.Bug.where(all()).deleteAll();  // deletes every bug
 ```
 
+On MySQL and MariaDB, `db.Feature.create(...)` throws `ORM.CAPABILITY_MISSING`: a create or upsert of a variant with its own table needs `db.returning`, which they do not have. There, insert both rows with the SQL query builder in one transaction.
+
 ## Context
 
 [ADR 173](ADR%20173%20-%20Polymorphism%20via%20discriminator%20and%20variants.md) left open whether the ORM offers a collection for each variant or only for the base. [ADR 174](ADR%20174%20-%20Aggregate%20roots%20and%20relation%20strategies.md) said variants are reached through the base. The SQL client did neither on purpose. It built a collection for every model in the contract, so `db.Bug` existed, but it was a collection over the `Bug` model alone, and a variant model lists only the fields it adds:
@@ -81,7 +83,7 @@ So a variant's collection reads only rows of the variant, with the base's fields
 
 **On a narrowed collection, what a package or an index adds comes from both models.** A callback's `indexes` holds the indexes of the base's table and those of the variant's own table. `using` holds the methods packages contribute for the base and those for the variant. On a shared name the variant's wins, as the variant's own relation wins over a base relation of the same name.
 
-**Messages name the variant.** An error about `db.Bug` says `Bug`, not `Task`, in its message and in `meta.model`, and TypeScript prints its type as `VariantCollection<Contract, "Bug", "public">`. The exceptions are: `ORM.VARIANT_KEY_CONFLICT`, because the variants share the base's key; `ORM.FIELD_REQUIRED`, whose message names both models, and which gives the base in `meta.model` and the variant's discriminator value in `meta.variant`; a foreign key a nested write would set to null, which belongs to the model that declares it; and a fragment applied to the wrong collection, which it names by the call that gives each, such as `public.Task.variant('bug')`.
+**Messages name the variant.** An error about `db.Bug` says `Bug`, not `Task`, in its message and in `meta.model`, and TypeScript prints its type as `VariantCollection<Contract, "Bug", "public">`. The exceptions are: `ORM.CAPABILITY_MISSING`, which for a create without `db.returning` names the capability and no model, and for an upsert gives the base in `meta.model`; `ORM.VARIANT_KEY_CONFLICT`, because the variants share the base's key; `ORM.FIELD_REQUIRED`, whose message names both models, and which gives the base in `meta.model` and the variant's discriminator value in `meta.variant`; a foreign key a nested write would set to null, which belongs to the model that declares it; and a fragment applied to the wrong collection, which it names by the call that gives each, such as `public.Task.variant('bug')`.
 
 This applies to the SQL ORM client. The MongoDB client has no collection for a variant: a variant is reached through `variant()` on its base.
 
