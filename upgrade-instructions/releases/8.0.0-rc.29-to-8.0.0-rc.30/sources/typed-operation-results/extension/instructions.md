@@ -86,7 +86,7 @@ What an ORM callback builds from a field is now a field of the codec of what it 
 | `fns.raw` with `.returns('pg/bool@1')` | an expression with `asc()` and `desc()` | a Boolean field that also has `asc()` and `desc()` |
 | a relation filter, `p.comments.some()` | a node | a node |
 
-An operation result is nullable when the field it is called on is nullable or the operation declares a nullable result, whatever the arguments: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except that of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
+An operation result is nullable when the field can be null, or when the operation's signature says so for the arguments given: an operation that is null for a null operand is nullable when an argument can be null: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and so is `p.title.ilike(p.subtitle)`, as a condition, with a nullable `subtitle`. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except that of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
 
 An operation result and a condition now have what a field of their codec has:
 
@@ -98,6 +98,7 @@ An annotation of a field comparison or a condition from `fns` as `Expression<{ c
 
 - a node method, a node member or a node type on a value that was a node: a predicate result, a comparison on a value result, and the result of `and`, `or` and `not` when one of these is an operand and no operand is a node (the first four entries below);
 - an `instanceof` check or a cast through `unknown` on such a value, which TypeScript does not report: at run time the check is `false` and a node member read through the cast is `undefined` (the same entries say where);
+- a field method chosen by a variable that names several operations with different parameters, such as `p.path[name](value)`, on a field that cannot be null: TypeScript cannot call a union of methods with two signatures each. Call each method by its name;
 - a variable or array whose type TypeScript inferred (`inferred-condition-type`);
 - `nullable: true` on some results of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`);
 - an exact type assertion on a condition (`exact-condition-type-in-type-tests`).

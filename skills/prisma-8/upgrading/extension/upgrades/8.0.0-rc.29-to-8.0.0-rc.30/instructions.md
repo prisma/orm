@@ -274,7 +274,7 @@ changes:
         - '\bSqlOperationEntry\b'
   - id: operation-signatures-state-nullability
     summary: |
-      A query operation now says in its signature when its result is null. An extension whose operation declares `nullable: false` for operands that can be null keeps compiling, but gives its users the wrong type: PostgreSQL returns null when an argument of a `STRICT` function is null. Give such an operation two overloads: first the operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`, in that order, because the ORM's field methods read the last overload. In the implementation, replace `returns: { codecId, nullable: false }` with `returns: returnsNullOnNullInput(codecId, [self, other])`, imported from `@prisma/orm-family-sql/relational-core/expression` beside `buildOperation`, passing the operands as the caller gave them, before `toExpr`. Annotate the implementation's parameters, for example as `unknown`, because TypeScript does not infer them from overloads. Declare both overloads on the operation's type: the compiler does not report a missing one. An operation can have at most four overloads, because the ORM's `fns` keeps only the last four. An operation that can return null for operands that are not null declares `nullable: true` in one signature. An operation that never returns null needs no change.
+      A query operation now says in its signature when its result is null. An extension whose operation declares `nullable: false` for operands that can be null keeps compiling, but gives its users the wrong type: PostgreSQL returns null when an argument of a `STRICT` function is null. Give such an operation two overloads: first the operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`, in that order, because the ORM's field methods read the last two overloads, and with the same result codec in both. In the implementation, replace `returns: { codecId, nullable: false }` with `returns: returnsNullOnNullInput(codecId, [self, other])`, imported from `@prisma/orm-family-sql/relational-core/expression` beside `buildOperation`, passing the operands as the caller gave them, before `toExpr`. Annotate the implementation's parameters, for example as `unknown`, because TypeScript does not infer them from overloads. Declare both overloads on the operation's type: the compiler does not report a missing one. An operation can have at most four overloads, because the ORM's `fns` keeps only the last four. An operation that can return null for operands that are not null declares `nullable: true` in one signature. An operation that never returns null needs no change.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -1016,7 +1016,7 @@ No change is needed when the operation binds only the arguments it was given. An
 
 An operation whose signature says `nullable: false` for operands that can be null keeps compiling, but gives its users the wrong type: PostgreSQL returns null when an argument of a `STRICT` function is null.
 
-1. Give such an operation two overloads on its type: first the operands that cannot be null, with `nullable: false`, then operands of any nullability, with `nullable: true`. <!-- TO FILL BEFORE RELEASE: does this still hold after #31404? --> Keep that order, because the ORM's field methods read the last overload. The compiler does not report a missing overload.
+1. Give such an operation two overloads on its type: first the operands that cannot be null, with `nullable: false`, then operands of any nullability, with `nullable: true`. Keep that order, with nothing between the two, and the same result codec in both, because the ORM's field methods read the last two overloads. The compiler does not report a missing overload.
 
    ```ts
    (self: Vector<false>, other: Vector<false>): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
@@ -1509,14 +1509,14 @@ What an ORM callback builds from a field is now a field of the codec of what it 
 | Written as | In `8.0.0-rc.29` | Now |
 | --- | --- | --- |
 | a predicate operation on a field, `p.title.ilike('%x%')` | a node | a Boolean field |
-| a value operation on a field, `p.title.fullTextRank(q)` | an object with `asc()`, `desc()` and comparison methods that return nodes | <!-- TO FILL BEFORE RELEASE: check the nullability in the next sentence against what #31404 merged --> the field of the operation's return codec, `CodecField<Contract, 'pg/float4@1', false>` for `fullTextRank` on a field that is not nullable, when the contract has that codec |
+| a value operation on a field, `p.title.fullTextRank(q)` | an object with `asc()`, `desc()` and comparison methods that return nodes | the field of the operation's return codec, `CodecField<Contract, 'pg/float4@1', false>` for `fullTextRank` on a field that is not nullable, when the contract has that codec |
 | a comparison on a field, `p.views.gt(10)`, `p.title.isNull()` | an expression without methods | a Boolean field |
 | a comparison on a value result, `p.title.fullTextRank(q).gt(0.1)` | a node | a Boolean field |
 | `fns.eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `exists`, `notExists`, `and`, `or`, and an operation called through `fns` whose result is boolean, such as `fns.ilike(p.title, '%x%')` | an expression without methods | a Boolean field |
 | `fns.raw` with `.returns('pg/bool@1')` | an expression with `asc()` and `desc()` | a Boolean field that also has `asc()` and `desc()` |
 | a relation filter, `p.comments.some()` | a node | a node |
 
-<!-- TO FILL BEFORE RELEASE: check the nullability in the next sentence against what #31404 merged --> An operation result is nullable when the field it is called on, or a column or value passed to it, can be null, as for an operation called through `fns`: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`. It is also nullable when the operation declares a nullable result, as PostGIS's `distance` and `distanceSphere` do. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except for an operation called through `fns` with a column or value that can be null, for `fns.in` and `fns.notIn` over a list whose elements can be null, which are now nullable, and for `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
+An operation result is nullable when the field it is called on, or a column or value passed to it, can be null, as for an operation called through `fns`: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and `p.title.ilike(p.subtitle)` with a nullable `subtitle` is `CodecField<Contract, 'pg/bool@1', true>`. A result of PostGIS's `distance` and `distanceSphere` is always nullable. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except for an operation called through `fns` with a column or value that can be null, for `fns.in` and `fns.notIn` over a list whose elements can be null, which are now nullable, and for `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
 
 An operation result and a condition now have what a field of their codec has:
 
@@ -1528,6 +1528,7 @@ An annotation of a field comparison or a condition from `fns` as `Expression<{ c
 
 - a node method, a node member or a node type on a value that was a node: a predicate result, a comparison on a value result, and the result of `and`, `or` and `not` when one of these is an operand and no operand is a node (the first four entries below);
 - an `instanceof` check or a cast through `unknown` on such a value, which TypeScript does not report: at run time the check is `false` and a node member read through the cast is `undefined` (the same entries say where);
+- a field method chosen by a variable that names several operations with different parameters, such as `p.path[name](value)`, on a field that cannot be null: TypeScript cannot call a union of methods with two signatures each. Write one call for each name, such as `name === 'ilike' ? p.title.ilike(text) : p.title.fullTextMatches(query)` in place of `p.title[name](value)`;
 - a variable or array whose type TypeScript inferred (`inferred-condition-type`);
 - `nullable: true` on some results of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`);
 - an exact type assertion on a condition (`exact-condition-type-in-type-tests`).
@@ -1657,7 +1658,7 @@ These keep compiling without an annotation, because TypeScript infers the type f
 
 ## `fns-and-or-typed-by-predicate-results`
 
-In `8.0.0-rc.29`, `fns.and` and `fns.or` counted an operand that was a node as nullable. A predicate result and a comparison on a value result were nodes; now each counts with its own nullability, as a field comparison does. <!-- TO FILL BEFORE RELEASE: check the nullability in the next sentence against what #31404 merged --> So on fields that are not nullable, with arguments that cannot be null, the result may now be typed not nullable:
+In `8.0.0-rc.29`, `fns.and` and `fns.or` counted an operand that was a node as nullable. A predicate result and a comparison on a value result were nodes; now each counts with its own nullability, as a field comparison does. So on fields that are not nullable, with arguments that cannot be null, the result may now be typed not nullable:
 
 ```ts
 // before: const both: Expression<{ codecId: 'pg/bool@1'; nullable: true }> = fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q));
@@ -1672,7 +1673,7 @@ The same holds when such an operand is a call of `and`, `or` or `not` with its o
 
 ## `exact-condition-type-in-type-tests`
 
-A type test that asserts the exact type of a field comparison, a comparison on a value result, a predicate result or a condition from `fns`, with `Expression`, `FunctionCondition` (the type of a built-in condition from `fns` in `8.0.0-rc.29`) or `AnyExpression`, fails. <!-- TO FILL BEFORE RELEASE: check the nullability in the next sentence against what #31404 merged --> Assert the Boolean field instead, with `true` in place of `false` where the condition is nullable:
+A type test that asserts the exact type of a field comparison, a comparison on a value result, a predicate result or a condition from `fns`, with `Expression`, `FunctionCondition` (the type of a built-in condition from `fns` in `8.0.0-rc.29`) or `AnyExpression`, fails. Assert the Boolean field instead, with `true` in place of `false` where the condition is nullable:
 
 ```ts
 import type { CodecField } from '@prisma/orm-family-sql/orm-client';
