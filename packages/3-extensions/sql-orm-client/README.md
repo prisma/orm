@@ -599,7 +599,7 @@ A relation whose target is a variant reaches the same collection. With `features
 Every row of a polymorphic model is a row of one of its variants, so rows are created only through `variant(value)` or the variant's collection, which sets the discriminator and writes the variant's own table when it has one:
 
 ```ts
-await db.orm.public.Task.variant('bug').create({ title: 'Crash on login', severity: 'high' });
+await db.Task.variant('bug').create({ title: 'Crash on login', severity: 'high' });
 ```
 
 `create`, `createAll`, `createAndCount` and `upsert` on the base model without `variant()`, and a nested `r.create(...)` on a relation whose target is the base model, are type errors, and throw `ORM.VARIANT_REQUIRED` at run time before anything is written. A default on the discriminator does not choose a variant. Data typed `any` hides the mistake from the compiler, so only the run-time check refuses it.
@@ -624,7 +624,7 @@ Two calls are not available on a variant stored in its own table, and throw `ORM
 ### Updating rows of a variant
 
 ```ts
-await db.orm.public.Task.variant('feature')
+await db.Task.variant('feature')
   .where({ priority: 3 })
   .updateAll({ title: 'Later', priority: 4 });
 ```
@@ -651,7 +651,7 @@ When the discriminator is also a foreign key, to a table of types for example, n
 `upsert()` after `variant(value)` creates or updates a row of that variant. `create` and `update` take the base model's fields and the variant's own:
 
 ```ts
-await db.orm.public.Task.variant('feature').upsert({
+await db.Task.variant('feature').upsert({
   create: { id: 7, title: 'Dark mode', priority: 1 },
   update: { priority: 2 },
 });
