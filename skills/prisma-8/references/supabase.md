@@ -205,8 +205,8 @@ grant select, insert, update, delete on public.profile to service_role;
 Where to put them:
 
 - **Database changed by `db init` / `db update`:** run the SQL as `postgres`, for example in Supabase's SQL editor.
-- **New table, deployed with `db migrate`:** add a `rawSql` step at the end of the `migration.ts` that creates the table.
-- **Table already deployed:** run the SQL once in each database, and add the step to the next migration that changes the contract. Until that migration exists, run the SQL in each new database too. Do not edit an applied migration. Do not write a migration with only this step: `db migrate` refuses it, and every later deploy, until you delete it.
+- **New table, deployed with `db migrate`:** add one `rawSql` step per role at the end of the `migration.ts` that creates the table.
+- **Table already deployed:** run the SQL once in each database, and add the steps to the next migration that changes the contract. Until that migration exists, run the SQL in each new database too. Do not edit an applied migration. Do not write a migration with only these steps: `db migrate` refuses it, and every later deploy, until you delete it.
 
 ```typescript
 // `rawSql` comes from '@prisma/orm-postgres/migration'
