@@ -121,9 +121,9 @@ Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on
 
 ## Known problems
 
-None of these is new in this release: the release candidates have them too. The last two concern packages in Early Access.
+None of these is new in this release: `8.0.0-rc.30` has them too. The last two concern packages in Early Access.
 
-- **In a callback, a required field of a variant that shares its base's table is typed as nullable.** So is the result of an operation on it, and an update of the field accepts a value that can be null. A later 8.x release will correct this, and code that gives such a field a value that can be null then stops compiling.
+- **In a callback, a required field of a variant that shares its base's table is typed as nullable.** So is the result of an operation on it, and `updateAll((b) => ({ flagged: b.severity.ilike('%x%') }))` does not compile when `flagged` is required. An update of such a field accepts an operation's result that can be null, which PostgreSQL then refuses. A later 8.x release will correct this, and that second kind of update then stops compiling.
 - **On a new hosted Supabase project, `prisma db sign` and `prisma db verify` exit with an error** (`MIGRATION.SIGN_SPACES_NOT_SIGNED`, `CONTRACT.SCHEMA_VERIFICATION_FAILED`), because `@prisma/orm-extension-supabase` describes an older version of Supabase's own tables. `db sign` still signs your application when its message says `signed "app"`, which is all this upgrade needs. Let a deploy script that stops on errors allow for this one. Migrations and queries work.
 - **On MongoDB, `include()` loses the value of a field that is stored under the relation's name,** such as `authorId String @map("author")` beside a relation named `author`. Give the relation another name in your schema.
 
