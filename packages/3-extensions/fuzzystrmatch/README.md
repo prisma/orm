@@ -27,6 +27,7 @@ extension fuzzystrmatch {}
 
 fuzzystrmatch adds no type, so without the declaration no table fails to create. A query that uses an operation fails when it runs, with `function levenshtein(text, unknown) does not exist`, and an index on a code fails to create.
 
+<!-- shared setup -->
 On Azure Database for PostgreSQL, add `fuzzystrmatch` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
 
 Choose where the extension goes:
@@ -34,6 +35,7 @@ Choose where the extension goes:
 - `extension fuzzystrmatch {}` puts it in schema `public`, which is on the default search path.
 - `namespace extensions { extension fuzzystrmatch {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find fuzzystrmatch's functions, and you get the error above although the extension is installed; declare the extension at the top level instead.
 - `namespace unbound { extension fuzzystrmatch {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+<!-- /shared setup -->
 
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
 
@@ -58,8 +60,11 @@ export const contract = defineContract(
 );
 ```
 
+<!-- shared setup -->
 To choose the schema, write `extension('fuzzystrmatch', { namespace: 'extensions' })`, or `extension('fuzzystrmatch', { namespace: unbound })` with `unbound` imported from the same module.
+<!-- /shared setup -->
 
+<!-- shared setup -->
 ## Configuration
 
 Add the pack to `extensions` in `prisma.config.ts`:
@@ -87,6 +92,7 @@ const db = postgres({ contract, url, extensions: [fuzzystrmatch] });
 ```
 
 So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
+<!-- /shared setup -->
 
 ## Operations
 
@@ -97,17 +103,22 @@ Every operation applies to every text field: `String` fields, `varchar` and `cha
 | `fuzzyLevenshtein(text)` | `levenshtein(field, text)` | the number of single-character insertions, deletions and substitutions that turn the field into `text` |
 | `fuzzyLevenshteinLessEqual(text, maxDistance)` | `levenshtein_less_equal(field, text, maxDistance)` | the same distance when it is at most `maxDistance`, and otherwise some number above `maxDistance`; faster when only small distances matter |
 | `fuzzySoundex()` | `soundex(field)` | the four-character Soundex code, such as `'S530'` for `'Smith'` |
-| `fuzzyDifference(text)` | `difference(field, text)` | how many of the four Soundex characters match, from 0 to 4 |
+| `fuzzyDifference(text)` | `difference(field, text)` | a similarity, not a distance: how many of the four Soundex characters match, from 0 to 4; 4 means the codes are equal |
 | `fuzzyMetaphone(maxLength)` | `metaphone(field, maxLength)` | the Metaphone code, at most `maxLength` characters |
 | `fuzzyDmetaphone()` | `dmetaphone(field)` | the primary Double Metaphone code |
 | `fuzzyDmetaphoneAlt()` | `dmetaphone_alt(field)` | the alternative Double Metaphone code |
 
-The names carry the `fuzzy` prefix because they apply to every text field: a plain `soundex` would take that name from every text field, and from any other package that wants it.
-
 What PostgreSQL's functions do with your data:
 
 - **They compare with regard to case.** `levenshtein('Smith', 'SMITH')` is 4, also on a `citext` field, which PostgreSQL casts to `text` for these functions.
-- **`levenshtein` takes texts of at most 255 characters**, and fails on a longer one with `levenshtein argument exceeds maximum length of 255 characters`.
+- **`levenshtein` takes texts of at most 255 characters.** One longer value fails the whole query with `levenshtein argument exceeds maximum length of 255 characters`. A length condition beside it does not help, because PostgreSQL may evaluate the conditions of a `where` in any order. When a field can hold longer text, compare its first 255 characters:
+
+  ```typescript
+  db.orm.public.Person.where((p, { fns }) =>
+    fns.lte(fns.fuzzyLevenshtein(fns.raw`left(${p.name}, 255)`.returns('pg/text@1'), 'Smith'), 1),
+  );
+  ```
+
 - **Soundex, Metaphone and Double Metaphone do not work well with multibyte encodings such as UTF-8.** Use them on names in plain Latin letters, and `fuzzyLevenshtein` elsewhere.
 
 In the ORM, each operation is a method of a text field and is also in `fns`. A number or a code a method returns has the comparison methods:
@@ -133,7 +144,25 @@ const soundsLike = await db.orm.public.Person.where((p, { fns }) =>
   .all();
 ```
 
-In the SQL query builder, the operations are in `fns`:
+### Choosing a phonetic code
+
+Soundex is the oldest and coarsest: the first letter and three digits, built for English surnames. Metaphone follows English pronunciation more closely. Double Metaphone also handles names from other languages, and gives a word an alternative code when it has two likely pronunciations; for names it is usually the best choice. To match more spellings, compare the alternative codes too:
+
+```typescript
+db.orm.public.Person.where((p, { fns }) =>
+  fns.or(
+    fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphone(term)),
+    fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphoneAlt(term)),
+    fns.eq(fns.fuzzyDmetaphoneAlt(p.name), fns.fuzzyDmetaphone(term)),
+  ),
+);
+```
+
+With `term` set to `'Smith'`, this also finds `'Schmidt'`, whose primary code is the alternative code of `'Smith'`. An index for this form needs one index on `dmetaphone(...)` and one on `dmetaphone_alt(...)`.
+
+### In the SQL query builder
+
+The operations are in `fns`:
 
 ```typescript
 const plan = db.sql.public.person
@@ -151,7 +180,7 @@ const rows = await db.query(plan).toArray();
 
 ## Indexes
 
-A query that filters or orders by a distance reads every row: no index serves `levenshtein`. On a large table, narrow the rows first with a condition an index serves, such as a pg_trgm predicate.
+A query that filters or orders by a distance reads every row: no index serves `levenshtein`. On a large table, you can narrow the rows first with a condition an index serves, such as pg_trgm's `trgmSimilar` with a trigram index, which needs the pg_trgm pack composed as well. That drops true matches on short texts: `'Kat'` is one edit from `'Cat'`, but they share too few trigrams for `'Kat' % 'Cat'` at the default threshold. Use it only when the texts are long enough, or lower the threshold for the query.
 
 The functions are immutable, so an expression index on a code serves an equality on that code, such as the `fuzzyDmetaphone` query above:
 
@@ -175,7 +204,7 @@ model Person {
 }
 ```
 
-In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`:
+In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`. Without `type:`, leave out `options` too; with `type:`, the builder requires `options` (`{}` for none):
 
 ```typescript
 indexes: [
@@ -189,6 +218,7 @@ indexes: [
 What to know about this form:
 
 - **The query must compute the code the index holds**: `fns.eq(fns.fuzzyDmetaphone(p.name), ...)` uses an index on `dmetaphone("name")`, and not one on `soundex("name")`.
+- **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_dmetaphone_1a2b3c4d`, which changes when the index changes.
 - **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.

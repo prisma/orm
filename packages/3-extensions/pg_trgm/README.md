@@ -30,6 +30,7 @@ pg_trgm adds no type, so without the declaration no table fails to create. Inste
 - `db init`, `db update` or `db migrate` fails at the first trigram index, with PostgreSQL's `operator class "gin_trgm_ops" does not exist for access method "gin"`, and the apply rolls back.
 - A query that uses an operation fails when it runs, with `operator does not exist: text % unknown` or `function similarity(text, unknown) does not exist`.
 
+<!-- shared setup -->
 On Azure Database for PostgreSQL, add `pg_trgm` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
 
 Choose where the extension goes:
@@ -37,6 +38,7 @@ Choose where the extension goes:
 - `extension pg_trgm {}` puts it in schema `public`, which is on the default search path.
 - `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find pg_trgm's functions, operators and operator classes, and you get the errors above although the extension is installed; declare the extension at the top level instead.
 - `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+<!-- /shared setup -->
 
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
 
@@ -61,8 +63,11 @@ export const contract = defineContract(
 );
 ```
 
+<!-- shared setup -->
 To choose the schema, write `extension('pg_trgm', { namespace: 'extensions' })`, or `extension('pg_trgm', { namespace: unbound })` with `unbound` imported from the same module.
+<!-- /shared setup -->
 
+<!-- shared setup -->
 ## Configuration
 
 Add the pack to `extensions` in `prisma.config.ts`:
@@ -90,6 +95,7 @@ const db = postgres({ contract, url, extensions: [pgTrgm] });
 ```
 
 So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
+<!-- /shared setup -->
 
 ## Operations
 

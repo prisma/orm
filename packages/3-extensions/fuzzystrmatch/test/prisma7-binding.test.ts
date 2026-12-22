@@ -66,4 +66,18 @@ describe('a Prisma 7 schema that lists fuzzystrmatch', () => {
       },
     });
   });
+
+  it('declares the extension in the schema the datasource names', async () => {
+    const loaded = await load('schema-in-extensions');
+    if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
+    const json = JSON.parse(
+      JSON.stringify(serializer.serializeContract(loaded.value as SqlContract)),
+    );
+
+    expect(json.storage.namespaces).toMatchObject({
+      extensions: {
+        entries: { extension: { fuzzystrmatch: { kind: 'extension', name: 'fuzzystrmatch' } } },
+      },
+    });
+  });
 });
