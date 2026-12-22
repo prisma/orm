@@ -84,6 +84,7 @@ import {
   type CollectionTables,
   createCollectionTables,
   createIncludeTables,
+  includeAlias,
   storageOfColumn,
   tableAliases,
   withScopeCopy,
@@ -1206,6 +1207,7 @@ export class CollectionBase<
 
     const includeExpr: IncludeExpr = {
       relationName,
+      alias: includeAlias(this.contract, this.state.tables, this.state.includes, relationName),
       relatedModelName: relation.relatedModelName,
       relatedNamespaceId: relation.relatedNamespaceId,
       relatedTableName: relation.relatedTableName,
