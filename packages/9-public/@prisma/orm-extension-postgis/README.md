@@ -214,7 +214,7 @@ import { bboxPolygon, point, polygon } from '@prisma/orm-extension-postgis/geojs
 // Point — note: longitude first, latitude second.
 const sightglass = point(-122.4106, 37.7765, 4326);
 
-// Polygon — outer ring, optionally followed by holes. First point must equal last.
+// Polygon — one outer ring. An open ring is closed for you. For holes, write the polygon literally, with one ring per hole after the outer ring.
 const soma = polygon(
   [
     [-122.418, 37.77],
@@ -404,8 +404,8 @@ Place: model('Place', {
 ## SRID and units
 
 - Declare an SRID at the column level (`postgis.Geometry(4326)` / `geometry({ srid: 4326 })`) to constrain the column and have the runtime preserve the SRID through writes.
-- `point(lng, lat, srid)`, `polygon(rings, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
-- `distance`, `dwithin`, `area`, `length`, `perimeter`, `buffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. For metres on longitude and latitude, use `distanceMeters`, `dwithinMeters` or `distanceSphere`, or `transform` to a projected SRID first.
+- `point(lng, lat, srid)`, `polygon(ring, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
+- `distance`, `dwithin`, `length`, `perimeter`, `buffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. `area` uses their square: square degrees for SRID 4326, square metres for a projected SRID in metres. For metres on longitude and latitude, use `distanceMeters`, `dwithinMeters` or `distanceSphere`, or `transform` to a projected SRID first.
 
 ## Wire format
 
@@ -421,7 +421,7 @@ import type { CodecTypes, Geometry } from '@prisma/orm-extension-postgis/codec-t
 import type { OperationTypes, QueryOperationTypes } from '@prisma/orm-extension-postgis/operation-types';
 
 // CodecTypes['pg/geometry@1']['output'] = Geometry (the GeoJSON union)
-// Geometry<4326> is the SRID-branded form rendered into contract.d.ts.
+// Geometry<4326> is the form contract.d.ts names for an SRID 4326 column. It is the same type as Geometry<3857>, so it does not stop mixing SRIDs.
 ```
 
 ## Moving from Prisma 7

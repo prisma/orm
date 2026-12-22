@@ -103,7 +103,12 @@ function undefinedOption({ model, method }: Call, field: string) {
 }
 
 function shown(value: unknown): string {
-  return typeof value === 'string' ? JSON.stringify(value) : String(value);
+  if (typeof value === 'string') return JSON.stringify(value);
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 function checkedMaxDistance(call: Call, field: string | undefined, value: unknown): number {
