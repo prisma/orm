@@ -92,7 +92,6 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
             withoutType: await refusalOf(() => tasks.create({ title: 'Dark mode' })),
             // @ts-expect-error a create on a polymorphic model needs variant()
             createAll: await refusalOf(() => tasks.createAll([row])),
-            // @ts-expect-error a create on a polymorphic model needs variant()
             noRows: await refusalOf(() => tasks.createAll([])),
             // @ts-expect-error a create on a polymorphic model needs variant()
             createAndCount: await refusalOf(() => tasks.createAndCount([row])),
@@ -230,7 +229,7 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
       'is refused on a variant that shares the base table, and writes nothing',
       async () => {
         await withPushedContractRuntime(plainContext.contract, async (runtime) => {
-          const { tasks, projects } = plain(runtime);
+          const { tasks, projects, comments, labels } = plain(runtime);
           const bugs = tasks.variant('bug');
           await runtime.query(
             "insert into tasks (id, title, type, severity) values (1, 'Crash', 'bug', 'high')",
@@ -266,6 +265,20 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
                 tasks: (related) => related.variant('bug').create({ title: 'Hang' }),
               }),
             ),
+            manyToOne: await refusalOf(() =>
+              comments.create({
+                body: 'Seen',
+                // @ts-expect-error severity is required
+                task: (related) => related.variant('bug').create({ title: 'Hang' }),
+              }),
+            ),
+            manyToMany: await refusalOf(() =>
+              labels.create({
+                name: 'ui',
+                // @ts-expect-error severity is required
+                tasks: (related) => related.variant('bug').create({ title: 'Hang' }),
+              }),
+            ),
           }).toEqual({
             create: fieldRequired('create', 'severity', 'bug'),
             nullValue: fieldRequired('create', 'severity', 'bug'),
@@ -275,13 +288,15 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
             upsertNew: fieldRequired('upsert', 'severity', 'bug'),
             upsertExisting: fieldRequired('upsert', 'severity', 'bug'),
             nested: fieldRequired('create', 'severity', 'bug'),
+            manyToOne: fieldRequired('create', 'severity', 'bug'),
+            manyToMany: fieldRequired('create', 'severity', 'bug'),
           });
           expect({
             tasks: await runtime.query('select id, title, type, severity from tasks'),
-            others: await countsOf(runtime, ['projects_tbl', 'task_comments']),
+            others: await countsOf(runtime, ['projects_tbl', 'task_comments', 'labels']),
           }).toEqual({
             tasks: [{ id: 1, title: 'Crash', type: 'bug', severity: 'high' }],
-            others: { projects_tbl: 0, task_comments: 0 },
+            others: { projects_tbl: 0, task_comments: 0, labels: 0 },
           });
         });
       },

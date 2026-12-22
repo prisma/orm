@@ -2267,21 +2267,19 @@ type IsPolymorphicBase<
     ? true
     : false;
 
-/** What a create needs on its receiver: `unknown`, or for a polymorphic model without `variant()` a property whose name is what the compile error prints. */
-export type CreatesThroughVariant<
+/**
+ * The key of the only row a create on a polymorphic model without `variant()` takes, whose value is `never`. The inputs write it as a `Record`, which the compiler prints in full, so the compile error is this sentence; an alias would be printed by its name.
+ */
+type CreateNeedsVariant =
+  'a new row of a polymorphic model is a row of one of its variants, so call variant(value) before the create';
+
+type BaseRowRefusal<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
-  VariantValue extends string | undefined,
-  NsId extends string = never,
+  NsId extends string,
 > = [ModelDef<TContract, ModelName, NsId>] extends [never]
-  ? unknown
-  : IsPolymorphicBase<TContract, ModelName, NsId> extends true
-    ? [VariantValue] extends [string]
-      ? unknown
-      : {
-          readonly 'a new row of a polymorphic model is a row of one of its variants, so call variant(value) before the create': never;
-        }
-    : unknown;
+  ? never
+  : Record<CreateNeedsVariant, never>;
 
 type DiscriminatorFieldName<
   TContract extends Contract<SqlStorage>,
@@ -2457,7 +2455,7 @@ export type ResolvedCreateInput<
   IsPolymorphicBase<TContract, ModelName, NsId> extends true
     ? VariantValue extends string
       ? VariantCreateInput<TContract, ModelName, VariantValue, NsId>
-      : never
+      : BaseRowRefusal<TContract, ModelName, NsId>
     : CreateInput<TContract, ModelName, NsId>
 >;
 
@@ -2470,8 +2468,9 @@ export type ResolvedCreateInputWithRelations<
 > =
   IsPolymorphicBase<TContract, ModelName, NsId> extends true
     ? VariantValue extends string
-      ? NestedVariantCreateInput<TContract, ModelName, VariantValue, NsId>
-      : never
+      ? NestedVariantCreateInput<TContract, ModelName, VariantValue, NsId> &
+          AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>
+      : BaseRowRefusal<TContract, ModelName, NsId>
     : MutationCreateInputWithRelations<TContract, ModelName, NsId>;
 
 export type ResolvedScalarCreateInput<
@@ -2491,7 +2490,7 @@ export type ResolvedScalarCreateInput<
             VariantModelName<TContract, ModelName, VariantValue, NsId>,
             VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
           >
-      : never
+      : BaseRowRefusal<TContract, ModelName, NsId>
     : RowCreateFields<TContract, ModelName, NsId>
 >;
 
@@ -3094,29 +3093,40 @@ export interface RelationMutator<
   DeleteDisabled extends boolean = false,
 > {
   create(
-    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
-    data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
+    data: LinkWritesDisabled extends true
       ? never
-      : MutationCreateInput<TContract, ModelName, NsId>,
+      : NestedRowInput<TContract, ModelName, NsId, MutationCreateInput<TContract, ModelName, NsId>>,
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
-    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
-    data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
+    data: LinkWritesDisabled extends true
       ? never
-      : readonly MutationCreateInput<TContract, ModelName, NsId>[],
+      : readonly NestedRowInput<
+          TContract,
+          ModelName,
+          NsId,
+          MutationCreateInput<TContract, ModelName, NsId>
+        >[],
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
-    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
-    data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
+    data: LinkWritesDisabled extends true
       ? never
-      : ConflictRowCreateInput<TContract, ModelName, NsId>,
+      : NestedRowInput<
+          TContract,
+          ModelName,
+          NsId,
+          ConflictRowCreateInput<TContract, ModelName, NsId>
+        >,
     options?: RelationCreateOptions<TContract, ModelName, ConflictActions, NsId>,
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
-    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
-    data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
+    data: LinkWritesDisabled extends true
       ? never
-      : readonly ConflictRowCreateInput<TContract, ModelName, NsId>[],
+      : readonly NestedRowInput<
+          TContract,
+          ModelName,
+          NsId,
+          ConflictRowCreateInput<TContract, ModelName, NsId>
+        >[],
     options?: RelationCreateOptions<TContract, ModelName, ConflictActions, NsId>,
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   connect(
@@ -3172,12 +3182,16 @@ export interface RelationMutator<
     : (unavailable: never) => RelationMutationDeleteFirst;
 }
 
-type CreateDisabled<
+/** A row of a nested create without `variant()`: `Row`, unless the target is a polymorphic model. */
+type NestedRowInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
-  LinkWritesDisabled extends boolean,
-  NsId extends string = never,
-> = LinkWritesDisabled extends true ? true : IsPolymorphicBase<TContract, ModelName, NsId>;
+  NsId extends string,
+  Row,
+> =
+  IsPolymorphicBase<TContract, ModelName, NsId> extends true
+    ? BaseRowRefusal<TContract, ModelName, NsId>
+    : Row;
 
 type NestedVariantCreateInput<
   TContract extends Contract<SqlStorage>,
@@ -3587,7 +3601,7 @@ type NestedCreateInput<
 type AtLeastOne<T> = keyof T extends never
   ? never
   : {
-      [K in keyof T]-?: Pick<T, K> & Partial<Omit<T, K>>;
+      [K in keyof T]-?: Required<Pick<T, K>> & Partial<Omit<T, K>>;
     }[keyof T];
 
 export type MutationCreateInput<

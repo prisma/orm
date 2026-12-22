@@ -20,7 +20,11 @@ import { mapModelDataToStorageRow } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import type { ParsedMutationInput } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
-import { assertRequiredVariantFields, type CreateMethod } from '../write-guards';
+import {
+  assertCreatesThroughVariant,
+  assertRequiredVariantFields,
+  type CreateMethod,
+} from '../write-guards';
 import type { Model } from './model-statements';
 import type { BeforeWrite } from './nested-mutations';
 
@@ -114,6 +118,7 @@ function mappedCreateRow(
   method: CreateMethod,
 ): Record<string, unknown> {
   const { namespaceId, modelName } = model;
+  assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
   const polyInfo =
     variantValue === undefined
       ? undefined

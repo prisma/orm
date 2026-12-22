@@ -172,7 +172,6 @@ import {
   type CollectionQueryable,
   type CollectionState,
   type CollectionTypeState,
-  type CreatesThroughVariant,
   type CursorValues,
   type DefaultCollectionTypeState,
   type DiscriminatorValues,
@@ -2272,12 +2271,12 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks and the call sends several statements and a read-back.
    */
   async create<Self extends HasRow<this[typeof RowType]>>(
-    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: Self,
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create<Self extends HasRow<this[typeof RowType]>>(
-    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: Self,
     data: ResolvedCreateInputWithRelations<
       TContract,
       ModelName,
@@ -2287,7 +2286,6 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     data: ResolvedCreateInputWithRelations<
       TContract,
       ModelName,
@@ -2391,7 +2389,7 @@ export class CollectionBase<
    * call. It may be passed in second position when there are no options.
    */
   createAll<Self extends HasRow<this[typeof RowType]>>(
-    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: Self,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2404,7 +2402,6 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
-    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2561,19 +2558,6 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
-    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
-    optionsOrConfigure?:
-      | CreateConflictOptions<TContract, ModelName, State['nsId']>
-      | WriteConfigure,
-    configure?: WriteConfigure,
-  ): Promise<number>;
-  async createAndCount(
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2653,7 +2637,7 @@ export class CollectionBase<
    * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
-    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: Self,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
@@ -2662,7 +2646,6 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
-    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;

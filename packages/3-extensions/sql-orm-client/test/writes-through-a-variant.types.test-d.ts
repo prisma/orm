@@ -1,7 +1,9 @@
+import type { Contract as AnyContract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf } from '../src/collection-types';
-import type { MutationCreateInput } from '../src/types';
+import type { MutationCreateInput, RelationMutator, ResolvedCreateInput } from '../src/types';
 import type { Contract } from './fixtures/polymorphism/generated/contract';
 
 declare const tasks: Collection<Contract, 'Task'>;
@@ -23,24 +25,19 @@ describe('a create on a polymorphic base without variant()', () => {
     // @ts-expect-error needs variant()
     tasks.createAll([{ title: 'Export', type: 'feature' }]);
     // @ts-expect-error needs variant()
-    tasks.createAll([]);
-    // @ts-expect-error needs variant()
     tasks.createAndCount([{ title: 'Export', type: 'feature' }]);
     // @ts-expect-error needs variant()
     tasks.upsert({ create: { title: 'Export', type: 'feature' }, update: { title: 'Export' } });
   });
 
-  test('is refused for data typed any, and after chained calls', () => {
+  test('is refused after chained calls', () => {
     // @ts-expect-error needs variant()
+    tasks.where({ id: 1 }).select('id').create({ title: 'Export' });
+  });
+
+  test('compiles for data typed any, which the run-time check refuses', () => {
     tasks.create(untyped);
-    // @ts-expect-error needs variant()
     tasks.createAll(untyped);
-    // @ts-expect-error needs variant()
-    tasks.createAndCount(untyped);
-    // @ts-expect-error needs variant()
-    tasks.upsert(untyped);
-    // @ts-expect-error needs variant()
-    tasks.where({ id: 1 }).select('id').create(untyped);
   });
 
   test('is refused in a custom collection class', () => {
@@ -59,7 +56,7 @@ describe('a create on a polymorphic base without variant()', () => {
     >();
   });
 
-  test('is refused in a nested create, for data typed any too', () => {
+  test('is refused in a nested create, one row or an array', () => {
     const project: MutationCreateInput<Contract, 'Project'> = {
       name: 'Launch',
       // @ts-expect-error needs variant()
@@ -68,7 +65,7 @@ describe('a create on a polymorphic base without variant()', () => {
     const comment: MutationCreateInput<Contract, 'TaskComment'> = {
       body: 'Nice',
       // @ts-expect-error needs variant()
-      task: (related) => related.create(untyped),
+      task: (related) => related.create([{ title: 'Export', type: 'feature' }]),
     };
     expectTypeOf([project, comment]).toExtend<readonly unknown[]>();
   });
@@ -140,4 +137,92 @@ test('a create on a model that is not polymorphic is unchanged', () => {
   people.createAll([{ name: 'Ada' }]);
   // @ts-expect-error name is required
   people.create({});
+});
+
+describe('generic code that creates rows compiles', () => {
+  test('in a class whose model is a type parameter', () => {
+    class Repository<Model extends 'Person' | 'Project'> extends Collection<Contract, Model> {
+      add(row: ResolvedCreateInput<Contract, Model, undefined>) {
+        return this.create(row);
+      }
+    }
+    expectTypeOf<Repository<'Person'>['add']>().parameter(0).toExtend<{ name: string }>();
+  });
+
+  test('in a function whose model, or whose contract, is a type parameter', () => {
+    function add<Model extends 'Person' | 'Project'>(
+      collection: Collection<Contract, Model>,
+      row: ResolvedCreateInput<Contract, Model, undefined>,
+    ) {
+      return collection.create(row);
+    }
+    function seed<C extends AnyContract<SqlStorage>, Model extends string>(
+      collection: Collection<C, Model>,
+      related: RelationMutator<C, Model>,
+      rows: readonly unknown[],
+    ) {
+      related.create(rows as never);
+      collection.createAndCount(rows as never);
+      collection.upsert({ create: rows[0] as never, update: {} as never });
+      return collection.createAll(rows as never);
+    }
+    expectTypeOf([add, seed]).toExtend<readonly unknown[]>();
+  });
+});
+
+type PublicNamespace = Contract['domain']['namespaces']['public'];
+type RequiredKey<Model extends 'Task' | 'TaskComment', Field extends string> = Omit<
+  PublicNamespace['models'][Model],
+  'fields'
+> & {
+  readonly fields: Omit<PublicNamespace['models'][Model]['fields'], Field> & {
+    readonly [K in Field]: {
+      readonly nullable: false;
+      readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+    };
+  };
+};
+type RequiredKeysContract = Omit<Contract, 'domain'> & {
+  readonly domain: Omit<Contract['domain'], 'namespaces'> & {
+    readonly namespaces: {
+      readonly public: Omit<PublicNamespace, 'models'> & {
+        readonly models: Omit<PublicNamespace['models'], 'Task' | 'TaskComment'> & {
+          readonly Task: RequiredKey<'Task', 'projectId'>;
+          readonly TaskComment: RequiredKey<'TaskComment', 'taskId'>;
+        };
+      };
+    };
+  };
+};
+
+declare const keyedTasks: Collection<RequiredKeysContract, 'Task'>;
+declare const keyedComments: Collection<RequiredKeysContract, 'TaskComment'>;
+
+describe('a create of a row with a required foreign key', () => {
+  test('through a variant needs the key or a relation callback', () => {
+    const bugs = keyedTasks.variant('bug');
+    // @ts-expect-error projectId is required
+    bugs.create({ title: 'Crash', severity: 'high' });
+    // @ts-expect-error projectId is required
+    bugs.create({ title: 'Crash', severity: 'high', project: undefined });
+    // @ts-expect-error projectId is required
+    bugs.createAll([{ title: 'Crash', severity: 'high' }]);
+    // @ts-expect-error severity is required
+    bugs.create({ title: 'Crash', project: (project) => project.connect({ id: 1 }) });
+    bugs.create({ title: 'Crash', severity: 'high', projectId: 1 });
+    bugs.create({
+      title: 'Crash',
+      severity: 'high',
+      project: (project) => project.connect({ id: 1 }),
+    });
+  });
+
+  test('on a model that is not polymorphic needs the key or a relation callback', () => {
+    // @ts-expect-error taskId is required
+    keyedComments.create({ body: 'Seen' });
+    // @ts-expect-error taskId is required
+    keyedComments.create({ body: 'Seen', task: undefined });
+    keyedComments.create({ body: 'Seen', taskId: 1 });
+    keyedComments.create({ body: 'Seen', task: (task) => task.connect({ id: 1 }) });
+  });
 });

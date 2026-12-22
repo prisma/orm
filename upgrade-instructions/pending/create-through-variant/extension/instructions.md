@@ -15,11 +15,18 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+  - id: create-needs-foreign-key-or-callback
+    summary: |
+      In the SQL ORM client, `create()` with a row that leaves out a required foreign key no longer compiles unless the row has a relation callback. It used to compile on a model with a relation in both directions, and the database refused the row. This applies to every model, polymorphic or not.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.create\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
 ---
 
 ## `create-needs-variant`
 
-This applies only when the contract has a polymorphic model: a model with `@@discriminator` in the schema, or with `discriminator` and `variants` in `contract.json`. In every file matched by `detection`, find the creates and upserts on such a model, and the nested creates on a relation to it, that do not call `variant(...)` first. The compiler reports each one, except in plain JavaScript and where the collection itself is cast; there, the call throws.
+This applies only when the contract has a polymorphic model: a model with `@@discriminator` in the schema, or with `discriminator` and `variants` in `contract.json`. In every file matched by `detection`, find the creates and upserts on such a model, and the nested creates on a relation to it, that do not call `variant(...)` first. The compiler reports each one, except in plain JavaScript and where the data is cast or typed `any`; there, the call throws.
 
 Call `variant(...)` with the discriminator value the row had, and take the discriminator out of the data:
 
@@ -41,8 +48,23 @@ await db.orm.public.Project.create({
 
 - Where the data left the discriminator out, the row got the discriminator's default. Use that value.
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
-- Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` and `upsert()` are not available on a variant with its own table; use `createAll()` or `create()`.
+- Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
 
 ## `variant-create-needs-required-fields`
 
 In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones. Where the compiler reports a missing field, give it a value. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
+
+## `create-needs-foreign-key-or-callback`
+
+Where the compiler reports a missing foreign key, or a missing relation field, in a `create()` of the SQL ORM client, give the key or a callback that supplies it:
+
+```ts
+// Before: compiled, and the database refused the row
+await db.orm.public.Post.create({ title: 'Hello' });
+
+// After
+await db.orm.public.Post.create({ title: 'Hello', authorId: 1 });
+await db.orm.public.Post.create({ title: 'Hello', author: (author) => author.connect({ id: 1 }) });
+```
+
+A relation field given as `undefined`, such as `author: maybeCallback`, does not count as a callback. Where the callback is optional, write one `create()` with it and one with the key.

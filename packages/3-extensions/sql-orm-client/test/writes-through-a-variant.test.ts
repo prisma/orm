@@ -45,7 +45,6 @@ describe('a create on a polymorphic model without variant()', () => {
     await expect(tasks.create(row)).rejects.toThrow(variantRequired('create'));
     // @ts-expect-error needs variant()
     expect(() => tasks.createAll([row])).toThrow(variantRequired('createAll'));
-    // @ts-expect-error needs variant()
     expect(() => tasks.createAll([])).toThrow(variantRequired('createAll'));
     // @ts-expect-error needs variant()
     await expect(tasks.createAndCount([row])).rejects.toThrow(variantRequired('createAndCount'));
@@ -58,6 +57,17 @@ describe('a create on a polymorphic model without variant()', () => {
         name: 'Launch',
         // @ts-expect-error needs variant()
         tasks: (related) => related.create(row),
+      }),
+    ).rejects.toThrow(variantRequired('create'));
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it('is refused when a relation callback returns a mutation built by hand', async () => {
+    const { runtime, projects } = collections();
+    await expect(
+      projects.create({
+        name: 'Launch',
+        tasks: () => ({ kind: 'create', data: [{ title: 'Export', type: 'feature' }] }),
       }),
     ).rejects.toThrow(variantRequired('create'));
     expect(runtime.executions).toEqual([]);
