@@ -110,6 +110,11 @@ function readInstalled(cwd: string, name: string): ReadManifest | undefined {
   return readManifestAt(installedManifest(cwd, name));
 }
 
+/** The required peers of the facade installed in the project at `cwd`, with their ranges; empty when none is. */
+export function installedFacadePeers(cwd: string, facade: string): ReadonlyMap<string, string> {
+  return readInstalled(cwd, facade)?.peers ?? new Map();
+}
+
 function readManifestAt(path: string | undefined): ReadManifest | undefined {
   if (path === undefined) return undefined;
   let manifest: unknown;

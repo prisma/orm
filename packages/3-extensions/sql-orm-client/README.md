@@ -638,6 +638,8 @@ A row of such a variant is one row in two tables, which decides what an update m
 
 An update cannot change which variant a row is: data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Delete the row and create it through the other variant, or change it with raw SQL in one transaction.
 
+When the discriminator is also a foreign key, to a table of types for example, no relation write may give a row another variant. A `create` or `connect` that would do so throws `ORM.FIELD_IMMUTABLE`, and the write is rolled back. This holds for a callback on that relation in a create or an update, and for a write from the other side, such as creating or connecting events in an update of their event type. Through `variant(value)`, a row whose key is the variant's own value is accepted. Without `variant()`, every such write is refused, because the client does not know which variant the row is. The client does not check a change of the key in the row it points to: when the foreign key has `onUpdate: Cascade`, renaming an event type makes the database give its events the new discriminator.
+
 ### Upserting a row of a variant
 
 `upsert()` after `variant(value)` creates or updates a row of that variant. `create` and `update` take the base model's fields and the variant's own:
@@ -748,7 +750,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 
 #### Connecting and disconnecting rows
 
-`r.variant(value).connect(criteria)` and `r.variant(value).disconnect(criteria?)` find only rows of the variant. A row of another variant is treated as a row that does not exist: `connect` on a relation the record holds the key for, and `connect` and `disconnect` on a many-to-many relation, refuse it with `ORM.RELATION_ROW_MISSING`; on a relation the related rows hold the key for, `connect` links nothing and `disconnect` unlinks nothing, with no error. On a relation the record holds the key for, `disconnect` unlinks the record only when the row it is linked to is of the variant, and matches one of the criteria when they are given; otherwise it changes nothing, with no error.
+`r.variant(value).connect(criteria)` and `r.variant(value).disconnect(criteria?)` find only rows of the variant. A row of another variant is treated as a row that does not exist: `connect` on a relation the record holds the key for, and `connect` and `disconnect` on a many-to-many relation, refuse it with `ORM.RELATION_ROW_MISSING`; on a relation the related rows hold the key for, `connect` links nothing and `disconnect` unlinks nothing, with no error. When that key is the discriminator, `connect` through a variant other than the record's own key is refused with `ORM.FIELD_IMMUTABLE` even if no row matches. On a relation the record holds the key for, `disconnect` unlinks the record only when the row it is linked to is of the variant, and matches one of the criteria when they are given; otherwise it changes nothing, with no error.
 
 ```ts
 await db.Project.where({ id: 1 }).updateFirst({
