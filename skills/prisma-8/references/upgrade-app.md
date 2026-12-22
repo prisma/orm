@@ -93,7 +93,7 @@ A step's `<to>` need not be `latest` on npm, now or ever: `8.0.0-rc.30` may neve
 
 Apply each step in order, fully: bump, install, run instructions, validate, commit — before moving to the next. The one exception is [steps taken together](#steps-taken-together), which the pre-flight, or a step's own guide, decides. Halt the chain on the first failed step; do not skip ahead.
 
-**Deploy once, after the last step.** Each step is a commit, not a deploy. Leave out a guide's deploy steps, such as migrating or signing the databases other than your own development one, until the chain is done; then do them in the chain's order, in one deploy, with the last step's release installed. Before you start, read every guide's order section. The exception is a guide that says to deploy something before you upgrade, or with the release you are on now: do that deploy when the guide says.
+**Deploy once, after the last step.** Each step is a commit, not a deploy. Leave out a guide's deploy steps, such as migrating, updating or signing the databases other than your own development one, until the chain is done; then do them in the chain's order, in one deploy, with the last step's release installed. Before you start, read every guide's order section. The exception is a guide that says to deploy something before you upgrade, or with the release you are on now: do that deploy when the guide says. For example, the guide to `8.0.0-rc.30` has every database deployed at `8.0.0-rc.29` first.
 
 The chain order does not depend on which extensions are installed; the pre-flight works out how far it can go and which steps are taken together, and a step's own guide can add to that.
 

@@ -4,7 +4,7 @@ to: "8.0"
 changes:
   - id: peer-dependencies-become-ranges
     summary: |
-      Prisma packages no longer share one exact version, and an extension no longer pins one. A package that is Generally Available (GA) is `8.0.1`, and one at Early Access is `8.0.1-ea.0`. Under `peerDependencies`, list a caret on each GA package and a tilde on each one at Early Access. Under `devDependencies`, list a tilde on each.
+      Prisma packages no longer share one exact version, and an extension no longer pins one. A package that is Generally Available (GA) is `8.0.1`, and one at Early Access is `8.0.1-ea.0`. Under `peerDependencies`, list a caret on each GA package, and a tilde on each one at Early Access and on a GA one whose `ea_`, `preview_` or `rc_` functions you use. Under `devDependencies`, list a tilde on each.
     detection:
       glob: "**/{package.json,pnpm-workspace.yaml,.yarnrc.yml}"
       matches:
@@ -63,6 +63,7 @@ A PostgreSQL extension, for example:
 ```
 
 - Write `~8.0.1-ea.0` for a package at Early Access, under both keys. Your extension then needs a new version for each Prisma release, because that range accepts no later one.
+- Write a tilde, `~8.0.1`, on a GA package too, under `peerDependencies`, if the extension uses anything of it whose name starts with `ea_`, `preview_` or `rc_` (for a type or class, `Ea_`, `Preview_` or `Rc_`): the next release may change it.
 - Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates.
 - If the extension lists `prisma` under `devDependencies`, write exactly the highest `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. If there is none yet, the upgrade reference says what to do until there is.
 - If this is not the last step of your upgrade, because you are going on to 8.1 or later, the peer ranges can stay as they are here: the later steps say when they must change.
