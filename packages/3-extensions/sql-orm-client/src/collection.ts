@@ -2460,7 +2460,8 @@ export class CollectionBase<
    *
    * `conflictOn` names the fields of the unique key that drives the
    * conflict resolution, in any order — omit it to use the model's
-   * primary key. The row is found by the `create` values of those fields.
+   * primary key. The row is found by the `create` values of those fields,
+   * so each needs a value that is not null; without one the call is refused.
    *
    * ```typescript
    * // Insert-or-update on email uniqueness:

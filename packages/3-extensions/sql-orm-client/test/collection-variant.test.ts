@@ -686,7 +686,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
 
     await expect(
       narrowed.upsert({
-        create: { title: 'Crash', severity: 'critical' } as never,
+        create: { id: 1, title: 'Crash', severity: 'critical' } as never,
         update: { title: 'Updated' } as never,
       }),
     ).rejects.toThrow(
@@ -704,7 +704,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
 
     await expect(
       narrowed.where({ title: 'Crash' } as never).upsert({
-        create: { title: 'Crash', severity: 'critical' } as never,
+        create: { id: 1, title: 'Crash', severity: 'critical' } as never,
         update: { title: 'Updated' } as never,
       }),
     ).rejects.toThrow(
@@ -722,7 +722,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
 
     const narrowed = collection.variant('bug' as never) as typeof collection;
     await narrowed.upsert({
-      create: { title: 'Crash', severity: 'critical' } as never,
+      create: { id: 1, title: 'Crash', severity: 'critical' } as never,
       update: { title: 'Updated' } as never,
     });
 

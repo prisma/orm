@@ -242,6 +242,10 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
     ...defined.requiredCapabilities,
     'conn.interactiveTransactions',
   ]);
+  const withoutReturning = withCapabilities(shipments, [
+    ...statedCapabilities.withoutReturning,
+    'conn.interactiveTransactions',
+  ]);
 
   function filtered(contract: Contract<SqlStorage>) {
     const context = buildTestContextFromContract(contract);
@@ -252,34 +256,30 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
     return { context, state, modelName: 'Shipment', namespaceId: 'public' };
   }
 
-  it('checks the row by the identity the upsert returns, so a null conflict value is checked too', () => {
-    const printed = asRun(
-      upsertGraph(filtered(shipments), { id: 1, orderId: null, batch: 1 }, { batch: 1 }, [
-        'orderId',
-      ]),
-    );
+  const upsert = (contract: Contract<SqlStorage>, orderId: number | null) =>
+    upsertGraph(filtered(contract), { id: 1, orderId, batch: 1 }, { batch: 1 }, ['orderId']);
+
+  it('checks the row by the identity the upsert returns', () => {
+    const printed = asRun(upsert(shipments, 5));
     expect(printed.split('\n').filter((line) => line.includes('FilterCheck'))).toEqual([
       'n3 FilterCheck Shipment where batch = 1 by (id) for upsert <- Rows n2',
     ]);
   });
 
-  it('without db.returning, reads back by the conflict values, and refuses a null one before any statement', () => {
-    const withoutReturning = withCapabilities(shipments, [
-      ...statedCapabilities.withoutReturning,
-      'conn.interactiveTransactions',
-    ]);
-    const upsert = (orderId: number | null) =>
-      upsertGraph(filtered(withoutReturning), { id: 1, orderId, batch: 1 }, { batch: 1 }, [
-        'orderId',
-      ]);
-
-    expect(asRun(upsert(5))).toContain(
+  it('checks the row by the conflict values without db.returning', () => {
+    expect(asRun(upsert(withoutReturning, 5))).toContain(
       'FilterCheck Shipment where batch = 1 by (orderId) for upsert',
     );
-    expect(() => upsert(null)).toThrow(
+  });
+
+  it.each([
+    ['with', shipments],
+    ['without', withoutReturning],
+  ])('refuses a null conflict value %s db.returning', (_case, contract) => {
+    expect(() => upsert(contract, null)).toThrow(
       expect.objectContaining({
-        code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: { method: 'upsert()', model: 'Shipment', reason: 'null-conflict-value' },
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'row-cannot-conflict' }),
       }),
     );
   });

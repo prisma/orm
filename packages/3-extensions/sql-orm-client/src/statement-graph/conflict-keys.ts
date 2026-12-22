@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   assertInsertConflictSkipCapability,
+  isAutoIncrementColumn,
   resolveInsertConflictColumns,
   resolvePolymorphismInfo,
   resolveSkipConflictColumnSets,
@@ -151,4 +152,42 @@ export function requireRowsThatCanConflict(
     );
   }
   return keys;
+}
+
+/**
+ * Refuses an upsert whose `create` gives no value for a conflict column: a null matches no existing row, so every call would insert another one. A column left to a default counts as given, since the database fills it in and the ORM cannot tell whether the value matches a row; an auto-increment number never does, so it does not count.
+ */
+export function requireUpsertThatCanConflict(
+  contract: Contract<SqlStorage>,
+  modelName: string,
+  { namespaceId, tableName }: { readonly namespaceId: string; readonly tableName: string },
+  create: Readonly<Record<string, unknown>>,
+  conflictColumns: readonly string[],
+): void {
+  const { columns } = storageTableForContract(contract, namespaceId, tableName);
+  const missing = conflictColumns.filter((column) => {
+    const value = Object.hasOwn(create, column) ? create[column] : undefined;
+    if (value !== undefined) return value === null;
+    const columnDefault = columns[column]?.default;
+    return (
+      columnDefault === undefined ||
+      (columnDefault.kind === 'literal' && columnDefault.value === null) ||
+      isAutoIncrementColumn(contract, namespaceId, tableName, column)
+    );
+  });
+  if (missing.length === 0) return;
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `upsert() on model "${modelName}" cannot match an existing row: create gives no value for conflict column "${missing.join('", "')}"`,
+    {
+      why: 'The existing row is found by the create values of the conflict columns. A null matches no row, and neither does a new auto-increment number, so every call would insert another row.',
+      fix: 'Give each conflict column a value that is not null, name another key in conflictOn, or call create() to insert a row every time.',
+      meta: {
+        method: 'upsert()',
+        model: modelName,
+        problem: 'row-cannot-conflict',
+        conflictKeys: [conflictColumns],
+      },
+    },
+  );
 }

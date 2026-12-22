@@ -39,7 +39,7 @@ import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
 import { hasCallerCondition } from '../write-guards';
 import { rowIdentity } from '../written-keys';
-import { requireRowsThatCanConflict } from './conflict-keys';
+import { requireRowsThatCanConflict, requireUpsertThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
@@ -536,6 +536,13 @@ export function upsertGraph(
   const update = updateValuesOf(collection, updateData);
   const { contract } = context;
   const { root } = state.tables;
+  requireUpsertThatCanConflict(
+    contract,
+    collection.modelName,
+    root.storage,
+    create,
+    conflictColumns,
+  );
   const b = builderOf(collection);
   requireIdentityColumnsForIncludes(collection);
   const targeted = hasContractCapability(contract, 'db.insertOnConflictTarget');
@@ -555,7 +562,7 @@ export function upsertGraph(
     owner,
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
-  const readKey = upsertReadKey(collection, create, conflictColumns);
+  const readKey = upsertReadKey(collection, conflictColumns);
   addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
   b.graph.setResult(
     readBack(b, modelOf(collection), upserted, readKey, {
@@ -569,31 +576,15 @@ export function upsertGraph(
 
 const noInputs = { filter: [], requires: [] };
 
-/**
- * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
- */
+/** The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. */
 function upsertReadKey(
   collection: DescribeCollectionRowsOptions,
-  create: Readonly<Record<string, unknown>>,
   conflictColumns: readonly string[],
 ): readonly string[] {
-  const { context, state, modelName } = collection;
   const identity = identityColumnsOf(collection);
-  if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
-    return identity;
-  }
-  if (!hasCallerCondition(state)) {
-    return conflictColumns;
-  }
-  const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
-  if (nullColumn !== undefined) {
-    throw ormError(
-      'ORM.OPERATION_UNSUPPORTED',
-      `upsert() through a filtered collection on model "${modelName}" cannot check its row against the filter: its conflict column "${nullColumn}" is null, so the row cannot be read back by its conflict values, and without RETURNING the database does not report the row's key. Give the conflict column a value, or call upsert() on the collection without the filter.`,
-      { meta: { method: 'upsert()', model: modelName, reason: 'null-conflict-value' } },
-    );
-  }
-  return conflictColumns;
+  return hasContractCapability(collection.context.contract, 'db.returning') && identity.length > 0
+    ? identity
+    : conflictColumns;
 }
 
 /** Refuses a write through a filtered collection on a contract that does not require interactive transactions: the write and its check run in one, which rolls the write back when a row is outside the filter. */

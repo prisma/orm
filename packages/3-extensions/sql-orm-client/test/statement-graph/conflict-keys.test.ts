@@ -7,6 +7,7 @@ import { createCollectionTables } from '../../src/collection-tables';
 import {
   conflictKeysOf,
   requireRowsThatCanConflict,
+  requireUpsertThatCanConflict,
   resolveConflict,
   rowThatCannotConflict,
 } from '../../src/statement-graph/conflict-keys';
@@ -213,6 +214,61 @@ describe('the row check of onConflict skip on a table', () => {
         message:
           'create() nested mutation for relation "logs" on model "Log" has nothing to connect on: table "logs" has no primary key, so onConflict "connect" needs conflictOn',
         meta: { kind: 'create', relation: 'logs', problem: 'no-conflict-key' },
+      }),
+    );
+  });
+});
+
+describe('requireUpsertThatCanConflict', () => {
+  const Seat = model('Seat', {
+    fields: {
+      id: field.column(int4Column).default(autoincrement()).id(),
+      tenant: field.column(textColumn).defaultSql("current_setting('app.tenant')").unique(),
+      room: field.column(textColumn).default('main').optional(),
+      number: field.column(int4Column).optional(),
+    },
+  })
+    .attributes(({ fields, constraints }) => ({
+      uniques: [constraints.unique([fields.room, fields.number])],
+    }))
+    .sql({ table: 'seats' });
+  const contract = defineContract({ models: { Seat } });
+  const check = (create: Record<string, unknown>, conflictColumns: readonly string[]) => () =>
+    requireUpsertThatCanConflict(
+      contract,
+      'Seat',
+      { namespaceId: 'public', tableName: 'seats' },
+      create,
+      conflictColumns,
+    );
+
+  it.each([
+    ['a value for every conflict column', { room: 'main', number: 0 }, ['room', 'number']],
+    ['a column left to a literal default', { number: 1 }, ['room', 'number']],
+    ['a column left to a default the database computes', { number: 1 }, ['tenant']],
+    ['null in a column that is not a conflict column', { id: 1, number: null }, ['id']],
+  ])('accepts %s', (_case, create, conflictColumns) => {
+    expect(check(create, conflictColumns)).not.toThrow();
+  });
+
+  it.each([
+    ['null', { room: 'main', number: null }, ['room', 'number'], 'number'],
+    ['no value', { room: 'main' }, ['room', 'number'], 'number'],
+    ['undefined', { room: 'main', number: undefined }, ['room', 'number'], 'number'],
+    ['null in place of a literal default', { room: null, number: 1 }, ['room', 'number'], 'room'],
+    ['null in every column', { room: null, number: null }, ['room', 'number'], 'room", "number'],
+    ['a column left to an auto-increment number', { number: 1 }, ['id'], 'id'],
+  ])('refuses %s', (_case, create, conflictColumns, missing) => {
+    expect(check(create, conflictColumns)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `upsert() on model "Seat" cannot match an existing row: create gives no value for conflict column "${missing}"`,
+        meta: {
+          method: 'upsert()',
+          model: 'Seat',
+          problem: 'row-cannot-conflict',
+          conflictKeys: [conflictColumns],
+        },
       }),
     );
   });

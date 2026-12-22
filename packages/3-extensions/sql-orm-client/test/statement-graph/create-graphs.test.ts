@@ -111,7 +111,7 @@ describe('upsertGraph', () => {
     );
   });
 
-  it('adds a FindByKeys that reads the upserted row by the key it returns with its includes, as the result, so a null conflict value is found too', () => {
+  it('adds a FindByKeys that reads the upserted row by the key it returns with its includes, as the result', () => {
     const graph = upsertGraph(targetWithIncludes, ada, { name: 'Ada L.' }, ['email']);
 
     expect(printGraph(graph)).toBe(
