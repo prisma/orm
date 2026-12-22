@@ -96,7 +96,7 @@ pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
 The package brings the `geometry` type; your contract declares the PostgreSQL extension. Choose where the extension goes:
 
 - `extension postgis {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
+- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
 - `namespace unbound { extension postgis {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
 In a TypeScript contract, list the declaration in `entities`:
