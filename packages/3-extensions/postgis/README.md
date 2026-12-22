@@ -227,7 +227,7 @@ const route: Geometry = {
 
 ## Querying
 
-Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `stMakePoint` and `stMakeEnvelope` apply to no field, so they are `fns` only. Each operation is named after the PostGIS function it calls, with `st` for `ST_`: `stContains` is `ST_Contains`. The reference shows the SQL of each, including the few that have no function of their own, such as `stIntersectsBbox`. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
+Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `stMakePoint` and `stMakeEnvelope` apply to no field, so they are `fns` only. Each name is `st` followed by the PostGIS function's name in camel case, with one capital per word: `stContains` calls `ST_Contains`, `stSetSrid` calls `ST_SetSRID`, and `ST_DWithin` is `stDwithin`, not `stDWithin`. Four names do not call a function of the same name: `stDistance` uses the `<->` operator, `stIntersectsBbox` uses `&&`, and `stDistanceMeters` and `stDwithinMeters` call `ST_Distance` and `ST_DWithin` on `geography`. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
 
 ```typescript
 // Places inside a polygon, boundary included.
