@@ -172,6 +172,7 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 - **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
 - **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint.
 - **`expression:`** requires `name:` or `map:`.
+- **Spatial indexes (PostGIS):** `@@index([location], type: "gist", name: "cafe_location")` on a `postgis.Geometry` field serves `<field>_nearest`, ordering by `distance`, `dwithin` and the predicates other than `disjoint`. For `dwithinMeters`, index the column cast to `geography`: ``@@index(expression: sql`("location"::geography)`, type: "gist", name: "cafe_location_geography")``. See `node_modules/@prisma/orm-extension-postgis/README.md`.
 - **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
 **Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
