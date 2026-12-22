@@ -165,7 +165,7 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
  */
 export function errorInitUserAborted(): CliStructuredError {
   return new CliStructuredError('CLI.INIT_USER_ABORTED', 'Init cancelled', {
-    why: 'The interactive prompt was cancelled before all required inputs were supplied. No files were modified.',
+    why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
     fix: 'Re-run `prisma orm init` and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run.',
     severity: 'info',
   });
@@ -238,6 +238,26 @@ export function errorInitInvalidTsconfig(options: {
     docsUrl: docsUrlFor('CLI.INIT_INVALID_TSCONFIG'),
     meta: { path: options.path, cause: options.cause },
   });
+}
+
+/**
+ * The `pnpm-workspace.yaml` pnpm reads for the project cannot be edited. pnpm refuses to run beside
+ * such a file too, so init stops before it installs or writes anything.
+ */
+export function errorInitInvalidPnpmWorkspace(options: {
+  readonly path: string;
+  readonly cause: string;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CLI.INIT_INVALID_PNPM_WORKSPACE',
+    `Failed to parse ${options.path}`,
+    {
+      why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
+      fix: `Fix \`${options.path}\` and re-run \`prisma orm init\`.`,
+      docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
+      meta: { path: options.path, cause: options.cause },
+    },
+  );
 }
 
 /**
