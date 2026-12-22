@@ -56,6 +56,7 @@ await db.orm.public.Project.create({
 
 - Where the data left the discriminator out, the row got the discriminator's default. Use that value.
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
+- Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
 
 ## `variant-create-needs-required-fields`

@@ -122,7 +122,7 @@ Each slice records upgrade instructions (the `record-upgrade-instructions` skill
 | 2b | — | README (upsert on own-table variants) |
 | 2 | `variant()` bulk writes need a `where`; `select`/`include` before `variant()` | ADR 265 amendment; ADR 259 fragment change |
 | 3a | Custom class for a variant | README note |
-| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED` | Error reference |
+| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED`; `create` on any model needs its required key fields or a relation callback; `meta.variant` is always the discriminator value | Error reference; ADR 265 amendment |
 | 3 | `db.Bug` scope and fields; `include` through an own-table variant relation; `db.fragment` declaring a shared-table variant's required own field `.optional()` stops matching `db.Bug` | New ADR; pointers from ADR 173, 174, 259 |
 | 5 | Four contract shapes; `defineContract` keys | Error reference |
 | 6 | `@@map` move; shared-column rename | `migrations.md` |

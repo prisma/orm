@@ -141,6 +141,7 @@ Each has upgrade instructions and a release-note entry.
 | `db.Task.create({ type, ... })`, base create with a discriminator default, base `createAll`, nested `r.create(...)` on a polymorphic target | Type error and `ORM.VARIANT_REQUIRED` | Use `variant('bug').create(...)` |
 | `variant('bug').create({ title })` without a required own field | Type error and `ORM.FIELD_REQUIRED` | Supply the field |
 | `create` on any model without a required foreign key or a relation callback compiled, and the database refused it | Type error | Supply the key or a callback |
+| `meta.variant` of `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` was the name of the variant's model | The discriminator value, as in every other ORM error; the model's name is in `meta.variantModel` | Read `meta.variantModel` |
 | `select`/`include` before `variant()` | Result type is the selection or keeps the include | Remove casts that worked around it |
 | `include` through a relation to an own-table variant returned own fields only; nested `deleteAll` left the base row | Full rows; deletes both | None |
 | No check on required shared-table variant fields | Derived check; storage hash changes | Run `db update` or `migration plan`; backfill existing nulls when asked |
