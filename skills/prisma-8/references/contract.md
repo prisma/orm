@@ -362,7 +362,7 @@ For canonical worked examples covering single and multi-extension setups, read `
 
 ## Workflow — PostgreSQL contrib modules (`@prisma/orm-postgres-contrib`)
 
-The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`, `extension unaccent {}`, `extension fuzzystrmatch {}`, `extension ltree {}`, `extension hstore {}`); on Azure, the extension must be allow-listed in `azure.extensions` first. Each module has a `Using <module>` section in `node_modules/@prisma/orm-postgres-contrib/README.md`.
+The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module that adds types or functions: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`, `extension unaccent {}`, `extension fuzzystrmatch {}`, `extension ltree {}`, `extension hstore {}`); on Azure, the extension must be allow-listed in `azure.extensions` first. Each module with a pack has a `Using <module>` section in `node_modules/@prisma/orm-postgres-contrib/README.md`.
 
 | Module | What it adds |
 | --- | --- |
@@ -372,6 +372,7 @@ The trusted contrib modules that ship with PostgreSQL share one package, `@prism
 | `fuzzystrmatch` | no type; on every text field, `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzyDifference`, and the codes `fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt`. See `Using fuzzystrmatch` |
 | `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; make the field `@unique`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `ltree.Ltree`. See `Using ltree`, which has the steps, and recipes for children, breadcrumbs and moving a branch |
 | `hstore` | the `hstore.Hstore` type (`hstore()` from `/hstore/column-types` in TS), a flat set of keys and text values read as a `Record<string, string \| null>`; on hstore fields, `get`, `hasKey`, `hasAllKeys`, `hasAnyKeys`, `contains`, `containedIn`, `keys`, `values`, `toJsonb`; GIN and GiST indexes. For new nested or typed data use `Jsonb`. See `Using hstore` |
+| `btree_gin`, `btree_gist` | no pack and nothing to import; declare the extension (`extension btree_gin {}`) and list an ordinary column and one that needs GIN or GiST in one index, `@@index([tenantId, tags], type: "gin")`. See `btree_gin and btree_gist` |
 
 A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
 

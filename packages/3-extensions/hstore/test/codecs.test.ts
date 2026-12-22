@@ -1,5 +1,6 @@
 import { enumRefusalOf } from '@internal/framework-components/codec';
 import { pgJson } from '@internal/target-postgres/data-types';
+import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { hstoreDescriptor } from '../src/core/codecs';
 import { hstoreHstore } from '../src/core/data-types';
@@ -53,6 +54,20 @@ describe('pg/hstore@1', () => {
     expect(Object.entries(read)).toEqual(Object.entries(awkward));
     expect(Object.getPrototypeOf(read)).toBe(Object.prototype);
   });
+
+  it.each([
+    ['plain characters', 'a'],
+    ['backslashes', '\\'],
+  ])(
+    'reads back a 20 MB value of %s',
+    { timeout: timeouts.databaseOperation * 4 },
+    async (_label, character) => {
+      const value = character.repeat(20 * 1024 * 1024);
+      const read = await codec.fromWire(await codec.toWire({ big: value }, ctx), ctx);
+
+      expect(read['big'] === value).toBe(true);
+    },
+  );
 
   it('reads an empty hstore as an object with no keys', async () => {
     expect(await codec.fromWire('', ctx)).toEqual({});

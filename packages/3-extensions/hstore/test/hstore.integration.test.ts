@@ -39,8 +39,7 @@ function indexNames(node: unknown): readonly string[] {
   return [...own, ...Object.values(record).flatMap(indexNames)];
 }
 
-/** `toEqual` ignores a `__proto__` own property's presence on neither side reliably, so compare entries. */
-const entries = (value: Record<string, string | null> | null) =>
+const sortedEntries = (value: Record<string, string | null> | null) =>
   value === null ? null : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
 
 describe('hstore against a database', {
@@ -108,9 +107,9 @@ describe('hstore against a database', {
       .orderBy((c) => c.id.asc())
       .all();
 
-    expect(rows.map((row) => [entries(row.attributes), entries(row.overrides)])).toEqual(
-      products.map((row) => [entries(row.attributes), entries(row.overrides)]),
-    );
+    expect(
+      rows.map((row) => [sortedEntries(row.attributes), sortedEntries(row.overrides)]),
+    ).toEqual(products.map((row) => [sortedEntries(row.attributes), sortedEntries(row.overrides)]));
   });
 
   it('compares with eq and in, whatever order the keys are written in', async () => {
@@ -205,6 +204,82 @@ describe('hstore against a database', {
         overrideJson: {},
       },
     ]);
+  });
+
+  it('gives null for a null field or a null argument, and ignores a null in a list of keys', async () => {
+    const onNullField = db.sql.public.product
+      .select('id')
+      .select((f, fns) => ({
+        get: fns.get(f.overrides, 'colour'),
+        hasKey: fns.hasKey(f.overrides, 'colour'),
+        hasAllKeys: fns.hasAllKeys(f.overrides, ['colour']),
+        hasAnyKeys: fns.hasAnyKeys(f.overrides, ['colour']),
+        contains: fns.contains(f.overrides, {}),
+        containedIn: fns.containedIn(f.overrides, {}),
+        keys: fns.keys(f.overrides),
+        values: fns.values(f.overrides),
+        json: fns.toJsonb(f.overrides),
+      }))
+      .where((f, fns) => fns.eq(f.id, 2))
+      .build();
+    const withNullArgument = db.sql.public.product
+      .select('id')
+      .select((f, fns) => ({
+        get: fns.get(f.attributes, null),
+        hasKey: fns.hasKey(f.attributes, null),
+        hasAllKeys: fns.hasAllKeys(f.attributes, fns.keys(f.overrides)),
+        hasAnyKeys: fns.hasAnyKeys(f.attributes, fns.keys(f.overrides)),
+        contains: fns.contains(f.attributes, f.overrides),
+        containedIn: fns.containedIn(f.attributes, f.overrides),
+      }))
+      .where((f, fns) => fns.eq(f.id, 2))
+      .build();
+    const withNullInTheList = db.sql.public.product
+      .select('id')
+      .select((f, fns) => {
+        const colourAndNull = fns.values(
+          fns.raw`hstore(ARRAY['a', 'b'], ARRAY['colour', NULL])`.returns('pg/hstore@1'),
+        );
+        return {
+          hasAllKeys: fns.hasAllKeys(f.attributes, colourAndNull),
+          hasAnyKeys: fns.hasAnyKeys(f.attributes, colourAndNull),
+        };
+      })
+      .where((f, fns) => fns.eq(f.id, 2))
+      .build();
+
+    expect({
+      onNullField: await db.query(onNullField).toArray(),
+      withNullArgument: await db.query(withNullArgument).toArray(),
+      withNullInTheList: await db.query(withNullInTheList).toArray(),
+    }).toEqual({
+      onNullField: [
+        {
+          id: 2,
+          get: null,
+          hasKey: null,
+          hasAllKeys: null,
+          hasAnyKeys: null,
+          contains: null,
+          containedIn: null,
+          keys: null,
+          values: null,
+          json: null,
+        },
+      ],
+      withNullArgument: [
+        {
+          id: 2,
+          get: null,
+          hasKey: null,
+          hasAllKeys: null,
+          hasAnyKeys: null,
+          contains: null,
+          containedIn: null,
+        },
+      ],
+      withNullInTheList: [{ id: 2, hasAllKeys: true, hasAnyKeys: true }],
+    });
   });
 
   it('filters and orders by get in the ORM, and compares a list of keys through fns', async () => {

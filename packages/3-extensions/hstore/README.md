@@ -189,6 +189,8 @@ Every operation applies to hstore fields. An hstore argument is an object or ano
 | `values()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `keys()` |
 | `toJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
 
+Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored.
+
 In the ORM, each operation is a method of an hstore field and is also in `fns`, in `where` and `orderBy`:
 
 ```typescript
@@ -220,7 +222,15 @@ const exact = await db.orm.public.Product.where((p) =>
 ).all();
 ```
 
-Compare the lists from `keys` and `values` through `fns`, as above. The methods `p.attributes.keys()` and `p.attributes.values()` offer the comparisons of a single string, which compile and then fail in PostgreSQL with `malformed array literal`.
+Compare the lists from `keys` and `values` through `fns`, as above. The methods `p.attributes.keys()` and `p.attributes.values()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
+
+Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL:
+
+```typescript
+const heavy = await db.orm.public.Product.where((p, { fns }) =>
+  fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+).all();
+```
 
 To read values, select them in the SQL query builder, where the operations are in `fns`:
 
@@ -248,7 +258,15 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To remove a key:
+`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To set a key to `null`, write `NULL` in the SQL, because `${null}` is refused:
+
+```typescript
+await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+  attributes: fns.raw`${p.attributes} || hstore(${'size'}, NULL)`.returns('pg/hstore@1'),
+}));
+```
+
+To remove a key:
 
 ```typescript
 await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({

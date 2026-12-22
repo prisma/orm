@@ -8,10 +8,14 @@ import {
   postgres18,
   postgresDriver,
 } from '@internal/postgres/contract-builder';
+import postgres from '@internal/postgres/runtime';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { formatHstore } from '../src/core/hstore-text';
+import type { Hstore } from '../src/core/hstore-value';
 import { hstore } from '../src/exports/column-types';
 import hstorePack from '../src/exports/pack';
+import hstoreRuntime from '../src/exports/runtime';
 import { controlClient } from './helpers/control';
 import { loadPsl } from './helpers/psl';
 
@@ -48,19 +52,29 @@ const documentContract = <const Name extends 'btree_gin' | 'btree_gist'>(
     }),
   );
 
+/** The SQL the README's ORM query renders, and for GiST the same with an hstore filter. */
+function renderedQuery(type: 'gin' | 'gist') {
+  const db = postgres({
+    contract: documentContract([type === 'gin' ? 'btree_gin' : 'btree_gist'], type),
+    extensions: [hstoreRuntime],
+  });
+  const ofTenant = db.orm.public.Document.where((d) => d.tenantId.eq(1));
+  const query =
+    type === 'gin'
+      ? ofTenant.where((d, { fns }) => fns.raw`${d.tags} @> ARRAY[${'a'}]`.returns('pg/bool@1'))
+      : ofTenant.where((d) => d.attributes.contains({ colour: 'red' }));
+  const { sql, params } = db.toSql(query.prepared.all().plan);
+  return {
+    sql,
+    params: params.map((param) =>
+      param !== null && typeof param === 'object' ? formatHstore(param as Hstore) : param,
+    ),
+  };
+}
+
 const cases = [
-  {
-    module: 'btree_gin',
-    type: 'gin',
-    columns: '"tenantId", tags',
-    filter: `"tenantId" = 1 AND tags @> ARRAY['a']`,
-  },
-  {
-    module: 'btree_gist',
-    type: 'gist',
-    columns: '"tenantId", attributes',
-    filter: `"tenantId" = 1 AND attributes @> 'colour=>red'`,
-  },
+  { module: 'btree_gin', type: 'gin', columns: '"tenantId", tags', filtered: 'tags' },
+  { module: 'btree_gist', type: 'gist', columns: '"tenantId", attributes', filtered: 'attributes' },
 ] as const;
 
 /** Every node of an EXPLAIN plan tree that reads an index. */
@@ -96,9 +110,39 @@ it(
   timeouts.spinUpPpgDev,
 );
 
+it(
+  'runs the README query and returns the matching rows',
+  async () => {
+    const database = await createDevDatabase();
+    const control = await controlClient(database.connectionString);
+    const contract = documentContract(['btree_gin'], 'gin');
+    const db = postgres({ contract, url: database.connectionString, extensions: [hstoreRuntime] });
+    try {
+      const init = await control.dbInit(contract);
+      if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+      await db.orm.public.Document.createAndCount([
+        { id: 1, tenantId: 1, tags: ['a', 'b'], attributes: {} },
+        { id: 2, tenantId: 1, tags: ['b'], attributes: {} },
+        { id: 3, tenantId: 2, tags: ['a'], attributes: {} },
+      ]);
+
+      const documents = await db.orm.public.Document.where((d) => d.tenantId.eq(1))
+        .where((d, { fns }) => fns.raw`${d.tags} @> ARRAY[${'a'}]`.returns('pg/bool@1'))
+        .all();
+
+      expect(documents.map((document) => document.id)).toEqual([1]);
+    } finally {
+      await db.close();
+      await control.close();
+      await database.close();
+    }
+  },
+  timeouts.spinUpPpgDev,
+);
+
 describe.each(cases)(
   'a multi-column $type index with $module',
-  ({ module, type, columns, filter }) => {
+  ({ module, type, columns, filtered }) => {
     let database: Awaited<ReturnType<typeof createDevDatabase>>;
     let control: Awaited<ReturnType<typeof controlClient>>;
 
@@ -129,9 +173,8 @@ describe.each(cases)(
             );
             await client.query('BEGIN');
             await client.query('SET LOCAL enable_seqscan = off');
-            const plan = await client.query(
-              `EXPLAIN (FORMAT JSON) SELECT id FROM document WHERE ${filter}`,
-            );
+            const { sql, params } = renderedQuery(type);
+            const plan = await client.query(`EXPLAIN (FORMAT JSON) ${sql}`, params);
             await client.query('ROLLBACK');
             return {
               definitions: indexes.rows.map((row) => row.indexdef),
@@ -153,7 +196,7 @@ describe.each(cases)(
             {
               name: expect.stringMatching(/^document_tenant_[0-9a-f]{8}$/),
               condition: expect.stringMatching(
-                new RegExp(`(?=.*"tenantId" =)(?=.*${type === 'gin' ? 'tags' : 'attributes'} @>)`),
+                new RegExp(`(?=.*"tenantId" =)(?=.*${filtered} @>)`),
               ),
             },
           ],

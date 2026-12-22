@@ -102,20 +102,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'fuzzySoundex',
     ]),
   ],
-  [
-    'hstore',
-    new Set([
-      'containedIn',
-      'contains',
-      'get',
-      'hasAllKeys',
-      'hasAnyKeys',
-      'hasKey',
-      'keys',
-      'toJsonb',
-      'values',
-    ]),
-  ],
+  ['hstore', new Set()],
   [
     'ltree',
     new Set([

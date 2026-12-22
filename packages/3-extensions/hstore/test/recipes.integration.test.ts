@@ -121,6 +121,9 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     await expect(
       db.orm.public.Product.where((p) => p.attributes.keys().eq('colour')).all(),
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
+    expect(await db.orm.public.Product.where((p) => p.attributes.keys().isNull()).all()).toEqual(
+      [],
+    );
   });
 
   it('sets and removes one key without reading the row first', async () => {
@@ -147,5 +150,29 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
       replaced: [{ colour: 'green', size: 'M' }],
       removed: [{ colour: 'green' }],
     });
+  });
+
+  it('sets a key to null with NULL written in the SQL', async () => {
+    await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
+      attributes: fns.raw`${p.attributes} || hstore(${'size'}, NULL)`.returns('pg/hstore@1'),
+    }));
+
+    expect(
+      (await db.orm.public.Product.where({ id: 2 }).all()).map((row) => row.attributes),
+    ).toEqual([{ colour: 'green', size: null }]);
+  });
+
+  it('compares values as text, so a number needs a cast', async () => {
+    await db.orm.public.Product.create({ id: 3, name: 'brick', attributes: { weight: '10' } });
+    await db.orm.public.Product.create({ id: 4, name: 'pebble', attributes: { weight: '9' } });
+
+    const asText = await db.orm.public.Product.where((p) => p.attributes.hasKey('weight'))
+      .orderBy((p) => p.attributes.get('weight').asc())
+      .all();
+    const heavy = await db.orm.public.Product.where((p, { fns }) =>
+      fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+    ).all();
+
+    expect({ asText: ids(asText), heavy: ids(heavy) }).toEqual({ asText: [3, 4], heavy: [3] });
   });
 });
