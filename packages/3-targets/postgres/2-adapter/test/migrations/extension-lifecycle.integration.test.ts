@@ -606,7 +606,7 @@ describe('objects an extension owns, against a live database', { concurrent: fal
     const verified = familyInstance.verifySchema({
       contract,
       schema: await familyInstance.introspect({ driver, contract }),
-      strict: false,
+      strict: true,
       frameworkComponents,
     });
     expect(verified.ok).toBe(true);

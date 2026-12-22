@@ -15,6 +15,7 @@ import {
 import {
   type ContractColumn,
   checkSqlDefaultText,
+  child,
   contractColumns,
   contractTableNamesByNamespace,
   errorPrismaTablesAtEarlierContract,
@@ -141,7 +142,6 @@ import {
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isRecord } from '@internal/utils/guards';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
@@ -1721,20 +1721,18 @@ function contractNativeEnumTypeNames(
   contract: unknown,
   namespaceIds: readonly string[],
 ): ReadonlySet<string> {
-  const namespaces = recordAt(recordAt(contract, 'storage'), 'namespaces');
+  const namespaces = child(child(contract, 'storage'), 'namespaces');
   return new Set(
     namespaceIds.flatMap((id) =>
-      Object.values(recordAt(recordAt(recordAt(namespaces, id), 'entries'), 'native_enum') ?? {})
-        .map((entity) => (isRecord(entity) ? entity['typeName'] : undefined))
+      Object.values(child(child(child(namespaces, id), 'entries'), 'native_enum') ?? {})
+        .map((entity) =>
+          typeof entity === 'object' && entity !== null && 'typeName' in entity
+            ? entity.typeName
+            : undefined,
+        )
         .filter((typeName) => typeof typeName === 'string'),
     ),
   );
-}
-
-function recordAt(value: unknown, key: string): Readonly<Record<string, unknown>> | undefined {
-  if (!isRecord(value)) return undefined;
-  const found = value[key];
-  return isRecord(found) ? found : undefined;
 }
 
 /** The tables a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. */
