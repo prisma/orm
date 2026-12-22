@@ -1,4 +1,4 @@
-# ADR 352 — A variant model's collection is its base narrowed to the variant
+# ADR 353 — A variant model's collection is its base narrowed to the variant
 
 **Status:** Accepted
 **Date:** 2026-12-22
