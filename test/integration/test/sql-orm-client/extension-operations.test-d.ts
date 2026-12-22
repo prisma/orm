@@ -75,7 +75,7 @@ describe('extension ops return ComparisonMethods with return-codec traits', () =
 
   test('cosineDistance returns numeric comparison methods', () => {
     expectTypeOf<CosineDistanceResult>().toEqualTypeOf<
-      ComparisonMethods<number, 'equality' | 'order' | 'numeric'>
+      ComparisonMethods<number | null, 'equality' | 'order' | 'numeric'>
     >();
   });
 
@@ -182,7 +182,7 @@ describe('full-text search operations on text fields', () => {
   test('fullTextRank returns numeric comparison methods, so it can order results', () => {
     type RankResult = ReturnType<PostAccessor['title']['fullTextRank']>;
     expectTypeOf<RankResult>().toEqualTypeOf<
-      ComparisonMethods<number, 'equality' | 'order' | 'numeric'>
+      ComparisonMethods<number | null, 'equality' | 'order' | 'numeric'>
     >();
     expectTypeOf<RankResult>().toHaveProperty('desc');
   });

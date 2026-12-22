@@ -1,4 +1,5 @@
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import unaccent from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -50,5 +51,37 @@ describe('the SQL unaccent renders', () => {
       sql: 'SELECT "person"."id" AS "id" FROM "public"."person" WHERE (unaccent("person"."name")) = $1 ORDER BY unaccent("person"."nickname") ASC',
       params: ['Jose'],
     });
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    unaccent: 1,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/text@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/text@1' } }),
+  });
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(unaccent.queryOperations?.() ?? {}).sort()).toEqual(
+      Object.keys(operandCounts).sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    const impl = unaccent.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    const resultNullable = (nullableIndex: number) =>
+      Reflect.apply(
+        impl,
+        undefined,
+        Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+      ).returnType.nullable;
+
+    expect({
+      noneNullable: resultNullable(-1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 });
