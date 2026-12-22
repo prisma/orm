@@ -1,0 +1,14 @@
+import postgres from '@prisma/orm-postgres/runtime';
+import { contract } from './extension-packs.js';
+
+const db = postgres({ contract, url: 'postgres://localhost/app' });
+
+export const operations = db.sql.public.item.select((f, fns) => ({
+  vector: fns.cosineDistance(f.embedding, [1, 2, 3]),
+  geometry: fns.distance(f.place, f.place),
+  trigram: fns.trgmSimilarity(f.label, 'word'),
+  plain: fns.unaccent(f.name),
+  edits: fns.fuzzyLevenshtein(f.name, 'word'),
+  // @ts-expect-error no pack has this operation, so the reads above are not of `any`
+  missing: fns.noSuchOperation(f.name),
+}));

@@ -1,29 +1,30 @@
+import type { QueryOperationTypesFunction } from '@internal/sql-contract/types';
 import type {
-  QueryOperationTypesFunction,
-  SqlQueryOperationTypes,
-} from '@internal/sql-contract/types';
-import type {
+  CodecExpression,
+  CodecIdsWithTrait,
   CodecTypesBase,
   Expression,
-  TraitExpression,
 } from '@internal/sql-relational-core/expression';
 
-/** A text expression of any nullability, such as a column, or a text value that is not `null`. */
-type TextualOperand<CT extends CodecTypesBase> =
-  | Extract<TraitExpression<readonly ['textual'], boolean, CT>, { buildAst(): unknown }>
-  | TraitExpression<readonly ['textual'], false, CT>;
-
-export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
-  CT,
-  {
-    readonly unaccent: {
-      readonly self: { readonly traits: readonly ['textual'] };
-      readonly impl: (
-        self: TextualOperand<CT>,
-      ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
-    };
-  }
->;
+/**
+ * The operations, as an object type of its own: a contract that an application exports then names this type once in its emitted declarations, where a type that resolves to another one is written out in full, past the length TypeScript emits.
+ *
+ * It must stay a type alias. An interface is not assignable to `Record<string, unknown>`, so the contract would silently have none of these operations.
+ */
+export type QueryOperationTypes<CT extends CodecTypesBase> = {
+  readonly unaccent: {
+    readonly self: { readonly traits: readonly ['textual'] };
+    readonly impl: (
+      self:
+        | Expression<{
+            codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
+            nullable: boolean;
+            many?: never;
+          }>
+        | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+    ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
+  };
+};
 
 /** {@link QueryOperationTypes} as a function of the contract's codec types, for a contract written in TypeScript. */
 export interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction {
