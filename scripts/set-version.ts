@@ -9,7 +9,7 @@ import { planWorkspace, RELEASE_VERSIONS_PATH } from './release-plan-workspace.t
 import {
   manifestFollowingRootVersion,
   releaseVersionsFile,
-  restampExtensionVersion,
+  restampTrackedArtefact,
   rewriteManifestByPlan,
   rewriteWorkspaceDepsByPlan,
   stampSkillMetadata,
@@ -112,19 +112,17 @@ for (const manifestPath of trackedManifests) {
 // contribute to, so the tracked emitted artefacts (examples and extension
 // test fixtures) carry the old version after a bump and `fixtures:check`
 // diffs them. Restamping here is exactly the change a re-emit would make.
-// Migration snapshots are content-addressed and are never rewritten, and neither are the files an
-// earlier release stored (test/integration/scripts/save-stored-samples.ts).
 const trackedArtefacts = execSync("git ls-files -- '*contract.json' '*contract.d.ts'", {
   cwd: rootDir,
   encoding: 'utf-8',
 })
   .split('\n')
-  .filter((rel) => rel && !/(^|\/)(migrations\/snapshots|stored-by-release)\//.test(rel));
+  .filter(Boolean);
 
 for (const rel of trackedArtefacts) {
   const artefactPath = path.join(rootDir, rel);
   const before = await fs.readFile(artefactPath, 'utf-8');
-  const after = restampExtensionVersion(before, previousVersion, version);
+  const after = restampTrackedArtefact(rel, before, previousVersion, version);
   if (after === before) continue;
   await fs.writeFile(artefactPath, after);
   console.log(`Restamped extension version in ${rel}`);
