@@ -33,5 +33,5 @@ For example, `Feature` has `@@base(Task, "feature")` and `@@map("features")`, an
 
 In every file matched by `detection`, find `updateFirst`, `updateAll` and `updateAndCount` calls after `variant(...)` of such a variant. Then look for code that reads the timestamp in the variant's table, such as a sync job that selects `features` rows changed since its last run.
 
-- Where that code should see every change to the row, change nothing. It now does.
+- Where that code should see these updates, change nothing. It now does. It still misses three kinds of change, which move only the timestamp in the base table, so read that one too if they matter: an update made without `variant(...)`, and, in an `updateFirst` that sets nothing else, `disconnect` with criteria or `deleteFirst` on a relation whose key is in the base table.
 - Where it relied on the timestamp moving only when a field of the variant's own table changed, that no longer holds. Record that change in a field of its own, set by the calls that make it.
