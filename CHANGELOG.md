@@ -119,6 +119,13 @@ Composer moves in both steps, to `8.0.0-rc.30` and to 8.0: each time, to the ver
 
 Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on each Early Access one, `"~8.0.1-ea.0"`. If you use anything of a GA package whose name starts with `ea_`, `preview_` or `rc_`, write a tilde on that package too, `"~8.0.1"`, because the next release may change it. Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates. In an application on release 8.0, a version of your extension that lists an exact release candidate does not fit: npm refuses the install, and pnpm, Yarn and Bun install it with a peer dependency warning. So publish one built on 8.0. The [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/) has the rest.
 
+## Known problems
+
+Neither is new in this release: both are in the release candidates too, and both concern packages in Early Access.
+
+- **On a new hosted Supabase project, `prisma db sign` and `prisma db verify` exit with an error** (`MIGRATION.SIGN_SPACES_NOT_SIGNED`, `CONTRACT.SCHEMA_VERIFICATION_FAILED`), because `@prisma/orm-extension-supabase` describes an older version of Supabase's own tables. `db sign` still signs your application when its message says `signed "app"`, which is all this upgrade needs. Let a deploy script that stops on errors allow for this one. Migrations and queries work.
+- **On MongoDB, `include()` loses the value of a field that is stored under the relation's name,** such as `authorId String @map("author")` beside a relation named `author`. Give the relation another name in your schema.
+
 ## v8.0.0-rc.29
 
 This release makes the last changes to names, files and output before 8.0 fixes them. The late-binding namespace is `unbound` in every file Prisma writes. A contract written in PSL lists the capabilities it requires in a `capabilities` block, and MySQL, MariaDB and SQLite contracts must list them. The ORM's single-row writes are `updateFirst()` and `deleteFirst()`, and `updateFirst`, `updateAll` and `updateAndCount` can set a column from an expression. A `Decimal` field reads a `BigNumber`. On MySQL, MariaDB and MongoDB, Prisma's own tables move to the names every other database uses. Every ORM command's `--json` prints one envelope with one name per concept, and the platform packages stop publishing the names nothing outside them uses.
