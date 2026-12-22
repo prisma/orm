@@ -259,8 +259,9 @@ export type ListParameterOperand<CodecId extends string> = Expression<
   ListScopeField<CodecId, false, false>
 >;
 
-type FieldCondition<TContract extends Contract<SqlStorage>, N extends boolean> = BooleanField<
+type FieldCondition<TContract extends Contract<SqlStorage>, N extends boolean> = CodecField<
   TContract,
+  BooleanCodecIdOf<ExtractCodecTypes<TContract>>,
   true extends N ? true : false
 >;
 
@@ -433,7 +434,7 @@ type OperationResult<
   Returns,
   Nullable extends boolean,
 > = Returns extends { readonly codecId: infer Id extends string }
-  ? Id extends keyof ExtractCodecTypes<TContract> & string
+  ? Id extends keyof ExtractCodecTypes<TContract>
     ? CodecField<TContract, Id, Nullable>
     : Expression<{ codecId: Id; nullable: Nullable }> &
         ComparisonMethods<unknown, never, Id, never, TContract, Nullable>
@@ -480,47 +481,42 @@ type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknow
       : false
   : false;
 
-/** The operation named `Name` that reaches a field of the codec: at most one, since the registry refuses two packages' operations with one name for one codec. */
-type OperationForCodec<
+type MatchingOperations<
   OT,
-  Name extends string,
   CodecId extends string,
   CT extends Record<string, unknown>,
-> =
-  QueryOperationsNamed<OT, Name> extends infer Op
-    ? Op extends unknown
-      ? OpMatchesField<Op, CodecId, CT> extends true
-        ? Op
-        : never
-      : never
-    : never;
+> = OT extends unknown
+  ? {
+      [Name in keyof OT as string extends Name
+        ? never
+        : OpMatchesField<OT[Name], CodecId, CT> extends true
+          ? Name
+          : never]: OT[Name];
+    }
+  : never;
+
+type MatchingNames<M> = M extends unknown ? keyof M & string : never;
+
+type MatchingNamed<M, Name extends string> = M extends unknown
+  ? Name extends keyof M
+    ? M[Name]
+    : never
+  : never;
+
+type CodecOperationsOf<M, TContract extends Contract<SqlStorage>, Nullable extends boolean> = {
+  [Name in MatchingNames<M>]: QueryOperationMethod<MatchingNamed<M, Name>, TContract, Nullable>;
+};
 
 /** The column methods every package's operations give a field of the codec. */
 type CodecOperations<
   TContract extends Contract<SqlStorage>,
   CodecId extends string,
   Nullable extends boolean,
-> = {
-  [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
-    OperationForCodec<
-      ExtractQueryOperationTypes<TContract>,
-      Name,
-      CodecId,
-      ExtractCodecTypes<TContract>
-    >,
-  ] extends [never]
-    ? never
-    : Name]: QueryOperationMethod<
-    OperationForCodec<
-      ExtractQueryOperationTypes<TContract>,
-      Name,
-      CodecId,
-      ExtractCodecTypes<TContract>
-    >,
-    TContract,
-    Nullable
-  >;
-};
+> = CodecOperationsOf<
+  MatchingOperations<ExtractQueryOperationTypes<TContract>, CodecId, ExtractCodecTypes<TContract>>,
+  TContract,
+  Nullable
+>;
 
 type FieldOperations<
   TContract extends Contract<SqlStorage>,
@@ -930,11 +926,19 @@ export type VariantAwareModelAccessor<
     : ModelAccessor<TContract, ModelName, NsId>
   : ModelAccessor<TContract, ModelName, NsId>;
 
+type BooleanCodecIdOf<CT> = {
+  [K in keyof CT & string]: CT[K] extends { readonly traits: infer T }
+    ? 'boolean' extends T
+      ? K
+      : never
+    : never;
+}[keyof CT & string];
+
 /** A condition: an ORM filter expression, or an expression of the contract's boolean codec. */
 export type Condition<TContract extends Contract<SqlStorage>> =
   | AnyExpression
   | Expression<{
-      codecId: BooleanCodecId<ExtractCodecTypes<TContract>>;
+      codecId: BooleanCodecIdOf<ExtractCodecTypes<TContract>>;
       nullable: boolean;
       many?: never;
     }>;
@@ -971,7 +975,7 @@ type OrmFunctionResult<
 
 type BooleanField<TContract extends Contract<SqlStorage>, N extends boolean> = CodecField<
   TContract,
-  BooleanCodecId<ExtractCodecTypes<TContract>> & keyof ExtractCodecTypes<TContract> & string,
+  BooleanCodecIdOf<ExtractCodecTypes<TContract>>,
   N
 >;
 
@@ -1010,7 +1014,7 @@ type OrmRawResult<TContract extends Contract<SqlStorage>, S extends string, N ex
   TContract,
 ] extends [never]
   ? Expression<{ codecId: S; nullable: N }>
-  : [S] extends [BooleanCodecId<ExtractCodecTypes<TContract>>]
+  : [S] extends [BooleanCodecIdOf<ExtractCodecTypes<TContract>>]
     ? BooleanField<TContract, N>
     : Expression<{ codecId: S; nullable: N }>) &
   Orderable;
