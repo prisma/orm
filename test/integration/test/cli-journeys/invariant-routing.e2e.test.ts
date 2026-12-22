@@ -854,7 +854,7 @@ MigrationCLI.run(import.meta.url, M);
           missingDiagnostic?.why,
           'T.05: the why says the applied migration runs again',
         ).toContain(
-          'A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.',
+          'If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.',
         );
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],

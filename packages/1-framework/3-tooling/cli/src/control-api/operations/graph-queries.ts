@@ -75,14 +75,15 @@ export function migrationsToTarget(
 }
 
 /**
- * The `migration new --from` that writes a migration from `hash` to itself, when a migration ends at
- * `hash` so the command resolves it; `emitFirst` when `hash` is not the emitted contract, which
- * `migration new` writes the migration to.
+ * The `migration new --from` that writes a migration from `hash` to itself, when a migration starts
+ * or ends at `hash` so the command resolves it; `emitFirst` when `hash` is not the emitted contract,
+ * which `migration new` writes the migration to.
  */
 export function newMigrationAt(
   space: { readonly graph: MigrationGraph; readonly emittedHash?: string },
   hash: string,
 ): { readonly from: string; readonly emitFirst: boolean } | undefined {
-  const migrationEndsAtHash = (space.graph.reverseChain.get(hash)?.length ?? 0) > 0;
-  return migrationEndsAtHash ? { from: hash, emitFirst: space.emittedHash !== hash } : undefined;
+  return space.graph.nodes.has(hash)
+    ? { from: hash, emitFirst: space.emittedHash !== hash }
+    : undefined;
 }

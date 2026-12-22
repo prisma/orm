@@ -90,7 +90,7 @@ describe('migration status findings', () => {
       },
       {
         summary: `The database's contract signature does not record data changes: "backfill"`,
-        why: "Ref `production` requires data changes that the database's contract signature does not record. `{bin} db migrate --to production` runs the migrations that provide them, and the signature then records them. A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.",
+        why: "Ref `production` requires data changes that the database's contract signature does not record. `{bin} db migrate --to production` runs the migrations that provide them, and the signature then records them. If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.",
       },
     ]);
   });

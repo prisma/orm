@@ -423,7 +423,7 @@ export function printedWayToTarget(
       const { missingInvariants, newMigration } = migrations;
       return {
         kind: 'none',
-        reason: `The database is at ${target}, but its contract signature does not record data changes ${andList(missingInvariants)}, which ${target} requires. No migration on disk provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
+        reason: `The database is at ${target}, but its contract signature does not record data changes ${andList(missingInvariants)}, which ${target} requires. No migration from ${target} to itself provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
       };
     }
     case 'plan-needed': {
@@ -591,7 +591,11 @@ export function selfDataMigrationText(
     `Then run \`${apply}\``,
   ];
   if (newMigration === undefined) {
-    return [...lead, ...finish('its migration.ts')].join(' ');
+    return [
+      ...lead,
+      `\`migration new\` cannot start at ${target}, because no migration starts or ends there, so write this one by hand.`,
+      ...finish('its migration.ts'),
+    ].join(' ');
   }
   const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from, '--name', dataMigrationName(invariants)])}\``;
   if (!newMigration.emitFirst) {

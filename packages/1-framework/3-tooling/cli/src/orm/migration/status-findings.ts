@@ -104,7 +104,7 @@ export function missingInvariantsFinding(inputs: {
     `\`${migrate}\` runs the migrations that provide them, and the signature then records them.`,
     ...(inputs.runsAgain
       ? [
-          'A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.',
+          'If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.',
         ]
       : []),
   ].join(' ');

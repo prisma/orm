@@ -271,7 +271,7 @@ describe('db init, an extension space whose path from its signature misses a req
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: `The migrations of extension space "${AUDIT_SPACE}" have no path that provides every data change the extension requires`,
-      why: `Extension space "${AUDIT_SPACE}" requires data changes that no path through its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
+      why: `Extension space "${AUDIT_SPACE}" requires data changes its contract signature does not record: "audit-backfilled". No path through its migrations from the contract its signature names ("${SIDE_HASH}") provides them.`,
       fix: ADVICE.replace(INSTALL_MATCHING, INSTALL_PROVIDING),
       nextActions: [{ kind: 'user-choice', label: INSTALL_PROVIDING }, ...ACTIONS.slice(1)],
       meta: {

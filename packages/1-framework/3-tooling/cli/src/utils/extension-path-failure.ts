@@ -101,12 +101,16 @@ export function errorExtensionNoInvariantPath(
   space: UnplannableExtensionSpace & Pick<NoInvariantPathInput, 'required' | 'unsatisfied'>,
 ): MigrationToolsError {
   const path = noInvariantPathOf(space);
-  const head = `Extension space "${space.spaceId}" requires data changes`;
-  const from = `through its migrations from ${startText(space.fromHash)}`;
+  const start =
+    space.fromHash === EMPTY_CONTRACT_HASH
+      ? startText(space.fromHash)
+      : `the contract its signature names ("${space.fromHash}")`;
+  const requires = `Extension space "${space.spaceId}" requires data changes its contract signature does not record`;
+  const from = `through its migrations from ${start}`;
   const why =
     path.missing.length > 0
-      ? `${head} that no path ${from} provides: ${quotedInvariants(path.missing)}.`
-      : `${head} its contract signature does not record: ${quotedInvariants(path.required)}. Each one is on some path ${from}, but no single path has them all.`;
+      ? `${requires}: ${quotedInvariants(path.missing)}. No path ${from} provides them.`
+      : `${requires}: ${quotedInvariants(path.required)}. Each one is on some path ${from}, but no single path has them all.`;
   return errorNoInvariantPath(path, {
     extension: { why },
     ...extensionAdvice(space, INSTALL_PROVIDING),
