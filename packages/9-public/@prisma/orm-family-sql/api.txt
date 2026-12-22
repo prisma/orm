@@ -2768,7 +2768,7 @@
 ./family/control: interface VariantColumnClear
 ./family/control: interface VariantColumnClear, readonly required property column: string
 ./family/control: interface VariantColumnClear, readonly required property field: FieldCoordinate
-./family/control: interface VariantColumnClear, readonly required property keepDataAdvice: string
+./family/control: interface VariantColumnClear, readonly required property keepDataAdvice: string | undefined
 ./family/control: interface VariantColumnClear, readonly required property namespaceId: string
 ./family/control: interface VariantColumnClear, readonly required property rows: RequiredInVariants
 ./family/control: interface VariantColumnClear, readonly required property table: string
