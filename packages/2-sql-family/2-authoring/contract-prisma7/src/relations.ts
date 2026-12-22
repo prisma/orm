@@ -12,9 +12,11 @@ import { ArrayLiteralAst, IdentifierAst, StringLiteralExprAst } from '@internal/
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import {
   applyBackrelationCandidates,
+  columnsAreUnique,
   type FkRelationMetadata,
   indexFkRelations,
   type ModelBackrelationCandidate,
+  nonUniqueReferencesMessage,
   normalizeReferentialAction,
 } from '@internal/sql-contract-psl/resolution';
 import type {
@@ -85,6 +87,8 @@ export interface RelationModel {
   readonly rejectedFields: ReadonlySet<string>;
   readonly idFields: readonly string[];
   readonly uniqueFieldSets: readonly (readonly string[])[];
+  /** A key of the model was reported, so {@link idFields} and {@link uniqueFieldSets} may be missing one; relations that reference it report nothing more. */
+  readonly keyRejected: boolean;
   readonly relationFields: readonly RelationField[];
 }
 
@@ -498,6 +502,26 @@ export function lowerRelations(
             unresolved(
               label,
               'must list as many fields as references.',
+              model.sourceId,
+              attribute.span,
+            ),
+          );
+          continue;
+        }
+        if (
+          !target.keyRejected &&
+          !columnsAreUnique(attribute.references, [target.idFields, ...target.uniqueFieldSets])
+        ) {
+          rejectFkSide(
+            model,
+            relationField,
+            prisma7Diagnostic(
+              'PSL.PRISMA7_RELATION_UNRESOLVED',
+              `${nonUniqueReferencesMessage({
+                relationField: `${model.modelName}.${field.name}`,
+                targetModelName: target.modelName,
+                fieldNames: attribute.references,
+              })}. Prisma 7 refuses this schema too.`,
               model.sourceId,
               attribute.span,
             ),

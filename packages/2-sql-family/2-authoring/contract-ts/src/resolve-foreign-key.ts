@@ -18,6 +18,7 @@ import {
 } from './model-references';
 import { inNamespace, namespaceIdOrDefault } from './namespace-id';
 import { tableKey } from './storage-description';
+import { columnsAreUnique } from './unique-column-sets';
 
 /** The table a foreign key starts from, and the declaration that owns it. */
 export interface ForeignKeySourceTable {
@@ -28,8 +29,37 @@ export interface ForeignKeySourceTable {
 
 export interface ForeignKeyResolutionContext extends ModelLookups {
   readonly foreignKeyDefaults: ForeignKeyDefaultsState | undefined;
-  /** Every table a model or a table node declares, by {@link tableKey}. */
-  readonly declaredTables: ReadonlySet<string>;
+  /** Every table a model or a table node declares, by {@link tableKey}, with its unique column sets. */
+  readonly declaredTables: ReadonlyMap<string, readonly (readonly string[])[]>;
+}
+
+/** Refuses a foreign key constraint whose target columns are not exactly the primary key or a unique key of the target table: most databases refuse one, and its columns do not identify the one row a relation reads. */
+function assertTargetIsUnique(
+  owner: ReferenceOwner,
+  target: {
+    readonly key: string;
+    readonly columns: readonly string[];
+    readonly description: string;
+    readonly kind: 'fields' | 'columns';
+    readonly names: readonly string[];
+    readonly meta: Record<string, string>;
+  },
+  context: ForeignKeyResolutionContext,
+): void {
+  if (columnsAreUnique(target.columns, context.declaredTables.get(target.key) ?? [])) return;
+  const { kind, names } = target;
+  throw contractError(
+    'CONTRACT.FOREIGN_KEY_INVALID',
+    `Foreign key on ${referenceOwnerSubject(owner)} references the ${kind} ${names.map((name) => `"${name}"`).join(', ')} of ${target.description}, which are neither its primary key nor unique. Add a unique constraint over exactly those ${kind}, or reference the primary key or a unique key.`,
+    {
+      meta: {
+        ...referenceOwnerMeta(owner),
+        ...target.meta,
+        [kind]: names,
+        reason: 'target-not-unique',
+      },
+    },
+  );
 }
 
 /** Resolves a foreign key's target. A cross-space key keeps its foreign space; a local key names either a model of this definition and that model's table, or a table a model or table node declares. */
@@ -84,6 +114,20 @@ export function resolveForeignKey(
         },
       );
     }
+    if (options.constraint) {
+      assertTargetIsUnique(
+        sourceTable.owner,
+        {
+          key: tableKey(namespaceId, references.table),
+          columns: references.columns,
+          description: `table "${references.table}"${inNamespace(namespaceId)}`,
+          kind: 'columns',
+          names: references.columns,
+          meta: { referencedTable: references.table, namespaceId },
+        },
+        context,
+      );
+    }
     return {
       source,
       target: {
@@ -104,15 +148,29 @@ export function resolveForeignKey(
     'Foreign key',
   );
   assertTargetTableMatches(sourceTable.owner, targetModel, fk.references.table, 'Foreign key');
+  const targetNamespaceId = namespaceIdOrDefault(
+    fk.references.namespaceId,
+    modelNamespaceId(targetModel, context.defaultNamespaceId),
+  );
+  if (options.constraint) {
+    const fieldOfColumn = new Map(targetModel.fields.map((f) => [f.columnName, f.fieldName]));
+    assertTargetIsUnique(
+      sourceTable.owner,
+      {
+        key: tableKey(targetNamespaceId, references.table),
+        columns: references.columns,
+        description: `model "${targetModel.modelName}"`,
+        kind: 'fields',
+        names: references.columns.map((column) => fieldOfColumn.get(column) ?? column),
+        meta: { targetModel: targetModel.modelName },
+      },
+      context,
+    );
+  }
   return {
     source,
     target: {
-      namespaceId: asNamespaceId(
-        namespaceIdOrDefault(
-          fk.references.namespaceId,
-          modelNamespaceId(targetModel, context.defaultNamespaceId),
-        ),
-      ),
+      namespaceId: asNamespaceId(targetNamespaceId),
       tableName: fk.references.table,
       columns: fk.references.columns,
     },
