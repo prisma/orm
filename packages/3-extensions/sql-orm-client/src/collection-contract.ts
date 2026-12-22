@@ -354,6 +354,17 @@ export function domainFieldOf(
   return undefined;
 }
 
+/** The nullability a model declares for a field, or its column's when it declares none. The column of a required field of a variant that shares its base's table is nullable. */
+export function isFieldNullable(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  name: string,
+  column: { readonly nullable: boolean },
+): boolean {
+  return domainFieldOf(contract, namespaceId, modelName, name)?.nullable ?? column.nullable;
+}
+
 /** The model's own fields that the contract declares required. The declaration is the domain field's: the column of a variant that shares its base's table is nullable. */
 export function getOwnRequiredFields(
   contract: Contract<SqlStorage>,

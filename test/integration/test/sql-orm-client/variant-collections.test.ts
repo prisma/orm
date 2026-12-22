@@ -693,9 +693,18 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
       };
       await expect(
         errand.updateFirst({
+          title: 'Bank',
           // @ts-expect-error city is required on Errand
           depot: (d) => d.disconnect(),
         }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        db.Task.variant('errand')
+          .where({ id: 7 })
+          .updateFirst({
+            // @ts-expect-error city is required on Errand
+            depot: (d) => d.disconnect([{ code: 6 }]),
+          }),
       ).rejects.toMatchObject(refusal);
       await expect(
         errand.updateFirst({
@@ -709,11 +718,17 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
           errands: (e) => e.disconnect(),
         }),
       ).rejects.toMatchObject(refusal);
+      await expect(
+        db.Depot.where({ city: 5, code: 6 }).updateFirst({
+          // @ts-expect-error city is required on Errand
+          errands: (e) => e.disconnect([{ id: 7 }]),
+        }),
+      ).rejects.toMatchObject(refusal);
       expect(
         await runtime.query(
-          "select id, city, depot_code as depot from tasks where type = 'errand'",
+          "select id, title, city, depot_code as depot from tasks where type = 'errand'",
         ),
-      ).toEqual([{ id: 7, city: 5, depot: 6 }]);
+      ).toEqual([{ id: 7, title: 'Post office', city: 5, depot: 6 }]);
     });
   });
 

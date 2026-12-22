@@ -564,6 +564,7 @@ await db.Feature.where({ id: 1 }).deleteAll();                  // the base row 
 ```
 
 - It has every field and relation of the base model and of the variant, and its rows are `Scalars<Models.public_Bug>`.
+- In a callback, a field has the nullability its model declares, as in the rows: `b.severity` is not nullable on `db.Bug`, although its column in `tasks` is, because the rows of other variants leave it empty. A column reached through `indexes` keeps the column's nullability.
 - `variant()` on it is a type error and throws `ORM.OPERATION_UNSUPPORTED`, because the variant is already selected.
 - A bulk write on it needs a `where`. To write every row of the variant, use `where(all())`.
 - `whereUnique` also takes a unique key of the variant's own table.

@@ -13,6 +13,7 @@ import {
   addressedName,
   domainFieldOf,
   getModelFields,
+  isFieldNullable,
   modelOf,
 } from './collection-contract';
 import type { Filtered, HasTypeState, Ordered } from './collection-types';
@@ -655,12 +656,11 @@ function assertDeclaredFieldsFragmentFields(
       fieldColumn.column,
     );
     const column =
-      resolved === undefined || !isNarrowedVariantField(collection, name)
-        ? resolved
+      resolved === undefined
+        ? undefined
         : {
             codecId: resolved.codecId,
-            nullable:
-              typeof domainField?.nullable === 'boolean' ? domainField.nullable : resolved.nullable,
+            nullable: isFieldNullable(contract, namespaceId, modelName, name, resolved),
           };
     const actual =
       column === undefined
@@ -875,17 +875,6 @@ function fieldCodecId(collection: RuntimeModelCollection, field: string): string
   if (fieldColumn === undefined) return undefined;
   return resolveColumn(contract, fieldColumn.namespaceId, fieldColumn.table, fieldColumn.column)
     ?.codecId;
-}
-
-/**
- * Whether `field` is one of the own fields of the variant the collection is narrowed to. Such a field is matched on the variant's declared nullability: a variant that shares its base table stores it in a column other variants leave null, and the database keeps it non-null for the variant's rows when the variant requires it.
- */
-function isNarrowedVariantField(collection: RuntimeModelCollection, field: string): boolean {
-  const variantValue = collection.state?.variantValue;
-  if (variantValue === undefined) return false;
-  const { contract } = collection.ctx.context;
-  const [namespaceId, modelName] = namedModel(collection);
-  return Object.hasOwn(modelOf(contract, namespaceId, modelName)?.fields ?? {}, field);
 }
 
 function canOrder(collection: RuntimeModelCollection, field: string): boolean {
