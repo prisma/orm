@@ -69,6 +69,24 @@ describe('using', () => {
 
   it('serves a collection narrowed by variant from the base model table', () => {
     expect(Object.keys(notes.Note.variant('memo').using)).toEqual(['notes_search']);
+    expect(Object.keys(notes.Memo.using)).toEqual(['notes_search']);
+  });
+
+  it('serves a variant with its own table from both tables, each method on the table of its index', () => {
+    const articles = notes.Article.select('id');
+    expect(Object.keys(articles.using)).toEqual(['notes_search', 'articles_search']);
+    expect(Object.keys(notes.Note.variant('article').using)).toEqual([
+      'notes_search',
+      'articles_search',
+    ]);
+    const where = (state: CollectionState) =>
+      sqlOf(notesContract(), compileSelect(notesContract(), 'Note', state)).match(
+        /to_tsvector\('english', (?:coalesce\()?"(\w+)"/,
+      )?.[1];
+    expect({
+      own: where(articles.using.articles_search(q).state),
+      inherited: where(articles.using.notes_search(q).state),
+    }).toEqual({ own: 'articles', inherited: 'notes' });
   });
 
   it('is built once per collection, and again for each derived collection', () => {

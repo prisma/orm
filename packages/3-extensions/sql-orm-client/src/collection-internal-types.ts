@@ -40,6 +40,13 @@ export type WithVariantState<State extends CollectionTypeState, V extends string
   readonly variantValue: V;
 };
 
+/** The type state of a root collection of a relation's target, narrowed when the target is a variant. */
+export type RelatedTypeState<VariantValue extends string | undefined> = [VariantValue] extends [
+  string,
+]
+  ? WithVariantState<DefaultCollectionTypeState, VariantValue>
+  : DefaultCollectionTypeState;
+
 export type IncludedRelationsForRow<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -154,7 +161,7 @@ export type WhereInput<
 > =
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId, ModelName, VariantValue>;
 

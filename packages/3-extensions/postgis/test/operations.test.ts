@@ -162,4 +162,31 @@ describe('postgis operations', () => {
     expect(forGeometry?.get('dwithin')).toBeDefined();
     expect(forGeometry?.get('intersectsBbox')).toBeDefined();
   });
+
+  it('a result is nullable when an argument is, and a distance always is', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    const point = { type: 'Point', coordinates: [0, 0] };
+    const nullable = {
+      ...geometryExpr(point),
+      returnType: { codecId: 'pg/geometry@1', nullable: true },
+    };
+    const resultNullable = (name: string, ...args: unknown[]) =>
+      Reflect.apply(operations[name]!.impl, undefined, args).returnType.nullable;
+
+    expect({
+      required: resultNullable('contains', geometryExpr(point), point),
+      nullableReceiver: resultNullable('contains', nullable, point),
+      nullArgument: resultNullable('contains', geometryExpr(point), null),
+      pointWithoutSrid: resultNullable('postgisMakePoint', 1, 2),
+      distances: ['distance', 'distanceSphere', 'distanceMeters'].map((name) =>
+        resultNullable(name, geometryExpr(point), point),
+      ),
+    }).toEqual({
+      required: false,
+      nullableReceiver: true,
+      nullArgument: true,
+      pointWithoutSrid: false,
+      distances: [true, true, true],
+    });
+  });
 });

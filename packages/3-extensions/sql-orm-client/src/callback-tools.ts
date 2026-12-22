@@ -27,7 +27,7 @@ import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
-import type { ModelCallbackTools, ModelIndexReferences, OrderOptions, OrmFunctions } from './types';
+import type { ModelCallbackTools, OrderOptions, OrmFunctions } from './types';
 import {
   assertBoundOperands,
   assertConditionPart,
@@ -166,18 +166,19 @@ export function createCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string,
+  VariantValue extends string | undefined,
 >(
   context: ExecutionContext<TContract>,
   indexes: () => Readonly<Record<string, IndexReference>>,
   place: ComparisonPlace = {},
-): ModelCallbackTools<TContract, ModelName, NsId> {
+): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
   let resolved: Readonly<Record<string, IndexReference>> | undefined;
   return Object.freeze({
     fns: createOrmFunctions(context, place),
     get indexes() {
       resolved ??= indexes();
       return blindCast<
-        ModelIndexReferences<TContract, ModelName, NsId>,
+        ModelCallbackTools<TContract, ModelName, NsId, VariantValue>['indexes'],
         "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
       >(resolved);
     },

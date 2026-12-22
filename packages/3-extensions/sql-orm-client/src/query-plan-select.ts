@@ -38,6 +38,7 @@ import {
   getOwnColumnFields,
   POLYMORPHIC_DISCRIMINATOR_ALIAS,
   type PolymorphismInfo,
+  type PolymorphismVariantInfo,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
@@ -147,6 +148,16 @@ function appendUnique(values: string[], value: string): void {
   }
 }
 
+function variantColumnKey(
+  tables: CollectionTables,
+  variant: PolymorphismVariantInfo,
+  column: string,
+): string {
+  return variant.strategy === 'sti'
+    ? column
+    : variantColumnLabel(requireVariantTable(tables, variant.value), column);
+}
+
 function resolvePolymorphicProjectionSelection(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -179,7 +190,10 @@ function resolvePolymorphicProjectionSelection(
 
     let isVariantColumn = false;
     for (const { variant, columnToField } of variantColumnMaps) {
-      if (!Object.hasOwn(columnToField, column)) {
+      const ownColumn = Object.keys(columnToField).find(
+        (own) => variantColumnKey(state.tables, variant, own) === column,
+      );
+      if (ownColumn === undefined) {
         continue;
       }
 
@@ -195,7 +209,7 @@ function resolvePolymorphicProjectionSelection(
         selectedColumns = new Set();
         selectedMtiColumnsByVariant.set(variant.value, selectedColumns);
       }
-      selectedColumns.add(column);
+      selectedColumns.add(ownColumn);
     }
 
     if (!isBaseColumn && !isVariantColumn) {
@@ -285,7 +299,7 @@ function localColumnsForRowInclude(include: IncludeExpr): readonly string[] {
 
 function buildIncludeJoinExpr(
   include: IncludeExpr,
-  child: AliasedTable,
+  target: AliasedTable,
   parentLocalRefs: readonly ColumnRef[],
 ): AnyExpression {
   invariant(
@@ -295,7 +309,7 @@ function buildIncludeJoinExpr(
   const joinExprs = include.targetColumns.map((targetColumn, i) => {
     const parentLocalRef = parentLocalRefs[i];
     assertDefined(parentLocalRef, `Include '${include.relationName}': no local column at ${i}`);
-    return BinaryExpr.eq(child.column(targetColumn), parentLocalRef);
+    return BinaryExpr.eq(target.column(targetColumn), parentLocalRef);
   });
   const [firstExpr] = joinExprs;
   assertDefined(firstExpr, `Include '${include.relationName}' has no join columns`);
@@ -306,6 +320,13 @@ function localTable(tables: CollectionTables, include: IncludeExpr): AliasedTabl
   return include.localVariantValue === undefined
     ? tables.root
     : requireVariantTable(tables, include.localVariantValue);
+}
+
+/** The table of the related rows an include joins to its parent: a variant's own table when the relation joins on the variant's own field, else the root table. */
+function targetTable(tables: CollectionTables, include: IncludeExpr): AliasedTable {
+  return include.targetVariantValue === undefined
+    ? tables.root
+    : requireVariantTable(tables, include.targetVariantValue);
 }
 
 function resolveParentLocalRefs(
@@ -469,12 +490,12 @@ function mergeProjectionByAlias(
  * Build the correlated WHERE and junction JOIN artifacts for a many-to-many
  * include. The resulting WHERE correlates the junction to the parent rows
  * (AND-ed across all column pairs for composite keys). The junction JOIN
- * connects child rows to the junction via the child columns.
+ * connects child rows, by their table `target` that holds the target columns, to the junction via the child columns.
  */
 function buildManyToManyJunctionArtifacts(
   contract: Contract<SqlStorage>,
   parentLocalRefs: readonly ColumnRef[],
-  child: AliasedTable,
+  target: AliasedTable,
   junction: AliasedTable,
   through: NonNullable<IncludeExpr['through']>,
 ): {
@@ -498,7 +519,7 @@ function buildManyToManyJunctionArtifacts(
       targetCol,
       `M:N junction '${junctionTable}': missing target column at index ${i}`,
     );
-    return BinaryExpr.eq(junction.column(junctionCol), child.column(targetCol));
+    return BinaryExpr.eq(junction.column(junctionCol), target.column(targetCol));
   });
   const firstJoinPair = joinOnPairs[0];
   const joinOn: AnyExpression =
@@ -573,14 +594,18 @@ function buildIncludeChildRowsSelect(
     const artifacts = buildManyToManyJunctionArtifacts(
       contract,
       parentLocalRefs,
-      child,
+      targetTable(childState.tables, include),
       requireJunction(include),
       include.through,
     );
     relationExpr = artifacts.whereExpr;
     junctionJoins = [artifacts.junctionJoin];
   } else {
-    relationExpr = buildIncludeJoinExpr(include, child, parentLocalRefs);
+    relationExpr = buildIncludeJoinExpr(
+      include,
+      targetTable(childState.tables, include),
+      parentLocalRefs,
+    );
   }
   const { whereExpr, parentJoins } = tied.relate(relationExpr, childWhere);
 
@@ -1190,7 +1215,7 @@ function relatedScalarSelect(
       ...include,
       nested: {
         ...state,
-        selectedFields: scalar.column === undefined ? [] : [scalar.column.column],
+        selectedFields: scalar.column === undefined ? [] : [columnKey(child, scalar.column)],
         includes: [],
       },
       scalar: undefined,
@@ -1288,14 +1313,18 @@ function buildIncludeChildScalarSelect(
     const artifacts = buildManyToManyJunctionArtifacts(
       contract,
       parentLocalRefs,
-      child,
+      targetTable(state.tables, include),
       requireJunction(include),
       include.through,
     );
     whereExpr = childWhere ? AndExpr.of([artifacts.whereExpr, childWhere]) : artifacts.whereExpr;
     junctionJoins = [artifacts.junctionJoin];
   } else {
-    const joinExpr = buildIncludeJoinExpr(include, child, parentLocalRefs);
+    const joinExpr = buildIncludeJoinExpr(
+      include,
+      targetTable(state.tables, include),
+      parentLocalRefs,
+    );
     whereExpr = childWhere ? AndExpr.of([joinExpr, childWhere]) : joinExpr;
   }
 
@@ -1602,7 +1631,7 @@ function buildCorrelatedIncludeProjection(
       include.scalar,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(scalarSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(scalarSelect)),
     };
   }
 
@@ -1616,7 +1645,7 @@ function buildCorrelatedIncludeProjection(
       include.combine,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(combineSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(combineSelect)),
     };
   }
 
@@ -1628,7 +1657,7 @@ function buildCorrelatedIncludeProjection(
     include,
   );
   return {
-    projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(aggregateQuery)),
+    projection: ProjectionItem.of(include.alias, SubqueryExpr.of(aggregateQuery)),
   };
 }
 

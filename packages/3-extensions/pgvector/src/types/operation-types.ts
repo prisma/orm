@@ -11,19 +11,31 @@ export interface VectorDistanceOptions {
 /** A distance between two vectors, as a query operation. */
 export type VectorDistance<CT extends CodecTypesBase> = {
   readonly self: { readonly codecId: 'pg/vector@1' };
-  readonly impl: (
-    self: CodecExpression<'pg/vector@1', boolean, CT>,
-    other: CodecExpression<'pg/vector@1', boolean, CT>,
-    options?: VectorDistanceOptions,
-  ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+  readonly impl: {
+    (
+      self: CodecExpression<'pg/vector@1', false, CT>,
+      other: CodecExpression<'pg/vector@1', false, CT>,
+      options?: VectorDistanceOptions,
+    ): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+    (
+      self: CodecExpression<'pg/vector@1', boolean, CT>,
+      other: CodecExpression<'pg/vector@1', boolean, CT>,
+      options?: VectorDistanceOptions,
+    ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+  };
 };
 
 /** A function of one vector, as a query operation. */
 export type VectorFunction<CT extends CodecTypesBase, Result extends string> = {
   readonly self: { readonly codecId: 'pg/vector@1' };
-  readonly impl: (
-    self: CodecExpression<'pg/vector@1', boolean, CT>,
-  ) => Expression<{ codecId: Result; nullable: false }>;
+  readonly impl: {
+    (
+      self: CodecExpression<'pg/vector@1', false, CT>,
+    ): Expression<{ codecId: Result; nullable: false }>;
+    (
+      self: CodecExpression<'pg/vector@1', boolean, CT>,
+    ): Expression<{ codecId: Result; nullable: true }>;
+  };
 };
 
 /** Flat operation signatures for the query builder. An object type alias of its own, so that the declarations of an application's exported contract name it instead of writing every signature out. An interface would not do: it is not assignable to `Record<string, unknown>`, and the contract would lose the operations. */
@@ -39,11 +51,18 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
   readonly l2Normalize: VectorFunction<CT, 'pg/vector@1'>;
   readonly subvector: {
     readonly self: { readonly codecId: 'pg/vector@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/vector@1', boolean, CT>,
-      start: CodecExpression<'pg/int4@1', boolean, CT>,
-      count: CodecExpression<'pg/int4@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/vector@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/vector@1', false, CT>,
+        start: CodecExpression<'pg/int4@1', false, CT>,
+        count: CodecExpression<'pg/int4@1', false, CT>,
+      ): Expression<{ codecId: 'pg/vector@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/vector@1', boolean, CT>,
+        start: CodecExpression<'pg/int4@1', boolean, CT>,
+        count: CodecExpression<'pg/int4@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/vector@1'; nullable: true }>;
+    };
   };
   readonly binaryQuantize: VectorFunction<CT, 'pg/bit@1'>;
 };

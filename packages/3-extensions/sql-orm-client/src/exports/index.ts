@@ -41,6 +41,7 @@ export type {
   CollectionClasses,
   NoCollectionClasses,
   OrmOptions,
+  VariantCollection,
 } from '../orm';
 export { checkCollectionClasses, orm } from '../orm';
 export type { PreparedCollection } from '../prepared-collection';

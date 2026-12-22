@@ -463,7 +463,8 @@ export class MongoCollectionImpl<
           meta: {
             method: 'variant',
             model: this.#modelName,
-            variant: model?.variants?.[selectedValue]?.model,
+            variant: selectedValue,
+            variantModel: model?.variants?.[selectedValue]?.model,
             selectedValue,
             reason: 'variant-already-selected',
           },

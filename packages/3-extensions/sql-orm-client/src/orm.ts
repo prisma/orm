@@ -1,4 +1,4 @@
-import { type Contract, domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
@@ -7,16 +7,21 @@ import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { aggregateOperationNames } from './aggregate-operations';
 import { type Collection, CollectionBase, reservedCollectionMemberNames } from './collection';
+import { collectionTargetOf } from './collection-contract';
+import type { WithVariantState } from './collection-internal-types';
 import { collectionMethodTables } from './collection-methods';
 import { ormError } from './orm-errors';
 import { domainModelNamesInNamespace, domainModelTableInNamespace } from './storage-resolution';
 import type {
   CollectionContext,
   CollectionModelName,
+  CollectionTarget,
+  CollectionTargetOf,
   CollectionTypeState,
   DefaultCollectionTypeState,
   InferRootRow,
   RuntimeQueryable,
+  VariantModelRow,
   WithNsId,
 } from './types';
 
@@ -81,6 +86,29 @@ type CustomCollectionForKey<
     : never
   : never;
 
+type NarrowedValue<Target> =
+  Target extends CollectionTarget<string, string, infer Value extends string> ? Value : never;
+
+/** The collection of the variant model `Variant`: its base model's collection narrowed to the variant, as `variant()` gives it. */
+export type VariantCollection<
+  TContract extends Contract<SqlStorage>,
+  Variant extends string,
+  NsId extends string,
+> = Collection<
+  TContract,
+  CollectionTargetOf<TContract, Variant, NsId>['model'],
+  VariantModelRow<
+    TContract,
+    CollectionTargetOf<TContract, Variant, NsId>['model'],
+    NarrowedValue<CollectionTargetOf<TContract, Variant, NsId>>,
+    CollectionTargetOf<TContract, Variant, NsId>['namespace']
+  >,
+  WithVariantState<
+    WithNsId<DefaultCollectionTypeState, CollectionTargetOf<TContract, Variant, NsId>['namespace']>,
+    NarrowedValue<CollectionTargetOf<TContract, Variant, NsId>>
+  >
+>;
+
 // The `NsId` coordinate is threaded into the collection (and its `InferRootRow`)
 // so the read row AND the create/update/where input types resolve the model's
 // fields within its namespace (per-namespace domain block + nested
@@ -91,12 +119,14 @@ type ModelCollection<
   NsId extends string,
   ModelName extends ModelNames<TContract>,
 > = [CustomCollectionForKey<TCollections, ModelName>] extends [never]
-  ? Collection<
-      TContract,
-      ModelName,
-      InferRootRow<TContract, ModelName, NsId>,
-      WithNsId<DefaultCollectionTypeState, NsId>
-    >
+  ? CollectionTargetOf<TContract, ModelName, NsId>['variantValue'] extends string
+    ? VariantCollection<TContract, ModelName, NsId>
+    : Collection<
+        TContract,
+        ModelName,
+        InferRootRow<TContract, ModelName, NsId>,
+        WithNsId<DefaultCollectionTypeState, NsId>
+      >
   : CustomCollectionForKey<TCollections, ModelName>;
 
 type NamespaceModelNames<
@@ -170,11 +200,16 @@ export function orm<
 
   type AnyCollection = Collection<TContract, string, unknown, CollectionTypeState>;
 
-  function buildCollection(
-    namespaceId: string,
-    modelName: string,
-    tableName?: string,
-  ): AnyCollection {
+  function buildCollection(namespaceId: string, modelName: string): AnyCollection {
+    const target = collectionTargetOf(contract, namespaceId, modelName);
+    if (target.variantValue !== undefined) {
+      const base = blindCast<
+        { variant(value: string): AnyCollection },
+        'the collection of a base model takes the value of each of its variants'
+      >(buildCollection(target.namespaceId, target.modelName));
+      return base.variant(target.variantValue);
+    }
+    const tableName = domainModelTableInNamespace(contract, namespaceId, modelName);
     const CollectionClass = collectionRegistry.get(modelName) ?? CollectionBase;
     const CollectionCtor = blindCast<
       new (
@@ -214,11 +249,7 @@ export function orm<
           if (hit) {
             return hit;
           }
-          const collection = buildCollection(
-            namespaceId,
-            modelProp,
-            domainModelTableInNamespace(contract, namespaceId, modelProp),
-          );
+          const collection = buildCollection(namespaceId, modelProp);
           facetCache.set(modelProp, collection);
           return collection;
         },
@@ -254,7 +285,7 @@ export function checkCollectionClasses<
     return registry;
   }
 
-  const models = domainModelsAtDefaultNamespace(contract.domain);
+  const namespaces = Object.values(contract.domain.namespaces);
   for (const [key, collectionClass] of Object.entries(collections)) {
     if (!collectionClass) {
       continue;
@@ -266,14 +297,19 @@ export function checkCollectionClasses<
         { meta: { method: 'orm', argument: 'collections', key } },
       );
     }
-    if (!Object.hasOwn(models, key)) {
+    const models = namespaces.flatMap(({ models }) => {
+      const model = Object.hasOwn(models, key) ? models[key] : undefined;
+      return model === undefined ? [] : [model];
+    });
+    if (models.length === 0) {
+      const available = new Set(namespaces.flatMap(({ models }) => Object.keys(models)));
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `No model found for custom collection '${key}'. Available models: ${Object.keys(models).join(', ')}`,
+        `No model found for custom collection '${key}'. Available models: ${[...available].join(', ')}`,
         { meta: { method: 'orm', argument: 'collections', key } },
       );
     }
-    const base = models[key]?.base;
+    const base = models.find((model) => model.base !== undefined)?.base;
     if (base !== undefined) {
       const baseModel = contract.domain.namespaces[base.namespace]?.models[base.model];
       assertDefined(

@@ -23,7 +23,7 @@ describe('unaccent operation types', () => {
 
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
       name: string;
-      nickname: string;
+      nickname: string | null;
       literal: string;
     }>();
   });
