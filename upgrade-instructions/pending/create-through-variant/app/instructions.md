@@ -15,6 +15,8 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
   - id: create-needs-foreign-key-or-callback
     summary: |
       In the SQL ORM client, `create()` with a row that leaves out a required field a relation uses as its key no longer compiles unless the row has a relation callback. Such a field is a foreign key, as `authorId`, or a field that another model's relation points to, as an `id` without a default. It used to compile, and the database refused the row. This applies to every model, polymorphic or not.
@@ -61,7 +63,7 @@ await db.orm.public.Project.create({
 
 ## `variant-create-needs-required-fields`
 
-In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones. Where the compiler reports a missing field, give it a value. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
+In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
 
 ## `create-needs-foreign-key-or-callback`
 
