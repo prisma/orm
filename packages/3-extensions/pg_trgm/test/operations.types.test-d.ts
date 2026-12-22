@@ -36,7 +36,7 @@ describe('pg_trgm operation types', () => {
       strictWordDistance: number;
       similar: boolean;
       wordSimilar: boolean;
-      strictWordSimilar: boolean;
+      strictWordSimilar: boolean | null;
     }>();
   });
 
