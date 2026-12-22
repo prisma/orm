@@ -536,7 +536,8 @@ describe('create options on a relation', () => {
     it('accepts onConflict skip on a variant stored in the table of its base model', () => {
       expect(
         parse({
-          bugs: (bugs: Mutator) => bugs.create({ id: 1, title: 'A' }, { onConflict: 'skip' }),
+          bugs: (bugs: Mutator) =>
+            bugs.create({ id: 1, title: 'A', severity: 'low' }, { onConflict: 'skip' }),
         }).relationMutations.map(({ name }) => name),
       ).toEqual(['bugs']);
     });

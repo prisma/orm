@@ -1,5 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
-import { Collection } from '@internal/sql-orm-client';
+import { Collection, orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
@@ -156,6 +156,87 @@ describe('integration/create-keys', () => {
           sharedField: missing('account_number'),
           referencedId: missing('id'),
         });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a variant’s own relation gives the variant’s key, and a base relation the base’s',
+    async () => {
+      await withPushedContractRuntime(contract, async (runtime) => {
+        const db = orm({ runtime, context }).public;
+        await db.Project.create({ id: 7, name: 'Launch' });
+        await db.Person.create({ id: 3, name: 'Ada' });
+        await db.Depot.create({ city: 1, code: 2 });
+
+        expect({
+          ownTable: await db.Milestone.create({
+            title: 'Beta',
+            project: (project) => project.connect({ id: 7 }),
+            owner: (owner) => owner.connect({ id: 3 }),
+          }),
+          throughVariant: await db.Task.variant('milestone').create({
+            title: 'Release',
+            projectId: 7,
+            owner: (owner) => owner.connect({ id: 3 }),
+          }),
+          baseTable: await db.Incident.create({
+            title: 'Outage',
+            project: (project) => project.connect({ id: 7 }),
+            depot: (depot) => depot.connect({ city: 1, code: 2 }),
+          }),
+          baseWithoutKeys: await db.Article.create({
+            title: 'News',
+            editor: (editor) => editor.connect({ id: 3 }),
+          }),
+        }).toEqual({
+          ownTable: { id: 1, title: 'Beta', type: 'milestone', projectId: 7, ownerId: 3 },
+          throughVariant: { id: 2, title: 'Release', type: 'milestone', projectId: 7, ownerId: 3 },
+          baseTable: {
+            id: 3,
+            title: 'Outage',
+            type: 'incident',
+            projectId: 7,
+            city: 1,
+            depotCode: 2,
+          },
+          baseWithoutKeys: { id: 1, title: 'News', kind: 'article', editorId: 3 },
+        });
+        await expect(
+          db.Milestone
+            // @ts-expect-error ownerId is required
+            .create({ title: 'GA', project: (project) => project.connect({ id: 7 }) }),
+        ).rejects.toMatchObject({
+          code: 'ORM.FIELD_REQUIRED',
+          meta: { method: 'create', model: 'Task', field: 'ownerId', variant: 'milestone' },
+        });
+        expect(
+          await databaseRefusalOf(() =>
+            db.Milestone
+              // @ts-expect-error projectId is required
+              .create({ title: 'GA', owner: (owner) => owner.connect({ id: 3 }) }),
+          ),
+        ).toEqual(missing('project_id'));
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'variant() gives a discriminator that is also a foreign key',
+    async () => {
+      await withPushedContractRuntime(contract, async (runtime) => {
+        const db = orm({ runtime, context }).public;
+        await db.Project.create({ id: 7, name: 'Launch' });
+        await db.EventType.create({ name: 'deploy' });
+
+        expect(
+          await db.Deploy.create({
+            target: 'eu',
+            project: (project) => project.connect({ id: 7 }),
+          }),
+        ).toEqual({ id: 1, type: 'deploy', projectId: 7, target: 'eu' });
       });
     },
     timeouts.spinUpPpgDev,

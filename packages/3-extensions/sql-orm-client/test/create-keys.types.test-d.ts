@@ -1,7 +1,10 @@
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
-import type { ResolvedCreateInput } from '../src/types';
+import { orm } from '../src/orm';
+import type { ResolvedCreateInput, RuntimeQueryable } from '../src/types';
 import type { Contract } from './fixtures/create-keys/generated/contract';
+import type { Contract as NamespacesContract } from './fixtures/create-keys-namespaces/generated/contract';
 
 declare const projects: Collection<Contract, 'Project'>;
 declare const people: Collection<Contract, 'Person'>;
@@ -12,8 +15,15 @@ declare const assignments: Collection<Contract, 'Assignment'>;
 declare const badges: Collection<Contract, 'Badge'>;
 declare const documents: Collection<Contract, 'Document'>;
 declare const shares: Collection<Contract, 'Share'>;
-declare const eightKeys: Collection<Contract, 'EightKeys'>;
-declare const nineKeys: Collection<Contract, 'NineKeys'>;
+declare const tenKeys: Collection<Contract, 'TenKeys'>;
+declare const elevenKeys: Collection<Contract, 'ElevenKeys'>;
+
+declare const runtime: RuntimeQueryable;
+declare const context: ExecutionContext<Contract>;
+declare const namespacesContext: ExecutionContext<NamespacesContract>;
+
+const db = orm({ runtime, context }).public;
+const namespaces = orm({ runtime, context: namespacesContext });
 
 const bugs = tasks.variant('bug');
 const features = tasks.variant('feature');
@@ -128,6 +138,8 @@ test('a compound key needs every field, or its relation', () => {
   documents.create({ title: 'Plan', tenantId: 1 });
   // @ts-expect-error tenantId is required
   documents.create({ title: 'Plan', folderNumber: 2 });
+  // @ts-expect-error tenantId and folderNumber are required
+  documents.create({ title: 'Plan', sheets: (sheets) => sheets.create([{}]) });
 });
 
 test('a relation gives only its own fields of two compound keys that share one', () => {
@@ -167,34 +179,140 @@ test('a field that other models point to is not given by a relation those models
   people.create({ name: 'Ada', profile: (profile) => profile.create({ bio: 'Hi' }) });
 });
 
-describe('the number of required keys the types check one by one', () => {
-  test('at eight, each key needs its field or its own relation', () => {
-    eightKeys.create({
-      label: 'x',
-      project1: (project) => project.connect({ id: 1 }),
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
-      key8: 1,
+describe('a required key of a variant', () => {
+  test('is given by its field or by the callback of the variant’s own relation', () => {
+    const base = { title: 'Launch', projectId: 1 };
+    tasks.variant('milestone').create({ ...base, ownerId: 1 });
+    tasks.variant('milestone').create({ ...base, owner: (owner) => owner.connect({ id: 1 }) });
+    db.Milestone.create({ ...base, ownerId: 1 });
+    db.Milestone.create({ ...base, owner: (owner) => owner.connect({ id: 1 }) });
+    tasks.variant('incident').create({ ...base, city: 1 });
+    tasks
+      .variant('incident')
+      .create({ ...base, depot: (depot) => depot.connect({ city: 1, code: 2 }) });
+    db.Incident.create({ ...base, depot: (depot) => depot.connect({ city: 1, code: 2 }) });
+  });
+
+  test('and one of the base are each given by their own callback', () => {
+    db.Milestone.create({
+      title: 'Launch',
+      project: (project) => project.connect({ id: 1 }),
+      owner: (owner) => owner.connect({ id: 1 }),
     });
-    // @ts-expect-error key8 is required
-    eightKeys.create({
-      label: 'x',
-      project1: (project) => project.connect({ id: 1 }),
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
+    tasks.variant('incident').create({
+      title: 'Outage',
+      project: (project) => project.connect({ id: 1 }),
+      depot: (depot) => depot.connect({ city: 1, code: 2 }),
     });
   });
 
-  test('at nine, a row needs all keys or one callback of a relation that holds one', () => {
-    nineKeys.create({
+  test('is not given by a callback of the base, nor the base’s key by one of the variant', () => {
+    tasks
+      .variant('milestone')
+      // @ts-expect-error ownerId is required
+      .create({ title: 'Launch', project: (project) => project.connect({ id: 1 }) });
+    tasks
+      .variant('milestone')
+      // @ts-expect-error projectId is required
+      .create({ title: 'Launch', owner: (owner) => owner.connect({ id: 1 }) });
+    // @ts-expect-error ownerId is required
+    db.Milestone.create({ title: 'Launch', project: (project) => project.connect({ id: 1 }) });
+    // @ts-expect-error projectId is required
+    db.Milestone.create({ title: 'Launch', owner: (owner) => owner.connect({ id: 1 }) });
+    tasks
+      .variant('incident')
+      // @ts-expect-error city is required
+      .create({ title: 'Outage', project: (project) => project.connect({ id: 1 }) });
+    // @ts-expect-error projectId is required
+    db.Incident.create({
+      title: 'Outage',
+      depot: (depot) => depot.connect({ city: 1, code: 2 }),
+    });
+  });
+
+  test('is given by its own callback when the base has no required key', () => {
+    db.Article.create({ title: 'News', editorId: 1 });
+    db.Article.create({ title: 'News', editor: (editor) => editor.connect({ id: 1 }) });
+    // @ts-expect-error editorId is required
+    db.Article.create({ title: 'News' });
+  });
+});
+
+test('a discriminator that is also a foreign key is set by the variant', () => {
+  const deploys = db.Event.variant('deploy');
+  deploys.create({ target: 'eu', projectId: 1 });
+  deploys.create({ target: 'eu', project: (project) => project.connect({ id: 1 }) });
+  db.Deploy.create({ target: 'eu', project: (project) => project.connect({ id: 1 }) });
+  // @ts-expect-error projectId is required
+  deploys.create({ target: 'eu', eventType: (type) => type.connect({ name: 'deploy' }) });
+  deploys.create({
+    target: 'eu',
+    // @ts-expect-error the variant sets the discriminator
+    type: 'deploy',
+    project: (project) => project.connect({ id: 1 }),
+  });
+});
+
+test('an optional key and one with a default may be left out, and do not stand in for a required one', () => {
+  db.Ticket.create({ subject: 'Help', projectId: 1 });
+  db.Ticket.create({ subject: 'Help', project: (project) => project.connect({ id: 1 }) });
+  // @ts-expect-error projectId is required
+  db.Ticket.create({ subject: 'Help', assignee: (person) => person.connect({ id: 1 }) });
+  // @ts-expect-error projectId is required
+  db.Ticket.create({ subject: 'Help', watcher: (person) => person.connect({ id: 1 }) });
+});
+
+test('the key of a required self-relation is given by the side that holds it', () => {
+  db.Category.create({ id: 1, name: 'Books', parentId: 1 });
+  db.Category.create({ id: 1, name: 'Books', parent: (parent) => parent.connect({ id: 1 }) });
+  // @ts-expect-error parentId is required
+  db.Category.create({ id: 1, name: 'Books', children: (rows) => rows.connect([{ id: 2 }]) });
+});
+
+test('models of one name in two namespaces each need their own key', () => {
+  const { shop, library } = namespaces;
+  shop.Item.create({ label: 'Pen', order: (order) => order.connect({ id: 1 }) });
+  library.Item.create({ label: 'Dune', shelf: (shelf) => shelf.connect({ id: 1 }) });
+  // @ts-expect-error orderId is required
+  shop.Item.create({ label: 'Pen', notes: (notes) => notes.create([{}]) });
+  // @ts-expect-error order is a relation of shop.Item
+  library.Item.create({ label: 'Dune', order: (order) => order.connect({ id: 1 }) });
+});
+
+test('data of a union type is accepted when every member gives the keys', () => {
+  type Row = Parameters<typeof assignments.create>[0];
+  const byField = { role: 'lead', projectId: 1, personId: 1 };
+  const byCallback = {
+    role: 'lead',
+    projectId: 1,
+    person: (person) => person.connect({ id: 1 }),
+  } satisfies Row;
+  const noPerson = { role: 'lead', projectId: 1 };
+  assignments.create(Math.random() > 0.5 ? byField : byCallback);
+  // @ts-expect-error personId is required in the second member
+  assignments.create(Math.random() > 0.5 ? byField : noPerson);
+});
+
+describe('the number of combinations the types check key by key', () => {
+  test('up to 1,024, each key needs its field or its own relation', () => {
+    const others = {
+      label: 'x',
+      key2: 1,
+      key3: 1,
+      key4: 1,
+      key5: 1,
+      key6: 1,
+      key7: 1,
+      key8: 1,
+      key9: 1,
+    };
+    tenKeys.create({ ...others, key10: 1, project1: (project) => project.connect({ id: 1 }) });
+    // @ts-expect-error key10 is required
+    tenKeys.create({ ...others, project1: (project) => project.connect({ id: 1 }) });
+  });
+
+  test('above that, a row needs all keys or one callback of a relation that holds one', () => {
+    const keys = {
       label: 'x',
       key1: 1,
       key2: 1,
@@ -205,23 +323,16 @@ describe('the number of required keys the types check one by one', () => {
       key7: 1,
       key8: 1,
       key9: 1,
-    });
-    nineKeys.create({
-      label: 'x',
-      project1: (project) => project.connect({ id: 1 }),
-      key2: 1,
-      key3: 1,
-      key4: 1,
-      key5: 1,
-      key6: 1,
-      key7: 1,
-      key8: 1,
-      key9: 1,
-    });
-    nineKeys.create({ label: 'x', project1: (project) => project.connect({ id: 1 }) });
-    // @ts-expect-error key9 is required
-    nineKeys.create({
-      label: 'x',
+      key10: 1,
+    };
+    elevenKeys.create({ ...keys, key11: 1 });
+    elevenKeys.create({ label: 'x', project1: (project) => project.connect({ id: 1 }) });
+    // @ts-expect-error key11 is required
+    elevenKeys.create(keys);
+  });
+
+  test('the keys of a base and its variant count together', () => {
+    const keys = {
       key1: 1,
       key2: 1,
       key3: 1,
@@ -230,7 +341,14 @@ describe('the number of required keys the types check one by one', () => {
       key6: 1,
       key7: 1,
       key8: 1,
-    });
+      key9: 1,
+      key10: 1,
+    };
+    db.Invoice.create({ ...keys, key11: 1 });
+    db.Invoice.create({ project1: (project) => project.connect({ id: 1 }) });
+    db.Invoice.create({ project7: (project) => project.connect({ id: 1 }) });
+    // @ts-expect-error key11 is required
+    db.Invoice.create(keys);
   });
 });
 

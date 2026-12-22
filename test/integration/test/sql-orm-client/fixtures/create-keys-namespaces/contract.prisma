@@ -1,0 +1,47 @@
+// use prisma-8
+
+// Both namespaces have a model named Item, each with another required key.
+namespace shop {
+  model Order {
+    id    Int    @id
+    items Item[]
+
+    @@map("orders")
+  }
+
+  model Item {
+    id      Int    @id @default(autoincrement())
+    label   String
+    orderId Int    @map("order_id")
+    order   Order  @relation(fields: [orderId], references: [id])
+    notes   Note[]
+
+    @@map("items")
+  }
+
+  model Note {
+    id     Int  @id @default(autoincrement())
+    itemId Int  @map("item_id")
+    item   Item @relation(fields: [itemId], references: [id])
+
+    @@map("notes")
+  }
+}
+
+namespace library {
+  model Shelf {
+    id    Int    @id
+    items Item[]
+
+    @@map("shelves")
+  }
+
+  model Item {
+    id      Int    @id @default(autoincrement())
+    label   String
+    shelfId Int    @map("shelf_id")
+    shelf   Shelf  @relation(fields: [shelfId], references: [id])
+
+    @@map("items")
+  }
+}

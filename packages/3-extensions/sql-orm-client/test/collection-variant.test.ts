@@ -140,10 +140,10 @@ describe('Collection.variant()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'variant("regular") cannot be called on model "User" because variant("admin") is already selected; call variant() on the base collection instead',
+          'variant("regular") cannot be called on a collection of "Admin", which is already narrowed to the variant "admin" of model "User"; use it as it is, or call variant() on "User"',
         meta: {
           method: 'variant',
-          model: 'User',
+          model: 'Admin',
           variant: 'admin',
           variantModel: 'Admin',
           selectedValue: 'admin',
@@ -616,7 +616,7 @@ describe('MTI variant mutation guards', () => {
       message: expect.stringMatching(/createAndCount\(\) is not supported for MTI variant/),
       meta: {
         method: 'createAndCount()',
-        model: 'Task',
+        model: 'Feature',
         variant: 'feature',
         variantModel: 'Feature',
         reason: 'mti-variant',
@@ -691,7 +691,7 @@ describe('variant upsert', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Bug', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -710,7 +710,7 @@ describe('variant upsert', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message: expect.stringContaining('through a filtered collection needs a transaction'),
-        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Feature', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -728,7 +728,7 @@ describe('variant upsert', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Bug', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -960,7 +960,7 @@ describe('variant upsert', () => {
         }),
       ).rejects.toMatchObject({
         code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert()', model: 'Task', problem: 'row-outside-filter' },
+        meta: { method: 'upsert()', model: 'Bug', problem: 'row-outside-filter' },
       });
       expect(runtime.executions.map(({ plan }) => plan.ast.kind)).toEqual([
         'select',
@@ -981,7 +981,7 @@ describe('variant upsert', () => {
         }),
       ).rejects.toMatchObject({
         code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert()', model: 'Task', problem: 'existing-row-outside-filter' },
+        meta: { method: 'upsert()', model: 'Bug', problem: 'existing-row-outside-filter' },
       });
     });
   });

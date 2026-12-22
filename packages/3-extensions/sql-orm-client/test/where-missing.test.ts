@@ -151,7 +151,7 @@ describe('a variant does not count as a condition', () => {
     expect(await attempt(() => write(writable(admins)))).toEqual(
       expect.objectContaining({
         code: 'ORM.WHERE_MISSING',
-        message: `Cannot ${method} User: its filter has no condition`,
+        message: `Cannot ${method} Admin: its filter has no condition`,
         why: expect.stringContaining(
           'A variant names a kind of row, and does not count as a condition.',
         ),

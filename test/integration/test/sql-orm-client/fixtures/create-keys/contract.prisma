@@ -54,6 +54,75 @@ model Feature {
   @@map("features")
 }
 
+model Depot {
+  city Int
+  code Int
+
+  @@id([city, code])
+  @@map("depots")
+}
+
+// A variant with a required key field of its own, stored in its base's table. Its relation is optional, because a contract refuses a required one there.
+model Incident {
+  city      Int
+  depotCode Int?   @map("depot_code")
+  depot     Depot? @relation(fields: [city, depotCode], references: [city, code])
+
+  @@base(Task, "incident")
+}
+
+// A variant with a required key of its own, stored in its own table.
+model Milestone {
+  ownerId Int    @map("owner_id")
+  owner   Person @relation(fields: [ownerId], references: [id])
+
+  @@base(Task, "milestone")
+  @@map("milestones")
+}
+
+// A base model with no required key, and a variant with one.
+model Page {
+  id    Int    @id @default(autoincrement())
+  title String
+  kind  String
+
+  @@discriminator(kind)
+  @@map("pages")
+}
+
+model Article {
+  editorId Int    @map("editor_id")
+  editor   Person @relation(fields: [editorId], references: [id])
+
+  @@base(Page, "article")
+  @@map("articles")
+}
+
+model EventType {
+  name   String  @id
+  events Event[]
+
+  @@map("event_types")
+}
+
+// The discriminator is also a foreign key.
+model Event {
+  id        Int       @id @default(autoincrement())
+  type      String
+  projectId Int       @map("project_id")
+  eventType EventType @relation(fields: [type], references: [name])
+  project   Project   @relation(fields: [projectId], references: [id])
+
+  @@discriminator(type)
+  @@map("events")
+}
+
+model Deploy {
+  target String
+
+  @@base(Event, "deploy")
+}
+
 model TaskComment {
   id     Int    @id @default(autoincrement())
   body   String
@@ -114,8 +183,42 @@ model Document {
   tenantId     Int    @map("tenant_id")
   folderNumber Int    @map("folder_number")
   folder       Folder @relation(fields: [tenantId, folderNumber], references: [tenantId, number])
+  sheets       Sheet[]
 
   @@map("documents")
+}
+
+model Sheet {
+  id         Int      @id @default(autoincrement())
+  documentId Int      @map("document_id")
+  document   Document @relation(fields: [documentId], references: [id])
+
+  @@map("sheets")
+}
+
+// A required key beside a nullable one and one with a default.
+model Ticket {
+  id         Int     @id @default(autoincrement())
+  subject    String
+  projectId  Int     @map("project_id")
+  assigneeId Int?    @map("assignee_id")
+  watcherId  Int     @default(1) @map("watcher_id")
+  project    Project @relation(fields: [projectId], references: [id])
+  assignee   Person? @relation(fields: [assigneeId], references: [id])
+  watcher    Person  @relation(fields: [watcherId], references: [id])
+
+  @@map("tickets")
+}
+
+// A required relation of a model to itself.
+model Category {
+  id       Int        @id
+  name     String
+  parentId Int        @map("parent_id")
+  parent   Category   @relation("tree", fields: [parentId], references: [id])
+  children Category[] @relation("tree")
+
+  @@map("categories")
 }
 
 // Two compound keys that share a field.
@@ -130,43 +233,20 @@ model Share {
   @@map("shares")
 }
 
-// The most required keys the types check one by one.
-model EightKeys {
+// 1,024 combinations of key and callback, the most the types check key by key.
+model TenKeys {
   id    Int    @id @default(autoincrement())
   label String
-  key1  Int
-  key2  Int
-  key3  Int
-  key4  Int
-  key5  Int
-  key6  Int
-  key7  Int
-  key8  Int
-  project1 Project @relation(fields: [key1], references: [id])
-  project2 Project @relation(fields: [key2], references: [id])
-  project3 Project @relation(fields: [key3], references: [id])
-  project4 Project @relation(fields: [key4], references: [id])
-  project5 Project @relation(fields: [key5], references: [id])
-  project6 Project @relation(fields: [key6], references: [id])
-  project7 Project @relation(fields: [key7], references: [id])
-  project8 Project @relation(fields: [key8], references: [id])
-
-  @@map("eight_keys")
-}
-
-// One more than the required keys the types check one by one.
-model NineKeys {
-  id    Int    @id @default(autoincrement())
-  label String
-  key1  Int
-  key2  Int
-  key3  Int
-  key4  Int
-  key5  Int
-  key6  Int
-  key7  Int
-  key8  Int
-  key9  Int
+  key1 Int
+  key2 Int
+  key3 Int
+  key4 Int
+  key5 Int
+  key6 Int
+  key7 Int
+  key8 Int
+  key9 Int
+  key10 Int
   project1 Project @relation(fields: [key1], references: [id])
   project2 Project @relation(fields: [key2], references: [id])
   project3 Project @relation(fields: [key3], references: [id])
@@ -176,6 +256,74 @@ model NineKeys {
   project7 Project @relation(fields: [key7], references: [id])
   project8 Project @relation(fields: [key8], references: [id])
   project9 Project @relation(fields: [key9], references: [id])
+  project10 Project @relation(fields: [key10], references: [id])
 
-  @@map("nine_keys")
+  @@map("ten_keys")
+}
+
+// 2,048 combinations.
+model ElevenKeys {
+  id    Int    @id @default(autoincrement())
+  label String
+  key1 Int
+  key2 Int
+  key3 Int
+  key4 Int
+  key5 Int
+  key6 Int
+  key7 Int
+  key8 Int
+  key9 Int
+  key10 Int
+  key11 Int
+  project1 Project @relation(fields: [key1], references: [id])
+  project2 Project @relation(fields: [key2], references: [id])
+  project3 Project @relation(fields: [key3], references: [id])
+  project4 Project @relation(fields: [key4], references: [id])
+  project5 Project @relation(fields: [key5], references: [id])
+  project6 Project @relation(fields: [key6], references: [id])
+  project7 Project @relation(fields: [key7], references: [id])
+  project8 Project @relation(fields: [key8], references: [id])
+  project9 Project @relation(fields: [key9], references: [id])
+  project10 Project @relation(fields: [key10], references: [id])
+  project11 Project @relation(fields: [key11], references: [id])
+
+  @@map("eleven_keys")
+}
+
+// Six keys here and five on the variant, 2,048 combinations together.
+model Ledger {
+  id   Int    @id @default(autoincrement())
+  kind String
+  key1 Int
+  key2 Int
+  key3 Int
+  key4 Int
+  key5 Int
+  key6 Int
+  project1 Project @relation(fields: [key1], references: [id])
+  project2 Project @relation(fields: [key2], references: [id])
+  project3 Project @relation(fields: [key3], references: [id])
+  project4 Project @relation(fields: [key4], references: [id])
+  project5 Project @relation(fields: [key5], references: [id])
+  project6 Project @relation(fields: [key6], references: [id])
+
+  @@discriminator(kind)
+  @@map("ledgers")
+}
+
+model Invoice {
+  key7 Int
+  key8 Int
+  key9 Int
+  key10 Int
+  key11 Int
+  project7 Project @relation(fields: [key7], references: [id])
+  project8 Project @relation(fields: [key8], references: [id])
+  project9 Project @relation(fields: [key9], references: [id])
+  project10 Project @relation(fields: [key10], references: [id])
+  project11 Project @relation(fields: [key11], references: [id])
+
+  @@base(Ledger, "invoice")
+  @@map("invoices")
 }
