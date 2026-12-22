@@ -25,7 +25,7 @@ import {
   connectToEmptyDatabase,
   controlStack,
   familyInstance,
-  indexNames,
+  indexesUsedWithoutSeqScan,
   migrations,
 } from '../helpers/vector-database';
 
@@ -179,8 +179,6 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
       "INSERT INTO item (id, embedding) SELECT n, ('[' || cos(n) || ',' || sin(n) || ',' || (n % 7) || ']')::vector FROM generate_series(1, 500) AS n",
     );
     await driver!.query('ANALYZE item');
-    // PGlite's planner prefers a sequential scan over 500 rows, so the test turns it off to see that the index can serve the query.
-    await driver!.query('SET enable_seqscan = off');
 
     const db = postgres({
       contract,
@@ -191,14 +189,9 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
       db.orm.public.Item.using.embedding_nearest([1, 0, 0]).select('id').limit(5).prepared.all()
         .plan,
     );
-    const explained = await driver!.query<{ 'QUERY PLAN': unknown }>(
-      `EXPLAIN (FORMAT JSON) ${query.sql}`,
-      query.params.map((param) => (Array.isArray(param) ? JSON.stringify(param) : param)),
-    );
-
     expect({
       sql: query.sql,
-      indexes: indexNames(explained.rows[0]?.['QUERY PLAN']),
+      indexes: await indexesUsedWithoutSeqScan(driver!, query),
     }).toEqual({
       sql: expect.stringContaining('ORDER BY "item"."embedding" <=> $1'),
       indexes: [expect.stringMatching(/^item_embedding_cosine_[0-9a-f]{8}$/)],

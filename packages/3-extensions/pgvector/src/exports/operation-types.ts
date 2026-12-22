@@ -7,7 +7,5 @@
 export type {
   QueryOperationTypes,
   QueryOperationTypesForCodecs,
-  VectorDistance,
   VectorDistanceOptions,
-  VectorFunction,
 } from '../types/operation-types';

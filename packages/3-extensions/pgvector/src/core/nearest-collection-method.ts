@@ -6,6 +6,7 @@ import type {
   CollectionMethodModelType,
 } from '@internal/sql-relational-core/collection-methods';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Vector } from '../types/codec-types';
 import type { VectorDistanceOptions } from '../types/operation-types';
@@ -90,11 +91,38 @@ interface Call {
 const optionsFix =
   "Pass distance as 'cosine', 'l2', 'innerProduct' or 'l1', precision as 'half', and maxDistance as a number, or leave an option out.";
 
-function invalidOption({ model, method }: Call, field: string, message: string, received: unknown) {
+function invalidOption(
+  { model, method }: Call,
+  field: string | undefined,
+  message: string,
+  received: unknown,
+) {
   return pgVectorError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${model}: ${message}`, {
     fix: optionsFix,
-    meta: { model, method, argument: 1, field, problem: 'option-invalid', received },
+    meta: {
+      model,
+      method,
+      argument: 1,
+      ...ifDefined('field', field),
+      problem: 'option-invalid',
+      received,
+    },
   });
+}
+
+function shown(value: unknown): string {
+  return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
+function checkedMaxDistance(call: Call, field: string | undefined, value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw invalidOption(call, field, `maxDistance ${shown(value)} is not a finite number`, value);
+  }
+  return value;
+}
+
+function isOptions(value: unknown): value is NearestOptions {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function undefinedOption({ model, method }: Call, field: string) {
@@ -116,8 +144,23 @@ interface Search {
 }
 
 function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | undefined): Search {
-  if (maxDistanceOrOptions === undefined || typeof maxDistanceOrOptions === 'number') {
-    return { method: 'cosineDistance', maxDistance: maxDistanceOrOptions, options: undefined };
+  if (maxDistanceOrOptions === undefined) {
+    return { method: 'cosineDistance', maxDistance: undefined, options: undefined };
+  }
+  if (typeof maxDistanceOrOptions === 'number') {
+    return {
+      method: 'cosineDistance',
+      maxDistance: checkedMaxDistance(call, undefined, maxDistanceOrOptions),
+      options: undefined,
+    };
+  }
+  if (!isOptions(maxDistanceOrOptions)) {
+    throw invalidOption(
+      call,
+      undefined,
+      `the second argument ${shown(maxDistanceOrOptions)} is neither a number nor an options object`,
+      maxDistanceOrOptions,
+    );
   }
   const { distance = 'cosine', maxDistance, precision } = maxDistanceOrOptions;
   if (!isDistance(distance)) {
@@ -142,7 +185,8 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
   }
   return {
     method: distanceMethods[distance],
-    maxDistance,
+    maxDistance:
+      maxDistance === undefined ? undefined : checkedMaxDistance(call, 'maxDistance', maxDistance),
     options: precision === undefined ? undefined : { precision },
   };
 }

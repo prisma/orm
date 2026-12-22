@@ -8,7 +8,5 @@ export type {
 } from '../types/codec-types';
 export type {
   QueryOperationTypesForCodecs,
-  VectorDistance,
   VectorDistanceOptions,
-  VectorFunction,
 } from '../types/operation-types';

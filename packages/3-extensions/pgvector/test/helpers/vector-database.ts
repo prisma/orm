@@ -115,6 +115,24 @@ export function migrations(driver: ControlDriver) {
   return { plan, operationIds, apply, applyOrThrow };
 }
 
+/** The indexes the plan of a query uses with sequential scans off, set with `SET LOCAL` in a transaction that is rolled back, so the setting does not outlive the query. PGlite's planner prefers a sequential scan over a few hundred rows, so this shows whether an index can serve the query. */
+export async function indexesUsedWithoutSeqScan(
+  driver: ControlDriver,
+  query: { readonly sql: string; readonly params: readonly unknown[] },
+): Promise<readonly string[]> {
+  await driver.query('BEGIN');
+  try {
+    await driver.query('SET LOCAL enable_seqscan = off');
+    const explained = await driver.query<{ 'QUERY PLAN': unknown }>(
+      `EXPLAIN (FORMAT JSON) ${query.sql}`,
+      query.params.map((param) => (Array.isArray(param) ? JSON.stringify(param) : param)),
+    );
+    return indexNames(explained.rows[0]?.['QUERY PLAN']);
+  } finally {
+    await driver.query('ROLLBACK');
+  }
+}
+
 /** Every `Index Name` anywhere in an EXPLAIN plan tree. */
 export function indexNames(node: unknown): readonly string[] {
   if (Array.isArray(node)) return node.flatMap(indexNames);

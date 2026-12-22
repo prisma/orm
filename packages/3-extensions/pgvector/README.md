@@ -26,6 +26,8 @@ pnpm add @internal/extension-pgvector
 
 The package brings the `vector` type; it does not declare or create the `vector` PostgreSQL extension. Your contract declares it, for example `extension vector {}`.
 
+The database needs pgvector 0.7.0 or later: `l1Distance` (`<+>`), half precision (`halfvec`) and `binaryQuantize` arrived in 0.7.0.
+
 `prisma db init`, `prisma db update` and `prisma db migrate` create the extension before the tables whose columns use its type, and `prisma db sign` and `prisma db verify` check it is installed where the contract says. Without the declaration, the first `CREATE TABLE` with a `vector` column fails with PostgreSQL's `type "vector" does not exist`, and the apply rolls back.
 
 Choose where the extension goes:
@@ -164,7 +166,7 @@ The second argument is a maximum distance, or an object with these options:
 | `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
 | `precision` | `'half'` | Compare at half precision, so the query uses a `halfvec` index (see [Half precision](#half-precision)). |
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know throws the same code with `problem: 'option-invalid'`.
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is not a finite number, throws the same code with `problem: 'option-invalid'`.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -238,7 +240,7 @@ fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
 // ("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)
 ```
 
-The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector: `l2Normalize` keeps its vector's dimension. When the dimension is not known, for a column declared without one (`vector()`) or a `subvector`, which returns fewer than `count` dimensions when the range runs past the end, the cast is to `halfvec` with no dimension, which no index of this form covers.
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, in two cases: a column declared as `vector()`, and the result of `subvector`, whose length depends on the data.
 
 ### What to know about this form
 
@@ -290,7 +292,7 @@ import type { CodecTypes, Vector } from '@internal/extension-pgvector/codec-type
 
 ### Operation Types
 
-The `/operation-types` entry exports `QueryOperationTypes`, which emitted contracts name, and `VectorDistanceOptions`, the options of a distance.
+The `/operation-types` entry exports `QueryOperationTypes`, which emitted contracts name, and `VectorDistanceOptions`, the options of a distance. The `/runtime` entry exports `NearestOptions`, the options of `<field>_nearest`, and `NearestDistance`, the distances it accepts, for code that builds those options.
 
 ## Operations
 
@@ -328,7 +330,6 @@ await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector, { 
 In the query builder:
 
 ```typescript
-
 const plan = db.sql.public.item
   .select('dims', (f, fns) => fns.vectorDims(f.embedding))
   .select('normalized', (f, fns) => fns.l2Normalize(f.embedding))

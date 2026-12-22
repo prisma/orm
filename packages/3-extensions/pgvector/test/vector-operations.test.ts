@@ -335,6 +335,50 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
     );
   });
 
+  it.each([
+    ['NaN', Number.NaN, Number.NaN, 'NaN', {}],
+    [
+      'Infinity in the options',
+      { maxDistance: Number.POSITIVE_INFINITY },
+      Number.POSITIVE_INFINITY,
+      'Infinity',
+      { field: 'maxDistance' },
+    ],
+    ['a string in the options', { maxDistance: '0.5' }, '0.5', '"0.5"', { field: 'maxDistance' }],
+  ])('refuses a maxDistance that is %s', (_name, argument, received, shown, field) => {
+    expect(() => nearest(q, argument as unknown as number)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `Cannot call embedding_nearest on Item: maxDistance ${shown} is not a finite number`,
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          ...field,
+          problem: 'option-invalid',
+          received,
+        },
+      }),
+    );
+  });
+
+  it('refuses a second argument that is neither a number nor an options object', () => {
+    expect(() => nearest(q, '0.5' as unknown as number)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'Cannot call embedding_nearest on Item: the second argument "0.5" is neither a number nor an options object',
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          problem: 'option-invalid',
+          received: '0.5',
+        },
+      }),
+    );
+  });
+
   it('refuses maxDistance given as undefined, so the filter is not dropped', () => {
     expect(() => nearest(q, { maxDistance: undefined as unknown as number })).toThrow(
       expect.objectContaining({

@@ -18,7 +18,7 @@ import pgvectorRuntime from '../src/exports/runtime';
 import {
   type ControlDriver,
   connectToEmptyDatabase,
-  indexNames,
+  indexesUsedWithoutSeqScan,
   migrations,
 } from './helpers/vector-database';
 
@@ -318,11 +318,7 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
           .limit(5)
           .prepared.all().plan,
       );
-      const explained = await driver!.query<{ 'QUERY PLAN': unknown }>(
-        `EXPLAIN (FORMAT JSON) ${query.sql}`,
-        query.params.map((param) => (Array.isArray(param) ? JSON.stringify(param) : param)),
-      );
-      return indexNames(explained.rows[0]?.['QUERY PLAN']).map((name) =>
+      return (await indexesUsedWithoutSeqScan(driver!, query)).map((name) =>
         name.replace(/_[0-9a-f]{8}$/, ''),
       );
     }
@@ -332,8 +328,6 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
         "INSERT INTO item (id, embedding) SELECT n, ('[' || cos(n) || ',' || sin(n) || ',' || (n % 7) || ']')::vector FROM generate_series(1, 500) AS n",
       );
       await driver!.query('ANALYZE item');
-      // PGlite's planner prefers a sequential scan over 500 rows, so the test turns it off to see that the index can serve the query.
-      await driver!.query('SET enable_seqscan = off');
     }, timeouts.spinUpPpgDev);
 
     it.each([
