@@ -4,7 +4,7 @@ PostgreSQL `unaccent` extension pack for Prisma 8. Published as the `/unaccent` 
 
 ## Overview
 
-`unaccent` is a contrib module that ships with PostgreSQL. Its `unaccent` function removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Compared with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`.
+`unaccent` is a contrib module that ships with PostgreSQL. Its `unaccent` function removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Combined with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`.
 
 The pack adds no type. It adds one query operation on every text field.
 
@@ -235,7 +235,7 @@ const createImmutableUnaccent = rawSql({
 });
 ```
 
-**With `db init` or `db update`**, on a database only you use, create the extension and the wrapper by hand first, with `psql` or any SQL client, then run the command. Create the extension in the schema your contract declares it in: `CREATE EXTENSION IF NOT EXISTS unaccent` for a top-level `extension unaccent {}`, or `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA extensions` for `namespace extensions { ... }`, after `CREATE SCHEMA IF NOT EXISTS extensions`, because a new database does not have that schema. Then run the `CREATE FUNCTION` above. `db init` accepts the extension that is already installed. Nothing in the repository records these statements, so every other database built this way needs them too: put them in the script that sets up your local and CI databases.
+**With `db init` or `db update`**, on a database only you use, create the extension and the wrapper by hand first, with `psql` or any SQL client, then run the command. Create the extension in the schema your contract declares it in: `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public` for a top-level `extension unaccent {}`, or `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA extensions` for `namespace extensions { ... }`, after `CREATE SCHEMA IF NOT EXISTS extensions`, because a new database does not have that schema. Then run the `CREATE FUNCTION` above. `db init` accepts the extension that is already installed. Nothing in the repository records these statements, so every other database built this way needs them too: put them in the script that sets up your local and CI databases.
 
 ### What to know about this form
 
