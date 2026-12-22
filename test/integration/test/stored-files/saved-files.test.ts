@@ -134,19 +134,6 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: `${upgrade}/stored-files-format-version/fixtures/after/${dir}`,
     why: 'the contracts after the format version script, which keep `capabilities` until the contract hash script renames it',
   })),
-  ...[
-    'postgres-app/src/',
-    'postgres-app/migrations/snapshots/',
-    'mongo-app/src/',
-    'mongo-app/migrations/snapshots/',
-    'postgres-emptied-value/src/',
-    'postgres-emptied-value/migrations/snapshots/',
-    'postgres-emptied-value-and-policy/src/',
-    'postgres-emptied-value-and-policy/migrations/snapshots/',
-  ].map((dir) => ({
-    path: `test/integration/test/release-candidate-projects/fixtures/8.0.0-rc.25/${dir}`,
-    why: 'the contracts 8.0.0-rc.25 wrote, kept as it wrote them: this release refuses them until the contract hash script renames their capabilities',
-  })),
   {
     path: 'test/e2e/framework/test/fixtures/release-candidate/',
     why: 'the files 8.0.0-rc.25 stored, which a test shows are refused and rewritten by the contract hash script',
@@ -159,10 +146,6 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: 'packages/2-mongo-family/7-runtime/test/fixtures/contract.json',
     why: 'a type test fixture: only its contract.d.ts is used',
   },
-  ...['mixed', 'upgraded'].map((project) => ({
-    path: `packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/${project}/migrations/snapshots/`,
-    why: 'snapshots in contract shapes an earlier release wrote, kept so the loader test reads a project holding files of both format versions',
-  })),
 ];
 
 function savedFiles(name: string): readonly string[] {
@@ -233,16 +216,8 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
     why: 'a contract as a release before the family normal form emitted it',
   },
   {
-    path: 'test/integration/test/release-candidate-projects/fixtures/',
-    why: 'projects as release candidates wrote them',
-  },
-  {
     path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
     why: 'projects before the unbound-namespace-id script, as 8.0.0-rc.28 wrote them',
-  },
-  {
-    path: 'packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/mixed/',
-    why: 'a project before the format version script, as a release candidate wrote it',
   },
 ];
 

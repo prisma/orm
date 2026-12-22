@@ -1,5 +1,5 @@
 /**
- * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project still type-checks once the upgrade scripts have rewritten a copy of it. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with a message that names the upgrade script, and the contract hash upgrade script, run on a copy, rewrites it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
+ * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project still type-checks once the upgrade scripts have rewritten a copy of it. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with advice to follow the upgrade instructions, and the contract hash upgrade script, run on a copy, rewrites it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
  *
  * Each copy first goes through the upgrade scripts of the releases since the fixtures' tag, listed in `UPGRADE_SCRIPTS` and found by name whether pending or published; a release whose upgrade changes what the fixtures import adds its script there. The scripts run first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
@@ -241,15 +241,15 @@ describe('a project as the last release candidate left it', {
   );
 
   it.each(Object.entries(projects).filter(([name]) => name !== 'readySource'))(
-    '%s: the contract.json the release candidate emitted is refused as written by an earlier release',
+    '%s: the contract.json the release candidate emitted is refused as written by a pre-release',
     async (_, project) => {
       const contractJson = await readJson(join(project.dir, project.contractJson));
 
       expect(() => contractFromJson(contractJson)).toThrowError(
         expect.objectContaining({
-          code: 'CONTRACT.VALIDATION_FAILED',
-          message: expect.stringContaining(
-            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.VALIDATION_FAILED',
+          code: 'CONTRACT.FORMAT_VERSION_MISSING',
+          fix: expect.stringMatching(
+            /^A pre-release of Prisma 8 wrote this file\. Follow the upgrade instructions/,
           ),
         }) as unknown as Error,
       );

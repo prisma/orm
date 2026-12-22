@@ -18,10 +18,10 @@ describe('a MySQL contract and its format version', () => {
     expect(() => mysqlStatic({ contract: newer as unknown as Contract })).toThrow(refusal);
   });
 
-  it('reads a contract a release candidate wrote', () => {
+  it('refuses a contract a release candidate wrote', () => {
     const { formatVersion: _, ...rest } = fixtureContractJson;
-    expect(contractFromJson<Contract>({ schemaVersion: '1', ...rest })).toEqual(
-      contractFromJson<Contract>(structuredClone(fixtureContractJson)),
+    expect(() => contractFromJson<Contract>({ schemaVersion: '1', ...rest })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }),
     );
   });
 

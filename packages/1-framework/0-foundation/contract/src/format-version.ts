@@ -75,15 +75,13 @@ const FACTS = Symbol('formatVersionErrorFacts');
 
 /**
  * The format version of a stored file's parsed JSON, read before anything else in it, as the first step of {@link readStoredDocument}. Throws `*.FORMAT_VERSION_NEWER` for a version higher than any in `knownVersions`, and `*.FORMAT_VERSION_MISSING` for a file with no format version, with the old `schemaVersion` field, or with a value that is not a positive integer.
- *
- * Version 0 is a file a release candidate wrote, which has no `formatVersion`: a contract with `"schemaVersion": "1"`, or a `migration.json` or ref file without either field. It is returned only when `knownVersions` has 0.
  */
 export function readFormatVersion<TVersion extends number>(
   document: unknown,
   options: ReadFormatVersionOptions<TVersion>,
 ): TVersion {
   if (isJsonObject(document)) {
-    const written = writtenFormatVersion(document, options.kind);
+    const written = writtenFormatVersion(document);
     const known = options.knownVersions.find((version) => version === written);
     if (known !== undefined) return known;
   }
@@ -97,18 +95,11 @@ export function readFormatVersion<TVersion extends number>(
   });
 }
 
-function writtenFormatVersion(
-  document: Readonly<Record<string, unknown>>,
-  kind: StoredFileKind,
-): number | undefined {
-  if ('formatVersion' in document) {
-    const formatVersion = document['formatVersion'];
-    return !('schemaVersion' in document) && isPositiveInteger(formatVersion)
-      ? formatVersion
-      : undefined;
-  }
-  if (kind === 'contract') return document['schemaVersion'] === '1' ? 0 : undefined;
-  return 'schemaVersion' in document ? undefined : 0;
+function writtenFormatVersion(document: Readonly<Record<string, unknown>>): number | undefined {
+  const formatVersion = document['formatVersion'];
+  return !('schemaVersion' in document) && isPositiveInteger(formatVersion)
+    ? formatVersion
+    : undefined;
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -203,19 +194,14 @@ function newestFormatVersion<TVersions extends FormatVersionList>(
   >(versions[versions.length - 1]);
 }
 
-function contractV1FromV0(document: StoredDocument): StoredDocument {
-  const { schemaVersion: _, ...contract } = document;
-  return { formatVersion: 1, ...contract };
-}
+/** The contract format versions this release reads, oldest first. */
+export const CONTRACT_FORMAT_VERSIONS_READ = [1] as const;
 
-/** The contract format versions this release reads, oldest first. Version 0 is what a release candidate wrote, which has no `formatVersion`; it is read until `8.0.0`. */
-export const CONTRACT_FORMAT_VERSIONS_READ = [0, 1] as const;
-
-/** How each format version of a contract becomes the next. Version 0 is what a release candidate wrote; it is read until `8.0.0`, and only here. Version 1 changed only the version field, which every family's contract shares. */
+/** How each format version of a contract becomes the next. */
 export const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ> = {
   kind: 'contract',
   versions: CONTRACT_FORMAT_VERSIONS_READ,
-  conversions: { 1: contractV1FromV0 },
+  conversions: {},
 };
 
 export type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>;
@@ -289,20 +275,19 @@ function isFormatVersionFacts(value: unknown): value is FormatVersionErrorFacts 
 
 function formatVersionError(facts: FormatVersionErrorFacts): StructuredError {
   const { kind, path, bundledIn, problem } = facts;
-  const declarableVersions = facts.knownVersions.filter((version) => version > 0);
   const label = facts.snapshot ? 'contract snapshot' : FILE_LABELS[kind];
   const named = path === undefined ? `The ${label}` : `The ${label} "${path}"`;
   const file = bundledIn === undefined ? named : `${named} of the extension "${bundledIn}"`;
   const meta = {
     fileKind: kind,
-    knownFormatVersions: declarableVersions,
+    knownFormatVersions: facts.knownVersions,
     ...ifDefined('path', path),
     ...ifDefined('bundledIn', bundledIn),
   };
   const error =
     problem.reason === 'newer'
       ? structuredError(CODES[kind].newer, `${file} was written by a newer release of Prisma`, {
-          why: `It is in format version ${problem.formatVersion}, and this release of Prisma reads format ${versionsText(declarableVersions)} only.`,
+          why: `It is in format version ${problem.formatVersion}, and this release of Prisma reads format ${versionsText(facts.knownVersions)} only.`,
           fix:
             bundledIn === undefined
               ? 'Upgrade Prisma to the release that wrote the file, or a later one, and run the command again.'
@@ -321,7 +306,7 @@ function formatVersionError(facts: FormatVersionErrorFacts): StructuredError {
           ...ifDefined('where', path === undefined ? undefined : { path }),
         })
       : structuredError(CODES[kind].missing, `${file} ${MISSING_SUMMARIES[problem.reason]}`, {
-          why: missingWhy(kind, facts.knownVersions, problem),
+          why: missingWhy(kind, problem),
           ...missingFix(facts, problem),
           meta,
           docsUrl: docsUrlFor(CODES[kind].missing),
@@ -346,7 +331,7 @@ const MISSING_SUMMARIES: Readonly<Record<MissingProblem['reason'], string>> = {
 };
 
 function missingFix(
-  { kind, knownVersions, bundledIn, snapshot }: FormatVersionErrorFacts,
+  { kind, bundledIn, snapshot }: FormatVersionErrorFacts,
   problem: MissingProblem,
 ): Pick<StructuredError, 'fix' | 'nextActions'> {
   if (bundledIn !== undefined) {
@@ -361,7 +346,7 @@ function missingFix(
     };
   }
   if (problem.reason === 'bothFields') return BOTH_FIELDS_ADVICE;
-  if (noReleaseWroteThisFile(kind, knownVersions, problem)) {
+  if (noReleaseWroteThisFile(kind, problem)) {
     return snapshot ? SNAPSHOT_REMAKE_ADVICE : REMAKE_ADVICE[kind];
   }
   return {
@@ -448,11 +433,7 @@ const REMAKE_ADVICE: Readonly<
   },
 };
 
-function noReleaseWroteThisFile(
-  kind: StoredFileKind,
-  knownVersions: readonly number[],
-  problem: MissingProblem,
-): boolean {
+function noReleaseWroteThisFile(kind: StoredFileKind, problem: MissingProblem): boolean {
   switch (problem.reason) {
     case 'notObject':
     case 'invalid':
@@ -461,15 +442,11 @@ function noReleaseWroteThisFile(
     case 'absent':
       return kind === 'contract';
     case 'schemaVersion':
-      return kind !== 'contract' || knownVersions.includes(0);
+      return kind !== 'contract';
   }
 }
 
-function missingWhy(
-  kind: StoredFileKind,
-  knownVersions: readonly number[],
-  problem: MissingProblem,
-): string {
+function missingWhy(kind: StoredFileKind, problem: MissingProblem): string {
   switch (problem.reason) {
     case 'notObject':
       return 'Every file of this kind that Prisma writes is a JSON object with its format version in it.';
@@ -478,12 +455,9 @@ function missingWhy(
         ? 'It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract.'
         : 'It has no "formatVersion" field. Files that Prisma 8.0.0 and later write have one; files that a pre-release of Prisma 8 wrote do not.';
     case 'schemaVersion':
-      if (kind !== 'contract') {
-        return 'It has the field "schemaVersion", which no release of Prisma wrote into this kind of file.';
-      }
-      return noReleaseWroteThisFile(kind, knownVersions, problem)
-        ? 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".'
-        : 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".';
+      return kind === 'contract'
+        ? 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".'
+        : 'It has the field "schemaVersion", which no release of Prisma wrote into this kind of file.';
     case 'bothFields':
       return kind === 'contract'
         ? 'It has "formatVersion", which Prisma writes, and also "schemaVersion", which a pre-release of Prisma 8 wrote in its place. No release of Prisma wrote both into one file, so it cannot be told which format version the file is in.'

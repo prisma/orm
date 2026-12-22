@@ -33,10 +33,10 @@ describe('readFormatVersion', () => {
   });
 
   describe('a version higher than any it knows', () => {
-    it('names only the versions a file can declare', () => {
+    it('names the versions it reads', () => {
       expect(
         caught(() =>
-          readFormatVersion({ formatVersion: 2 }, { kind: 'migration', knownVersions: [0, 1] }),
+          readFormatVersion({ formatVersion: 2 }, { kind: 'migration', knownVersions: [1] }),
         ),
       ).toMatchObject({
         why: 'It is in format version 2, and this release of Prisma reads format version 1 only.',
@@ -119,11 +119,11 @@ describe('readFormatVersion', () => {
         },
       ],
     };
-    const read = (document: unknown, knownVersions: readonly number[] = [1]) =>
+    const read = (document: unknown) =>
       caught(() =>
         readFormatVersion(document, {
           kind: 'contract',
-          knownVersions,
+          knownVersions: [1],
           path: '/p/contract.json',
         }),
       );
@@ -162,15 +162,6 @@ describe('readFormatVersion', () => {
       });
     });
 
-    it('is refused as a contract no release wrote when the release candidate form is read and schemaVersion is not "1"', () => {
-      expect(read({ schemaVersion: '2' }, [0, 1])).toMatchObject({
-        ...missing,
-        ...emitAdvice,
-        why: 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".',
-        meta: { knownFormatVersions: [1] },
-      });
-    });
-
     it('advises the upgrade instructions for a migration file with no format version', () => {
       expect(
         caught(() => readFormatVersion({}, { kind: 'migration', knownVersions: [1] })),
@@ -193,17 +184,14 @@ describe('readFormatVersion', () => {
         ...bothFieldsAdvice,
       };
 
-      it.each([[[1]], [[0, 1]]])(
-        'is refused as a contract with both fields, advising to delete schemaVersion, reading versions %j',
-        (knownVersions) => {
-          expect(read({ formatVersion: 1, schemaVersion: '1' }, knownVersions)).toMatchObject({
-            ...missing,
-            message:
-              'The contract file "/p/contract.json" has both "formatVersion" and "schemaVersion"',
-            ...bothFields,
-          });
-        },
-      );
+      it('is refused as a contract with both fields, advising to delete schemaVersion', () => {
+        expect(read({ formatVersion: 1, schemaVersion: '1' })).toMatchObject({
+          ...missing,
+          message:
+            'The contract file "/p/contract.json" has both "formatVersion" and "schemaVersion"',
+          ...bothFields,
+        });
+      });
 
       it.each(['migration', 'ref'] as const)(
         'is refused as a %s file with both fields, advising to delete schemaVersion',
@@ -212,7 +200,7 @@ describe('readFormatVersion', () => {
             caught(() =>
               readFormatVersion(
                 { formatVersion: 1, schemaVersion: '1' },
-                { kind, knownVersions: [0, 1] },
+                { kind, knownVersions: [1] },
               ),
             ),
           ).toMatchObject({
@@ -240,7 +228,7 @@ describe('readFormatVersion', () => {
       });
 
       it('reports a formatVersion that is not valid before the schemaVersion beside it', () => {
-        expect(read({ formatVersion: '1', schemaVersion: '1' }, [0, 1])).toMatchObject({
+        expect(read({ formatVersion: '1', schemaVersion: '1' })).toMatchObject({
           message: 'The contract file "/p/contract.json" has a format version that is not valid',
           ...emitAdvice,
         });
@@ -249,7 +237,7 @@ describe('readFormatVersion', () => {
 
     it('throws an internal error for a formatVersion that is neither known nor newer', () => {
       expect(() =>
-        readFormatVersion({ formatVersion: 1 }, { kind: 'migration', knownVersions: [0, 2] }),
+        readFormatVersion({ formatVersion: 1 }, { kind: 'migration', knownVersions: [2, 3] }),
       ).toThrow(InvariantError);
     });
 
@@ -318,7 +306,7 @@ describe('readFormatVersion', () => {
         ],
       };
       const readFile = (kind: 'migration' | 'ref', document: unknown) =>
-        caught(() => readFormatVersion(document, { kind, knownVersions: [0, 1] }));
+        caught(() => readFormatVersion(document, { kind, knownVersions: [1] }));
 
       it.each([
         ['migration', migrationAdvice],
@@ -352,7 +340,7 @@ describe('readFormatVersion', () => {
         });
       });
 
-      it('still advises the upgrade instructions for a file with neither field once version 0 is not read', () => {
+      it('advises the upgrade instructions for a ref file with neither field', () => {
         expect(
           caught(() => readFormatVersion({}, { kind: 'ref', knownVersions: [1] })),
         ).toMatchObject(upgradeAdvice);

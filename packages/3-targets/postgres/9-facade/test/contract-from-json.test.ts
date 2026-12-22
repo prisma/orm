@@ -42,14 +42,14 @@ describe('contractFromJson', () => {
     );
   });
 
-  it('reads a contract a release candidate wrote, passed to contractFromJson or a client', () => {
+  it('refuses a contract a release candidate wrote, passed to contractFromJson or a client', () => {
     const { formatVersion: _, ...rest } = fixtureContractJson;
     const releaseCandidate = { schemaVersion: '1', ...rest };
-    const expected = contractFromJson<Contract>(freshContractJson());
-    expect(contractFromJson<Contract>(releaseCandidate)).toEqual(expected);
-    expect(() =>
-      postgresStatic({ contract: releaseCandidate as unknown as Contract }),
-    ).not.toThrow();
+    const refusal = expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' });
+    expect(() => contractFromJson<Contract>(releaseCandidate)).toThrow(refusal);
+    expect(() => postgresStatic({ contract: releaseCandidate as unknown as Contract })).toThrow(
+      refusal,
+    );
   });
 
   it('refuses a newer contract passed straight to a client', () => {
