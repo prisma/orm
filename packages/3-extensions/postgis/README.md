@@ -218,7 +218,7 @@ const route: Geometry = {
 
 ## Querying
 
-Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. The ORM examples below come from `test/functions.postgis.integration.test.ts`; each group of operations in the [reference](#operations-reference) is used the same way.
+Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. The ORM examples below come from `test/functions.live.test.ts`; each group of operations in the [reference](#operations-reference) is used the same way.
 
 ```typescript
 // Places inside a polygon, boundary included.
@@ -335,7 +335,7 @@ await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent
 
 ## Indexes
 
-GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. The PSL comes from `test/indexes.postgis.integration.test.ts`:
+GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. The PSL comes from `test/indexes.live.test.ts`:
 
 ```prisma
 model Place {
@@ -428,11 +428,16 @@ A column declared as plain `geometry` becomes `postgis.Geometry()`. The field th
 
 ## Testing
 
-PGlite has no PostGIS, so the tests named `*.postgis.integration.test.ts` run against a PostGIS server that `POSTGIS_URL` names. Each test file creates a database of its own on that server. In CI the package tests run against `postgis/postgis:15-3.5` and fail when `POSTGIS_URL` is not set; elsewhere they skip. To run them locally:
+PGlite has no PostGIS, so the tests named `*.live.test.ts` run against a PostGIS server that `POSTGIS_URL` names. Each test file creates a database of its own on that server. In CI the package tests run against `postgis/postgis:15-3.5` and fail when `POSTGIS_URL` is not set; elsewhere they skip. The image is published for amd64 only, so on Apple Silicon it runs emulated. To run them locally, start the server with `docker compose up -d --wait postgis` at the repository root, or with:
 
 ```bash
-docker run -d --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5
-POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm test
+docker run -d --rm --platform linux/amd64 -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5
+```
+
+Then run the package's tests:
+
+```bash
+POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm --filter @internal/extension-postgis test
 ```
 
 ## Demo

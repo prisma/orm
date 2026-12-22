@@ -2,7 +2,7 @@
  * The PostGIS operations, run against a PostGIS server through the SQL query builder and the ORM client.
  */
 
-import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
+import { defineContract, postgres15, postgresDriver } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
 import { timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ import {
 } from './postgis-server';
 
 const contract = defineContract(
-  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { postgis } },
+  { requiredCapabilities: [...postgres15, ...postgresDriver], extensions: { postgis } },
   ({ field, model, type }) => ({
     models: {
       Place: model('Place', {

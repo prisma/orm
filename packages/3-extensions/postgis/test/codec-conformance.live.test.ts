@@ -177,8 +177,15 @@ describe.runIf(postgisServerUrl)('PostGIS geometry codec against a PostGIS serve
   }
 
   for (const conformanceCase of listCases) {
-    it.fails(`pg/geometry@1 (${conformanceCase.label}) cannot be written yet, because PostGIS separates the elements of a geometry array with a colon, not a comma`, async () => {
-      await runPostgresCodecProjection(connection!, conformanceCase);
+    it.fails(`pg/geometry@1 (${conformanceCase.label}) does not round-trip yet`, async () => {
+      const outcome = await runPostgresCodecProjection(connection!, conformanceCase);
+      expect(outcome.failure).toBeUndefined();
+    });
+
+    it(`pg/geometry@1 (${conformanceCase.label}) cannot be written yet, because PostGIS separates the elements of a geometry array with a colon, not a comma`, async () => {
+      await expect(runPostgresCodecProjection(connection!, conformanceCase)).rejects.toThrow(
+        /malformed array literal/,
+      );
     });
   }
 

@@ -55,11 +55,7 @@ const postgresRuntimeAdapterDescriptor: Omit<
     const components = [stack.target, stack.adapter, ...stack.extensions];
     const dataTypes = assembleDataTypes(components);
     const codecRegistry = assemblePostgresCodecRegistry(components, dataTypes.lookup);
-    return createPostgresAdapterWithCodecRegistry(
-      codecRegistry,
-      dataTypes.lookup,
-      dataTypes.declared.map(({ type }) => type),
-    );
+    return createPostgresAdapterWithCodecRegistry(codecRegistry, dataTypes.lookup);
   },
 };
 

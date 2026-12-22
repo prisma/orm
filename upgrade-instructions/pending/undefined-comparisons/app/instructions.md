@@ -50,7 +50,7 @@ The compiler already refuses a comparison value whose type includes `undefined`,
 
 - **Rows that have no value are meant.** Pass `null` to `eq` or `neq`.
 
-In an `in` or `notIn` list, remove `undefined` items before the call. `having` has no `with` inside it: call `having` only when there is a value. `detection` also matches the MongoDB ORM and the query builders, which are unchanged.
+In an `in` or `notIn` list, remove `undefined` items before the call. `having` has no `with` inside it: call `having` only when there is a value. `detection` also matches the query builders, which are unchanged, and the MongoDB ORM, which the `mongo-undefined-filters` instructions cover.
 
 ## `callback-returns-a-condition`
 

@@ -21,7 +21,7 @@ export function requirePostgisServer(): void {
     if (inCi)
       throw new Error('POSTGIS_URL is not set, so the PostGIS database tests skipped in CI.');
     context.skip(
-      `POSTGIS_URL is not set. To run the PostGIS database tests, run \`docker run -d --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5\` and set POSTGIS_URL="${LOCAL_URL}".`,
+      `POSTGIS_URL is not set. To run the PostGIS database tests, run \`docker compose up -d --wait postgis\` or \`docker run -d --rm --platform linux/amd64 -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5439:5432 postgis/postgis:15-3.5\` and set POSTGIS_URL="${LOCAL_URL}".`,
     );
   });
 }
@@ -32,13 +32,16 @@ export async function createPostgisDatabase(serverUrl: string): Promise<PostgisT
   await withClient(serverUrl, (client) => client.query(`CREATE DATABASE "${name}"`));
   const url = new URL(serverUrl);
   url.pathname = `/${name}`;
-  await withClient(url.toString(), (client) => client.query('CREATE EXTENSION postgis'));
-  return {
-    url: url.toString(),
-    drop: async () => {
-      await withClient(serverUrl, (client) =>
-        client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
-      );
-    },
+  const drop = async () => {
+    await withClient(serverUrl, (client) =>
+      client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
+    );
   };
+  try {
+    await withClient(url.toString(), (client) => client.query('CREATE EXTENSION postgis'));
+  } catch (error) {
+    await drop();
+    throw error;
+  }
+  return { url: url.toString(), drop };
 }

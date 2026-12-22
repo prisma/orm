@@ -14,17 +14,16 @@ import {
 import { mapResultRows, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns, returningProjection } from '../mutation-statements';
-import { ormError } from '../orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
-import { FilterCheck } from './filter-check';
 import type { Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
 import { StatementNode } from './statement-node';
+import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
 type Collected = readonly (readonly StorageRow[] | SqlStatementStats)[];
@@ -91,13 +90,9 @@ async function runAllNodes<Row>(
 ): Promise<Outcome<Row>> {
   checkNodes(graph, ctx);
   const { runtime } = ctx;
-  const check = graph.nodes().find(([, node]) => node instanceof FilterCheck)?.[1];
-  if (check instanceof FilterCheck && runtime.transaction === undefined) {
-    throw ormError(
-      'ORM.OPERATION_UNSUPPORTED',
-      `${check.method} on model "${check.owner.modelName}" through a filtered collection needs a transaction, to roll the write back when a row is outside the filter, and the queryable it runs on cannot open one`,
-      { meta: { method: check.method, model: check.owner.modelName, reason: 'no-transaction' } },
-    );
+  const check = graph.nodes().find(([, node]) => node instanceof WrittenRowCheck)?.[1];
+  if (check instanceof WrittenRowCheck && runtime.transaction === undefined) {
+    throw check.refusals.noTransaction();
   }
   if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
     return runtime.transaction(

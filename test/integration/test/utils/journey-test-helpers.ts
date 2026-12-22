@@ -826,17 +826,12 @@ export interface MigrationStatusMigrationJson {
 
 export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
 
-export type MigrationStatusOrigin =
-  | 'signed'
-  | 'unsigned'
-  | 'signature-not-in-graph'
-  | 'given'
-  | 'unknown';
+export type MigrationStatusOrigin = 'signed' | 'unsigned' | 'signature-not-in-graph';
 
 export interface MigrationStatusSpaceJson {
   readonly spaceId: string;
   readonly origin: MigrationStatusOrigin;
-  readonly state?: MigrationStatusState;
+  readonly state: MigrationStatusState;
   readonly currentContract?: string;
   readonly targetContract: string;
   readonly migrations: readonly MigrationStatusMigrationJson[];
