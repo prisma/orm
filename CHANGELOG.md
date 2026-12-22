@@ -12,7 +12,7 @@ This is the release candidate that release 8.0 is made from. Both ORM clients re
 
 The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Each opens with the order to do the steps in. Each breaking change below names the main change ids to look for in the guides, which list the rest.
 
-Every PostgreSQL, MySQL and MariaDB contract that uses a ready-made capability list, such as `postgres18` or `+mysql8_4`, and every PostgreSQL contract that lists no capabilities, gets a new profile hash. So does an extension's own contract, such as Supabase's. So sign each existing database once, as the guides say. Storage hashes change only for the contracts the guides name, so most projects have no migration to write.
+Every PostgreSQL, MySQL and MariaDB contract that uses a ready-made capability list, such as `postgres18` or `+mysql8_4`, and every PostgreSQL contract that lists no capabilities, gets a new profile hash. So does an extension's own contract, such as Supabase's. So each existing database is signed once more: `prisma db update` does that by itself, and a project that keeps migrations runs `prisma db sign` in the deploy, as the guides say. Storage hashes change only for the contracts the guides name, so most projects have no migration to write.
 
 The ORM commands of this release need the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`, which is published shortly after this release. The toolchain now requires `@prisma/cli-engine` `0.12.5` exactly.
 
