@@ -336,15 +336,17 @@
 (not exported) type CodecDescriptorMap = typeof codecDescriptorMap
 (not exported) type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown; }>
 (not exported) type ColumnNullable<Column> = Column extends { readonly returnType: { readonly nullable: false; }; } ? false : true
+(not exported) type ColumnOf<Item> = Item extends readonly (infer Column)[] ? Column : Item
 (not exported) type CreateIndexExtrasInput = Omit<CreateIndexExtras, 'where'> & { readonly where?: SqlTextInput; }
 (not exported) type DescriptorCodec<D extends AnyCodecDescriptorTemplate> = ReturnType<ReturnType<D['factory']>>
 (not exported) type DescriptorParams<D extends AnyCodecDescriptorTemplate> = D extends CodecDescriptorTemplate<infer P> ? P : never
 (not exported) type ExtractedCodecTypes = ExtractCodecTypes<CodecDescriptorMap>
 (not exported) type FullTextColumn<CT extends CodecTypesBase, Nullable extends boolean = boolean> = Extract<TraitExpression<readonly ['textual'], Nullable, CT>, { buildAst(): unknown; }>
-(not exported) type FullTextDocumentNullable<Groups extends FullTextDocumentGroups> = Groups extends readonly [unknown, unknown, ...unknown[]] ? false : Groups extends readonly [infer Group] ? Group extends readonly [unknown, unknown, ...unknown[]] ? false : Group extends readonly [infer Column] ? ColumnNullable<Column> : Group extends readonly unknown[] ? true : ColumnNullable<Group> : true
+(not exported) type FullTextDocumentNullable<Groups extends FullTextDocumentGroups> = HasSeveralColumns<Groups> extends true ? false : true extends ColumnNullable<ColumnOf<Groups[number]>> ? true : false
 (not exported) type FullTextDocumentOperation<CT extends CodecTypesBase, ResultCodecId extends string, Options extends FullTextMatchesOptions> = { readonly self: TextualSelfSpec; readonly impl: { (index: NonNullFullTextIndexReference<CT>, query: TsqueryArgument<CT>, options?: WithoutLanguage<Options>): Expression<{ codecId: ResultCodecId; nullable: false; }>; (index: FullTextIndexReference<CT>, query: TsqueryArgument<CT>, options?: WithoutLanguage<Options>): Expression<{ codecId: ResultCodecId; nullable: true; }>; (document: FullTextDocument<false> | TextualSelf<CT>, query: TsqueryArgument<CT>, options?: Options): Expression<{ codecId: ResultCodecId; nullable: false; }>; (document: FullTextDocument | NullableTextualSelf<CT>, query: TsqueryArgument<CT>, options?: Options): Expression<{ codecId: ResultCodecId; nullable: true; }>; }; }
 (not exported) type FullTextMethodTable<Model extends CollectionMethodModelType> = Model['target'] extends 'postgres' ? { readonly [Name in UniqueIndexNamesOfType<Model['table']['indexes'][number], typeof FULL_TEXT_INDEX_TYPE>]: FullTextSearchSignature; } : Record<never, never>
 (not exported) type FullTextWeightGroups<Field> = readonly (readonly Field[])[]
+(not exported) type HasSeveralColumns<Groups extends FullTextDocumentGroups> = Groups extends readonly [readonly [unknown, unknown, ...unknown[]]] | readonly [unknown, unknown, ...unknown[]] ? true : false
 (not exported) type LengthOutput<TypeParams, Output> = [LengthParam<TypeParams>] extends [never] ? never : Output
 (not exported) type LengthParam<TypeParams> = TypeParams extends { readonly length: infer N extends number; } ? N : never
 (not exported) type LengthParams = { readonly length?: number; }

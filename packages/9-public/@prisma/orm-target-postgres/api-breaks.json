@@ -4163,7 +4163,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f2bfc512b52d9fe3",
+    "fingerprint": "b52e91bac5f88ddb",
     "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
@@ -4172,7 +4172,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "206095d24403c5b2",
+    "fingerprint": "ab7e501064f022fd",
     "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
@@ -4910,7 +4910,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e7fce356aa5cb9a5",
+    "fingerprint": "4e1a0711864c42db",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
@@ -4919,7 +4919,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e7fce356aa5cb9a5",
+    "fingerprint": "4e1a0711864c42db",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
@@ -4991,7 +4991,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b8d51c3cf5bcb6aa",
+    "fingerprint": "a9aa122dba10a447",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
@@ -5072,7 +5072,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "4f88ede64b795d24",
+    "fingerprint": "fe2cdd10b2c3720c",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
@@ -5081,7 +5081,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "42b5700ee55e33ba",
+    "fingerprint": "3557113ba6ef5b4a",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
@@ -5099,7 +5099,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e7fce356aa5cb9a5",
+    "fingerprint": "4e1a0711864c42db",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
@@ -5108,7 +5108,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e7fce356aa5cb9a5",
+    "fingerprint": "4e1a0711864c42db",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
