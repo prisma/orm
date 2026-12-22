@@ -37,6 +37,14 @@ changes:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: include-saved-over-column
+    summary: |
+      In the SQL ORM client, when an included relation had the name of a column of the model's own table, as `authorId Int @map("author")` beside `author User`, the field of that column held the related rows in place of its value. That is fixed. Code that read such a row and saved the field again may have stored the related rows in the column: in a JSON column on PostgreSQL, SQLite and MariaDB, and in a text or list column on PostgreSQL. The upgrade does not repair those rows.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '\bmodel\s+\w+\s*\{[^}]*?\n[ \t]*(\w+)[ \t][^\n}]*\n[^}]*(?<!@)@map\("\1"\)'
+        - '\bmodel\s+\w+\s*\{[^}]*(?<!@)@map\("(\w+)"\)[^\n}]*\n(?:[^\n}]*\n)*?[ \t]*\1[ \t]'
 ---
 
 ## `yarn-management-api-sdk-range`
@@ -119,3 +127,60 @@ Keep the condition on `type`: other variants may leave the same column empty on 
 - **A bug may have no severity.** Make the field optional, `severity String?`, as "Decide now which fields of a variant are required" says. The type then includes null, and the compiler shows the code that has to handle it.
 
 Do not fill in or delete any of these rows without the user's decision. The upgrade does not change them. Look again each time you add a required field to a variant that has rows.
+
+## `include-saved-over-column`
+
+This affects a project only if a relation has the same name as a column of the model's own table, and code includes that relation:
+
+```prisma
+model User {
+  id     Int    @id
+  legacy Json   @map("posts")
+  posts  Post[]
+}
+```
+
+With `include('posts')`, on a read or on a write that returns the row, `legacy` held the related posts, or a count for `include('posts', (posts) => posts.count())`. There was no error, and the type was still the column's. The field is right now. Saving it again, as in `updateFirst({ legacy: user.legacy })`, stored the related rows in the column. The table shows what `8.0.0-rc.29` did:
+
+| Database | Accepted the save | Refused it |
+| --- | --- | --- |
+| PostgreSQL | JSON, text, lists of JSON or text, and any empty list of related rows into a list column | integers, boolean, float, decimal, date, bytes, UUID |
+| SQLite, MariaDB | JSON | text, integers, boolean, float, decimal, date, bytes |
+| MySQL | Nothing: the read itself failed | |
+
+So an integer foreign key such as `authorId Int @map("author")` was read wrongly, but not overwritten.
+
+1. **Find the columns.** Save this as `find-clashes.cjs`, run it with `node find-clashes.cjs <path to contract.json>`, and delete it afterwards. It also covers a TypeScript contract, which `detection` does not find:
+
+   ```js
+   const contract = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+   for (const { models } of Object.values(contract.domain.namespaces))
+     for (const [name, { relations = {}, storage }] of Object.entries(models)) {
+       const { columns } = contract.storage.namespaces[storage.namespaceId].entries.table[storage.table];
+       for (const relation of Object.keys(relations))
+         if (Object.hasOwn(columns, relation))
+           console.log(`${name}.${relation}: column ${storage.table}.${relation}, ${columns[relation].codecId}`);
+     }
+   ```
+
+   If it prints nothing, or only columns of a type that refused the save, there is nothing more to do. The table lists every type that was tried.
+2. **Look for code** that includes such a relation and writes the field it read. If there is none, and never was, stop here.
+3. **List the suspicious rows,** with your own table, key and column:
+
+   ```sql
+   -- PostgreSQL, a JSON column
+   select id, posts from users where jsonb_typeof(posts::jsonb) = 'array' or posts::jsonb ? 'value';
+   -- PostgreSQL, a text column
+   select id, posts from users where posts = '{}' or posts like '{"%';
+   -- PostgreSQL, a list column
+   select id, posts from users where posts = '{}' or posts[1]::text like '{"%';
+   -- SQLite
+   select id, posts from users where json_type(posts) = 'array' or json_type(posts, '$.value') is not null;
+   -- MariaDB
+   select id, posts from users where posts = '[]' or instr(posts, '__prisma_') > 0;
+   ```
+
+   A damaged value is an array of objects whose keys are column names of the related table, such as `[{"id": 11, "title": "Hello", "author_id": 1}]`, or the count, `{"value": "1"}`. On MariaDB each object also has a key that starts with `__prisma_`. With no related rows, it is an empty array, or `{}` in a text column. The queries also list good values of the same form, so compare each with what the column should hold.
+4. **Show the user the rows.** The lost value is not in the row and cannot be worked out from it. Ask the user where it can come from, such as a backup, and change nothing without their decision.
+
+MongoDB still has a fault of this kind: with such an `include`, the field that is stored under the relation's name is missing from the result. Until that is fixed, read that field in a query without the `include`.
