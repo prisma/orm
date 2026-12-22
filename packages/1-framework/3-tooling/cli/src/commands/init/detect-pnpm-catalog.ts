@@ -41,9 +41,9 @@ export interface PnpmCatalogScanResult {
  *   supports `catalogs:` (plural — *named* catalogs referenced via
  *   `catalog:foo` specifiers); those don't apply to the vanilla
  *   `pnpm add` invocations `init` runs, so we skip them.
- * - We don't validate YAML syntax exhaustively. The file format pnpm
- *   ships is line-oriented and well-known; a minimal regex is more
- *   robust than depending on a YAML parser for one warning.
+ * - We scan the text and don't validate the YAML. The scan is older than
+ *   the CLI's `yaml` dependency, which `hygiene-pnpm-workspace.ts` parses
+ *   the same file with; a new reader should use the parser.
  * - We read only the top-level `catalogMode` setting, not `.npmrc` or a
  *   `catalog.mode` key.
  */
@@ -74,7 +74,7 @@ export function detectPnpmCatalogOverrides(
   return { workspaceFile, catalogMode, entries };
 }
 
-function findNearestPnpmWorkspaceFile(baseDir: string): string | null {
+export function findNearestPnpmWorkspaceFile(baseDir: string): string | null {
   let dir = baseDir;
   let prev = '';
   while (dir !== prev) {

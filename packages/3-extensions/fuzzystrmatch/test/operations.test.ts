@@ -1,4 +1,5 @@
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import fuzzystrmatch from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -110,5 +111,43 @@ describe('the SQL each fuzzystrmatch operation renders', () => {
       sql: 'SELECT "person"."id" AS "id" FROM "public"."person" WHERE (levenshtein("person"."nickname", "person"."name")) <= $1',
       params: [2],
     });
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    fuzzyLevenshtein: 2,
+    fuzzyLevenshteinLessEqual: 3,
+    fuzzySoundex: 1,
+    fuzzyDifference: 2,
+    fuzzyMetaphone: 2,
+    fuzzyDmetaphone: 1,
+    fuzzyDmetaphoneAlt: 1,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/text@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/text@1' } }),
+  });
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(fuzzystrmatch.queryOperations?.() ?? {}).sort()).toEqual(
+      Object.keys(operandCounts).sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    const impl = fuzzystrmatch.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    const resultNullable = (nullableIndex: number) =>
+      Reflect.apply(
+        impl,
+        undefined,
+        Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+      ).returnType.nullable;
+
+    expect({
+      noneNullable: resultNullable(-1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 });

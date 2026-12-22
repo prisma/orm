@@ -464,7 +464,13 @@ export function addVariantCreates(
       conflict: undefined,
       keys: [...keysFromParent.base, ...before.keys],
       junction: undefined,
-      requires: keysFromParent.base.length === 0 ? parentRowRequired(parent) : [],
+      requires:
+        keysFromParent.base.length === 0
+          ? [
+              ...parentRowRequired(parent),
+              ...keysFromParent.variant.map(({ from }) => new Requires(from)),
+            ]
+          : [],
       owner: { operation, modelName: model.modelName },
     });
     const variant = addInsert(b, variantTable, [row.variant], {

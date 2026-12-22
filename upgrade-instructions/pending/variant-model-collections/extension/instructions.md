@@ -23,7 +23,7 @@ For each variant model in the schema of a test or an example, find the code that
 - A variant without its own `@@map`: its collection used to cover every row of the shared table, and now covers only the variant's. Where the code means every row, use the base model's collection.
 - A variant with its own `@@map`: its rows now have the base model's fields too, a create takes the base model's required fields and writes both tables, and a delete removes both rows.
 - An `include` of a relation to a variant returns the variant's full row, and a nested create on it takes the base model's required fields.
-- `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED` still give the base model in `meta.model`, with the variant's discriminator value in `meta.variant`.
+- After `.variant('bug')`, `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. A call on `db.orm.public.Bug` already gave `Bug`. `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED` still give the base model in `meta.model`, with the variant's discriminator value in `meta.variant`.
 - `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`.
 
 ## `include-of-a-variant-names-its-base`

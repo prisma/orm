@@ -4163,8 +4163,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "90d0a0d1d5b5d55c",
-    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
+    "fingerprint": "b52e91bac5f88ddb",
+    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./target/prisma7-binding",
@@ -4172,8 +4172,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "50536e0d5da586c2",
-    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
+    "fingerprint": "ab7e501064f022fd",
+    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./target/server-version",
@@ -4253,8 +4253,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ca9fe77bc97b8b41",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "11c2199df6b7c165",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its `capabilities` type names `postgresAdapterCapabilities`, which @prisma/orm-target-postgres/adapter/adapter no longer publishes; the list is still empty."
   },
   {
     "path": "./target/codec-descriptor",
@@ -4910,8 +4910,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "522b87442595a8d2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "4e1a0711864c42db",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
     "path": "./target/full-text",
@@ -4919,8 +4919,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "522b87442595a8d2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "4e1a0711864c42db",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
     "path": "./target/full-text",
@@ -4991,8 +4991,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3551095168581c66",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "a9aa122dba10a447",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
     "path": "./target/full-text",
@@ -5063,8 +5063,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "176905d63f7b6852",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "94c2b9d8ef2e20cc",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./target/operation-types",
@@ -5072,8 +5072,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ce94c2a8f1a42e22",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "fe2cdd10b2c3720c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./target/operation-types",
@@ -5081,8 +5081,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "13950d39d3fc5877",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "3557113ba6ef5b4a",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest."
   },
   {
     "path": "./target/operation-types",
@@ -5099,8 +5099,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "522b87442595a8d2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "4e1a0711864c42db",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
     "path": "./target/pack",
@@ -5108,8 +5108,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "522b87442595a8d2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "4e1a0711864c42db",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A full-text search document records whether it can be null, which only a document of one nullable column can be, so that the result of a search over it is typed nullable only then."
   },
   {
     "path": "./target/runtime",
@@ -5173,5 +5173,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "cd48ae9f46a3fb4e",
     "reason": "Its input, `CheckExpressionInput`, gains the required key `requiredInVariants`, which may be `undefined`: the variants that store a required field in the column, for which it renders the check that requires the column in their rows. A caller passes `requiredInVariants: undefined` for any other column."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresAdapterCapabilities",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "No longer published: it was an empty list, since the PostgreSQL adapter declares no capabilities, and nothing needs to read it. The capabilities of each PostgreSQL version are in `postgresCapabilitiesByVersion` from @prisma/orm-target-postgres/target/server-version."
   }
 ]

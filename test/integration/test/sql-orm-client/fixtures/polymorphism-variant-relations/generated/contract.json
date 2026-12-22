@@ -12,6 +12,10 @@
       "model": "Depot",
       "namespace": "public"
     },
+    "members": {
+      "model": "Member",
+      "namespace": "public"
+    },
     "notes": {
       "model": "Note",
       "namespace": "public"
@@ -35,12 +39,58 @@
     "tasks": {
       "model": "Task",
       "namespace": "public"
+    },
+    "teams": {
+      "model": "Team",
+      "namespace": "public"
     }
   },
   "domain": {
     "namespaces": {
       "public": {
         "models": {
+          "Audit": {
+            "base": {
+              "model": "Task",
+              "namespace": "public"
+            },
+            "fields": {
+              "memberId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "memberId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Member",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "memberId": {
+                  "column": "member_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "audits"
+            }
+          },
           "Bug": {
             "base": {
               "model": "Task",
@@ -344,6 +394,69 @@
               },
               "namespaceId": "public",
               "table": "features"
+            }
+          },
+          "Member": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "teamId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "audits": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "memberId"
+                  ]
+                },
+                "to": {
+                  "model": "Audit",
+                  "namespace": "public"
+                }
+              },
+              "team": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "teamId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Team",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "teamId": {
+                  "column": "team_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "members"
             }
           },
           "Note": {
@@ -754,6 +867,10 @@
               "table": "tasks"
             },
             "variants": {
+              "audit": {
+                "model": "Audit",
+                "namespace": "public"
+              },
               "bug": {
                 "model": "Bug",
                 "namespace": "public"
@@ -839,6 +956,43 @@
               "namespaceId": "public",
               "table": "task_tags"
             }
+          },
+          "Team": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "members": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "teamId"
+                  ]
+                },
+                "to": {
+                  "model": "Member",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "teams"
+            }
           }
         }
       }
@@ -849,6 +1003,77 @@
       "public": {
         "entries": {
           "table": {
+            "audits": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "member_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "audits_member_id_idx_10d5a0e2"
+                  },
+                  "source": {
+                    "columns": [
+                      "member_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "audits"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "members"
+                  }
+                },
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "audits"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "member_id"
+                  ],
+                  "name": "audits_member_id_idx_10d5a0e2",
+                  "prefix": "audits_member_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "chapters": {
               "columns": {
                 "id": {
@@ -1009,6 +1234,57 @@
                   ]
                 }
               ]
+            },
+            "members": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "team_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "members_team_id_idx_d177da93"
+                  },
+                  "source": {
+                    "columns": [
+                      "team_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "members"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "teams"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "team_id"
+                  ],
+                  "name": "members_team_id_idx_d177da93",
+                  "prefix": "members_team_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "notes": {
               "columns": {
@@ -1340,8 +1616,8 @@
                   "prefix": "tasks_severity_required"
                 },
                 {
-                  "expression": "\"type\" IN ('bug', 'chore', 'errand', 'feature', 'story')",
-                  "name": "tasks_type_check_38d9fc4c",
+                  "expression": "\"type\" IN ('audit', 'bug', 'chore', 'errand', 'feature', 'story')",
+                  "name": "tasks_type_check_558dbb95",
                   "prefix": "tasks_type_check"
                 }
               ],
@@ -1464,12 +1740,30 @@
                 ]
               },
               "uniques": []
+            },
+            "teams": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           },
           "valueSet": {
             "Task.type": {
               "kind": "valueSet",
               "values": [
+                "audit",
                 "bug",
                 "chore",
                 "errand",
@@ -1483,7 +1777,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "215213c0548419ec07d7e1f39d6f799ecfbb773252969536daca64c12e347220"
+    "storageHash": "95d0b19483c50b9ca87b069310da14160a48f71287f7a139e986011ff7d97252"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

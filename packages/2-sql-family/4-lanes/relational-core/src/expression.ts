@@ -4,6 +4,7 @@ import type { ParamSpec } from '@internal/operations';
 import type { QueryOperationReturn, SqlStorage } from '@internal/sql-contract/types';
 import type { SqlLoweringSpec } from '@internal/sql-operations';
 import { invariant } from '@internal/utils/assertions';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { CodecRef } from './ast/codec-types';
 import type { SqlStatementStats } from './ast/driver-types';
@@ -191,6 +192,32 @@ export function isExpression(value: unknown): value is Expression<ScopeField> {
     'buildAst' in value &&
     typeof value.buildAst === 'function'
   );
+}
+
+export function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+export function anyNullable(operands: readonly unknown[]): boolean {
+  return operands.some(isNullableOperand);
+}
+
+/**
+ * The `returns` of an operation that is null when an operand is, like a PostgreSQL function declared `RETURNS NULL ON NULL INPUT`, or `STRICT`. Pass the operands as the caller gave them, before `toExpr`.
+ *
+ * Give such an operation two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`. `nullable` is typed `never` here so that one implementation fits both, so the compiler does not check that both are there: declare them on the operation's type, and never export a function whose return type is inferred from this.
+ */
+export function returnsNullOnNullInput<CodecId extends string>(
+  codecId: CodecId,
+  operands: readonly unknown[],
+): { readonly codecId: CodecId; readonly nullable: never } {
+  return {
+    codecId,
+    nullable: blindCast<
+      never,
+      'the overload a call resolves to states the nullability that is read from the same operands here'
+    >(anyNullable(operands)),
+  };
 }
 
 export interface BuildOperationSpec<R extends ScopeField> {

@@ -105,6 +105,8 @@ export interface IncludeThroughDescriptor {
 
 export interface IncludeExpr {
   readonly relationName: string;
+  /** The name the include's value has in a storage row: `relationName` shortened to 63 bytes, and numbered when a column of the table, a variant column's label or another include has that name in any case. */
+  readonly alias: string;
   readonly relatedModelName: string;
   readonly relatedNamespaceId: string;
   readonly relatedTableName: string;
@@ -261,25 +263,26 @@ export type ListParameterOperand<CodecId extends string> = Expression<
   ListScopeField<CodecId, false, false>
 >;
 
-type FieldCondition<ConditionCodecId extends string, N extends boolean> = Expression<{
-  codecId: ConditionCodecId;
-  nullable: true extends N ? true : false;
-}>;
+type FieldCondition<TContract extends Contract<SqlStorage>, N extends boolean> = CodecField<
+  TContract,
+  BooleanCodecIdOf<ExtractCodecTypes<TContract>>,
+  true extends N ? true : false
+>;
 
-/** The comparison methods that return an expression of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull`, and `eq` and `neq` with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
+/** The comparison methods that return the Boolean field, `CodecField` of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull`, and `eq` and `neq` with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
 type TypedComparisonMethodFns<
   T,
   CodecId extends string,
   ListOperand,
-  ConditionCodecId extends string,
+  TContract extends Contract<SqlStorage>,
   FieldNullable extends boolean,
 > = {
-  eq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  neq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  gt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  lt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  gte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
-  lte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  eq: EqualityCondition<T, CodecId, TContract, FieldNullable>;
+  neq: EqualityCondition<T, CodecId, TContract, FieldNullable>;
+  gt: OrderCondition<T, CodecId, TContract, FieldNullable>;
+  lt: OrderCondition<T, CodecId, TContract, FieldNullable>;
+  gte: OrderCondition<T, CodecId, TContract, FieldNullable>;
+  lte: OrderCondition<T, CodecId, TContract, FieldNullable>;
   like(
     pattern:
       | PredicateOperand<string, CodecId>
@@ -287,11 +290,11 @@ type TypedComparisonMethodFns<
       | {
           readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
         },
-  ): FieldCondition<ConditionCodecId, FieldNullable>;
-  in: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
-  notIn: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
-  isNull(): FieldCondition<ConditionCodecId, false>;
-  isNotNull(): FieldCondition<ConditionCodecId, false>;
+  ): FieldCondition<TContract, FieldNullable>;
+  in: MembershipCondition<T, TContract, FieldNullable, ListOperand>;
+  notIn: MembershipCondition<T, TContract, FieldNullable, ListOperand>;
+  isNull(): FieldCondition<TContract, false>;
+  isNotNull(): FieldCondition<TContract, false>;
   asc: Orderable['asc'];
   desc: Orderable['desc'];
 };
@@ -299,11 +302,11 @@ type TypedComparisonMethodFns<
 type EqualityCondition<
   T,
   CodecId extends string,
-  ConditionCodecId extends string,
+  TContract extends Contract<SqlStorage>,
   FieldNullable extends boolean,
 > = {
-  method(value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
-  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(value: Extract<T, null>): FieldCondition<TContract, false>;
+  method(value: Exclude<T, null>): FieldCondition<TContract, FieldNullable>;
   method(
     value:
       | T
@@ -312,16 +315,16 @@ type EqualityCondition<
       | {
           readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
         },
-  ): FieldCondition<ConditionCodecId, true>;
+  ): FieldCondition<TContract, true>;
 }['method'];
 
 type OrderCondition<
   T,
   CodecId extends string,
-  ConditionCodecId extends string,
+  TContract extends Contract<SqlStorage>,
   FieldNullable extends boolean,
 > = {
-  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(value: Exclude<T, null>): FieldCondition<TContract, FieldNullable>;
   method(
     value:
       | T
@@ -330,18 +333,18 @@ type OrderCondition<
       | {
           readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
         },
-  ): FieldCondition<ConditionCodecId, true>;
+  ): FieldCondition<TContract, true>;
 }['method'];
 
 type MembershipCondition<
   T,
-  ConditionCodecId extends string,
+  TContract extends Contract<SqlStorage>,
   FieldNullable extends boolean,
   ListOperand,
 > = {
   method(
     values: readonly Exclude<T, null>[] | ListOperand,
-  ): FieldCondition<ConditionCodecId, FieldNullable>;
+  ): FieldCondition<TContract, FieldNullable>;
   method(
     values: readonly (
       | T
@@ -350,20 +353,20 @@ type MembershipCondition<
           readonly 'if this value may be undefined, check it before the query, or put the whole where inside with()': never;
         }
     )[],
-  ): FieldCondition<ConditionCodecId, true>;
+  ): FieldCondition<TContract, true>;
 }['method'];
 
 export type ComparisonMethodFns<
   T,
   CodecId extends string = never,
   ListOperand = never,
-  ConditionCodecId extends string = never,
+  TContract extends Contract<SqlStorage> = never,
   FieldNullable extends boolean = boolean,
-> = [ConditionCodecId] extends [never]
+> = [TContract] extends [never]
   ? UntypedComparisonMethodFns<T, CodecId, ListOperand>
-  : TypedComparisonMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
+  : TypedComparisonMethodFns<T, CodecId, ListOperand, TContract, FieldNullable>;
 
-/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The result of an operation on a field and the comparisons of `having` use these. */
+/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The comparisons of `having` use these. */
 type UntypedComparisonMethodFns<T, CodecId extends string, ListOperand> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
@@ -401,7 +404,7 @@ export type ComparisonMethods<
   Traits,
   CodecId extends string = never,
   ListOperand = never,
-  ConditionCodecId extends string = never,
+  TContract extends Contract<SqlStorage> = never,
   FieldNullable extends boolean = boolean,
 > = {
   [K in keyof ComparisonMethodsMeta as [ComparisonMethodsMeta[K]['traits'][number]] extends [Traits]
@@ -410,132 +413,101 @@ export type ComparisonMethods<
     PredicateOperand<T, CodecId>,
     CodecId,
     ListOperand,
-    ConditionCodecId,
+    TContract,
     FieldNullable
   >[K];
 };
 
-type QueryOperationReturnTraits<
-  Returns,
-  TCodecTypes extends Record<string, unknown>,
-> = Returns extends { readonly codecId: infer Id extends string }
-  ? Id extends keyof TCodecTypes
-    ? TCodecTypes[Id] extends { readonly traits: infer Traits }
-      ? Traits
-      : never
-    : never
-  : never;
-
-type QueryOperationReturnJsType<
-  Returns,
-  TCodecTypes extends Record<string, unknown>,
-> = Returns extends { readonly codecId: infer Id extends string; readonly nullable: infer N }
-  ? Id extends keyof TCodecTypes
-    ? TCodecTypes[Id] extends { readonly output: infer O }
-      ? N extends true
-        ? O | null
-        : O
-      : unknown
-    : unknown
-  : unknown;
-
-type IsBooleanReturn<Returns, TCodecTypes extends Record<string, unknown>> = Returns extends {
-  readonly codecId: infer Id extends string;
-}
-  ? Id extends keyof TCodecTypes
-    ? TCodecTypes[Id] extends { readonly traits: infer T }
-      ? 'boolean' extends T
-        ? true
-        : false
-      : false
-    : false
-  : false;
-
-/**
- * Extract the `{codecId, nullable}` spec carried inside an `Expression<T>`. Used to recover the op's return spec from its impl signature so the pre-existing `QueryOperationReturn*` helpers can consume it unchanged.
- */
-type SpecOf<E> = E extends Expression<infer T> ? T : never;
-
-type ImplReturnSpec<Impl> = Impl extends (...args: never[]) => infer Ret ? SpecOf<Ret> : never;
+type OperationResult<
+  TContract extends Contract<SqlStorage>,
+  CodecId extends string,
+  Nullable extends boolean,
+> = CodecId extends keyof ExtractCodecTypes<TContract>
+  ? CodecField<TContract, CodecId, Nullable>
+  : Expression<{ codecId: CodecId; nullable: Nullable }> &
+      ComparisonMethods<unknown, never, CodecId, never, TContract, Nullable>;
 
 /**
  * Builds the ORM column-method signature for an operation.
  *
  * - User args: drops the impl's first parameter (the column is bound at access time) and forwards the rest unchanged. Each remaining arg keeps its authored `CodecExpression` / `TraitExpression` shape — so callers can pass a raw JS value, another column handle (which itself implements `Expression`), or `null` when nullable.
- * - Return: predicate ops (boolean-traited return) yield `AnyExpression`; non-predicate ops yield `ComparisonMethods<JsType, Traits>` of the return codec.
+ * - Return: the `CodecField` of the return codec, which for a predicate op is the Boolean field.
+ * - Nullability: the impl's last two overloads are read, which take a field: the first of them takes operands that cannot be null, the last operands of any nullability. On a field that cannot be null the method keeps both, so its result is nullable when an argument is. On any other field, and for an impl whose results are all nullable, it is always nullable. TypeScript repeats a single signature, which gives a method with one.
  */
-type QueryOperationMethod<Op, TCodecTypes extends Record<string, unknown>> = Op extends {
-  readonly impl: (...args: never[]) => unknown;
+type QueryOperationMethod<
+  Op,
+  TContract extends Contract<SqlStorage>,
+  ReceiverNullable extends boolean,
+> = Op extends {
+  readonly impl: {
+    (
+      first: never,
+      ...rest: infer NonNullArgs extends readonly unknown[]
+    ): {
+      readonly returnType: { readonly nullable: infer FirstNullable };
+    };
+    (
+      first: never,
+      ...rest: infer Args extends readonly unknown[]
+    ): {
+      readonly returnType: {
+        readonly codecId: infer CodecId extends string;
+        readonly nullable: infer LastNullable;
+      };
+    };
+  };
 }
-  ? Op['impl'] extends (first: never, ...rest: infer UserArgs extends readonly unknown[]) => unknown
-    ? ImplReturnSpec<Op['impl']> extends infer Returns
-      ? IsBooleanReturn<Returns, TCodecTypes> extends true
-        ? (...args: UserArgs) => AnyExpression
-        : (
-            ...args: UserArgs
-          ) => ComparisonMethods<
-            QueryOperationReturnJsType<Returns, TCodecTypes>,
-            QueryOperationReturnTraits<Returns, TCodecTypes>
-          >
-      : never
-    : never
+  ? [ReceiverNullable, FirstNullable] extends [false, false]
+    ? [LastNullable] extends [false]
+      ? (...args: Args) => OperationResult<TContract, CodecId, false>
+      : {
+          (...args: NonNullArgs): OperationResult<TContract, CodecId, false>;
+          (...args: Args): OperationResult<TContract, CodecId, true>;
+        }
+    : (...args: Args) => OperationResult<TContract, CodecId, true>
   : never;
 
 /**
- * Tests whether an operation's `self` dispatch hint reaches a field with the given codec identity. Codec hints match by identity; trait hints match when every required trait is present in the field codec's trait set.
+ * The operations whose `self` dispatch hint reaches a field of the codec, whose traits are `Traits`. A codec hint matches by identity; a trait hint matches when the codec has every trait it names.
  */
-type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknown>> = Op extends {
-  readonly self: infer Self;
-}
-  ? Self extends { readonly codecId: CodecId }
-    ? true
-    : Self extends { readonly traits: infer RequiredTraits extends readonly string[] }
-      ? CodecId extends keyof CT
-        ? CT[CodecId] extends { readonly traits: infer FieldTraits }
-          ? [RequiredTraits[number]] extends [FieldTraits]
-            ? true
-            : false
-          : false
-        : false
-      : false
-  : false;
+type MatchingOperations<OT, CodecId extends string, Traits> = OT extends unknown
+  ? {
+      [Name in keyof OT as string extends Name
+        ? never
+        : OT[Name] extends {
+              readonly self: { readonly codecId: CodecId } | { readonly traits: readonly Traits[] };
+            }
+          ? Name
+          : never]: OT[Name];
+    }
+  : never;
 
-/** The operation named `Name` that reaches a field of the codec: at most one, since the registry refuses two packages' operations with one name for one codec. */
-type OperationForCodec<
-  OT,
-  Name extends string,
-  CodecId extends string,
-  CT extends Record<string, unknown>,
-> =
-  QueryOperationsNamed<OT, Name> extends infer Op
-    ? Op extends unknown
-      ? OpMatchesField<Op, CodecId, CT> extends true
-        ? Op
-        : never
-      : never
-    : never;
+type MatchingNames<M> = M extends unknown ? keyof M & string : never;
+
+type MatchingNamed<M, Name extends string> = M extends unknown
+  ? Name extends keyof M
+    ? M[Name]
+    : never
+  : never;
+
+type CodecOperationsOf<M, TContract extends Contract<SqlStorage>, Nullable extends boolean> = {
+  [Name in MatchingNames<M>]: QueryOperationMethod<MatchingNamed<M, Name>, TContract, Nullable>;
+};
 
 /** The column methods every package's operations give a field of the codec. */
-type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = {
-  [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
-    OperationForCodec<
-      ExtractQueryOperationTypes<TContract>,
-      Name,
-      CodecId,
-      ExtractCodecTypes<TContract>
-    >,
-  ] extends [never]
-    ? never
-    : Name]: QueryOperationMethod<
-    OperationForCodec<
-      ExtractQueryOperationTypes<TContract>,
-      Name,
-      CodecId,
-      ExtractCodecTypes<TContract>
-    >,
-    ExtractCodecTypes<TContract>
-  >;
-};
+type CodecOperations<
+  TContract extends Contract<SqlStorage>,
+  CodecId extends string,
+  Nullable extends boolean,
+> = CodecOperationsOf<
+  MatchingOperations<
+    ExtractQueryOperationTypes<TContract>,
+    CodecId,
+    CodecTraits<TContract, CodecId>
+  >,
+  TContract,
+  Nullable
+>;
 
 type FieldOperations<
   TContract extends Contract<SqlStorage>,
@@ -544,7 +516,7 @@ type FieldOperations<
   FieldName extends string,
 > =
   FieldCodecId<TContract, ModelName, FieldName, NsId> extends infer CodecId extends string
-    ? CodecOperations<TContract, CodecId>
+    ? CodecOperations<TContract, CodecId, FieldNullable<TContract, ModelName, FieldName, NsId>>
     : unknown;
 
 type CodecTraits<
@@ -578,10 +550,10 @@ export type CodecField<
     CodecTraits<TContract, CodecId>,
     CodecId,
     ListParameterOperand<CodecId>,
-    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    TContract,
     Nullable
   > &
-  CodecOperations<TContract, CodecId>;
+  CodecOperations<TContract, CodecId, Nullable>;
 
 /** The model accessor's type for a list field whose elements have the codec `CodecId`, as a fragment for any model declares it with `.many()`, or with `.many({ elementsNullable: true })` when `ElementNullable` is `true`. */
 export type CodecListField<
@@ -596,10 +568,10 @@ export type CodecListField<
     CodecTraits<TContract, CodecId>,
     CodecId,
     never,
-    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    TContract,
     Nullable
   > &
-  CodecOperations<TContract, CodecId>;
+  CodecOperations<TContract, CodecId, Nullable>;
 
 function param(codec: CodecRef | undefined, value: unknown): AnyExpression {
   const expression = predicateExpression(value);
@@ -927,7 +899,7 @@ type ScalarModelAccessor<
       FieldTraits<TContract, ModelName, K, NsId>,
       FieldCodecId<TContract, ModelName, K, NsId>,
       FieldListParameterOperand<TContract, ModelName, K, NsId>,
-      BooleanCodecId<ExtractCodecTypes<TContract>>,
+      TContract,
       FieldNullable<TContract, ModelName, K, NsId>
     > &
     FieldOperations<TContract, NsId, ModelName, K>;
@@ -994,11 +966,19 @@ export type VariantAwareModelAccessor<
     : ModelAccessor<TContract, ModelName, NsId>
   : ModelAccessor<TContract, ModelName, NsId>;
 
+type BooleanCodecIdOf<CT> = {
+  [K in keyof CT & string]: CT[K] extends { readonly traits: infer T }
+    ? 'boolean' extends T
+      ? K
+      : never
+    : never;
+}[keyof CT & string];
+
 /** A condition: an ORM filter expression, or an expression of the contract's boolean codec. */
 export type Condition<TContract extends Contract<SqlStorage>> =
   | AnyExpression
   | Expression<{
-      codecId: BooleanCodecId<ExtractCodecTypes<TContract>>;
+      codecId: BooleanCodecIdOf<ExtractCodecTypes<TContract>>;
       nullable: boolean;
       many?: never;
     }>;
@@ -1020,12 +1000,31 @@ type IsBooleanCodec<
   : false;
 
 /** A function's result in the ORM: a value, as opposed to a condition, also has `asc()` and `desc()`. */
-type OrmFunctionResult<R, TCodecTypes extends Record<string, unknown>> =
+type OrmFunctionResult<
+  R,
+  TCodecTypes extends Record<string, unknown>,
+  TContract extends Contract<SqlStorage> = never,
+> =
   R extends Expression<infer Field>
-    ? IsBooleanCodec<Field['codecId'], TCodecTypes> extends true
-      ? R
-      : R & Orderable
+    ? Field extends { readonly many: true }
+      ? R & Orderable
+      : IsBooleanCodec<Field['codecId'], TCodecTypes> extends true
+        ? [TContract] extends [never]
+          ? R
+          : BooleanField<TContract, true extends Field['nullable'] ? true : false>
+        : R & Orderable
     : R;
+
+type BooleanField<TContract extends Contract<SqlStorage>, N extends boolean> = CodecField<
+  TContract,
+  BooleanCodecIdOf<ExtractCodecTypes<TContract>>,
+  N
+>;
+
+type BooleanFieldConditions<TContract extends Contract<SqlStorage>> = {
+  readonly nullable: BooleanField<TContract, true>;
+  readonly notNullable: BooleanField<TContract, false>;
+};
 
 type SameSignature<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -1033,35 +1032,48 @@ type SameSignature<A, B> =
 /**
  * An operation's implementation with each result as {@link OrmFunctionResult}. Matching four call signatures reads the last four overloads, and TypeScript repeats the signatures of an implementation with fewer; a single signature stays one. An implementation with five or more overloads loses all but its last four, and a generic signature keeps its parameters at their constraints.
  */
-type OrmOperation<Impl, CT extends Record<string, unknown>> = Impl extends {
+type OrmOperation<
+  Impl,
+  CT extends Record<string, unknown>,
+  TContract extends Contract<SqlStorage> = never,
+> = Impl extends {
   (...args: infer A1): infer R1;
   (...args: infer A2): infer R2;
   (...args: infer A3): infer R3;
   (...args: infer A4): infer R4;
 }
   ? SameSignature<[A1, R1] | [A2, R2] | [A3, R3], [A4, R4]> extends true
-    ? (...args: A4) => OrmFunctionResult<R4, CT>
+    ? (...args: A4) => OrmFunctionResult<R4, CT, TContract>
     : {
-        (...args: A1): OrmFunctionResult<R1, CT>;
-        (...args: A2): OrmFunctionResult<R2, CT>;
-        (...args: A3): OrmFunctionResult<R3, CT>;
-        (...args: A4): OrmFunctionResult<R4, CT>;
+        (...args: A1): OrmFunctionResult<R1, CT, TContract>;
+        (...args: A2): OrmFunctionResult<R2, CT, TContract>;
+        (...args: A3): OrmFunctionResult<R3, CT, TContract>;
+        (...args: A4): OrmFunctionResult<R4, CT, TContract>;
       }
   : Impl;
 
-/** `fns.raw` in the ORM: its result also has `asc()` and `desc()`. */
-export interface OrmRawSqlBuilder {
-  returns<S extends string>(spec: S): Expression<{ codecId: S; nullable: false }> & Orderable;
+type OrmRawResult<TContract extends Contract<SqlStorage>, S extends string, N extends boolean> = ([
+  TContract,
+] extends [never]
+  ? Expression<{ codecId: S; nullable: N }>
+  : [S] extends [BooleanCodecIdOf<ExtractCodecTypes<TContract>>]
+    ? BooleanField<TContract, N>
+    : Expression<{ codecId: S; nullable: N }>) &
+  Orderable;
+
+/** `fns.raw` in the ORM: its result also has `asc()` and `desc()`, and with the contract's boolean codec it is the Boolean field. */
+export interface OrmRawSqlBuilder<TContract extends Contract<SqlStorage> = never> {
+  returns<S extends string>(spec: S): OrmRawResult<TContract, S, false>;
   returns<S extends string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;
-  }): Expression<{ codecId: S; nullable: N }> & Orderable;
+  }): OrmRawResult<TContract, S, N>;
 }
 
-export type OrmRawSqlTag = (
+export type OrmRawSqlTag<TContract extends Contract<SqlStorage> = never> = (
   strings: TemplateStringsArray,
   ...values: RawSqlInterpolation[]
-) => OrmRawSqlBuilder;
+) => OrmRawSqlBuilder<TContract>;
 
 type OrmLogicalOperandNullable<T> = T extends AnyExpression | null
   ? true
@@ -1072,30 +1084,43 @@ type OrmLogicalOperandNullable<T> = T extends AnyExpression | null
     : false;
 
 /** `fns.and` and `fns.or` in the ORM: they also take ORM conditions, such as `p.title.ilike(...)`. */
-export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = <
-  T extends (AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>)[],
->(
+export type OrmLogicalFunction<
+  CT extends Record<string, { readonly input: unknown }>,
+  TContract extends Contract<SqlStorage> = never,
+> = <T extends (AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>)[]>(
   ...conditions: T
-) => FunctionCondition<CT, true extends OrmLogicalOperandNullable<T[number]> ? true : false>;
+) => [TContract] extends [never]
+  ? FunctionCondition<CT, true extends OrmLogicalOperandNullable<T[number]> ? true : false>
+  : BooleanField<TContract, true extends OrmLogicalOperandNullable<T[number]> ? true : false>;
 
 /** The SQL query builder's functions over the given codec types and query operations, as the ORM's callbacks receive them. */
 export type OrmFunctionsOf<
   CT extends Record<string, { readonly input: unknown }>,
   OT extends QueryOperationTypesBase,
-> = Omit<BuiltinFunctions<CT>, 'raw' | 'and' | 'or'> & {
-  readonly raw: OrmRawSqlTag;
-  readonly and: OrmLogicalFunction<CT>;
-  readonly or: OrmLogicalFunction<CT>;
+  TContract extends Contract<SqlStorage> = never,
+> = Omit<
+  [TContract] extends [never]
+    ? BuiltinFunctions<CT>
+    : BuiltinFunctions<CT, BooleanFieldConditions<TContract>>,
+  'raw' | 'and' | 'or'
+> & {
+  readonly raw: OrmRawSqlTag<TContract>;
+  readonly and: OrmLogicalFunction<CT, TContract>;
+  readonly or: OrmLogicalFunction<CT, TContract>;
 } & {
   readonly [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
-    OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>
+    OrmOperationOf<QueryOperationsNamed<OT, Name>, CT, TContract>
   >;
 };
 
 /**
  * An operation's implementation as the ORM's `fns` offers it. A numeric operation's generic signatures are rebuilt from its result codecs, as {@link OrmOperation} would read them at their constraints.
  */
-type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
+type OrmOperationOf<
+  Op,
+  CT extends Record<string, unknown>,
+  TContract extends Contract<SqlStorage> = never,
+> = Op extends {
   readonly impl: infer Impl;
 }
   ? 'numericResultCodecIds' extends keyof Op
@@ -1106,15 +1131,16 @@ type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
       }
       ? CT extends CodecTypesBase
         ? NumericOperationEntry<CT, ResultCodecIds, Orderable>['impl']
-        : OrmOperation<Impl, CT>
-      : OrmOperation<Impl, CT>
-    : OrmOperation<Impl, CT>
+        : OrmOperation<Impl, CT, TContract>
+      : OrmOperation<Impl, CT, TContract>
+    : OrmOperation<Impl, CT, TContract>
   : never;
 
 /** The SQL query builder's functions for a contract, as the ORM's callbacks receive them. */
 export type OrmFunctions<TContract extends Contract<SqlStorage>> = OrmFunctionsOf<
   ExtractCodecTypes<TContract>,
-  ExtractQueryOperationTypes<TContract>
+  ExtractQueryOperationTypes<TContract>,
+  TContract
 >;
 
 /** The indexes of the table a model is stored in, keyed by the name the contract source gave each. */
