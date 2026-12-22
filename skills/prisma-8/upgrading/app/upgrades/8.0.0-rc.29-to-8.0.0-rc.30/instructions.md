@@ -1332,7 +1332,7 @@ For each use of a variant's collection:
 
 - **Check every read and bulk write of a variant without its own `@@map` first.** Nothing reports these, and they change which rows are read, updated and deleted. The collection used to cover every row of the shared table, and now covers only the variant's. If the code meant every row, use the base model's collection, such as `db.orm.public.Task`. If you can't tell which was meant, ask the user.
 - **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards. The rows earlier deletes left behind are not in the variant's collection: follow `own-table-variant-missing-row` in this upgrade to find them.
-- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB that `create` is not available for a variant with its own `@@map`: insert both rows as `create-needs-variant` in this upgrade describes. On every database, `createAndCount()` is refused on a variant with its own `@@map`: use `createAll()` and count the rows it returns.
+- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB that `create` is not available for a variant with its own `@@map`: insert both rows as `create-needs-variant` in this upgrade describes. An `upsert` is not available there either, and the two inserts do not replace it: the same entry shows what does. On every database, `createAndCount()` is refused on a variant with its own `@@map`: use `createAll()` and count the rows it returns.
 - **Remove a raw SQL condition on the discriminator** that limited the collection to this variant's rows. The collection adds it. If that condition was the only filter before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`, write `.where(all())` in its place, with `all` from the client's `orm-client` entry, such as `@prisma/orm-postgres/orm-client`. Before `updateFirst` or `deleteFirst`, `.where(all())` would pick any one row of the variant, so work out which row the code meant and filter to it; if you can't tell, ask the user.
 - **Remove casts that added the base model's fields to the row.** The row has them, and its type is `Scalars<Models.public_Bug>`.
 
@@ -1381,7 +1381,7 @@ await db.orm.public.Project.create({
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
 
-**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Do not add `db.returning` to the contract, although the error suggests it: these databases do not have it. Two ORM creates, one for each table, no longer work either. Insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
+**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Do not add `db.returning` to the contract, although the error suggests it: these databases do not have it. Two ORM creates, one for each table, no longer work either. To create a new row, insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
 
 ```ts
 await db.transaction(async (tx) => {
@@ -1396,6 +1396,26 @@ await db.transaction(async (tx) => {
 - Write the discriminator's value yourself, here `type: 'feature'`: the query builder does not fill it in.
 - `'mysql/int@1'` is the codec of an `Int` id. Use the `codecId` that `contract.json` gives for your own id column. This was tried with `Int` ids only.
 - Where the application supplies the id, leave out the `SELECT` and give the same `id` in both inserts.
+
+These inserts do not replace an `upsert()`: they fail when the row exists. In its place, look for the row in the same transaction. If it exists, update its columns in both tables; if not, insert both rows. Here `code` is a unique field of `Task`, the one the `upsert` named in `conflictOn`:
+
+```ts
+await db.transaction(async (tx) => {
+  const found = await tx.orm.Task.variant('feature').where({ code }).select('id').first();
+  if (found !== null) {
+    await tx.execute(tx.sql.tasks.update({ title }).where((f, fns) => fns.eq(f.id, found.id)).build());
+    await tx.execute(tx.sql.features.update({ priority }).where((f, fns) => fns.eq(f.id, found.id)).build());
+    return;
+  }
+  await tx.execute(tx.sql.tasks.insert([{ title, code, type: 'feature' }]).build());
+  const [row] = await tx.query(
+    tx.raw.sql`SELECT LAST_INSERT_ID() AS id`.returnsRow({ id: 'mysql/int@1' }).build(),
+  );
+  await tx.execute(tx.sql.features.insert([{ id: row!.id, priority }]).build());
+});
+```
+
+If another transaction inserts the same `code` in between, this one fails on the unique key and keeps nothing: run it again.
 
 ## `variant-create-needs-required-fields`
 
