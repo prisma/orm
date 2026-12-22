@@ -7,7 +7,7 @@ import { db } from '../prisma/db';
  *
  * Stays on the SQL builder (not the ORM `db.orm.public.Cafe` collection)
  * because the result row needs an arbitrary computed column
- * (`distanceSphere(location, point) AS meters`) alongside the model
+ * (`stDistanceSphere(location, point) AS meters`) alongside the model
  * fields. The ORM collection surface exposes the predicate (`.lte`),
  * the order helper (`.asc`/`.desc`), and model-field projection, but
  * not arbitrary expression projection — that's the seam where the SQL
@@ -26,8 +26,8 @@ import { db } from '../prisma/db';
 export function findCafesNearPoint(point: Geometry, limit: number) {
   const plan = db.sql.public.cafe
     .select('id', 'name')
-    .select('meters', (f, fns) => fns.distanceSphere(f.location, point))
-    .orderBy((f, fns) => fns.distanceSphere(f.location, point), { direction: 'asc' })
+    .select('meters', (f, fns) => fns.stDistanceSphere(f.location, point))
+    .orderBy((f, fns) => fns.stDistanceSphere(f.location, point), { direction: 'asc' })
     .orderBy((f) => f.id, { direction: 'asc' })
     .limit(limit)
     .build();

@@ -10,6 +10,10 @@ import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import {
+  postgres18,
+  postgresDriver as postgresDriverCapabilities,
+} from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import postgres from '@internal/target-postgres/control';
@@ -49,9 +53,10 @@ function sourceContext(schemaPath: string) {
 }
 
 function load(schemaPath: string) {
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load(
-    sourceContext(schemaPath),
-  );
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriverCapabilities],
+  }).source.load(sourceContext(schemaPath));
 }
 
 async function interpretVerifiableSchema(): Promise<unknown> {

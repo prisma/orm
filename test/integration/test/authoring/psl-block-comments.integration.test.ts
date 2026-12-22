@@ -45,7 +45,10 @@ async function loadPrisma7(schema: string) {
     'schema.prisma',
   );
   writeFileSync(schemaPath, schema, 'utf-8');
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load({
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+  }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,
     composedExtensionContracts: new Map(),

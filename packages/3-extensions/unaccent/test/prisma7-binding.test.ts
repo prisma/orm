@@ -3,6 +3,10 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import postgresDriver from '@internal/driver-postgres/control';
 import sqlFamily from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import {
+  postgres18,
+  postgresDriver as postgresDriverCapabilities,
+} from '@internal/postgres/config';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import postgresTarget from '@internal/target-postgres/control';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
@@ -25,7 +29,10 @@ function load(name: string, composed: readonly (typeof unaccent)[] = [unaccent])
     extensions: composed,
   });
   const path = fixture(name);
-  return prisma7Contract(path, { binding: prisma7PostgresBinding }).source.load({
+  return prisma7Contract(path, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriverCapabilities],
+  }).source.load({
     composedExtensions: stack.extensions.map((extension) => extension.id),
     defaultNamespaceId: stack.target.defaultNamespaceId,
     composedExtensionContracts: stack.extensionContracts,

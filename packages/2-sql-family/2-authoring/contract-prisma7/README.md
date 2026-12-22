@@ -24,7 +24,7 @@ export default definePrismaConfig({
 });
 ```
 
-The package itself is target-neutral: everything specific to a database comes from the target binding, which the Postgres facade passes in. The provider, `prisma7Contract`, also takes the contract's `capabilities`; `prisma7Schema` passes it the capabilities listed in `requiredCapabilities`.
+The package itself is target-neutral: everything specific to a database comes from the target binding, which the Postgres facade passes in. The provider, `prisma7Contract`, also takes the capabilities the contract requires, as `requiredCapabilities`, which `prisma7Schema` passes on. The option is required, since a Prisma 7 schema has no `capabilities` block: a call without it is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID`.
 
 ## Rule table, in short
 

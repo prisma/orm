@@ -38,6 +38,7 @@ import {
   type Prisma7SchemaDetection,
 } from '../commands/init/prisma7-detect';
 import {
+  driverSpecifier,
   findPrisma6OnlyTarget,
   findTargetByProvider,
   KNOWN_TARGET_PACKAGES,
@@ -894,7 +895,9 @@ function prisma6SchemaFound(
       runningCli,
       ownConfigPath,
       requiredPeers,
-      peerPackages: target.peerPackages,
+      drivers: Object.keys(target.driverRanges)
+        .filter((name) => !requiredPeers.packages.some((peer) => peer.name === name))
+        .map((name) => driverSpecifier(listedTargetPackage(target), name)),
       targetConfigEntrypoint: `${target.packageName}/config`,
     }),
   });

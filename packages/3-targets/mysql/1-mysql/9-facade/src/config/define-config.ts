@@ -194,7 +194,6 @@ export function createMysqlDefineConfig<TargetId extends string>(
         ),
         capabilityMixins: components.capabilityMixins,
         missingRequiredCapabilities: {
-          kind: 'refuse',
           message: capabilitiesBlockMissing(components.requiredCapabilityLists),
         },
       }),

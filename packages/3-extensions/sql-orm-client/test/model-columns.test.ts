@@ -15,6 +15,7 @@ import {
   getColumnsReadOnTable,
   getModelFieldColumns,
 } from '../src/collection-contract';
+import { createCollectionTables } from '../src/collection-tables';
 import { insertAst, returningProjection, updateAst } from '../src/mutation-statements';
 import { compileSelect, compileSelectWithIncludes } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
@@ -147,7 +148,14 @@ describe('the refusal of a name that is not a field', () => {
       unmappedColumnPassed('Task', 'features', 'internal_note'),
     );
     expect(() =>
-      mapSelectedFieldsToColumns(poly, 'public', 'Task', undefined, ['internal_note']),
+      mapSelectedFieldsToColumns(
+        poly,
+        'public',
+        'Task',
+        createCollectionTables(poly, 'public', 'Task'),
+        undefined,
+        ['internal_note'],
+      ),
     ).toThrow(unmappedColumnPassed('Task', 'features', 'internal_note'));
     expect(() => resolve(poly, 'Bug', 'internal_note')).toThrow(
       unmappedColumnPassed('Bug', 'features', 'internal_note'),

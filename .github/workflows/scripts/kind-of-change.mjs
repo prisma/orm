@@ -47,7 +47,7 @@ export const KINDS = [
   {
     label: 'Breaking change',
     detail:
-      'changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only before release 8.0, in a new major version, or to something below GA.',
+      'changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only in a new major version, or to something below GA.',
   },
 ];
 

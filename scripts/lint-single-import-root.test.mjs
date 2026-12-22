@@ -117,6 +117,34 @@ describe('findMixedPackages', () => {
     }
   });
 
+  test('skips the stored samples and the script that writes them, and nothing beside them', () => {
+    const tree = mkdtempSync(join(tmpdir(), 'single-import-root-samples-'));
+    const write = (path, source) => {
+      mkdirSync(join(tree, path, '..'), { recursive: true });
+      writeFileSync(join(tree, path), source);
+    };
+    const published = "import postgres from '@prisma/orm-postgres/runtime';";
+    const app = 'test/integration/test/fixtures/cli/cli-e2e-test-app';
+    try {
+      for (const pkg of ['test/integration', app]) {
+        write(`${pkg}/package.json`, '{"name":"fixture"}');
+        write(`${pkg}/query.ts`, "import { withTransaction } from '@internal/sql-runtime';");
+      }
+      write('test/integration/scripts/save-stored-samples.ts', published);
+      write('test/integration/scripts/stored-samples/postgres/application.ts', published);
+      write(`${app}/fixtures/stored-by-release/8.0.1/postgres/application.ts`, published);
+      assert.deepEqual(findMixedPackages(tree, ['test']), []);
+
+      write('test/integration/scripts/another-script.ts', published);
+      assert.deepEqual(
+        findMixedPackages(tree, ['test']).map(({ pkg }) => pkg),
+        ['test/integration'],
+      );
+    } finally {
+      rmSync(tree, { recursive: true, force: true });
+    }
+  });
+
   test('still reports the package when the same specifiers sit outside the exempt subtree', () => {
     const mixed = findMixedPackages(base, ['test'], []).map((entry) => entry.pkg);
     assert.ok(mixed.includes('test/integration'));

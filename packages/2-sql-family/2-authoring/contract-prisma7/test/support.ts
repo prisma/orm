@@ -19,6 +19,9 @@ import { interpretPrisma7Documents } from '../src/interpreter';
 import { prisma7Contract } from '../src/provider';
 import type { Prisma7TargetBinding } from '../src/target-binding';
 
+/** The list the tests give `prisma7Contract`, which `expected-contract.json` files record. */
+export const requiredCapabilities = ['conn.interactiveTransactions', 'db.returning'];
+
 export const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 /** The same composition `prisma contract emit` builds for a Postgres config with these extensions. */
@@ -72,9 +75,10 @@ export function postgresSourceContextWithout(
 /** Loads `fixtures/<caseName>/schema.prisma` through the provider, as `contract emit` does. */
 export function loadFixtureSchema(caseName: string, contextFor = postgresSourceContext) {
   const schemaPath = join(fixturesDir, caseName, 'schema.prisma');
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load(
-    contextFor([schemaPath]),
-  );
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities,
+  }).source.load(contextFor([schemaPath]));
 }
 
 interface SerializedTable {

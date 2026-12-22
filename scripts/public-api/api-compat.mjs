@@ -20,8 +20,9 @@
 // marker. The guide says what each means.
 //
 // A break fails the run unless it is recorded, or the export's name starts with a maturity level
-// (ea_, preview_, rc_, capitalised on a type or class) and the release does not also export the
-// same thing under a name without one. Such a break is only reported. A break that is meant is
+// (ea_, preview_, rc_, capitalised on a type or class), the release does not also export the same
+// thing under a name without one, and it is not one we keep for an extension of ours
+// (kept-level-names.mjs). Such a break is only reported. A break that is meant is
 // recorded in the package's api-breaks.json, and a deleted package in
 // packages/9-public/removed-packages.json (records.mjs).
 //
@@ -43,6 +44,7 @@ import {
   supplyChainSettings,
   thirdPartyVersions,
 } from './compat-install.mjs';
+import { keptExportsOf, readKeptLevelNames } from './kept-level-names.mjs';
 import {
   BREAKS_FILE,
   byLastRelease,
@@ -395,6 +397,7 @@ const steps = {
   install: installRelease,
   check: runAll,
   removedRecords: (root) => readRemovedRecords(root),
+  keptNames: readKeptLevelNames,
 };
 
 export async function main({
@@ -413,6 +416,7 @@ export async function main({
     install,
     check,
     removedRecords: readRemoved,
+    keptNames: readKeptNames,
   } = {
     ...steps,
     ...replaced,
@@ -509,6 +513,7 @@ export async function main({
     });
   }
   const jobs = [];
+  const keptNames = readKeptNames(root);
   const installDir = join(root, INSTALL_FOLDER);
   for (const { dir, name } of toCheck) {
     try {
@@ -523,6 +528,7 @@ export async function main({
         records: readRecords(dir, root),
         version,
         ownNames: [...ownNames],
+        keptExports: keptExportsOf(keptNames, name),
         cost: comparisonCost(name, dirsByName),
       });
     } catch (error) {

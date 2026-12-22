@@ -4,7 +4,7 @@ import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-bindin
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma7Contract } from '../src/provider';
-import { postgresSourceContext } from './support';
+import { postgresSourceContext, requiredCapabilities } from './support';
 
 describe('a Prisma 7 schema that uses a mixin', () => {
   const tempDirs: string[] = [];
@@ -42,6 +42,7 @@ describe('a Prisma 7 schema that uses a mixin', () => {
 
     const result = await prisma7Contract(schemaPath, {
       binding: prisma7PostgresBinding,
+      requiredCapabilities,
     }).source.load(postgresSourceContext([schemaPath]));
 
     expect(
@@ -92,6 +93,7 @@ describe('a Prisma 7 schema that uses a mixin', () => {
 
     const result = await prisma7Contract(schemaPath, {
       binding: prisma7PostgresBinding,
+      requiredCapabilities,
     }).source.load(postgresSourceContext([schemaPath]));
 
     expect(

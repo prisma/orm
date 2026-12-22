@@ -111,9 +111,8 @@ The first two parts of a version, which every package of one release shares. Rel
 
 The `version` in the repository's root `package.json`. It names the release a commit belongs to, and it decides what the publish workflow publishes.
 
-- Until release 8.0 it is `8.0.0-rc.N`.
 - For release 8.0 it is `8.0.1`.
-- After that it is the [release number](#release-number) with patch 0, such as `8.3.0`.
+- For every later release it is the [release number](#release-number) with patch 0, such as `8.3.0`.
 
 It is not the version of every published package. Those come from the release plan. See [Releasing](oss/releasing.md#the-root-version-decides-what-is-published).
 
@@ -145,7 +144,7 @@ The process of generating `contract.json` and `contract.d.ts` from a Contract IR
 
 ### Aggregate Root
 
-A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant.
+A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
 ### Model (Entity)
 
@@ -173,7 +172,7 @@ The field on a base model that distinguishes between variant shapes in a polymor
 
 ### Variant
 
-A specialized model distinguished by a discriminator value. Variants appear as sibling models in the contract's `models` section, each with a `base` property pointing back to the base model. Variants carry only their type-specific fields; shared fields live on the base.
+A specialized model distinguished by a discriminator value. Variants appear as sibling models in the contract's `models` section, each with a `base` property pointing back to the base model. Variants carry only their type-specific fields; shared fields live on the base. In the SQL ORM client, a variant's collection, such as `db.Bug`, has both: it is the base's collection narrowed to the variant.
 
 ### Base (Model)
 

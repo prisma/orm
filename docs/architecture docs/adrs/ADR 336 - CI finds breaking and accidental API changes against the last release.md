@@ -191,7 +191,7 @@ This relies on every package being compared at one tag, which holds because all 
 
 An API that may still change has its [maturity level](../../oss/versioning.md#maturity-levels) at the start of its name: `ea_` (Early Access), `preview_` or `rc_` (Release Candidate), capitalised on a type or class, as in `Ea_Search`. A break in such an export is listed and does not fail.
 
-The exception is a name left behind by a promotion. When an API is promoted, the release adds the new name and keeps the old one, deprecated, until the next major version, so that code written against the old name keeps working. The old name then stands for an API that may no longer break. So a name with a level fails like any other export when the last release also exports the same thing under a name without a level. These three forms count as the same thing:
+The first exception is a name left behind by a promotion. When an API is promoted, the release adds the new name and keeps the old one, deprecated, until the next major version, so that code written against the old name keeps working. The old name then stands for an API that may no longer break. So a name with a level fails like any other export when the last release also exports the same thing under a name without a level. These three forms count as the same thing:
 
 ```ts
 export declare function search(query: string): Result[];
@@ -200,7 +200,9 @@ export declare const preview_search: typeof search;    // a constant typed as th
 export type Ea_Options<T> = Options<T>;                // an alias that passes its type parameters through
 ```
 
-A similar name does not count. An `ea_createClient` with its own declaration, beside `createClient`, may be a new design, and stays Early Access.
+The second exception is a name an extension of ours uses, listed in [`kept-level-names.json`](../../../packages/9-public/kept-level-names.json): it keeps working for the major version ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)), so a break in it fails too.
+
+For the first exception, a similar name does not count. An `ea_createClient` with its own declaration, beside `createClient`, may be a new design, and stays Early Access.
 
 ### Recording a break that is meant
 
