@@ -1,6 +1,6 @@
 // use prisma-8
 
-// Relations whose target is a variant: to a variant in the base table (Bug) and to one with its own table (Feature), by a foreign key the variant holds and by one the other model holds. Story requires its foreign key to Person, and stores its key `slug` in a column named `title`, which the base table also has. Tag and Note relate to Task by the keys a relation to Feature would use.
+// Relations whose target is a variant: to a variant in the base table (Bug) and to one with its own table (Feature), by a foreign key the variant holds and by one the other model holds. Errand, in the base table, requires one column of its foreign key to Depot, and Story, in its own table, requires its foreign key to Person. Story stores its key `slug` in a column named `title`, which the base table also has. Tag and Note relate to Task by the keys a relation to Feature would use.
 
 model Task {
   id    Int    @id @default(autoincrement())
@@ -41,6 +41,15 @@ model Chore {
   @@base(Task, "chore")
 }
 
+model Errand {
+  city      Int
+  depotCode Int? @map("depot_code")
+
+  depot Depot? @relation(fields: [city, depotCode], references: [city, code])
+
+  @@base(Task, "errand")
+}
+
 model Story {
   slug     String @unique @map("title")
   points   Int
@@ -62,6 +71,16 @@ model Person {
   stories  Story[]
 
   @@map("people")
+}
+
+model Depot {
+  city Int
+  code Int
+
+  errands Errand[]
+
+  @@id([city, code])
+  @@map("depots")
 }
 
 model Release {

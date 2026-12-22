@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'92c84adfbdb5ea3421dcac62bdaeac8daa461d480af9f05ce8df103a5a492e47'>;
+  StorageHashBase<'215213c0548419ec07d7e1f39d6f799ecfbb773252969536daca64c12e347220'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -296,8 +296,8 @@ type FieldTypeOverrides = {
     readonly models: {
       readonly Task: {
         readonly type: {
-          readonly output: 'bug' | 'chore' | 'feature' | 'story';
-          readonly input: 'bug' | 'chore' | 'feature' | 'story';
+          readonly output: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+          readonly input: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
         };
       };
     };
@@ -323,8 +323,8 @@ type ColumnTypeOverrides = {
   readonly public: {
     readonly tasks: {
       readonly type: {
-        readonly output: 'bug' | 'chore' | 'feature' | 'story';
-        readonly input: 'bug' | 'chore' | 'feature' | 'story';
+        readonly output: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
+        readonly input: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
       };
     };
   };
@@ -370,6 +370,23 @@ export namespace Models {
     notes: public_Note[];
     tags: public_Tag[];
     readonly [RelationKeys]?: 'notes' | 'tags';
+  };
+  export type public_Depot = {
+    city: FieldOutputTypes['public']['Depot']['city'];
+    code: FieldOutputTypes['public']['Depot']['code'];
+    errands: public_Errand[];
+    readonly [RelationKeys]?: 'errands';
+  };
+  export type public_Errand = {
+    id: FieldOutputTypes['public']['Task']['id'];
+    title: FieldOutputTypes['public']['Task']['title'];
+    type: 'errand';
+    city: FieldOutputTypes['public']['Errand']['city'];
+    depotCode: FieldOutputTypes['public']['Errand']['depotCode'];
+    notes: public_Note[];
+    tags: public_Tag[];
+    depot: public_Depot | null;
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'depot';
   };
   export type public_Feature = {
     id: FieldOutputTypes['public']['Task']['id'];
@@ -427,7 +444,7 @@ export namespace Models {
   export type public_Task = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
-    type: 'bug' | 'chore' | 'feature' | 'story';
+    type: 'bug' | 'chore' | 'errand' | 'feature' | 'story';
     notes: public_Note[];
     tags: public_Tag[];
     readonly [RelationKeys]?: 'notes' | 'tags';
@@ -439,7 +456,8 @@ export namespace Models {
     task: public_AnyTask;
     readonly [RelationKeys]?: 'tag' | 'task';
   };
-  export type public_AnyTask = public_Bug | public_Chore | public_Feature | public_Story;
+  export type public_AnyTask =
+    public_Bug | public_Chore | public_Errand | public_Feature | public_Story;
 }
 
 export declare const models: {
@@ -447,6 +465,8 @@ export declare const models: {
     Bug: Models.public_Bug;
     Chapter: Models.public_Chapter;
     Chore: Models.public_Chore;
+    Depot: Models.public_Depot;
+    Errand: Models.public_Errand;
     Feature: Models.public_Feature;
     Note: Models.public_Note;
     Person: Models.public_Person;
@@ -516,6 +536,26 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly depots: {
+              columns: {
+                readonly city: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly code: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['city', 'code'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly features: {
               columns: {
@@ -837,6 +877,18 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly city: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly depot_code: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly effort: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -881,6 +933,12 @@ type ContractBase = Omit<
                   readonly columns: readonly ['bug_assignee_id'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'tasks_city_depot_code_idx_ecb5a735';
+                  readonly prefix: 'tasks_city_depot_code_idx';
+                  readonly columns: readonly ['city', 'depot_code'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -895,13 +953,25 @@ type ContractBase = Omit<
                     readonly columns: readonly ['id'];
                   };
                 },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
+                    readonly columns: readonly ['city', 'depot_code'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'depots';
+                    readonly columns: readonly ['city', 'code'];
+                  };
+                },
               ];
             };
           };
           readonly valueSet: {
             readonly 'Task.type': {
               readonly kind: 'valueSet';
-              readonly values: readonly ['bug', 'chore', 'feature', 'story'];
+              readonly values: readonly ['bug', 'chore', 'errand', 'feature', 'story'];
             };
           };
         };
@@ -915,6 +985,7 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly chapters: { readonly namespace: 'public' & NamespaceId; readonly model: 'Chapter' };
+    readonly depots: { readonly namespace: 'public' & NamespaceId; readonly model: 'Depot' };
     readonly notes: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
     readonly releases: { readonly namespace: 'public' & NamespaceId; readonly model: 'Release' };
@@ -1007,6 +1078,74 @@ type ContractBase = Omit<
               readonly table: 'tasks';
               readonly namespaceId: 'public';
               readonly fields: { readonly effort: { readonly column: 'effort' } };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Depot: {
+            readonly fields: {
+              readonly city: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly errands: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Errand';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['city', 'code'];
+                  readonly targetFields: readonly ['city', 'depotCode'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'depots';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly city: { readonly column: 'city' };
+                readonly code: { readonly column: 'code' };
+              };
+            };
+          };
+          readonly Errand: {
+            readonly fields: {
+              readonly city: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly depotCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly depot: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Depot';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['city', 'depotCode'];
+                  readonly targetFields: readonly ['city', 'code'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'tasks';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly city: { readonly column: 'city' };
+                readonly depotCode: { readonly column: 'depot_code' };
+              };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
           };
@@ -1326,6 +1465,10 @@ type ContractBase = Omit<
               readonly chore: {
                 readonly namespace: 'public' & NamespaceId;
                 readonly model: 'Chore';
+              };
+              readonly errand: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Errand';
               };
               readonly feature: {
                 readonly namespace: 'public' & NamespaceId;

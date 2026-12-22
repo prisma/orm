@@ -8,6 +8,10 @@
       "model": "Chapter",
       "namespace": "public"
     },
+    "depots": {
+      "model": "Depot",
+      "namespace": "public"
+    },
     "notes": {
       "model": "Note",
       "namespace": "public"
@@ -156,6 +160,109 @@
               "fields": {
                 "effort": {
                   "column": "effort"
+                }
+              },
+              "namespaceId": "public",
+              "table": "tasks"
+            }
+          },
+          "Depot": {
+            "fields": {
+              "city": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "errands": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "city",
+                    "code"
+                  ],
+                  "targetFields": [
+                    "city",
+                    "depotCode"
+                  ]
+                },
+                "to": {
+                  "model": "Errand",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "city": {
+                  "column": "city"
+                },
+                "code": {
+                  "column": "code"
+                }
+              },
+              "namespaceId": "public",
+              "table": "depots"
+            }
+          },
+          "Errand": {
+            "base": {
+              "model": "Task",
+              "namespace": "public"
+            },
+            "fields": {
+              "city": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "depotCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "depot": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "city",
+                    "depotCode"
+                  ],
+                  "targetFields": [
+                    "city",
+                    "code"
+                  ]
+                },
+                "to": {
+                  "model": "Depot",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "city": {
+                  "column": "city"
+                },
+                "depotCode": {
+                  "column": "depot_code"
                 }
               },
               "namespaceId": "public",
@@ -655,6 +762,10 @@
                 "model": "Chore",
                 "namespace": "public"
               },
+              "errand": {
+                "model": "Errand",
+                "namespace": "public"
+              },
               "feature": {
                 "model": "Feature",
                 "namespace": "public"
@@ -785,6 +896,29 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "depots": {
+              "columns": {
+                "city": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "code": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "city",
+                  "code"
                 ]
               },
               "uniques": []
@@ -1196,18 +1330,33 @@
             "tasks": {
               "checks": [
                 {
+                  "expression": "\"type\" NOT IN ('errand') OR \"city\" IS NOT NULL",
+                  "name": "tasks_city_required_b2e3cdd2",
+                  "prefix": "tasks_city_required"
+                },
+                {
                   "expression": "\"type\" NOT IN ('bug') OR \"severity\" IS NOT NULL",
                   "name": "tasks_severity_required_0acaa756",
                   "prefix": "tasks_severity_required"
                 },
                 {
-                  "expression": "\"type\" IN ('bug', 'chore', 'feature', 'story')",
-                  "name": "tasks_type_check_531ead24",
+                  "expression": "\"type\" IN ('bug', 'chore', 'errand', 'feature', 'story')",
+                  "name": "tasks_type_check_38d9fc4c",
                   "prefix": "tasks_type_check"
                 }
               ],
               "columns": {
                 "bug_assignee_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "city": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "depot_code": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": true
@@ -1267,6 +1416,27 @@
                     "namespaceId": "public",
                     "tableName": "people"
                   }
+                },
+                {
+                  "index": {
+                    "name": "tasks_city_depot_code_idx_ecb5a735"
+                  },
+                  "source": {
+                    "columns": [
+                      "city",
+                      "depot_code"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
+                  },
+                  "target": {
+                    "columns": [
+                      "city",
+                      "code"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "depots"
+                  }
                 }
               ],
               "indexes": [
@@ -1276,6 +1446,15 @@
                   ],
                   "name": "tasks_bug_assignee_id_idx_7715432c",
                   "prefix": "tasks_bug_assignee_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "city",
+                    "depot_code"
+                  ],
+                  "name": "tasks_city_depot_code_idx_ecb5a735",
+                  "prefix": "tasks_city_depot_code_idx",
                   "unique": false
                 }
               ],
@@ -1293,6 +1472,7 @@
               "values": [
                 "bug",
                 "chore",
+                "errand",
                 "feature",
                 "story"
               ]
@@ -1303,7 +1483,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "92c84adfbdb5ea3421dcac62bdaeac8daa461d480af9f05ce8df103a5a492e47"
+    "storageHash": "215213c0548419ec07d7e1f39d6f799ecfbb773252969536daca64c12e347220"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

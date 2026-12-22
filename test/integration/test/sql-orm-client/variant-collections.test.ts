@@ -261,59 +261,47 @@ describe('integration/variant-collections', () => {
     });
   });
 
-  describe('until upsert works on a variant with its own table', () => {
-    it.fails(
-      'updates an existing row in both tables, creates a new one in both, and refuses the key of another variant',
-      async () => {
-        await withRows(async (runtime) => {
-          const { Feature, Bug } = clientOf(runtime);
-          expect(
-            await Feature.upsert({
-              create: { id: 3, title: 'New', code: 'new', priority: 0 },
-              update: { title: 'Dark theme', priority: 2 },
-            }),
-          ).toEqual({ ...darkMode, title: 'Dark theme', priority: 2 });
-          expect(
-            await Feature.upsert({
-              create: { id: 9, title: 'New', code: 'new', priority: 0 },
-              update: { priority: 2 },
-            }),
-          ).toEqual({
-            id: 9,
-            title: 'New',
-            type: 'feature',
-            code: 'new',
-            priority: 0,
-            assigneeId: null,
-          });
-          await expect(
-            Feature.upsert({
-              create: { id: 1, title: 'Hijacked', code: 'hijacked', priority: 0 },
-              update: { title: 'Hijacked' },
-            }),
-          ).rejects.toMatchObject({ code: 'ORM.VARIANT_KEY_CONFLICT' });
-          expect(await Bug.first({ id: 1 })).toEqual(crash);
-        });
-      },
-      timeouts.spinUpPpgDev,
-    );
+  test('upsert updates an existing row in both tables, creates a new one in both, and refuses the key of another variant', async () => {
+    await withRows(async (runtime) => {
+      const { Feature, Bug } = clientOf(runtime);
+      expect(
+        await Feature.upsert({
+          create: { id: 3, title: 'New', code: 'new', priority: 0 },
+          update: { title: 'Dark theme', priority: 2 },
+        }),
+      ).toEqual({ ...darkMode, title: 'Dark theme', priority: 2 });
+      expect(
+        await Feature.upsert({
+          create: { id: 9, title: 'New', code: 'new', priority: 0 },
+          update: { priority: 2 },
+        }),
+      ).toEqual({
+        id: 9,
+        title: 'New',
+        type: 'feature',
+        code: 'new',
+        priority: 0,
+        assigneeId: null,
+      });
+      await expect(
+        Feature.upsert({
+          create: { id: 1, title: 'Hijacked', code: 'hijacked', priority: 0 },
+          update: { title: 'Hijacked' },
+        }),
+      ).rejects.toMatchObject({ code: 'ORM.VARIANT_KEY_CONFLICT' });
+      expect(await Bug.first({ id: 1 })).toEqual(crash);
+    });
   });
 
-  describe('until a create without a required field of the variant is refused', () => {
-    it.fails(
-      'refuses it, naming the field',
-      async () => {
-        await withRows(async (runtime) => {
-          await expect(
-            clientOf(runtime).Bug.create({ title: 'Freeze' } as never),
-          ).rejects.toMatchObject({
-            code: 'ORM.FIELD_REQUIRED',
-            meta: { field: 'severity', variant: 'bug' },
-          });
-        });
-      },
-      timeouts.spinUpPpgDev,
-    );
+  test('a create without a required field of the variant is refused, naming the field', async () => {
+    await withRows(async (runtime) => {
+      await expect(
+        clientOf(runtime).Bug.create({ title: 'Freeze' } as never),
+      ).rejects.toMatchObject({
+        code: 'ORM.FIELD_REQUIRED',
+        meta: { field: 'severity', variant: 'bug' },
+      });
+    });
   });
 
   test('make and take the same fragments as variant()', async () => {
@@ -746,6 +734,90 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
         expect(await db.Story.where({ id: 7 }).select('slug').updateFirst({ points: 5 })).toEqual({
           slug: 'sign-in',
         });
+      });
+    });
+  });
+
+  describe('a required foreign key of the variant', () => {
+    const errand = { title: 'Post office' };
+    const story = { title: 'Sign up', slug: 'sign-up', points: 2 };
+
+    async function written(runtime: PgIntegrationRuntime) {
+      return {
+        errands: await runtime.query(
+          "select title, city, depot_code as depot from tasks where type = 'errand' order by id",
+        ),
+        stories: await runtime.query(
+          'select tasks.title, stories.title as slug, author_id as author from stories join tasks using (id) order by id',
+        ),
+      };
+    }
+
+    const rowsOf = (person: number) => ({
+      errands: [{ title: 'Post office', city: 5, depot: 6 }],
+      stories: [{ title: 'Sign up', slug: 'sign-up', author: person }],
+    });
+
+    test('may come from connect on the relation', async () => {
+      await run(async (db, runtime) => {
+        await runtime.query('insert into depots (city, code) values (5, 6)');
+        await db.Errand.create({ ...errand, depot: (d) => d.connect({ city: 5, code: 6 }) });
+        await db.Story.create({ ...story, author: (a) => a.connect({ id: 2 }) });
+        expect(await written(runtime)).toEqual(rowsOf(2));
+      });
+    });
+
+    test('may come from create on the relation', async () => {
+      await run(async (db, runtime) => {
+        await db.Errand.create({ ...errand, depot: (d) => d.create({ city: 5, code: 6 }) });
+        await db.Story.create({ ...story, author: (a) => a.create({ id: 8, name: 'Lin' }) });
+        expect(await written(runtime)).toEqual(rowsOf(8));
+      });
+    });
+
+    test('may come from the parent of a nested create', async () => {
+      await run(async (db, runtime) => {
+        await db.Depot.create({ city: 5, code: 6, errands: (e) => e.create(errand) });
+        await db.Person.where({ id: 2 }).updateFirst({ stories: (s) => s.create(story) });
+        expect(await written(runtime)).toEqual(rowsOf(2));
+      });
+    });
+
+    test('may come from a relation of a row a nested create links to', async () => {
+      await run(async (db, runtime) => {
+        await db.Chapter.create({
+          id: 1,
+          story: (s) => s.create({ ...story, author: (a) => a.connect({ id: 2 }) }),
+        });
+        expect((await written(runtime)).stories).toEqual(rowsOf(2).stories);
+        expect(await runtime.query('select story_slug from chapters')).toEqual([
+          { story_slug: 'sign-up' },
+        ]);
+      });
+    });
+
+    test('is refused when nothing supplies it, before anything is written', async () => {
+      await run(async (db, runtime) => {
+        await expect(db.Errand.create(errand as never)).rejects.toMatchObject({
+          code: 'ORM.FIELD_REQUIRED',
+          meta: { field: 'city', variant: 'errand' },
+        });
+        await expect(db.Story.create(story as never)).rejects.toMatchObject({
+          code: 'ORM.FIELD_REQUIRED',
+          meta: { field: 'authorId', variant: 'story' },
+        });
+        await expect(
+          db.Story.create({
+            ...story,
+            tags: (t: { connect(c: object[]): unknown }) => t.connect([]),
+          } as never),
+        ).rejects.toMatchObject({ code: 'ORM.FIELD_REQUIRED', meta: { field: 'authorId' } });
+        await expect(
+          db.Person.where({ id: 2 }).updateFirst({
+            stories: (s) => s.create({ title: 'Sign up', slug: 'sign-up' } as never),
+          }),
+        ).rejects.toMatchObject({ code: 'ORM.FIELD_REQUIRED', meta: { field: 'points' } });
+        expect(await written(runtime)).toEqual({ errands: [], stories: [] });
       });
     });
   });
