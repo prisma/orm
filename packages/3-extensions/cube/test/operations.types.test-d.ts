@@ -22,11 +22,11 @@ describe('cube types', () => {
     expectTypeOf(rows).toEqualTypeOf<{ position: Cube; area: Cube | null }[]>();
   });
 
-  test('the SQL query builder types each operation', () => {
+  test('an operation on operands that cannot be null has a result that cannot be null', () => {
     const plan = db.sql.public.place
       .select((f, fns) => ({
         distance: fns.distance(f.position, [0, 0]),
-        contains: fns.contains(f.position, f.area),
+        contains: fns.contains(f.position, [0]),
         containedIn: fns.containedIn(f.position, { from: [0], to: [1] }),
         overlaps: fns.overlaps(f.position, [1]),
         dim: fns.cubeDim(f.position),
@@ -44,6 +44,43 @@ describe('cube types', () => {
       low: number;
       high: number;
     }>();
+  });
+
+  test('an operation with an operand that can be null has a result that can be null', () => {
+    const plan = db.sql.public.place
+      .select((f, fns) => {
+        const coordinate = fns.raw`NULL::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
+        return {
+          distance: fns.distance(f.area, [0, 0]),
+          contains: fns.contains(f.position, f.area),
+          containedIn: fns.containedIn(f.position, null),
+          overlaps: fns.overlaps(f.area, f.position),
+          dim: fns.cubeDim(f.area),
+          low: fns.cubeLl(f.area, 1),
+          high: fns.cubeUr(f.position, coordinate),
+        };
+      })
+      .build();
+
+    expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
+      distance: number | null;
+      contains: boolean | null;
+      containedIn: boolean | null;
+      overlaps: boolean | null;
+      dim: number | null;
+      low: number | null;
+      high: number | null;
+    }>();
+  });
+
+  test('a field method on a nullable field has a result that compares with null', () => {
+    db.orm.public.Place.where((c) => c.area.distance([0]).eq(null))
+      .where((c) => c.area.cubeDim().eq(null))
+      .where((c) => c.area.cubeLl(1).eq(null))
+      .where((c) => c.area.cubeUr(1).eq(null))
+      .where((c) => c.area.contains([1]))
+      .where((c) => c.area.containedIn([1]))
+      .where((c) => c.area.overlaps(c.position));
   });
 
   test('the ORM offers each operation on a cube field, and refuses other fields and values', () => {

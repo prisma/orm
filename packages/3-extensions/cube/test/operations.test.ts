@@ -1,23 +1,47 @@
 import postgres from '@internal/postgres/runtime';
+import type { ExtractCodecTypes } from '@internal/sql-contract/types';
+import { ParamRef } from '@internal/sql-relational-core/ast';
+import type { CodecExpression } from '@internal/sql-relational-core/expression';
 import { describe, expect, it } from 'vitest';
+import type { QueryOperationTypes } from '../src/exports/pack';
 import cube from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 
 const db = postgres({ contract, extensions: [cube] });
 const places = db.orm.public.Place;
 
+type CT = ExtractCodecTypes<typeof contract>;
+type Position = CodecExpression<'pg/cube@1', false, CT>;
+type Fns = {
+  readonly [Name in 'contains' | 'containedIn' | 'overlaps']: QueryOperationTypes<CT>[Name]['impl'];
+};
+
+const box = { from: [0, 0], to: [1, 1] };
+
 const predicates = [
-  ['contains', '(("place"."position") @> ($1::cube))'],
-  ['containedIn', '(("place"."position") <@ ($1::cube))'],
-  ['overlaps', '(("place"."position") && ($1::cube))'],
+  [
+    'contains',
+    '(("place"."position") @> ($1::cube))',
+    (fns: Fns, position: Position) => fns.contains(position, box),
+  ],
+  [
+    'containedIn',
+    '(("place"."position") <@ ($1::cube))',
+    (fns: Fns, position: Position) => fns.containedIn(position, box),
+  ],
+  [
+    'overlaps',
+    '(("place"."position") && ($1::cube))',
+    (fns: Fns, position: Position) => fns.overlaps(position, box),
+  ],
 ] as const;
 
 describe('the SQL each cube predicate renders', () => {
-  for (const [name, sql] of predicates) {
+  for (const [name, sql, call] of predicates) {
     it(`${name} in the SQL query builder, through fns`, () => {
       const plan = db.sql.public.place
         .select('id')
-        .where((f, fns) => fns[name](f.position, { from: [0, 0], to: [1, 1] }))
+        .where((f, fns) => call(fns, f.position))
         .build();
       expect(db.toSql(plan)).toEqual({
         sql: `SELECT "id" AS "id" FROM "public"."place" WHERE ${sql}`,
@@ -26,11 +50,11 @@ describe('the SQL each cube predicate renders', () => {
     });
 
     it(`${name} in the ORM, as a field method and through fns`, () => {
-      const method = places.select('id').where((c) => c.position[name]([1, 2]));
-      const fn = places.select('id').where((c, { fns }) => fns[name](c.position, [1, 2]));
+      const method = places.select('id').where((c) => c.position[name](box));
+      const fn = places.select('id').where((c, { fns }) => call(fns, c.position));
       const expected = {
         sql: `SELECT "place"."id" AS "id" FROM "public"."place" WHERE ${sql}`,
-        params: [[1, 2]],
+        params: [box],
       };
       expect(db.toSql(method.prepared.all().plan)).toEqual(expected);
       expect(db.toSql(fn.prepared.all().plan)).toEqual(expected);
@@ -70,5 +94,43 @@ describe('the SQL each cube function renders', () => {
       sql: 'SELECT cube_dim("place"."position") AS "dim", cube_ll_coord("place"."position", $1) AS "low", cube_ur_coord("place"."position", $2) AS "high" FROM "public"."place"',
       params: [1, 2],
     });
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    distance: 2,
+    contains: 2,
+    containedIn: 2,
+    overlaps: 2,
+    cubeDim: 1,
+    cubeLl: 2,
+    cubeUr: 2,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/cube@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/cube@1' } }),
+  });
+  const resultNullable = (name: string, count: number, nullableIndex: number) => {
+    const impl = cube.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    return Reflect.apply(
+      impl,
+      undefined,
+      Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+    ).returnType.nullable;
+  };
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(cube.queryOperations?.() ?? {}).sort()).toEqual(
+      Object.keys(operandCounts).sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    expect({
+      noneNullable: resultNullable(name, count, -1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(name, count, index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 });

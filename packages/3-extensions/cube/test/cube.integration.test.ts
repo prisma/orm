@@ -144,7 +144,7 @@ describe('cube against a database', {
     const plan = db.sql.public.place
       .select('id')
       .select((f, fns) => {
-        const noCoordinate = fns.raw`NULL::int4`.returns('pg/int4@1');
+        const noCoordinate = fns.raw`NULL::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
         return {
           distanceToNull: fns.distance(f.position, null),
           containsNull: fns.contains(f.position, null),

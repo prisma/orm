@@ -1,6 +1,7 @@
 import {
   buildOperation,
   type CodecTypesBase,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import {
@@ -26,7 +27,7 @@ function operation<Result extends string>(
   return buildOperation({
     method,
     args: [toExpr(self, CUBE_REF), ...args.map(({ ref, value }) => toExpr(value, ref))],
-    returns: { codecId: result, nullable: false },
+    returns: returnsNullOnNullInput(result, [self, ...args.map(({ value }) => value)]),
     lowering: { targetFamily: 'sql', template },
   });
 }
@@ -67,7 +68,8 @@ export function cubeQueryOperations<CT extends CodecTypesBase>(): QueryOperation
     overlaps: infix('overlaps', '&&', PG_BOOL_CODEC_ID),
     cubeDim: {
       self: SELF,
-      impl: (self) => operation('cubeDim', 'cube_dim({{self}})', PG_INT4_CODEC_ID, [], self),
+      impl: (self: unknown) =>
+        operation('cubeDim', 'cube_dim({{self}})', PG_INT4_CODEC_ID, [], self),
     },
     cubeLl: corner('cubeLl', 'cube_ll_coord'),
     cubeUr: corner('cubeUr', 'cube_ur_coord'),

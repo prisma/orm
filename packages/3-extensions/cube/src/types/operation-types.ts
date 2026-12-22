@@ -11,51 +11,92 @@ import type {
 export type QueryOperationTypes<CT extends CodecTypesBase> = {
   readonly distance: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      other: CodecExpression<'pg/cube@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        other: CodecExpression<'pg/cube@1', false, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        other: CodecExpression<'pg/cube@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+    };
   };
   readonly contains: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      other: CodecExpression<'pg/cube@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        other: CodecExpression<'pg/cube@1', false, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        other: CodecExpression<'pg/cube@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
+    };
   };
   readonly containedIn: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      other: CodecExpression<'pg/cube@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        other: CodecExpression<'pg/cube@1', false, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        other: CodecExpression<'pg/cube@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
+    };
   };
   readonly overlaps: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      other: CodecExpression<'pg/cube@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        other: CodecExpression<'pg/cube@1', false, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        other: CodecExpression<'pg/cube@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
+    };
   };
   readonly cubeDim: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-    ) => Expression<{ codecId: 'pg/int4@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+      ): Expression<{ codecId: 'pg/int4@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/int4@1'; nullable: true }>;
+    };
   };
   readonly cubeLl: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      coordinate: CodecExpression<'pg/int4@1', false, CT>,
-    ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        coordinate: CodecExpression<'pg/int4@1', false, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        coordinate: CodecExpression<'pg/int4@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+    };
   };
   readonly cubeUr: {
     readonly self: { readonly codecId: 'pg/cube@1' };
-    readonly impl: (
-      self: CodecExpression<'pg/cube@1', boolean, CT>,
-      coordinate: CodecExpression<'pg/int4@1', false, CT>,
-    ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<'pg/cube@1', false, CT>,
+        coordinate: CodecExpression<'pg/int4@1', false, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+      (
+        self: CodecExpression<'pg/cube@1', boolean, CT>,
+        coordinate: CodecExpression<'pg/int4@1', boolean, CT>,
+      ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+    };
   };
 };
 
