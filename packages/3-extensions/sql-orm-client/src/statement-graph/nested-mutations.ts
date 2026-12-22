@@ -17,6 +17,7 @@ import {
   addressedModel,
   assertReturningCapability,
   columnOfContractField,
+  domainFieldOf,
   getModelFields,
   hasContractCapability,
   isToOneCardinality,
@@ -835,6 +836,9 @@ export function rejectNullOnRequiredKey(
 ): void {
   const fields = getModelFields(contract, holder.namespaceId, holder.modelName);
   const required = keyFields.filter((field) => {
+    if (domainFieldOf(contract, holder.namespaceId, holder.modelName, field)?.nullable === false) {
+      return true;
+    }
     const column = Object.hasOwn(fields, field) ? fields[field] : undefined;
     return (
       column !== undefined &&
