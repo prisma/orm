@@ -470,21 +470,21 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.(?:not|toExpr|accept|rewrite|fold|collectColumnRefs|collectParamRefs|baseColumnRef)\('
+        - '(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox|stDwithin|stContains|stWithin|stIntersects|stIntersectsBbox)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.(?:not|toExpr|accept|rewrite|fold|collectColumnRefs|collectParamRefs|baseColumnRef)\('
   - id: predicate-result-is-not-a-node
     summary: |
       A predicate operation called on an ORM field no longer returns a syntax-tree node; an annotation as `AnyExpression` no longer compiles, and a cast to a node class such as `OperationExpr` or an `instanceof` check must take the node from `buildAst()` first.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox)\()[\s\S]*\b(?:AnyExpression|OperationExpr)\b'
+        - '(?<![\s\S])(?=[\s\S]*(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox|stDwithin|stContains|stWithin|stIntersects|stIntersectsBbox)\()[\s\S]*\b(?:AnyExpression|OperationExpr)\b'
   - id: value-result-comparison-is-a-condition
     summary: |
       A comparison on the result of a value operation, such as `p.title.fullTextRank(q).gt(0.1)`, returns a Boolean field instead of a syntax-tree node, so a node method such as `.not()`, a read of a node member, or an annotation as `AnyExpression` no longer compiles.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '\.(?:fullTextRank|fullTextHeadline|cosineDistance|cosineSimilarity|distance|distanceSphere)\((?:[^()]|\([^()]*\))*\)\s*\.(?:eq|neq|gt|gte|lt|lte|like|in|notIn|isNull|isNotNull)\((?:[^()]|\([^()]*\))*\)\s*\.(?:not\(|kind\b|left\b|right\b|op\b|accept\(|rewrite\()'
+        - '\.(?:fullTextRank|fullTextHeadline|cosineDistance|cosineSimilarity|distance|distanceSphere|stDistance|stDistanceSphere)\((?:[^()]|\([^()]*\))*\)\s*\.(?:eq|neq|gt|gte|lt|lte|like|in|notIn|isNull|isNotNull)\((?:[^()]|\([^()]*\))*\)\s*\.(?:not\(|kind\b|left\b|right\b|op\b|accept\(|rewrite\()'
   - id: and-or-not-with-operation-results
     summary: |
       `and`, `or` and `not` from the `orm-client` path, called with a predicate result or a comparison on a value result and no operand that is a node, no longer return a node. They return an expression, or for a spread a node or an expression, so a node method or member on the result no longer compiles.
@@ -548,11 +548,11 @@ changes:
         - '\.returns\('
   - id: operation-results-can-be-null
     summary: |
-      On PostgreSQL, the result of a query operation selected in the SQL query builder is now typed `T | null` when a column or value passed to it can be null. PostgreSQL always returned null there; the type said it did not. This covers `ilike` and the full-text operations, and the operations of pgvector, PostGIS, pg_trgm, unaccent, fuzzystrmatch and ltree. PostGIS's `distance`, `distanceSphere` and `distanceMeters` are `number | null` for every column, required or not, because a distance to an empty geometry is null. Code that uses such a result as a non-null value stops compiling. Handle the null where you read the row, for example with `row.distance ?? fallback` or by skipping the row. Do not silence the error with `!`: the value can be null. A filter in the query, such as `fns.ne(f.embedding, null)`, removes those rows but does not change the type. A result that can be null is also refused where a value that is not null is required, in the SQL query builder and in the ORM's `fns`: as the text of a `tsquery` parser, such as `fns.websearchToTsquery(fns.unaccent(f.nullableName))`, as the update value of a required field, or as an argument of your own function that takes `Expression<{ codecId: …; nullable: false }>`; give it a value in SQL, for example ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``. Queries, their SQL and their results are unchanged, and a result over required columns keeps its type, apart from the three distances.
+      On PostgreSQL, the result of a query operation selected in the SQL query builder is now typed `T | null` when a column or value passed to it can be null. PostgreSQL always returned null there; the type said it did not. This covers `ilike` and the full-text operations, and the operations of pgvector, PostGIS, pg_trgm, unaccent, fuzzystrmatch and ltree. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are `number | null` for every column, required or not, because a distance to an empty geometry is null. Code that uses such a result as a non-null value stops compiling. Handle the null where you read the row, for example with `row.distance ?? fallback` or by skipping the row. Do not silence the error with `!`: the value can be null. A filter in the query, such as `fns.ne(f.embedding, null)`, removes those rows but does not change the type. A result that can be null is also refused where a value that is not null is required, in the SQL query builder and in the ORM's `fns`: as the text of a `tsquery` parser, such as `fns.websearchToTsquery(fns.unaccent(f.nullableName))`, as the update value of a required field, or as an argument of your own function that takes `Expression<{ codecId: …; nullable: false }>`; give it a value in SQL, for example ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``. Queries, their SQL and their results are unchanged, and a result over required columns keeps its type, apart from the three distances.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '\bfns\.(?:cosineDistance|cosineSimilarity|l2Distance|negativeInnerProduct|innerProduct|l1Distance|vectorDims|vectorNorm|l2Normalize|subvector|binaryQuantize|ilike|fullText(?:Matches|Rank|Headline)|trgm\w+|unaccent|isAncestorOf|isDescendantOf|matchesLquery|matchesLtxtquery|nlevel|subpath|subltree|fuzzy\w+|distance|distanceSphere|distanceMeters|dwithin|dwithinMeters|contains|within|intersects|intersectsBbox|covers|coveredBy|touches|crosses|overlaps|disjoint|equals|area|length|perimeter|centroid|buffer|transform|setSrid|postgisMake\w+)\s*\('
+        - '\bfns\.(?:cosineDistance|cosineSimilarity|l2Distance|negativeInnerProduct|innerProduct|l1Distance|vectorDims|vectorNorm|l2Normalize|subvector|binaryQuantize|ilike|fullText(?:Matches|Rank|Headline)|trgm\w+|unaccent|isAncestorOf|isDescendantOf|matchesLquery|matchesLtxtquery|nlevel|subpath|subltree|fuzzy\w+|distance|distanceSphere|dwithin|contains|within|intersects|intersectsBbox|st[A-Z]\w*)\s*\('
   - id: in-over-a-list-with-nulls-can-be-null
     summary: |
       In the SQL query builder and the ORM's `fns`, `fns.in(value, list)` and `fns.notIn(value, list)` are now typed as conditions that can be null when `list` is a list column or parameter whose elements can be null. The database returns null there when the value is not found and the list holds a null. In a `where` nothing changes. A selected result becomes `boolean | null`, so handle the null where you read the row.
@@ -710,7 +710,7 @@ Every project does the steps marked "all". Skip any other step whose condition t
 3. **Stored files**, only if a file lacks its format version (`format-version-0-refused`). Do this before any other `prisma` command.
 4. **Change the contract source**, without emitting yet: "The contract source". All the changes there go into one emit.
 5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
-6. **Application code**, then type-check and test: if a schema has `@@base`, "Polymorphic models in the SQL ORM client" first, because nothing reports one of its changes; then "ORM client, SQL", "Conditions and operation results in the SQL ORM client", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
+6. **Application code**, then type-check and test: with PostGIS, "PostGIS operations" first; if a schema has `@@base`, "Polymorphic models in the SQL ORM client" before the rest, because nothing reports one of its changes; then "ORM client, SQL", "Conditions and operation results in the SQL ORM client", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
 8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
@@ -1316,6 +1316,12 @@ When `prisma migration plan` or `prisma db update` asks about such a field (`CLI
 
 - `--delete Bug.note` clears the old values from the bug rows, and leaves the other variant's values in the column.
 - To keep the values under the new field, write the change as a hand-written migration instead, as the question's advice says: copy the bug rows' values from the shared column into the new field's column in that migration.
+
+# PostGIS operations
+
+Only for code that uses `@prisma/orm-extension-postgis`. Do this before the entries on the ORM client and the SQL query builder, which use the new names.
+
+<!-- TO FILL BEFORE RELEASE: the entry postgis-operations-named-after-st-functions of the PostGIS pull request goes here -->
 
 # Polymorphic models in the SQL ORM client
 
@@ -1983,8 +1989,8 @@ Terms:
 
 - A syntax-tree node, or node, is a value of the type `AnyExpression`, such as `OperationExpr` or `AndExpr`. Relation filters such as `p.comments.some()`, and `all()`, the condition every row meets, as in `where(all())`, return nodes.
 - An expression is a value with `returnType` and `buildAst()`, which returns its node. An expression without methods is one that has nothing else.
-- A predicate operation is one whose declared result is boolean: `ilike`, `fullTextMatches` (Postgres); `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox` (PostGIS). Its result when it is called as a method on a field, as in `p.title.ilike('%x%')`, is a predicate result: the field of the codec the operation declares, `pg/bool@1` for each of these, which is the Boolean field on Postgres.
-- A value operation is any other: `fullTextRank`, `fullTextHeadline` (Postgres); `cosineDistance`, `cosineSimilarity` (pgvector); `distance`, `distanceSphere` (PostGIS). Its result when it is called as a method on a field is a value result.
+- A predicate operation is one whose declared result is boolean: `ilike`, `fullTextMatches` (Postgres); `stDwithin`, `stContains`, `stWithin`, `stIntersects`, `stIntersectsBbox` (PostGIS, without the `st` prefix in `8.0.0-rc.29`). Its result when it is called as a method on a field, as in `p.title.ilike('%x%')`, is a predicate result: the field of the codec the operation declares, `pg/bool@1` for each of these, which is the Boolean field on Postgres.
+- A value operation is any other: `fullTextRank`, `fullTextHeadline` (Postgres); `cosineDistance`, `cosineSimilarity` (pgvector); `stDistance`, `stDistanceSphere` (PostGIS, `distance` and `distanceSphere` in `8.0.0-rc.29`). Its result when it is called as a method on a field is a value result.
 - An operation another extension registers follows the same rules. The detection patterns name only the operations above: search for calls of other operations on fields too.
 - `CodecField<Contract, CodecId, N>` is the type a model field of the codec `CodecId` has, nullable when `N` is `true`. Which comparison methods it has depends on the traits the codec declares, such as `equality` and `order`.
 - A condition is what `where` accepts: a node, or an expression of the contract's boolean codec.
@@ -2004,7 +2010,7 @@ What an ORM callback builds from a field is now a field of the codec of what it 
 | `fns.raw` with `.returns('pg/bool@1')` | an expression with `asc()` and `desc()` | a Boolean field that also has `asc()` and `desc()` |
 | a relation filter, `p.comments.some()` | a node | a node |
 
-An operation result is nullable when the field it is called on, or a column or value passed to it, can be null, as `operation-results-can-be-null` says for an operation called through `fns`: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and `p.title.ilike(p.subtitle)` with a nullable `subtitle` is `CodecField<Contract, 'pg/bool@1', true>`. A result of PostGIS's `distance` and `distanceSphere` is always nullable. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except as `operation-results-can-be-null`, `in-over-a-list-with-nulls-can-be-null` and `fns-and-or-typed-by-predicate-results` say.
+An operation result is nullable when the field it is called on, or a column or value passed to it, can be null, as `operation-results-can-be-null` says for an operation called through `fns`: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and `p.title.ilike(p.subtitle)` with a nullable `subtitle` is `CodecField<Contract, 'pg/bool@1', true>`. A result of PostGIS's `stDistance` and `stDistanceSphere` is always nullable. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except as `operation-results-can-be-null`, `in-over-a-list-with-nulls-can-be-null` and `fns-and-or-typed-by-predicate-results` say.
 
 An operation result and a condition now have what a field of their codec has:
 
@@ -2247,7 +2253,7 @@ row.distance?.toFixed(2) ?? 'no embedding';
 ```
 
 - Do not silence the error with `!` or a cast: the value can be null. A filter such as `fns.ne(f.embedding, null)` removes those rows, but does not change the type; there, skip the row or throw when the value is null.
-- PostGIS's `distance`, `distanceSphere` and `distanceMeters` can be null for every column, required or not, because a distance to an empty geometry is null.
+- PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` can be null for every column, required or not, because a distance to an empty geometry is null.
 - Where such a result goes into a place that takes no null, such as the text of `fns.websearchToTsquery(...)`, the update value of a required field, or your own function that takes a `nullable: false` expression, give it a value in SQL: ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``.
 - A required field of a variant that shares its base's table, such as `severity` of `Bug`, is typed as nullable in a callback, because its column is. So in `Task.variant('bug').where({ id }).updateAll((b, { fns }) => ({ flagged: fns.ilike(b.severity, '%x%') }))`, where `flagged` is a required field, the value is refused now. Write ``flagged: fns.raw`coalesce(${fns.ilike(b.severity, '%x%')}, false)`.returns('pg/bool@1')``, which also compiles when a later release types the field as required.
 
