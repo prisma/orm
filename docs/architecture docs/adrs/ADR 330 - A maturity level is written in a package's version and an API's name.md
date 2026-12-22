@@ -225,7 +225,13 @@ The third row assumes the extension uses only the GA functions of that package. 
 
 Today only `@prisma/orm-extension-supabase` needs the list. Its runtime extends the PostgreSQL client's runtime class and uses the `ea_` members of the class below it. The names are ours and so is the extension, so keeping them costs us one commitment on a known list. A tilde instead would cost its users: an application with a caret on its other lines would get a mismatch at every new minor, and would have to move to tildes and give up automatic updates of its GA packages for as long as the extension is below GA.
 
-Two checks hold the rule. `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list, or when the list holds one that is not used or not published. The API compatibility job fails on a break in a listed export, as it does for a GA one. Before a name goes on the list, ask whether we already know we must change it; if so, give the extension a GA API instead.
+This is what notices a break of the rule:
+
+- **An incomplete list:** `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list, or when the list holds one that is not used or not published.
+- **A break in a listed export:** the API compatibility job fails, as it does for a GA export. It cannot compare the types of two of them, `ea_buildPostgresQueryMembers` and `ea_buildPostgresStaticContext`, and fails only when one is removed. For these, a [type test in the Supabase extension](../../../packages/3-extensions/supabase/test/kept-postgres-builders.types.test-d.ts) holds the signatures the extension relies on, and fails to compile when the function no longer fits.
+- **A break in a listed member of `SqlRuntimeBase`:** the job fails, because it checks a member like its class. But a record in `api-breaks.json` covers the whole class, so an `allowed` record written for an unlisted member also covers a listed one changed in the same commit. Nothing checks this: whoever reviews an `allowed` record on `SqlRuntimeBase` has to check that no listed member broke.
+
+Before a name goes on the list, ask whether we already know we must change it; if so, give the extension a GA API instead.
 
 An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
 

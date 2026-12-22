@@ -1,5 +1,5 @@
 {
-  "$comment": "Names below GA in GA packages that an extension of ours uses. Each keeps working until the next major version, because the extension accepts later releases of those packages with a caret (ADR 330). They stay below GA for everyone else. The API compatibility job fails on a break in one, and scripts/public-api/kept-level-names.test.mjs checks that the list is complete.",
+  "$comment": "Names below GA in GA packages that an extension of ours uses. Each keeps working until the next major version, because the extension accepts later releases of those packages with a caret (ADR 330). They stay below GA for everyone else. scripts/public-api/kept-level-names.test.mjs checks that the list is complete. The API compatibility job fails on a break in an export here, except that it cannot compare the types of ea_buildPostgresQueryMembers and ea_buildPostgresStaticContext: packages/3-extensions/supabase/test/kept-postgres-builders.types.test-d.ts does that. It fails on a break in a member too, unless an `allowed` record on the class covers it, which a reviewer has to check.",
   "names": [
     {
       "package": "@prisma/orm-family-sql",

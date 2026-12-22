@@ -106,12 +106,12 @@ An application that lists `@prisma/composer`, or a package whose name starts wit
 "@prisma/orm-family-sql":        "8.0.1",
 "@prisma/orm-target-postgres":   "8.0.1",
 "@prisma/orm-toolchain":         "8.0.1",
-"@prisma/composer":              "0.47.0",
-"@prisma/composer-prisma-cloud": "0.47.0",
+"@prisma/composer":              "0.47.0",  // example: see below
+"@prisma/composer-prisma-cloud": "0.47.0",  // example: see below
 "prisma":                        "8.0.1"
 ```
 
-An Early Access package is `"8.0.1-ea.0"`. `pnpm view prisma@8.0.1 dependencies` shows the Composer version.
+An Early Access package is `"8.0.1-ea.0"`. For the Composer packages, write the Composer version that `prisma` 8.0.1 lists in its dependencies, which `pnpm view prisma@8.0.1 dependencies` shows. `0.47.0` is only an example.
 
 Composer moves in both steps, to `8.0.0-rc.30` and to 8.0: each time, to the version that step's `prisma` depends on. Composer has breaking changes of its own, so before you deploy read its [release notes](https://github.com/prisma/composer/releases) for every version you cross.
 
