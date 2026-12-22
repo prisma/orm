@@ -21,7 +21,7 @@ Reach for the ORM first; drop to `db.sql` when the ORM can't express the shape. 
 | Eager-load related records | **ORM `.include(...)`** | Composes with `.where` / `.select` / `.orderBy` / `.limit` per branch. |
 | Aggregate (count, sum, avg) | **ORM `.aggregate(...)`** | Typed result; works with grouping (`.groupBy(...).aggregate(...)`). |
 | `INSERT ... RETURNING` / `UPDATE ... RETURNING` typed result | **ORM mutations** (returns updated rows) or **`db.sql.<ns>.<t>.insert(...).returning(...)`** | ORM returns inserted/updated rows; SQL builder exposes `.returning(...)` explicitly. |
-| Computed projection (e.g. `ST_DistanceSphere(location, point) AS meters`) alongside model fields | **SQL builder (`db.sql.<ns>.<t>`)** | The ORM projects model fields; arbitrary expression projection is the SQL builder's seam. |
+| Computed projection (e.g. `ST_Distance(location::geography, point::geography) AS meters`) alongside model fields | **SQL builder (`db.sql.<ns>.<t>`)** | The ORM projects model fields; arbitrary expression projection is the SQL builder's seam. |
 | Complex `JOIN` | **SQL builder** | The ORM doesn't express arbitrary joins. |
 | Postgres-specific feature (`LATERAL` joins, `DISTINCT ON`, row locks, custom aggregates) | **SQL builder**, falling back to extension operators when the extension provides them | DSL first; extensions can contribute operators (`postgis`, `pgvector`). |
 | Set operation (`UNION`, `INTERSECT`, `EXCEPT`), window function (`ROW_NUMBER() OVER (...)`), `WITH`, aggregate `FILTER (WHERE ...)` | **Raw SQL (``db.raw.sql`…` ``)** | Neither the ORM nor the SQL builder expresses them. Declare the result columns with `.returnsRow({ ... })` so the rows stay typed. |
@@ -732,11 +732,11 @@ Each row must include every column that is not nullable and has no default; leav
 ### Computed projections and joins
 
 ```typescript
-// Project a computed expression alongside model fields.
+// Project a computed expression alongside model fields. Ordering by distance (the <-> operator) lets a GiST index on location serve the order; distance is in the SRID's units, so away from the equator its order can differ from the order in metres.
 const plan = db.sql.public.cafe
   .select('id', 'name')
-  .select('meters', (f, fns) => fns.distanceSphere(f.location, point))
-  .orderBy((f, fns) => fns.distanceSphere(f.location, point), { direction: 'asc' })
+  .select('meters', (f, fns) => fns.distanceMeters(f.location, point))
+  .orderBy((f, fns) => fns.distance(f.location, point), { direction: 'asc' })
   .orderBy((f) => f.id, { direction: 'asc' })
   .limit(limit)
   .build();
