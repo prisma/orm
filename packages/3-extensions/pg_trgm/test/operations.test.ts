@@ -10,15 +10,15 @@ const operations = [
   ['trgmSimilarity', 'similarity("post"."title", $1)'],
   ['trgmWordSimilarity', 'word_similarity($1, "post"."title")'],
   ['trgmStrictWordSimilarity', 'strict_word_similarity($1, "post"."title")'],
-  ['trgmDistance', '"post"."title" <-> $1'],
-  ['trgmWordDistance', '"post"."title" <->> $1'],
-  ['trgmStrictWordDistance', '"post"."title" <->>> $1'],
+  ['trgmDistance', '(("post"."title") <-> ($1))'],
+  ['trgmWordDistance', '(("post"."title") <->> ($1))'],
+  ['trgmStrictWordDistance', '(("post"."title") <->>> ($1))'],
 ] as const;
 
 const predicates = [
-  ['trgmSimilar', '"post"."title" % $1'],
-  ['trgmWordSimilar', '"post"."title" %> $1'],
-  ['trgmStrictWordSimilar', '"post"."title" %>> $1'],
+  ['trgmSimilar', '(("post"."title") % ($1))'],
+  ['trgmWordSimilar', '(("post"."title") %> ($1))'],
+  ['trgmStrictWordSimilar', '(("post"."title") %>> ($1))'],
 ] as const;
 
 describe('the SQL each pg_trgm operation renders', () => {

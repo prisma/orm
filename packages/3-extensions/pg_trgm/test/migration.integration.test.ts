@@ -35,7 +35,10 @@ const frameworkComponents = [
   pgTrgmDescriptor,
 ] as const;
 
-describe('trigram indexes through a planned migration', { concurrent: false }, () => {
+describe('trigram indexes through a planned migration', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let driver: Awaited<ReturnType<typeof postgresDriverDescriptor.create>>;
 
@@ -74,9 +77,7 @@ describe('trigram indexes through a planned migration', { concurrent: false }, (
     return result.plan;
   }
 
-  it('creates the extension and both indexes, and plans nothing more', {
-    timeout: timeouts.spinUpPpgDev,
-  }, async () => {
+  it('creates the extension and both indexes, and plans nothing more', async () => {
     const planned = await plan();
     const applied = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,

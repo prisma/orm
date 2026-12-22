@@ -9,7 +9,10 @@ import pgTrgm from '../src/exports/runtime';
 import { postContract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
 
-describe('pg_trgm used without declaring the extension', { concurrent: false }, () => {
+describe('pg_trgm used without declaring the extension', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
 

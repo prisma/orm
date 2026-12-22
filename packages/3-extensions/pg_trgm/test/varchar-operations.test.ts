@@ -12,7 +12,7 @@ describe('pg_trgm on varchar, char and citext fields', () => {
     const method = tags.select('id').where((p) => p.name.trgmSimilar('word'));
     const fn = tags.select('id').where((p, { fns }) => fns.trgmSimilar(p.name, 'word'));
     const expected = {
-      sql: 'SELECT "tag"."id" AS "id" FROM "public"."tag" WHERE "tag"."name" % $1',
+      sql: 'SELECT "tag"."id" AS "id" FROM "public"."tag" WHERE (("tag"."name") % ($1))',
       params: ['word'],
     };
     expect(db.toSql(method.prepared.all().plan)).toEqual(expected);
@@ -35,7 +35,7 @@ describe('pg_trgm on varchar, char and citext fields', () => {
       .where((p) => p.label.trgmWordSimilar('word'))
       .prepared.all().plan;
     expect(db.toSql(plan)).toEqual({
-      sql: 'SELECT "tag"."id" AS "id" FROM "public"."tag" WHERE "tag"."label" %> $1',
+      sql: 'SELECT "tag"."id" AS "id" FROM "public"."tag" WHERE (("tag"."label") %> ($1))',
       params: ['word'],
     });
   });
