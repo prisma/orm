@@ -959,7 +959,7 @@ function upsertReadKey(
 }
 
 /**
- * An assignment that changes no value. On a polymorphic base it is the discriminator's, because PostgreSQL takes a stronger row lock when the statement assigns a key column, one that conflicts with the lock of a foreign key check on the row. It reads the stored value: the row can be of another variant, and `excluded` holds the created row's discriminator.
+ * An assignment that changes no value. On a polymorphic base it is the discriminator's, because PostgreSQL takes a stronger row lock when the statement assigns a key column, one that conflicts with the lock of a foreign key check on the row. A discriminator that is part of a unique constraint counts as a key column too, so there the stronger lock remains. It reads the stored value: the row can be of another variant, and `excluded` holds the created row's discriminator.
  */
 function assignmentOfOwnValue(
   contract: Contract<SqlStorage>,

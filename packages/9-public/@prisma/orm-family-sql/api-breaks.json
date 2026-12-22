@@ -18559,24 +18559,6 @@
   },
   {
     "path": "./orm-client",
-    "export": "CreateInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9a5cc91deccd5f66",
-    "reason": "It reaches the relation mutators of its relation fields, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
-  },
-  {
-    "path": "./orm-client",
-    "export": "MutationUpdateInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "82b322b579f7bb12",
-    "reason": "It reaches the relation mutators of its relation fields, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
-  },
-  {
-    "path": "./orm-client",
     "export": "AggregateSelector",
     "test": "type",
     "kind": "break",
@@ -18592,15 +18574,6 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "9c9865d400890e40",
     "reason": "It reaches `AggregateSelector`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
-  },
-  {
-    "path": "./orm-client",
-    "export": "AggregateResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "860b7df2acce1b43",
-    "reason": "It reaches `AggregateSpec`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
   },
   {
     "path": "./orm-client",
