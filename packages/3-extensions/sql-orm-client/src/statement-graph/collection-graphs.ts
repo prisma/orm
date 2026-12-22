@@ -641,7 +641,7 @@ export function createAllGraph(
   if (data.length === 0) {
     return b.graph;
   }
-  const rows = createRowsOf(collection, data);
+  const rows = createRowsOf(collection, data, returns === 'rows' ? 'createAll' : 'createAndCount');
   if (conflict !== undefined) {
     const method = returns === 'rows' ? 'createAll()' : 'createAndCount()';
     const { modelName, state } = collection;
@@ -830,7 +830,7 @@ export function upsertGraph(
       owner,
     );
   }
-  const create = createRowOf(context, model, state.variantValue, createData, new Map());
+  const create = createRowOf(context, model, state.variantValue, createData, new Map(), 'upsert');
   addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upserted = addUpsert(b, model, create, update.base, conflictColumns, [], owner);
   const readKey = upsertReadKey(collection, create, conflictColumns);
@@ -876,6 +876,7 @@ function upsertVariantGraph(
     variantTable,
     createData,
     new Map(),
+    'upsert',
   );
   addExistingRowCheck(b, collection, create.base, conflictColumns, owner);
   const upserted = addUpsert(b, model, create.base, update.base, conflictColumns, [], owner);

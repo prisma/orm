@@ -526,7 +526,8 @@ describe('create options on a relation', () => {
             kind: 'create',
             relation: 'features',
             reason: 'mti-variant',
-            variant: 'Feature',
+            variant: 'feature',
+            variantModel: 'Feature',
           },
         }),
       );
@@ -759,7 +760,9 @@ describe('onConflict on a create through variant()', () => {
 
     await projects.where({ id: 1 }).updateFirst({
       tasks: (tasks: VariantMutator) =>
-        tasks.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+        tasks
+          .variant('bug')
+          .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
     } as never);
 
     const insert = runtime.executions[1]?.plan.ast;
@@ -799,7 +802,9 @@ describe('onConflict on a create through variant()', () => {
     await expect(
       comments.where({ id: 1 }).updateFirst({
         task: (task: VariantMutator) =>
-          task.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+          task
+            .variant('bug')
+            .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
       } as never),
     ).rejects.toMatchObject({
       code: 'ORM.RELATION_ROW_MISSING',
@@ -822,7 +827,13 @@ describe('onConflict on a create through variant()', () => {
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
           'The onConflict option is not supported on variant "Feature" of model "Task" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.',
-        meta: { kind: 'create', relation: 'tasks', reason: 'mti-variant', variant: 'Feature' },
+        meta: {
+          kind: 'create',
+          relation: 'tasks',
+          reason: 'mti-variant',
+          variant: 'feature',
+          variantModel: 'Feature',
+        },
       }),
     );
   });
