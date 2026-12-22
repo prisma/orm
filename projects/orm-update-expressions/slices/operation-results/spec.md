@@ -212,6 +212,7 @@ One statement: whatever an ORM callback builds from a field is a field of its co
 | `OrmFunctionsOf<CT, OT>` is used without a contract in `test/integration/test/sql-orm-client/fns-parity.test-d.ts` | The contract parameter has a default under which conditions are expressions without methods, as in the spike, unless every use can pass a contract | The implementer reports which. |
 | A contract whose boolean codec lacks the `equality` or the `order` trait | The Boolean field has the comparison methods the codec's traits give, and `isNull` and `isNotNull` | No test contract is invented for it. |
 | `pnpm api:compat` could not install the last release on this machine in slice 1 and in dispatch 3 | Try it again after the rebase; if it cannot run, say so in the report | The records then come from the `API compatibility` job of the pull request. |
+| Main refuses `undefined` in comparisons, parameters and callback conditions since pull request 31518, inside the functions this slice changes | Every check is kept. A field built from a node has the `place` of the field or the `fns` it was built from, so a comparison on a condition or on an operation result checks its operands too (operator, 2026-12-22) | `filters.ts` is main's file. |
 | Two tests in `test/integration/test/contract-builder.test.ts` failed on `0deb4904c360a` with `InvariantError: The stack registers no codec with the boolean trait` | Run the file on `origin/main` after the rebase | They are an accepted failure only if they still fail on `origin/main`. |
 
 ## Slice-specific done conditions

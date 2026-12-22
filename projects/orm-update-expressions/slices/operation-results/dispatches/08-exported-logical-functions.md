@@ -115,3 +115,20 @@ Round 2 resolved to `never`. The operator decided on 2026-12-22 that the exporte
 - [ ] Every gate of the plan passes, the 108 files of `test/sql-orm-client` included, run after your last change. Output in `wip/d8r3-gate-*.log`.
 - [ ] `api.txt` is regenerated and `pnpm api:check` passes. Report whether `api.txt` still differs from `7c7a68bd71b12` for `and`, `or`, `not`, `CodecField` and `CodecListField` beyond what dispatches 6 and 7 changed.
 - [ ] The report gives the ORM client's typecheck instantiations and `git diff --shortstat origin/main...HEAD -- . ':!projects' ':!**/api.txt' ':!**/api-breaks.json'`. Use the merge base, not the tip of `origin/main`, which is 102 commits ahead; do not rebase and do not push.
+
+## Rebase onto `origin/main`, 2026-12-22, after round 3's two commits
+
+`2992ee1a75e1d` on main (pull request 31518) makes a comparison, a parameter and a callback condition refuse `undefined`, inside `createScalarFieldAccessor`, `createExtensionMethodFactory` and `createOrmFunctions`. The operator decided on 2026-12-22 how the two are combined:
+
+- Every check main added is kept: the same calls refuse `undefined`, with the same errors. No test of main is changed, weakened or deleted, except an assertion of an exact type, `returnType` or key list of a condition, which states the Boolean field in full.
+- A field built from a node (the result of a comparison, of an operation, of a function of `fns`) is built with the `place` of the field or the `fns` it was built from, so a comparison on it checks its operands as a comparison on a model field does: `p.views.gt(10).eq(undefined)` throws as `p.views.gt(undefined)` does. Tests, written before the resolution is finished: one for a comparison on a condition, one for a comparison on an operation result, one for a comparison on a condition from `fns`, each asserting the error main's tests assert for the same `place`.
+- `filters.ts` is main's file, unchanged. `git diff origin/main -- packages/3-extensions/sql-orm-client/src/filters.ts` is empty after the rebase. Report what main changed in it for `and`, `or` and `not`, and whether the type tests and unit tests of round 3 still state what the three functions return; if main changed their result, state main's result in those tests and report it.
+- `api.txt`: regenerate. `api-breaks.json`: main's records and this branch's records both.
+
+Stop and report, with `git rebase --abort` or the conflict left in place, whichever loses less work:
+
+- A test of main's `undefined` checks cannot pass unless what a check does, where it runs or what it throws is changed.
+- Main changed, in any other commit, what a comparison method, an operation method or `fns` returns.
+- The rebase replays so many conflicting commits that a single merge of `origin/main` would be the smaller risk. Do not merge instead; say so.
+
+After the rebase: `pnpm install` if the lockfile changed, `pnpm build`, every gate of the plan including the 108 files of `test/sql-orm-client` and `pnpm typecheck:examples`, `pnpm api:update`, `pnpm api:check`. Output in `wip/d8rb-gate-*.log`. Then the "Completed when" list of round 3, with `origin/main` in the place of `7c7a68bd71b12` for `filters.ts`. Do not push.
