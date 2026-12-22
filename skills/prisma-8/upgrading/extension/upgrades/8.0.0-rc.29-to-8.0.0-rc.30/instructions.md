@@ -30,13 +30,15 @@ changes:
       An extension whose contract declares a PostgreSQL extension, or any entity whose name is unique across the database, is refused when a command loads the configuration, with `CONTRACT.PACK_CONTRIBUTION_INVALID`. The application declares the extension in its own contract. Remove the declaration from the extension's contract; an extension whose contract space then describes nothing it installs removes the contract space.
     detection:
       glob: "**/*.{ts,mts,prisma}"
-      matches: "extension\\(\\s*['\"][\\w-]+['\"]|(?:^|\\n)\\s*extension\\s+[\\w-]+\\s*\\{"
+      matches:
+        - "extension\\(\\s*['\"][\\w-]+['\"]|(?:^|\\n)\\s*extension\\s+[\\w-]+\\s*\\{"
   - id: pgvector-postgis-citext-carry-no-contract-space
     summary: |
       The control descriptors of `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis` and `@prisma/orm-postgres-contrib/citext` have no `contractSpace`. Code that read it gets `undefined`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs}"
-      matches: "(pgvector|postgis|citext)\\w*\\.contractSpace"
+      matches:
+        - "(pgvector|postgis|citext)\\w*\\.contractSpace"
   - id: capability-lists-gain-outer-joins
     summary: |
       Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.

@@ -66,7 +66,8 @@ changes:
       pgvector (`@prisma/orm-extension-pgvector`), PostGIS (`@prisma/orm-extension-postgis`) and citext (`@prisma/orm-postgres-contrib/citext`) no longer declare or create their PostgreSQL extension. The application's contract declares it, in the schema the application chooses. Without the declaration, the first migration that creates a column of the extension's type fails with `type "vector" does not exist` and rolls back.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs}"
-      matches: "@prisma/orm-extension-(pgvector|postgis)/control|@prisma/orm-postgres-contrib/citext/control"
+      matches:
+        - "@prisma/orm-extension-(pgvector|postgis)/control|@prisma/orm-postgres-contrib/citext/control"
   - id: extension-in-prisma-schema
     summary: |
       An extension declared in the unbound namespace, or listed in a Prisma 7 schema with no `schema:`, now fails `db verify`, `db sign` and `db migrate` when it is installed in Prisma's own schema `prisma` (or `prisma_contract`). Declare it in a named namespace, such as `public`, and move it there.
@@ -75,7 +76,8 @@ changes:
       A Prisma 7 schema read with `prisma7Schema(...)` declares each extension in its datasource `extensions` list in the application's contract: in the namespace of its `schema:` argument, or in the unbound namespace when it has none, where it used to be `public`. `vector`, `postgis` and `citext` are included, and no longer need their pack composed. The contract's storage hash changes.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs}"
-      matches: "prisma7Schema\\("
+      matches:
+        - "prisma7Schema\\("
   - id: removed-renamed-type-names
     summary: |
       The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. The script rewrites each to its replacement; the contract does not change.
@@ -368,7 +370,8 @@ changes:
       `prisma db migrate --dry-run` and `prisma migration status` no longer take `--from`. Both read the database they are given and start where it is, as `db migrate` itself does. A command that passes `--from` to either fails with `CLI.COMMAND_MOVED`, naming the command to run instead.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs,md}"
-      matches: "(migration status|db migrate)[^\\n;&|`]*--from\\b"
+      matches:
+        - "(migration status|db migrate)[^\\n;&|`]*--from\\b"
   - id: status-origin-given-unknown-removed
     summary: |
       In `prisma migration status --json`, `spaces[].origin` is never `given` or `unknown`, and `spaces[].state` is always present.
@@ -377,25 +380,29 @@ changes:
       `prisma migration status`, `prisma migration log` and `prisma db migrate --dry-run` refuse a config that sets a connection and no `driver` with `CONFIG.DRIVER_REQUIRED`, as `db migrate` does. They used to give `CONFIG.DB_CONNECTION_REQUIRED` with an empty `missingFlags`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs,md}"
-      matches: "DB_CONNECTION_REQUIRED[\\s\\S]{0,300}missingFlags|missingFlags[\\s\\S]{0,300}DB_CONNECTION_REQUIRED"
+      matches:
+        - "DB_CONNECTION_REQUIRED[\\s\\S]{0,300}missingFlags|missingFlags[\\s\\S]{0,300}DB_CONNECTION_REQUIRED"
   - id: ref-set-promotion-keeps-both-refs-invariants
     summary: |
       `prisma migration ref set <a> <b>`, when `<b>` names another ref, now writes the invariants of both refs into `<a>`, not only `<a>`'s own. Its `--json` result gains `addedInvariants`. A script that edits a ref's `invariants` (the data changes a deploy to the ref must run, by their `invariantId`) in the JSON should use `prisma migration ref invariant add` and `delete` instead.
     detection:
       glob: "**/*.{sh,yml,yaml,json,ts,mts,js,mjs}"
-      matches: "migration ref set|refs/[^\"'\\s]+\\.json"
+      matches:
+        - "migration ref set|refs/[^\"'\\s]+\\.json"
   - id: no-invariant-path-payload
     summary: |
       `MIGRATION.NO_INVARIANT_PATH` now has the same payload from `prisma db migrate`, `prisma db migrate --dry-run` and `prisma migration status --to <ref>`: `spaceId`, `fromHash`, `targetHash`, `required`, `missing`, `providedBy`, `structuralPath`, and `ref` when a ref was named. `missing` lists only the data changes no path provides; it used to list every data change missing from the path `db migrate` takes. `required` lists only the data changes the database's contract signature does not record; `db migrate` used to list every one the ref requires. `spaceId` is always present; `db migrate` used to leave it out for the application space. The dry run used to give only `spaceId` and `missing`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
-      matches: "NO_INVARIANT_PATH"
+      matches:
+        - "NO_INVARIANT_PATH"
   - id: status-data-changes-pending
     summary: |
       `prisma migration status --to <ref>` marks pending the migrations `db migrate --to <ref>` would run. These include data-only migrations that provide data changes the ref requires and the database's contract signature does not record, even one the ledger records as applied. A database at the ref's contract whose signature lacks such a data change is now `pending`, not `Up to date` (`state: "pending"`, not `"up-to-date"`). The headline counts those migrations (`N pending, providing data changes <names>`), and the `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
     detection:
       glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
-      matches: "MISSING_INVARIANTS|[\"']up-to-date[\"']|migration status[^\\n;&|`]*--to\\b"
+      matches:
+        - "MISSING_INVARIANTS|[\"']up-to-date[\"']|migration status[^\\n;&|`]*--to\\b"
   - id: planner-warnings-have-own-codes
     summary: |
       The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`. The codes name the situation, not the object: an operation the policy leaves out is `MIGRATION.POLICY_VIOLATION`, and a change the planner cannot make is `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, whatever it touches. A first `migration plan` with nothing to create now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, in place of a `nothingToCreate` conflict.
