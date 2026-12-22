@@ -66,7 +66,7 @@ describe.runIf(postgisServerUrl)(
       database = undefined;
     }, timeouts.spinUpPpgDev);
 
-    it.fails('still drops the check constraint PostGIS puts on spatial_ref_sys when the contract declares the table', async () => {
+    it('still drops the check constraint PostGIS puts on spatial_ref_sys when the contract declares the table', async () => {
       const driver = await postgresDriver.create(database!.url);
       try {
         const planned = postgresTarget.createPlanner(controlAdapter).plan({
@@ -81,7 +81,17 @@ describe.runIf(postgisServerUrl)(
           snapshotsImportPath: '../../snapshots',
         });
         if (planned.kind !== 'success') throw new Error(JSON.stringify(planned));
-        expect((await Promise.all(planned.plan.operations)).map((op) => op.id)).toEqual([]);
+        expect(
+          (await Promise.all(planned.plan.operations)).map((op) => ({
+            id: op.id,
+            operationClass: op.operationClass,
+          })),
+        ).toEqual([
+          {
+            id: 'dropCheckConstraint.spatial_ref_sys.spatial_ref_sys_srid_check',
+            operationClass: 'widening',
+          },
+        ]);
       } finally {
         await driver.close();
       }
