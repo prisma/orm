@@ -112,13 +112,14 @@ for (const manifestPath of trackedManifests) {
 // contribute to, so the tracked emitted artefacts (examples and extension
 // test fixtures) carry the old version after a bump and `fixtures:check`
 // diffs them. Restamping here is exactly the change a re-emit would make.
-// Migration snapshots are content-addressed and are never rewritten.
+// Migration snapshots are content-addressed and are never rewritten, and neither are the files an
+// earlier release stored (test/integration/scripts/save-stored-samples.ts).
 const trackedArtefacts = execSync("git ls-files -- '*contract.json' '*contract.d.ts'", {
   cwd: rootDir,
   encoding: 'utf-8',
 })
   .split('\n')
-  .filter((rel) => rel && !/(^|\/)migrations\/snapshots\//.test(rel));
+  .filter((rel) => rel && !/(^|\/)(migrations\/snapshots|stored-by-release)\//.test(rel));
 
 for (const rel of trackedArtefacts) {
   const artefactPath = path.join(rootDir, rel);

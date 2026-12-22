@@ -1,86 +1,129 @@
 #!/usr/bin/env node
 /**
- * Saves a sample of every file and database record this release writes, for PostgreSQL and MongoDB, by running the real commands on a small project of each. `test/stored-files/stored-by-release.test.ts` has every later release read them.
+ * Saves a sample of every file and database record this release writes, for PostgreSQL and MongoDB, by running the real commands on small projects. `test/stored-files/stored-by-release.test.ts` has every later release read them.
  *
- * Usage, on the release commit and after `pnpm build`: node test/integration/scripts/save-stored-samples.ts
+ * Usage, on the release commit and after `pnpm build`, from the repository root:
  *
- * It writes the folder of the root version, removes the samples of earlier pre-releases, and refuses to replace a release's.
+ *   node test/integration/scripts/save-stored-samples.ts
+ *     writes the folder of the root version, then removes the samples of pre-releases. It refuses to replace a release's.
+ *   node test/integration/scripts/save-stored-samples.ts --compare build
+ *   node test/integration/scripts/save-stored-samples.ts --compare published
+ *     writes the samples again, with the built packages or with the ones on the registry, and lists what differs from the saved folder of the root version, apart from times and what is made from them. It changes no saved file.
  */
 import { execFile } from 'node:child_process';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join, relative } from 'node:path';
-import { promisify } from 'node:util';
+import { basename, dirname, join, relative } from 'node:path';
+import { parseArgs, promisify } from 'node:util';
 import { createDevDatabase, withClient } from '@repo/test-utils';
-import { BSON, type Document, MongoClient } from 'mongodb';
+import { BSON, type Db, type Document, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { planWorkspace } from '../../../scripts/release-plan-workspace.ts';
 
 const execFileAsync = promisify(execFile);
 
 const packageRoot = join(import.meta.dirname, '..');
 const repoRoot = join(packageRoot, '../..');
-const cli = join(repoRoot, 'packages/1-framework/3-tooling/cli/dist/bin.mjs');
 const sources = join(import.meta.dirname, 'stored-samples');
-const { version } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+const version: string = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).version;
 const everyRelease = join(
   packageRoot,
   'test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release',
 );
-const samples = join(everyRelease, version);
+const saved = join(everyRelease, version);
 
 const INVARIANT = 'user-plan-filled';
 
+/** Where the samples are written, and the `prisma` that writes them. */
+interface Destination {
+  readonly dir: string;
+  readonly cli: string;
+}
+
 interface Database {
-  readonly name: 'postgres' | 'mongo';
   readonly url: string;
-  /** Puts one user without a plan in the database. */
-  seed(): Promise<void>;
-  /** Fills in the `migration.ts` that `migration plan --backfill User.plan` scaffolds. */
-  fillMigration(source: string): string;
   /** What the commands left in the database, as the text of `database.json`. */
   save(): Promise<string>;
 }
 
+interface MigratedDatabase extends Database {
+  /** Puts one user without a plan in the database. */
+  seed(): Promise<void>;
+  /** Fills in the `migration.ts` that `migration plan --backfill User.plan` scaffolds. */
+  fillMigration(source: string): string;
+}
+
 function replaced(text: string, from: string, to: string): string {
-  if (!text.includes(from)) throw new Error(`migration.ts does not contain ${from}`);
+  if (!text.includes(from)) throw new Error(`migration.ts does not contain ${from}:\n${text}`);
   return text.replace(from, () => to);
 }
 
-async function saveProject(database: Database): Promise<void> {
-  const project = join(samples, database.name);
-  const source = join(sources, database.name);
-  const run = (script: string, ...args: readonly string[]) =>
+function startProject(destination: Destination, name: string, databaseUrl: string) {
+  const project = join(destination.dir, name);
+  cpSync(join(sources, name), project, {
+    recursive: true,
+    filter: (file) => !['initial.prisma', 'changed.prisma'].includes(basename(file)),
+  });
+  const run = (cwd: string, script: string, args: readonly string[]) =>
     execFileAsync(process.execPath, [script, ...args], {
-      cwd: project,
-      env: { ...process.env, CI: 'false', DO_NOT_TRACK: '1', DATABASE_URL: database.url },
+      cwd,
+      env: { ...process.env, CI: 'false', DO_NOT_TRACK: '1', DATABASE_URL: databaseUrl },
     });
-  const prisma = (...args: readonly string[]) => run(cli, ...args);
+  return {
+    project,
+    useContract: (file: 'initial' | 'changed') =>
+      copyFileSync(join(sources, name, `${file}.prisma`), join(project, 'contract.prisma')),
+    prisma: (...args: readonly string[]) => run(project, destination.cli, args),
+    prismaIn: (dir: string, ...args: readonly string[]) =>
+      run(join(project, dir), destination.cli, args),
+    node: (script: string) => run(project, script, []),
+  };
+}
 
-  mkdirSync(project, { recursive: true });
-  copyFileSync(join(source, 'prisma.config.ts'), join(project, 'prisma.config.ts'));
-  copyFileSync(join(source, 'initial.prisma'), join(project, 'contract.prisma'));
+type Project = ReturnType<typeof startProject>;
+
+function plannedMigration(migrations: string, name: string): string {
+  const planned = readdirSync(migrations).find((dir) => dir.endsWith(`_${name}`));
+  if (planned === undefined) throw new Error(`migration plan wrote no ${name} migration`);
+  return planned;
+}
+
+/** What the author of an extension with tables of its own does before an application can list it. */
+async function writeExtension({ project, prismaIn }: Project): Promise<void> {
+  await prismaIn('extension', 'contract', 'emit');
+  await prismaIn('extension', 'migration', 'plan', '--name', 'create_audit_event');
+  const planned = plannedMigration(join(project, 'extension/migrations/app'), 'create_audit_event');
+  await prismaIn('extension', 'migration', 'ref', 'set', 'head', planned);
+  const descriptor = join(project, 'extension/control.ts');
+  writeFileSync(descriptor, readFileSync(descriptor, 'utf8').replaceAll('MIGRATION', planned));
+}
+
+/** A project that deploys with migration files. */
+async function saveMigratedProject(running: Project, database: MigratedDatabase): Promise<void> {
+  const { project, prisma } = running;
+  running.useContract('initial');
   await prisma('contract', 'emit');
   await prisma('migration', 'plan', '--name', 'init');
   await prisma('db', 'migrate');
   await prisma('db', 'sign', '--advance-ref', 'staging');
   await database.seed();
 
-  copyFileSync(join(source, 'changed.prisma'), join(project, 'contract.prisma'));
+  running.useContract('changed');
   await prisma('contract', 'emit');
   await prisma('migration', 'plan', '--name', 'add_plan', '--backfill', 'User.plan');
-  const migrations = join(project, 'migrations/app');
-  const planned = readdirSync(migrations).find((name) => name.endsWith('_add_plan'));
-  if (planned === undefined) throw new Error('migration plan wrote no add_plan migration');
-  const migrationFile = join(migrations, planned, 'migration.ts');
+  const planned = plannedMigration(join(project, 'migrations/app'), 'add_plan');
+  const migrationFile = join(project, 'migrations/app', planned, 'migration.ts');
   writeFileSync(migrationFile, database.fillMigration(readFileSync(migrationFile, 'utf8')));
-  await run(migrationFile);
+  await running.node(migrationFile);
 
   await prisma('migration', 'ref', 'set', 'production', planned);
   await prisma('migration', 'ref', 'invariant', 'add', 'production', INVARIANT);
@@ -88,6 +131,19 @@ async function saveProject(database: Database): Promise<void> {
   await prisma('db', 'migrate', '--to', 'production', '--permit-policy-change');
 
   writeFileSync(join(project, 'database.json'), await database.save());
+}
+
+/** A project without migration files, as `prisma orm init` starts one. */
+async function saveUpdatedProject(running: Project, database: Database): Promise<void> {
+  running.useContract('initial');
+  await running.prisma('contract', 'emit');
+  await running.prisma('db', 'init');
+
+  running.useContract('changed');
+  await running.prisma('contract', 'emit');
+  await running.prisma('db', 'update');
+
+  writeFileSync(join(running.project, 'database.json'), await database.save());
 }
 
 const RECORD_STATEMENTS = `
@@ -102,15 +158,44 @@ const RECORD_STATEMENTS = `
   CREATE EVENT TRIGGER stored_sample ON ddl_command_end EXECUTE FUNCTION stored_sample.record();
 `;
 
-async function savePostgres(): Promise<void> {
+async function onPostgres(use: (url: string) => Promise<void>): Promise<void> {
   const server = await createDevDatabase();
   try {
     await withClient(server.connectionString, (client) => client.query(RECORD_STATEMENTS));
-    await saveProject({
-      name: 'postgres',
-      url: server.connectionString,
+    await use(server.connectionString);
+  } finally {
+    await server.close();
+  }
+}
+
+function recordedByPostgres(url: string): Promise<string> {
+  return withClient(url, async (client) => {
+    const statements = await client.query<{ sql: string }>(
+      'SELECT sql FROM stored_sample.statements ORDER BY id',
+    );
+    const tables = await client.query<{ name: string }>(
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'prisma' ORDER BY table_name",
+    );
+    const rows: Record<string, unknown> = {};
+    for (const { name } of tables.rows) {
+      const recorded = await client.query<{ row: unknown }>(
+        `SELECT to_jsonb(t) AS row FROM prisma."${name}" t`,
+      );
+      rows[name] = recorded.rows.map(({ row }) => row);
+    }
+    return `${JSON.stringify({ statements: statements.rows.map(({ sql }) => sql), rows }, null, 2)}\n`;
+  });
+}
+
+const savePostgres = (destination: Destination) =>
+  onPostgres(async (url) => {
+    const running = startProject(destination, 'postgres', url);
+    await withClient(url, (client) => client.query('CREATE ROLE app_user'));
+    await writeExtension(running);
+    await saveMigratedProject(running, {
+      url,
       seed: () =>
-        withClient(server.connectionString, async (client) => {
+        withClient(url, async (client) => {
           await client.query(
             `INSERT INTO "user" (id, email, nicknames, scores) VALUES (gen_random_uuid(), 'ada@example.com', '{}', '{}')`,
           );
@@ -119,109 +204,226 @@ async function savePostgres(): Promise<void> {
         [
           [
             'export default class M',
-            'const { sql: db } = postgres({\n  contract: contractFromJson<End>(endContract),\n  extensions: [pgvector],\n});\n\nexport default class M',
+            'const { sql: db } = postgres({\n  contract: contractFromJson<End>(endContract),\n  extensions: [pgvector, audit],\n});\n\nexport default class M',
           ],
           [
             "from '@prisma/orm-postgres/migration';\n",
-            "from '@prisma/orm-postgres/migration';\nimport postgres from '@prisma/orm-postgres/runtime';\nimport { contractFromJson } from '@prisma/orm-postgres/static';\nimport pgvector from '@prisma/orm-extension-pgvector/runtime';\n",
+            "from '@prisma/orm-postgres/migration';\nimport postgres from '@prisma/orm-postgres/runtime';\nimport { contractFromJson } from '@prisma/orm-postgres/static';\nimport pgvector from '@prisma/orm-extension-pgvector/runtime';\nimport audit from '../../../extension/runtime.ts';\n",
           ],
           [
             "'backfill-user-plan', {",
             `'backfill-user-plan', {\n        invariantId: '${INVARIANT}',`,
           ],
           [
-            "placeholder('User.plan:check')",
+            "placeholder('public.User.plan:check')",
             "db.public.user.select('id').where((f, fns) => fns.eq(f.plan, null)).limit(1)",
           ],
           [
-            "placeholder('User.plan:run')",
+            "placeholder('public.User.plan:run')",
             "db.public.user.update({ plan: 'free' }).where((f, fns) => fns.eq(f.plan, null))",
           ],
           [', placeholder }', ' }'],
         ].reduce((text, [from = '', to = '']) => replaced(text, from, to), source),
-      save: () =>
-        withClient(server.connectionString, async (client) => {
-          const statements = await client.query<{ sql: string }>(
-            'SELECT sql FROM stored_sample.statements ORDER BY id',
-          );
-          const tables = await client.query<{ name: string }>(
-            "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'prisma' ORDER BY table_name",
-          );
-          const rows: Record<string, unknown> = {};
-          for (const { name } of tables.rows) {
-            const saved = await client.query<{ row: unknown }>(
-              `SELECT to_jsonb(t) AS row FROM prisma."${name}" t`,
-            );
-            rows[name] = saved.rows.map(({ row }) => row);
-          }
-          return `${JSON.stringify({ statements: statements.rows.map(({ sql }) => sql), rows }, null, 2)}\n`;
-        }),
+      save: () => recordedByPostgres(url),
     });
-  } finally {
-    await server.close();
+  });
+
+const savePostgresDbUpdate = (destination: Destination) =>
+  onPostgres((url) =>
+    saveUpdatedProject(startProject(destination, 'postgres-db-update', url), {
+      url,
+      save: () => recordedByPostgres(url),
+    }),
+  );
+
+async function recordedByMongo(db: Db): Promise<string> {
+  const collections: Document[] = [];
+  const listed = await db.listCollections({}, { nameOnly: true }).toArray();
+  for (const { name } of listed.sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
+    const collection = db.collection(String(name));
+    const [info] = await db.listCollections({ name }).toArray();
+    const indexes = await collection.listIndexes().toArray();
+    collections.push({
+      name: String(name),
+      options: Reflect.get(Object(info), 'options'),
+      indexes: indexes.filter((index) => String(index['name']) !== '_id_'),
+      documents: String(name).startsWith('prisma_') ? await collection.find().toArray() : [],
+    });
   }
+  return `${BSON.EJSON.stringify({ collections }, undefined, 2, { relaxed: false })}\n`;
 }
 
-async function saveMongo(): Promise<void> {
+async function saveMongo(destination: Destination): Promise<void> {
   const server = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   const client = new MongoClient(server.getUri(), { promoteValues: false });
-  try {
+  const database = (name: string) => {
     const url = new URL(server.getUri());
-    url.pathname = '/stored_sample';
-    const db = client.db('stored_sample');
-    await saveProject({
-      name: 'mongo',
-      url: url.toString(),
-      seed: async () => {
-        await db
-          .collection('users')
-          .insertOne({ email: 'ada@example.com', nicknames: [], scores: [] });
-      },
-      fillMigration: (source) =>
-        [
+    url.pathname = `/${name}`;
+    const db = client.db(name);
+    return { url: url.toString(), db, save: () => recordedByMongo(db) };
+  };
+  try {
+    const migrated = database('migrated');
+    const updated = database('updated');
+    await allDone([
+      saveMigratedProject(startProject(destination, 'mongo', migrated.url), {
+        ...migrated,
+        seed: async () => {
+          await migrated.db
+            .collection('users')
+            .insertOne({ email: 'ada@example.com', nicknames: [], scores: [] });
+        },
+        fillMigration: (source) =>
           [
-            "dataTransform('User.plan', {",
-            `dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
-          ],
-          ["placeholder('User.plan:update')", "{ $set: { plan: 'free' } }"],
-          ['  placeholder,\n', ''],
-        ].reduce((text, [from = '', to = '']) => replaced(text, from, to), source),
-      save: async () => {
-        const collections: Document[] = [];
-        const listed = await db.listCollections({}, { nameOnly: true }).toArray();
-        for (const { name } of listed.sort((a, b) =>
-          String(a.name).localeCompare(String(b.name)),
-        )) {
-          const collection = db.collection(String(name));
-          const [info] = await db.listCollections({ name }).toArray();
-          const indexes = await collection.listIndexes().toArray();
-          collections.push({
-            name: String(name),
-            options: Reflect.get(Object(info), 'options'),
-            indexes: indexes.filter((index) => String(index['name']) !== '_id_'),
-            documents: String(name).startsWith('prisma_') ? await collection.find().toArray() : [],
-          });
-        }
-        return `${BSON.EJSON.stringify({ collections }, undefined, 2, { relaxed: false })}\n`;
-      },
-    });
+            [
+              "dataTransform('User.plan', {",
+              `dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
+            ],
+            ["placeholder('User.plan:update')", "{ $set: { plan: 'free' } }"],
+            ['  placeholder,\n', ''],
+          ].reduce((text, [from = '', to = '']) => replaced(text, from, to), source),
+      }),
+      saveUpdatedProject(startProject(destination, 'mongo-db-update', updated.url), updated),
+    ]);
   } finally {
     await client.close();
     await server.stop();
   }
 }
 
-const isPreRelease = (release: string) => release.includes('-');
+/** Waits for every one, so that no command still runs when a failure is reported. */
+async function allDone(running: readonly Promise<void>[]): Promise<void> {
+  const failures = (await Promise.allSettled(running)).flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : [],
+  );
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, 'Several samples failed');
+}
 
-if (existsSync(samples) && !isPreRelease(version)) {
-  throw new Error(
-    `${relative(repoRoot, samples)} exists, and a release's sample is never saved again`,
+async function writeSamples(destination: Destination): Promise<void> {
+  rmSync(destination.dir, { recursive: true, force: true });
+  try {
+    await allDone([
+      savePostgres(destination),
+      savePostgresDbUpdate(destination),
+      saveMongo(destination),
+    ]);
+  } catch (error) {
+    rmSync(destination.dir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+const built: Destination = {
+  dir: join(everyRelease, '.being-written'),
+  cli: join(repoRoot, 'packages/1-framework/3-tooling/cli/dist/bin.mjs'),
+};
+
+/** A project outside the workspace with the packages the registry has for the root version. */
+async function published(): Promise<Destination> {
+  const dir = join(repoRoot, 'wip/published-stored-samples');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const plan = planWorkspace(repoRoot, version);
+  const { devDependencies } = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
+  const dependencies = {
+    '@prisma/cli-engine': devDependencies['@prisma/cli-engine'],
+    ...Object.fromEntries(
+      Object.entries(plan)
+        .filter(([name]) =>
+          /\/orm-(framework|toolchain|postgres|mongo|(family|target)-(sql|postgres|mongo)|extension-pgvector)$/.test(
+            name,
+          ),
+        )
+        .map(([name, release]) => [name, release.version]),
+    ),
+  };
+  writeFileSync(
+    join(dir, 'package.json'),
+    `${JSON.stringify({ private: true, type: 'module', dependencies }, null, 2)}\n`,
+  );
+  const cli = join(dir, 'prisma.mjs');
+  writeFileSync(
+    cli,
+    "import { runOrmBin } from '@prisma/orm-toolchain/cli';\n\nawait runOrmBin();\n",
+  );
+  await execFileAsync('pnpm', ['install', '--ignore-workspace', '--ignore-scripts'], {
+    cwd: dir,
+  });
+  return { dir: join(dir, 'samples'), cli };
+}
+
+/** Every file of the samples under `dir`, with the values that differ in each run replaced by what they are. */
+function comparable(dir: string): ReadonlyMap<string, string> {
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const migrationNames = new Set<string>();
+  const migrationHashes = new Map<string, string>();
+  for (const file of files.filter((path) => basename(path) === 'migration.json')) {
+    const name = basename(dirname(file));
+    migrationNames.add(name);
+    migrationHashes.set(
+      JSON.parse(readFileSync(file, 'utf8')).migrationHash,
+      `<hash of ${name.slice(name.indexOf('_') + 1)}>`,
+    );
+  }
+  const withoutTimes = (text: string) => {
+    let result = text;
+    for (const name of migrationNames) {
+      result = result.replaceAll(name, `<time>${name.slice(name.indexOf('_'))}`);
+    }
+    for (const [hash, name] of migrationHashes) result = result.replaceAll(hash, name);
+    return result
+      .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)/g, '<time>')
+      .replace(/("\$date": \{\s*"\$numberLong": )"\d+"/g, '$1"<time>"')
+      .replace(/("\$oid": )"[0-9a-f]{24}"/g, '$1"<id>"');
+  };
+  return new Map(
+    files.map((file) => [
+      withoutTimes(relative(dir, file)),
+      withoutTimes(readFileSync(file, 'utf8')),
+    ]),
   );
 }
-for (const entry of readdirSync(everyRelease, { withFileTypes: true })) {
-  if (entry.isDirectory() && isPreRelease(entry.name))
-    rmSync(join(everyRelease, entry.name), { recursive: true });
+
+async function compareWithSaved(destination: Destination): Promise<void> {
+  if (!existsSync(saved)) throw new Error(`${relative(repoRoot, saved)} does not exist`);
+  await writeSamples(destination);
+  const [before, after] = [comparable(saved), comparable(destination.dir)];
+  const different = [...new Set([...before.keys(), ...after.keys()])]
+    .filter((file) => before.get(file) !== after.get(file))
+    .sort();
+  if (different.length === 0) {
+    rmSync(destination.dir, { recursive: true });
+    console.log(`All ${before.size} files are what ${relative(repoRoot, saved)} holds.`);
+    return;
+  }
+  console.error(
+    `${different.length} of ${before.size} files differ from ${relative(repoRoot, saved)}. Compare them with ${relative(repoRoot, destination.dir)}:\n${different.map((file) => `  ${file}`).join('\n')}`,
+  );
+  process.exitCode = 1;
 }
-await savePostgres();
-await saveMongo();
-console.log(`Saved ${relative(repoRoot, samples)}`);
+
+const isPreRelease = (release: string) => release.includes('-');
+
+async function saveRelease(): Promise<void> {
+  if (existsSync(saved) && !isPreRelease(version)) {
+    throw new Error(
+      `${relative(repoRoot, saved)} exists, and a release's sample is never saved again`,
+    );
+  }
+  await writeSamples(built);
+  for (const entry of readdirSync(everyRelease, { withFileTypes: true })) {
+    if (entry.isDirectory() && isPreRelease(entry.name) && entry.name !== basename(built.dir))
+      rmSync(join(everyRelease, entry.name), { recursive: true });
+  }
+  renameSync(built.dir, saved);
+  console.log(`Saved ${relative(repoRoot, saved)}`);
+}
+
+const { compare } = parseArgs({ options: { compare: { type: 'string' } } }).values;
+if (compare === undefined) await saveRelease();
+else if (compare === 'build') await compareWithSaved(built);
+else if (compare === 'published') await compareWithSaved(await published());
+else throw new Error(`--compare takes build or published, not ${compare}`);

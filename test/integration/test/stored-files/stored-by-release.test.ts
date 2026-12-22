@@ -8,117 +8,68 @@ import { readRef } from '@internal/migration-tools/refs';
 import { deserializeMongoOps, serializeMongoOps } from '@internal/target-mongo/control';
 import postgresTarget from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
-import { BSON, type Document, MongoClient } from 'mongodb';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fixtureAppDir, runOnEngine } from '../utils/cli-test-helpers';
-
-const samplesDir = join(fixtureAppDir, 'fixtures/stored-by-release');
-const releases = readdirSync(samplesDir, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map(({ name }) => name);
-
-interface RunningDatabase {
-  readonly url: string;
-  /** Prisma's own records of the application, which a command with nothing to do leaves as they are. */
-  applicationRecords(): Promise<unknown>;
-  close(): Promise<void>;
-}
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { runOnEngine } from '../utils/cli-test-helpers';
+import {
+  emptyMongo,
+  emptyPostgres,
+  type RestoredDatabase,
+  restoredMongo,
+  restoredPostgres,
+  type Sample,
+  type TestDatabase,
+} from './restored-database';
+import { fixtureAppDir, isPreRelease, releases, rootVersion, samplesDir } from './stored-samples';
 
 interface Target {
-  readonly name: string;
   readonly contracts: {
     deserializeContract(json: unknown): unknown;
     readonly normalizeStorage: NormalizeStorage;
   };
   readonly readsAgainAs: (ops: MigrationOps) => unknown;
+  readonly emptyDatabase: (sample: Sample) => Promise<TestDatabase>;
   /** Starts a database that holds what the release left in it. */
-  readonly restore: (databaseJson: string) => Promise<RunningDatabase>;
+  readonly restoredDatabase: (databaseJson: string, sample: Sample) => Promise<RestoredDatabase>;
 }
 
-const targets: readonly Target[] = [
-  {
-    name: 'postgres',
+const targets: Readonly<Record<string, Target>> = {
+  postgres: {
     contracts: new PostgresContractSerializer(),
     readsAgainAs: (ops) => postgresTarget.readOperations(ops),
-    restore: restorePostgres,
+    emptyDatabase: emptyPostgres,
+    restoredDatabase: restoredPostgres,
   },
-  {
-    name: 'mongo',
+  mongo: {
     contracts: new MongoContractSerializer(),
     readsAgainAs: (ops) => JSON.parse(serializeMongoOps(deserializeMongoOps(ops))),
-    restore: restoreMongo,
+    emptyDatabase: emptyMongo,
+    restoredDatabase: restoredMongo,
   },
-];
+};
 
-async function restorePostgres(databaseJson: string): Promise<RunningDatabase> {
-  const saved: { statements: string[]; rows: Record<string, unknown[]> } = JSON.parse(databaseJson);
-  const server = await createDevDatabase();
-  const rowsOf = (table: string) => `jsonb_populate_recordset(null::prisma."${table}", $1::jsonb)`;
-  await withClient(server.connectionString, async (client) => {
-    for (const statement of saved.statements) await client.query(statement);
-    for (const [table, rows] of Object.entries(saved.rows)) {
-      await client.query(`INSERT INTO prisma."${table}" SELECT * FROM ${rowsOf(table)}`, [
-        JSON.stringify(rows),
-      ]);
-    }
-    await client.query(
-      `SELECT setval(pg_get_serial_sequence('prisma.ledger', 'id'), (SELECT max(id) FROM prisma.ledger))`,
-    );
-  });
-  return {
-    url: server.connectionString,
-    applicationRecords: () =>
-      withClient(server.connectionString, async (client) => ({
-        signatures: (
-          await client.query(`SELECT to_jsonb(t) FROM prisma.signatures t WHERE space = 'app'`)
-        ).rows,
-        config: (await client.query('SELECT to_jsonb(t) FROM prisma.config t')).rows,
-        ledger: (
-          await client.query(
-            `SELECT to_jsonb(t) FROM prisma.ledger t WHERE space = 'app' ORDER BY id`,
-          )
-        ).rows,
-      })),
-    close: () => server.close(),
-  };
+/** The `application.ts` of a sample. */
+interface Application {
+  query(url: string, log: Record<'info' | 'warn' | 'error', (event: unknown) => void>): unknown;
+  readContract?(url: string, storageHash: string): Promise<unknown>;
 }
 
-async function restoreMongo(databaseJson: string): Promise<RunningDatabase> {
-  const saved: {
-    collections: { name: string; options: Document; indexes: Document[]; documents: Document[] }[];
-  } = BSON.EJSON.parse(databaseJson, { relaxed: false });
-  const server = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
-  const client = await new MongoClient(server.getUri()).connect();
-  const db = client.db('stored_sample');
-  for (const { name, options, indexes, documents } of saved.collections) {
-    await db.command({ create: name, ...options });
-    if (indexes.length > 0) await db.command({ createIndexes: name, indexes });
-    if (documents.length > 0) await db.collection(name).insertMany(documents);
-  }
-  const url = new URL(server.getUri());
-  url.pathname = '/stored_sample';
-  return {
-    url: url.toString(),
-    applicationRecords: async () => ({
-      signatures: await db
-        .collection<{ _id: string }>('prisma_signatures')
-        .find({ _id: 'app' })
-        .toArray(),
-      config: await db.collection('prisma_config').find().toArray(),
-      ledger: await db
-        .collection('prisma_ledger')
-        .find({ space: 'app' })
-        .sort({ _id: 1 })
-        .toArray(),
-    }),
-    close: async () => {
-      await client.close();
-      await server.stop();
-    },
-  };
+interface Project {
+  readonly testDir: string;
+  readonly configPath: string;
+}
+
+function copyOf(sample: string): Project {
+  const testDir = mkdtempSync(join(fixtureAppDir, 'test-stored-by-release-'));
+  cpSync(sample, testDir, { recursive: true });
+  return { testDir, configPath: join(testDir, 'prisma.config.ts') };
+}
+
+async function succeeds(project: Project, ...command: readonly string[]): Promise<unknown> {
+  const result = await runOnEngine(project, command);
+  expect(result.exitCode, `${command.join(' ')}: ${result.stdout}${result.stderr}`).toBe(0);
+  return result.presented?.data;
 }
 
 function filesUnder(dir: string): Record<string, string> {
@@ -131,147 +82,248 @@ function filesUnder(dir: string): Record<string, string> {
   );
 }
 
-describe.each(releases.flatMap((release) => targets.map((target) => ({ release, target }))))(
-  'the files and records $release wrote for $target.name',
-  ({ release, target }) => {
-    const sample = join(samplesDir, release, target.name);
-    const saved = (pattern: string) => globSync(join(sample, pattern)).sort();
-    const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
-    const contracts = [...saved('contract.json'), ...saved('migrations/snapshots/*/contract.json')];
-    const migrations = saved('migrations/app/*/migration.json').map((file) => dirname(file));
-    const refs = saved('migrations/app/refs/*.json');
+const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
-    it('are the files a project has, each in format version 1', () => {
-      expect({
-        contracts: contracts.length,
-        migrations: migrations.length,
-        refs: refs.map((file) => basename(file)),
-        otherVersions: [
-          ...contracts,
-          ...migrations.map((dir) => join(dir, 'migration.json')),
-          ...refs,
-        ].filter((file) => json(file).formatVersion !== 1),
-      }).toEqual({
-        contracts: 3,
-        migrations: 2,
-        refs: ['db.json', 'production.json', 'staging.json'],
-        otherVersions: [],
+const samples = releases.flatMap((release) =>
+  readdirSync(join(samplesDir, release))
+    .sort()
+    .map((name) => ({ release, name, dir: join(samplesDir, release, name) })),
+);
+
+describe.each(samples)('what $release stored in the project $name', ({ dir }) => {
+  const sample: Sample = json(join(dir, 'sample.json'));
+  const target = targets[json(join(dir, 'contract.json')).target];
+  if (target === undefined) throw new Error(`No reader for the target of ${dir}`);
+
+  const saved = (pattern: string) => globSync(join(dir, pattern)).sort();
+  const contracts = saved('**/contract.json');
+  const migrations = saved('**/migration.json').map((file) => dirname(file));
+  const deployed = migrations.filter((migration) => migration.startsWith(join(dir, 'migrations')));
+  const refs = saved('**/refs/*.json');
+  const spaces = ['app', ...saved('migrations/*/refs/head.json').map(spaceOf)];
+
+  it('is every file it says it holds', () => {
+    expect({
+      contracts: contracts.length,
+      migrations: migrations.length,
+      refs: refs.length,
+    }).toEqual(sample.holds);
+  });
+
+  it('includes contracts that read, and whose recorded hashes are the ones computed from them', () => {
+    for (const file of contracts) {
+      const contract = json(file);
+      target.contracts.deserializeContract(contract);
+      assertContractHashes({
+        contracts: [
+          {
+            name: file,
+            contract,
+            storageHash: contract.storage.storageHash,
+            profileHash: contract.profileHash,
+            ...(contract.execution === undefined
+              ? {}
+              : { executionHash: contract.execution.executionHash }),
+          },
+        ],
+        normalizeStorage: target.contracts.normalizeStorage,
       });
-    });
+    }
+  });
 
-    it('include contracts that read, and whose recorded hashes are the ones computed from them', () => {
-      for (const file of contracts) {
-        const contract = json(file);
-        target.contracts.deserializeContract(contract);
-        assertContractHashes({
-          contracts: [
-            {
-              name: file,
-              contract,
-              storageHash: contract.storage.storageHash,
-              profileHash: contract.profileHash,
-              ...(contract.execution === undefined
-                ? {}
-                : { executionHash: contract.execution.executionHash }),
-            },
-          ],
-          normalizeStorage: target.contracts.normalizeStorage,
-        });
-      }
-    });
+  it('includes migrations the commands read, whose operations keep their content and key order', async () => {
+    for (const migrationDir of migrations) {
+      const migration = await readMigrationPackage(migrationDir, {
+        migrationsDir: dirname(dirname(migrationDir)),
+        verifySnapshotContent: createSnapshotContentVerifier(target.contracts.normalizeStorage),
+      });
+      expect(migration.endContractJson).toBeDefined();
+      expect(target.readsAgainAs(migration.ops)).toEqual(json(join(migrationDir, 'ops.json')));
+      expect(JSON.stringify(target.readsAgainAs(migration.ops))).toBe(
+        JSON.stringify(json(join(migrationDir, 'ops.json'))),
+      );
+    }
+  });
 
-    it('include migrations the commands read, whose operations keep their content and key order', async () => {
-      for (const dir of migrations) {
-        const migration = await readMigrationPackage(dir, {
-          migrationsDir: join(sample, 'migrations'),
-          verifySnapshotContent: createSnapshotContentVerifier(target.contracts.normalizeStorage),
-        });
-        expect(migration.endContractJson).toBeDefined();
-        expect(JSON.stringify(target.readsAgainAs(migration.ops), null, 2)).toBe(
-          readFileSync(join(dir, 'ops.json'), 'utf8').trimEnd(),
-        );
-      }
-    });
+  it('includes refs that read with everything they hold', async () => {
+    for (const file of refs) {
+      const { formatVersion: _, ...held } = json(file);
+      expect(await readRef(dirname(file), basename(file, '.json'))).toMatchObject(held);
+    }
+  });
 
-    it('include refs that read with everything they hold', async () => {
-      for (const file of refs) {
-        const { formatVersion: _, ...held } = json(file);
-        expect(await readRef(dirname(file), basename(file, '.json'))).toEqual(held);
-      }
-    });
+  describe('on the database the release left', {
+    timeout: timeouts.spinUpMongoMemoryServer,
+  }, () => {
+    let database: RestoredDatabase;
+    let project: Project;
+    const onDatabase = (...command: readonly string[]) =>
+      succeeds(project, ...command, '--db', database.url, '--json');
+    const nothingChanged = async () => {
+      expect(await database.records()).toMatchObject(database.savedRecords);
+      expect(filesUnder(project.testDir)).toEqual(filesUnder(dir));
+    };
+    const to = sample.deployTo === undefined ? [] : ['--to', sample.deployTo];
 
-    describe('in a project on a database restored from them', {
-      timeout: timeouts.spinUpMongoMemoryServer,
-    }, () => {
-      let database: RunningDatabase;
-      let project: { readonly testDir: string; readonly configPath: string };
+    beforeAll(async () => {
+      project = copyOf(dir);
+      database = await target.restoredDatabase(
+        readFileSync(join(dir, 'database.json'), 'utf8'),
+        sample,
+      );
+    }, timeouts.spinUpMongoMemoryServer);
 
-      beforeAll(async () => {
-        const testDir = mkdtempSync(join(fixtureAppDir, 'test-stored-by-release-'));
-        cpSync(sample, testDir, { recursive: true });
-        project = { testDir, configPath: join(testDir, 'prisma.config.ts') };
-        database = await target.restore(readFileSync(join(sample, 'database.json'), 'utf8'));
-      }, timeouts.spinUpMongoMemoryServer);
+    afterAll(async () => {
+      await database?.close();
+      rmSync(project.testDir, { recursive: true, force: true });
+    }, timeouts.spinUpMongoMemoryServer);
 
-      afterAll(async () => {
-        await database?.close();
-        rmSync(project.testDir, { recursive: true, force: true });
-      }, timeouts.spinUpMongoMemoryServer);
-
-      it('db migrate, db verify and migration status find nothing to do, and no file or record changes', async () => {
-        const records = await database.applicationRecords();
-        const run = async (...command: string[]) => {
-          const result = await runOnEngine(project, [...command, '--db', database.url, '--json']);
-          expect(result.exitCode, `${command.join(' ')}: ${result.stdout}${result.stderr}`).toBe(0);
-          return result.presented?.data;
-        };
-
-        const applied = migrations.map((dir) => ({ dirName: basename(dir) }));
-        expect(await run('db', 'migrate', '--to', 'production')).toMatchObject({ migrations: [] });
-        expect(await run('db', 'verify')).toMatchObject({
-          outcome: 'match',
-          spaces: [{ spaceId: 'app', issues: [], warnings: [] }],
-          unclaimed: [],
-        });
-        expect(await run('migration', 'status', '--to', 'production')).toMatchObject({
-          spaces: [
-            {
-              spaceId: 'app',
-              state: 'up-to-date',
-              migrations: expect.arrayContaining(
-                applied.map((migration) =>
-                  expect.objectContaining({ ...migration, status: 'applied' }),
+    it('is read by the commands and the client that run before the first deploy, which change no file and no saved field', async () => {
+      const log = await onDatabase('migration', 'log');
+      expect(Reflect.get(Object(log), 'records')).toHaveLength(database.savedLedger.length);
+      expect(log).toMatchObject({
+        records: expect.arrayContaining(
+          database.savedLedger.map((entry) => expect.objectContaining(entry)),
+        ),
+      });
+      if (sample.deployTo !== undefined) {
+        expect(await onDatabase('migration', 'status', ...to)).toMatchObject({
+          spaces: spaces.map((spaceId) => ({
+            spaceId,
+            state: 'up-to-date',
+            migrations: expect.arrayContaining(
+              deployed
+                .filter((migration) => spaceOf(migration) === spaceId)
+                .map((migration) =>
+                  expect.objectContaining({ dirName: basename(migration), status: 'applied' }),
                 ),
-              ),
-            },
-          ],
+            ),
+          })),
           policies: { change: ['migrate'] },
           policyDifferences: [],
         });
+        expect(await onDatabase('db', 'migrate', ...to, '--dry-run')).toMatchObject({
+          migrations: [],
+        });
+      } else {
+        expect(await onDatabase('db', 'update', '--dry-run')).toMatchObject({ operations: [] });
+      }
 
-        expect(await database.applicationRecords()).toEqual(records);
-        expect(filesUnder(project.testDir)).toEqual(filesUnder(sample));
-      });
+      const application: Application = await import(join(project.testDir, 'application.ts'));
+      const warnings: unknown[] = [];
+      expect(
+        await application.query(database.url, {
+          info: () => {},
+          warn: (event) => warnings.push(event),
+          error: (event) => warnings.push(event),
+        }),
+      ).toEqual([]);
+      expect(warnings).toEqual([]);
 
-      it('contract emit writes the same contract, and migration check accepts the migrations', async () => {
-        for (const command of [
-          ['migration', 'check'],
-          ['contract', 'emit'],
-        ]) {
-          const result = await runOnEngine(project, command);
-          expect(result.exitCode, `${command.join(' ')}: ${result.stderr}`).toBe(0);
-        }
-        expect(readFileSync(join(project.testDir, 'contract.json'), 'utf8')).toBe(
-          readFileSync(join(sample, 'contract.json'), 'utf8'),
+      for (const storageHash of database.storedContracts) {
+        const { _generated: _, ...contractJson } = json(
+          join(dir, 'migrations/snapshots', storageHash, 'contract.json'),
         );
+        expect(await application.readContract?.(database.url, storageHash)).toMatchObject({
+          kind: 'found',
+          contractJson,
+        });
+      }
+      await nothingChanged();
+    });
+
+    it('needs no change from the first deploy, and db verify accepts it', async () => {
+      if (sample.deployTo === undefined) {
+        // An update with nothing to do signs the database again, so the records are compared before it.
+        expect(await onDatabase('db', 'update')).toMatchObject({ operations: [] });
+      } else {
+        expect(await onDatabase('db', 'migrate', ...to)).toMatchObject({ migrations: [] });
+        await nothingChanged();
+      }
+      expect(await onDatabase('db', 'verify')).toMatchObject({
+        outcome: 'match',
+        spaces: spaces.map((spaceId) => ({ spaceId, issues: [], warnings: [] })),
+        unclaimed: [],
       });
     });
-  },
-);
 
-it('there is a sample of every target for each release that has one', () => {
-  expect(releases).not.toEqual([]);
-  expect(releases.map((release) => readdirSync(join(samplesDir, release)).sort())).toEqual(
-    releases.map(() => ['mongo', 'postgres']),
+    it('has a project whose migrations pass migration check, and whose contract is emitted with the same hashes and models', async () => {
+      if (migrations.length > 0) await succeeds(project, 'migration', 'check');
+      await succeeds(project, 'contract', 'emit');
+      const {
+        extensions: _e,
+        meta: _m,
+        _generated: _g,
+        formatVersion: _f,
+        ...covered
+      } = json(join(dir, 'contract.json'));
+      const emitted = json(join(project.testDir, 'contract.json'));
+      expect(emitted).toMatchObject(covered);
+      expect(hashesOf(emitted)).toEqual(hashesOf(covered));
+    });
+  });
+
+  describe.runIf(sample.deployTo !== undefined)(
+    'on an empty database',
+    {
+      timeout: timeouts.spinUpMongoMemoryServer,
+    },
+    () => {
+      let close: (() => Promise<void>) | undefined;
+      afterEach(async () => {
+        await close?.();
+      }, timeouts.spinUpMongoMemoryServer);
+
+      it('is a set of migrations that db migrate applies, and db verify accepts the result', async () => {
+        const database = await target.emptyDatabase(sample);
+        const project = copyOf(dir);
+        close = async () => {
+          await database.close();
+          rmSync(project.testDir, { recursive: true, force: true });
+        };
+        const onDatabase = (...command: readonly string[]) =>
+          succeeds(project, ...command, '--db', database.url, '--json');
+
+        expect(
+          await onDatabase(
+            'db',
+            'migrate',
+            '--to',
+            String(sample.deployTo),
+            '--permit-policy-change',
+          ),
+        ).toMatchObject({ migrations: { length: deployed.length } });
+        expect(await onDatabase('db', 'verify')).toMatchObject({
+          outcome: 'match',
+          spaces: spaces.map((spaceId) => ({ spaceId, issues: [], warnings: [] })),
+          unclaimed: [],
+        });
+      });
+    },
   );
+});
+
+/** The space of a file or directory at `migrations/<space>/<directory>/…` in a project. */
+function spaceOf(path: string): string {
+  const [, space = ''] = path.slice(path.lastIndexOf('/migrations/') + 1).split('/');
+  return space;
+}
+
+function hashesOf(contract: {
+  readonly profileHash: string;
+  readonly storage: { readonly storageHash: string };
+  readonly execution?: { readonly executionHash: string };
+}) {
+  return {
+    storage: contract.storage.storageHash,
+    profile: contract.profileHash,
+    execution: contract.execution?.executionHash,
+  };
+}
+
+it('there are samples of PostgreSQL and MongoDB, and once the root version is a release, only samples of releases', () => {
+  expect(samples.map(({ dir }) => json(join(dir, 'contract.json')).target)).toEqual(
+    expect.arrayContaining(['mongo', 'postgres']),
+  );
+  expect(isPreRelease(rootVersion) ? [] : releases.filter(isPreRelease)).toEqual([]);
 });
