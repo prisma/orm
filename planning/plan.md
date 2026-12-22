@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
-| Work found along the way | 21 of 23 (91%) | `█████████░` | 2 | 0 |
+| Work found along the way | 22 of 23 (96%) | `█████████░` | 1 | 0 |
 | Compatibility policy | 8 of 8 (100%) | `██████████` | 0 | 0 |
-| **All streams** | **69 of 71 (97%)** | `█████████░` | **2** | **0** |
+| **All streams** | **70 of 71 (99%)** | `█████████░` | **1** | **0** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 21 of 23 Must projects done (91%). 2 in progress (rows 29, 38), 0 not started.
+**GA readiness:** 22 of 23 Must projects done (96%). 1 in progress (row 29, only its docs), 0 not started.
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -170,7 +170,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 35 | ✅ 2/2 | `prisma orm init` fails under pnpm 12 with `ERR_PNPM_IGNORED_BUILDS`, and the advice it prints hits the same error. Init is every new project's first step, so every pnpm 12 user's first hour fails. A fix after 8.0 breaks nobody, but a broken first command for a major package manager should not ship as GA. Linear TML-4249. The same first step is reported to fail under Bun (TML-4254) and Yarn 4 (TML-4255); both are confirmed | Must | Will | Done 2026-12-22. Three causes, three small fixes. pnpm 11 and 12 refuse esbuild's build script: init writes the pnpm setting that skips it (agreed with Will). Bun: init resolves the project's `prisma` to Bun's download cache; fixed in the same prisma/orm pull request. Yarn 4 with `nodeLinker: node-modules`: `prisma` pins the Management API SDK at 1.119.0 while Composer accepts newer, so Yarn installs the toolchain twice; a one-line change in prisma/prisma-cli. Yarn's Plug'n'Play stays unsupported. |  |
 | 36 | ✅ 1/1 | Query operation results follow the nullability of the column they are called on. Today every SQL query operation types its result as never null: the PostgreSQL target's operations, pgvector's distances, PostGIS's functions and the new contrib packs. PostgreSQL returns null for a null argument, so `p.body.trgmSimilarity('x')` on a nullable `body` is typed `number` but can be null at run time. Changing `number` to `number | null` after 8.0 breaks the compilation of user code | Must | Will | Done 2026-12-22, in prisma/orm#31557. A result includes null when an argument can be null. PostGIS's three distances always include it, because an empty geometry also gives null. |  |
 | 37 | ✅ 1/1 | `include()` returns the related rows in place of a column's value when the relation has the name of any column in the model's table. Saving the value back can overwrite a `Json` column (prisma/orm#31556, Linear TML-4263) | Must | Will | Done 2026-12-22 for the SQL databases, in prisma/orm#31563. The same fault on MongoDB, which is Early Access, is fixed after 8.0.1. |  |
-| 38 | 🔄 | Rename the PostGIS package's 25 query operations after PostGIS's own functions, such as `stContains`. Today they put general names such as `equals`, `length` and `contains` on geometry fields. PostGIS is GA at 8.0, so after 8.0.1 the old names would stay until Prisma 9 | Must | Will | In progress: portia-56. Found by Serhii. Agreed with Will on 2026-12-22 that the last release candidate waits for it. |  |
+| 38 | ✅ 1/1 | Rename the PostGIS package's 25 query operations after PostGIS's own functions, such as `stContains`. Today they put general names such as `equals`, `length` and `contains` on geometry fields. PostGIS is GA at 8.0, so after 8.0.1 the old names would stay until Prisma 9 | Must | Will | Done 2026-12-22: prisma/orm#31571. Found by Serhii. |  |
 
 ## Stream 7: Compatibility policy
 
