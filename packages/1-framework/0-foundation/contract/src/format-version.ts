@@ -29,6 +29,7 @@ type FormatVersionProblem =
   | { readonly reason: 'notObject' }
   | { readonly reason: 'absent' }
   | { readonly reason: 'schemaVersion' }
+  | { readonly reason: 'otherSchemaVersion' }
   | { readonly reason: 'bothFields' }
   | { readonly reason: 'invalid'; readonly formatVersion: unknown };
 
@@ -239,7 +240,11 @@ function problemOf(document: unknown, knownVersions: readonly number[]): FormatV
       `Format version ${formatVersion} is neither one this release reads nor newer than them`,
     );
   }
-  if ('schemaVersion' in document) return { reason: 'schemaVersion' };
+  if ('schemaVersion' in document) {
+    return document['schemaVersion'] === '1'
+      ? { reason: 'schemaVersion' }
+      : { reason: 'otherSchemaVersion' };
+  }
   return { reason: 'absent' };
 }
 
@@ -325,6 +330,7 @@ type MissingProblem = Exclude<FormatVersionProblem, { reason: 'newer' }>;
 const MISSING_SUMMARIES: Readonly<Record<MissingProblem['reason'], string>> = {
   absent: 'has no format version',
   schemaVersion: 'has no format version',
+  otherSchemaVersion: 'has no format version',
   bothFields: 'has both "formatVersion" and "schemaVersion"',
   invalid: 'has a format version that is not valid',
   notObject: 'is not a JSON object',
@@ -349,8 +355,12 @@ function missingFix(
   if (noReleaseWroteThisFile(kind, problem)) {
     return snapshot ? SNAPSHOT_REMAKE_ADVICE : REMAKE_ADVICE[kind];
   }
+  const contractNote =
+    kind === 'contract'
+      ? ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.'
+      : '';
   return {
-    fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script: ${UPGRADE_GUIDES_URL}`,
+    fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`,
     nextActions: [
       { kind: 'open-url', label: 'Follow the upgrade instructions', url: UPGRADE_GUIDES_URL },
     ],
@@ -438,6 +448,7 @@ function noReleaseWroteThisFile(kind: StoredFileKind, problem: MissingProblem): 
     case 'notObject':
     case 'invalid':
     case 'bothFields':
+    case 'otherSchemaVersion':
       return true;
     case 'absent':
       return kind === 'contract';
@@ -457,6 +468,10 @@ function missingWhy(kind: StoredFileKind, problem: MissingProblem): string {
     case 'schemaVersion':
       return kind === 'contract'
         ? 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".'
+        : 'It has the field "schemaVersion", which no release of Prisma wrote into this kind of file.';
+    case 'otherSchemaVersion':
+      return kind === 'contract'
+        ? 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".'
         : 'It has the field "schemaVersion", which no release of Prisma wrote into this kind of file.';
     case 'bothFields':
       return kind === 'contract'

@@ -102,11 +102,19 @@ describe('readFormatVersion', () => {
       message: 'The contract file "/p/contract.json" has no format version',
       where: { path: '/p/contract.json' },
     };
+    const upgradeFix = (contractNote: string) =>
+      `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`;
     const upgradeAdvice = {
-      fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script: ${UPGRADE_GUIDES_URL}`,
+      fix: upgradeFix(''),
       nextActions: [
         { kind: 'open-url', label: 'Follow the upgrade instructions', url: UPGRADE_GUIDES_URL },
       ],
+    };
+    const contractUpgradeAdvice = {
+      ...upgradeAdvice,
+      fix: upgradeFix(
+        ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
+      ),
     };
     const emitAdvice = {
       fix: 'No release of Prisma wrote this file. Restore it from version control. If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.',
@@ -157,10 +165,21 @@ describe('readFormatVersion', () => {
     it('is refused when the file has the old schemaVersion field, as a file a pre-release wrote', () => {
       expect(read({ schemaVersion: '1', target: 'postgres' })).toMatchObject({
         ...missing,
-        ...upgradeAdvice,
+        ...contractUpgradeAdvice,
         why: 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".',
       });
     });
+
+    it.each([[{ schemaVersion: '2' }], [{ schemaVersion: 1 }]])(
+      'is refused as a contract no release wrote when its schemaVersion is %j, not the "1" a release candidate wrote',
+      (version) => {
+        expect(read({ ...version, target: 'postgres' })).toMatchObject({
+          ...missing,
+          ...emitAdvice,
+          why: 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".',
+        });
+      },
+    );
 
     it('advises the upgrade instructions for a migration file with no format version', () => {
       expect(
