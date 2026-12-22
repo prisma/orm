@@ -23,7 +23,6 @@ function clientOf(runtime: PgIntegrationRuntime) {
 type Client = ReturnType<typeof clientOf>;
 
 type EventsCallback = NonNullable<Parameters<Client['EventType']['create']>[0]['events']>;
-type EventsMutator = Parameters<EventsCallback>[0];
 
 async function withEvents(
   run: (db: Client, stored: () => Promise<unknown>) => Promise<void>,
@@ -260,7 +259,7 @@ describe('integration/discriminator-foreign-key', () => {
     timeouts.spinUpPpgDev,
   );
 
-  it.each<[string, (events: EventsMutator) => ReturnType<EventsMutator['connect']>]>([
+  it.each<[string, EventsCallback]>([
     ['connect([])', (events) => events.connect([])],
     ['connect([]) on another variant', (events) => events.variant('deploy').connect([])],
     [
