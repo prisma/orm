@@ -43,8 +43,9 @@ describe('migration status findings', () => {
   it('names the database in the db migrate that provides missing invariants when db.connection in the config has no value', () => {
     expect(
       missingInvariantsFinding({
-        missing: ['backfill'],
+        required: ['backfill'],
         refName: undefined,
+        runsAgain: false,
         invocation: noConnection,
       }).nextActions,
     ).toEqual([
@@ -52,6 +53,44 @@ describe('migration status findings', () => {
         kind: 'run-command',
         label: 'Apply the migrations that provide them',
         command: '{bin} db migrate --db <url>',
+      },
+    ]);
+  });
+
+  it('names the ref in the db migrate that provides missing invariants', () => {
+    expect(
+      missingInvariantsFinding({
+        required: ['backfill'],
+        refName: 'production',
+        runsAgain: false,
+        invocation: { ...noConnection, configLacksConnection: false },
+      }).nextActions,
+    ).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Apply the migrations that provide them',
+        command: '{bin} db migrate --to production',
+      },
+    ]);
+  });
+
+  it('says why a migration marked pending, runs again runs again only when one is', () => {
+    const finding = (runsAgain: boolean) =>
+      missingInvariantsFinding({
+        required: ['backfill'],
+        refName: 'production',
+        runsAgain,
+        invocation: undefined,
+      });
+
+    expect([finding(false), finding(true)].map(({ summary, why }) => ({ summary, why }))).toEqual([
+      {
+        summary: `The database's contract signature does not record data changes: "backfill"`,
+        why: "Ref `production` requires data changes that the database's contract signature does not record. `{bin} db migrate --to production` runs the migrations that provide them, and the signature then records them.",
+      },
+      {
+        summary: `The database's contract signature does not record data changes: "backfill"`,
+        why: "Ref `production` requires data changes that the database's contract signature does not record. `{bin} db migrate --to production` runs the migrations that provide them, and the signature then records them. If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.",
       },
     ]);
   });

@@ -93,6 +93,7 @@ function subjectsOf(calls: readonly OpFactoryCall[], fieldEvents: readonly Field
       storageRenames: new StorageRenames([], contract, contract, exactName),
       byHand: postgresTableRenameByHand(contract),
       removedVariants: [],
+      movedVariants: [],
       origins: NO_RENAMED_ORIGINS,
     },
   ).dataLoss;

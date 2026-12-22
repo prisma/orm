@@ -2,7 +2,8 @@
  * Previewing a merged branch's deploy with `db migrate --dry-run --to production` against the
  * database the deploy will run on. The database is at main's production contract and has had
  * main's data changes. The preview reads both from it, so a correct merge passes, and a wrong one
- * names the data change no migration on the route provides, never one the database has had.
+ * names only the data change no route provides, never one the database has had or one on the route.
+ * The deploy and `migration status` report the same error.
  */
 
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
@@ -10,12 +11,16 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  engineError,
   type JourneyContext,
+  migrationStatusAppSpace,
   parseJsonOutput,
+  parseMigrationStatusJson,
   planMigrationAndSelfEmit,
   runContractEmit,
   runMigrate,
   runMigrationNew,
+  runMigrationStatus,
   selfEmitMigration,
   setupJourney,
   swapContract,
@@ -25,6 +30,8 @@ import {
 import { postgresDataMigrationHeader } from '../utils/journey-workspace-helpers';
 
 const MAIN_DATA_CHANGES = ['main-a', 'main-b'];
+
+const RETARGETING = /retarget|ref set|move the ref|change the ref|another ref|point the ref/i;
 
 function writeRef(
   ctx: JourneyContext,
@@ -131,6 +138,19 @@ withTempDir(({ createTempDir }) => {
           ),
         ).toEqual(['add_phone', 'branch_x']);
 
+        const statusBefore = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
+        const appSpace = migrationStatusAppSpace(parseMigrationStatusJson(statusBefore));
+        expect(
+          {
+            state: appSpace.state,
+            pending: appSpace.migrations
+              .filter((migration) => migration.status === 'pending')
+              .map((migration) => migration.dirName.replace(/^\d+T\d+_/, ''))
+              .sort(),
+          },
+          'migration status marks pending the migrations the dry run lists, the data-only one included',
+        ).toEqual({ state: 'pending', pending: ['add_phone', 'branch_x'] });
+
         const sibling = await planned(ctx, 'contract-additive', main, 'side');
         await dataChange(ctx, sibling, 'side-y');
         writeRef(ctx, 'production', {
@@ -140,14 +160,19 @@ withTempDir(({ createTempDir }) => {
 
         const wrong = await runMigrate(ctx, ['--dry-run', '--to', 'production', '--json']);
         expect(wrong.exitCode, `wrong merge: ${wrong.stdout}`).toBe(2);
-        expect(wrong.envelope).toMatchObject({
-          ok: false,
-          error: { code: 'MIGRATION.NO_INVARIANT_PATH' },
+        const preview = engineError(wrong);
+        expect({ code: preview?.code, missing: preview?.meta?.['missing'] }).toEqual({
+          code: 'MIGRATION.NO_INVARIANT_PATH',
+          missing: ['side-y'],
         });
-        const missing =
-          wrong.envelope?.ok === false ? (wrong.envelope.error.meta?.['missing'] as unknown) : [];
-        expect(missing).toContain('side-y');
-        expect(missing).not.toEqual(expect.arrayContaining([expect.stringMatching(/^main-/)]));
+        expect(JSON.stringify(preview)).not.toMatch(RETARGETING);
+
+        const deploy = await runMigrate(ctx, ['--to', 'production', '--json']);
+        const status = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
+        expect(
+          { deploy: engineError(deploy), status: engineError(status) },
+          'the deploy and migration status report the error the dry run does',
+        ).toEqual({ deploy: preview, status: preview });
       },
       timeouts.spinUpPpgDev,
     );

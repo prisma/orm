@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, for Prisma 8",
+  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext and pg_trgm, for Prisma 8",
   "keywords": [
     "prisma-orm-extension"
   ],
@@ -19,6 +19,7 @@
   "dependencies": {},
   "devDependencies": {
     "@internal/extension-citext": "workspace:8.0.0-rc.29",
+    "@internal/extension-pg_trgm": "workspace:8.0.0-rc.29",
     "@prisma/orm-family-sql": "workspace:8.0.0-rc.29",
     "@prisma/orm-framework": "workspace:8.0.0-rc.29",
     "@prisma/orm-target-postgres": "workspace:8.0.0-rc.29",
@@ -44,6 +45,10 @@
     "./citext/control": "./dist/citext__control.mjs",
     "./citext/pack": "./dist/citext__pack.mjs",
     "./citext/runtime": "./dist/citext__runtime.mjs",
+    "./pg_trgm/control": "./dist/pg_trgm__control.mjs",
+    "./pg_trgm/operation-types": "./dist/pg_trgm__operation-types.mjs",
+    "./pg_trgm/pack": "./dist/pg_trgm__pack.mjs",
+    "./pg_trgm/runtime": "./dist/pg_trgm__runtime.mjs",
     "./package.json": "./package.json"
   },
   "repository": {

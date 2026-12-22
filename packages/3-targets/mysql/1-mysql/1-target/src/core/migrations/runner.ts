@@ -13,6 +13,8 @@ import {
   type SqlMigrationRunnerFailure,
   type SqlMigrationRunnerResult,
   type SqlMigrationRunnerSuccessValue,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import {
   type BlockingObject,
@@ -71,6 +73,7 @@ import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
+import { variantRowsCondition } from './variant-rows';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -385,6 +388,21 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<Checked> {
     for (const step of operation[phase]) {
       if (firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
+      const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+      if (notMoved !== undefined) {
+        const counted = await driver.query<{ rows: number | string }>(
+          `SELECT COUNT(*) AS \`rows\` FROM ${quoteIdentifier(notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+        );
+        return runnerFailure(
+          'MIGRATION.PRECHECK_FAILED',
+          variantRowsNotMovedSummary(
+            notMoved,
+            Number(counted.rows[0]?.rows ?? 0),
+            step.description,
+          ),
+          { meta: { variantRowsNotMoved: notMoved } },
+        );
+      }
       const failedCheck = {
         operationId: operation.id,
         phase,

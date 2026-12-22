@@ -802,6 +802,7 @@ export function createMigrateCommand(
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db migrate', ctx.cwd),
           contract: applyContract,
+          emittedContractHash: appContract.storage.storageHash,
           migrationsDir,
           invocation: {
             ...cliInvocation(ctx, args.flags.db),

@@ -16,7 +16,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { Result } from '@internal/utils/result';
 import type { NonExhaustive } from '@internal/utils/types';
-import type { PathDecision } from '../migration-graph';
+import type { PathDecision, UnsatisfiedInvariants } from '../migration-graph';
 import type { ContractSignatureRecordLike } from './signature-types';
 import type { ContractSpaceAggregate } from './types';
 
@@ -219,7 +219,10 @@ export type PlannerError = NonExhaustive<
   | {
       readonly kind: 'extensionPathUnsatisfiable';
       readonly spaceId: string;
-      readonly missingInvariants: readonly string[];
+      /** The invariants the head ref requires that the space's signature does not record. */
+      readonly required: readonly string[];
+      /** Why no route of the space's migrations provides them; `missing` is the ids no route provides. */
+      readonly unsatisfied: UnsatisfiedInvariants;
     }
   | {
       readonly kind: 'planFromDiffFailed';

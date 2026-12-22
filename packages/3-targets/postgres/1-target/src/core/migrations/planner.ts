@@ -15,9 +15,12 @@ import {
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  planVariantColumnClears,
+  planVariantStorageMoves,
   reservedNameConflicts,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -26,6 +29,7 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
+  variantStorageMoveNotice,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -121,6 +125,8 @@ import {
   postgresStoredKeyFillCalls,
   postgresStoredValueCallClasses,
   postgresStoredValueCalls,
+  postgresVariantColumnClears,
+  postgresVariantMoveChecks,
   postgresVariantRowCalls,
   storedValueCallsStrategy,
 } from './stored-value-calls';
@@ -403,6 +409,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!storedRewrites.ok) {
       return plannerFailure([storedRewrites.failure]);
     }
+    const variantMoves = planVariantStorageMoves(options);
+    const variantChecks = postgresVariantMoveChecks(variantMoves, options.fromContract);
+    const variantClears = postgresVariantColumnClears(
+      planVariantColumnClears(options),
+      options.fromContract,
+    );
     // Strategies get two views of the start state. `schema` is one namespace node, for probes by bare table name in the planned namespace (shared-temp-default safety, FK/unique probes); a flat merge of every namespace would collide same-named tables. `startTree` and `endTree` are the whole trees, for decisions that cross tables and namespaces, such as the foreign keys that depend on a primary key.
     const relationalSchema = relationalNamespaceNode(schema, schemaName);
 
@@ -573,9 +585,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
+      ...variantChecks,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
+      ...variantClears.calls,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
@@ -607,7 +621,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         if (seenWarnings.has(key)) return false;
         seenWarnings.add(key);
         return true;
-      });
+      })
+      .concat(variantMoves.map(variantStorageMoveNotice));
 
     return Object.freeze({
       kind: 'success' as const,
@@ -623,7 +638,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(
@@ -633,6 +648,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           variantRows: storedRewrites.value.variantRows,
+          clearedFields: variantClears.clearedFields,
         }),
         {
           fromContract: options.fromContract,
@@ -641,6 +657,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storageRenames: statements.value.storageRenames,
           byHand: postgresTableRenameByHand(options.contract),
           removedVariants: storedRewrites.value.removedVariants,
+          movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
       namespaces: {

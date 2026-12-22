@@ -11,10 +11,31 @@ import {
   printedPlan,
   printedWayToTarget,
   rerunFlags,
+  selfDataMigrationText,
   selfEmitCommand,
 } from '../../src/utils/printed-command';
 import { buildGraph, entry } from './graph-helpers';
 import { reference } from './plan-origins';
+
+describe('selfDataMigrationText', () => {
+  const migration = (invariants: readonly string[]) =>
+    selfDataMigrationText(undefined, {
+      target: '`production`',
+      invariants,
+      newMigration: { from: 'abc', emitFirst: false },
+      apply: '{bin} db migrate --to production',
+    });
+
+  it('names the migration after the invariants it provides', () => {
+    expect(migration(['Backfill-Old', 'seed:v2'])).toContain(
+      '`{bin} migration new --from abc --name backfill_old_seed_v2`',
+    );
+  });
+
+  it('names it data_changes when no character of the invariants can name a migration', () => {
+    expect(migration(['ü'])).toContain('`{bin} migration new --from abc --name data_changes`');
+  });
+});
 
 describe('selfEmitCommand', () => {
   it('names the migration.ts relative to where the CLI ran, with the --config it was given', () => {

@@ -21,7 +21,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
+import type { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
   migrationDirResolutionFor,
@@ -56,6 +56,7 @@ import {
   runnerScheduleOf,
   type SpacePathOutcome,
   unreachableSpaceFailure,
+  unsatisfiableSpaceFailure,
 } from './migrate';
 import { appSpaceOf, databasePositionOf } from './plan-arguments';
 import { requireDatabaseToRead, resolveContractRef } from './ref-resolution';
@@ -283,7 +284,7 @@ export async function executeMigrateShowPlan<TFailure = never>(
     // against their graphs, exactly as db migrate does.
     const checked = await planEverySpace({
       aggregate,
-      appTarget: { hash: targetHash, invariants: refInvariants, refName: undefined },
+      appTarget: { hash: targetHash, invariants: refInvariants, refName: namedRef?.name },
       storageNameOf,
       accessChangesOf,
       signatures: allSignatures,
@@ -423,15 +424,10 @@ export async function executeMigrateShowPlan<TFailure = never>(
     }
     if (outcome.kind === 'unsatisfiable') {
       return notOk(
-        errorRuntime(
-          'MIGRATION.NO_INVARIANT_PATH',
-          `Missing required invariants for space "${outcome.spaceId}"`,
-          {
-            why: `The path requires invariants not available on disk: ${outcome.missing.join(', ')}`,
-            fix: 'Add a migration on the path that runs `dataTransform({ invariantId: "<id>", … })` for each missing invariant, or retarget the ref to a hash whose path already provides them.',
-            meta: { spaceId: outcome.spaceId, missing: [...outcome.missing] },
-          },
-        ),
+        unsatisfiableSpaceFailure(outcome, {
+          appSpace: appSpaceOf(aggregate),
+          invocation: options.invocation,
+        }),
       );
     }
 

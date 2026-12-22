@@ -3,8 +3,7 @@ import type { NewestContractFormatVersion } from '@internal/contract/format-vers
 import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
 import { hasMigrations } from '@internal/framework-components/control';
-import type { NoInvariantPathStructuralEdge } from '@internal/migration-tools/errors';
-import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
 import { APP_SPACE_ID, spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
@@ -124,22 +123,6 @@ export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<st
     }
   }
   return declared;
-}
-
-/**
- * Maps a `MigrationEdge` to the structural-edge shape used in the
- * `MIGRATION.NO_INVARIANT_PATH` error envelope. Shared between
- * `migrate` and `migration status` so both commands surface
- * the same JSON wire shape when an invariant-aware route is unsatisfiable.
- */
-export function toStructuralEdge(edge: MigrationEdge): NoInvariantPathStructuralEdge {
-  return {
-    dirName: edge.dirName,
-    migrationHash: edge.migrationHash,
-    from: edge.from,
-    to: edge.to,
-    invariants: edge.invariants,
-  };
 }
 
 export function targetSupportsMigrations(target: ControlTargetDescriptor<string, string>): boolean {
