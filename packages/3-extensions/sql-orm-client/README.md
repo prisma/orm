@@ -199,7 +199,7 @@ These are not checked:
 
 When the contract does not require `db.returning`, as on MySQL and MariaDB, `updateFirst` and `updateAll` refuse a call that sets a key column by an expression, in the callback or the object form, including a copy of another field, with `ORM.CAPABILITY_MISSING`, and send no statement. They read the rows back by their key values, and they know a key value they bind as a parameter but not one the database computes from an expression. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`, in the order the contract lists the constraints. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
 
-After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields and the variant's own fields. On a variant stored in its own table, each table is written by its own statement, so a value may read fields of the table it is written to, such as `priority: f.priority`, and a value that reads the other table, such as `priority: f.id` or `title: f.priority`, is refused with `ORM.OPERATION_UNSUPPORTED` before any statement is sent.
+After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields and the variant's own fields. On a variant stored in its own table, a value may read only fields of the table it is written to (see [Updating rows of a variant](#updating-rows-of-a-variant)).
 
 In a relation callback of `updateFirst()` (see [Nested writes](#nested-writes)), a relation's `updateAll` and `updateFirst` also take a callback that returns the data, as a collection's `updateAll` does, and in either form a scalar field takes a plain value or an expression; [Updating and deleting related rows](#updating-and-deleting-related-rows) has an example.
 
@@ -207,7 +207,7 @@ In a relation callback of `updateFirst()` (see [Nested writes](#nested-writes)),
 - On a one-to-many and a one-to-one relation, the fields that link the related rows to the record cannot be set, by the data in either form or by an update default: setting them in the data is a type error, and either is refused at run time with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`).
 - It runs once, while `updateFirst()` prepares its statements and before any is sent, so an error thrown inside it rejects the promise `updateFirst()` returns and no statement is sent. When it returns no values, no `UPDATE` is sent for the relation and its update defaults do not apply.
 - A nested write reads no rows back after it writes, so it accepts a key column of the related model set by an expression even when the contract does not require `db.returning`.
-- After `variant(...)`, and after `variant(...).where(...)`, its first argument has the variant's fields, and the object it returns sets the base model's fields and the variant's own fields, with the same rule for values that read the other table of a variant stored in its own table as for the top-level form.
+- After `variant(...)`, and after `variant(...).where(...)`, its first argument has the variant's fields, and the object it returns sets the base model's fields and the variant's own fields, with the same rule for a variant stored in its own table.
 
 ## Collection methods packages contribute
 
@@ -260,7 +260,7 @@ db.Post.include('user').withTitle('orm');
 
 Every SQL client takes the option: `postgres()`, `postgresServerless()` (every connection), `sqlite()` and `supabase()` (every role-bound client). The classes reach every ORM the client offers, including `tx.orm` inside `client.transaction(...)`, where `tx` offers the client's query members (`sql`, `orm`, `raw`, `prepare`, `query`, `execute`) with the same types, and the client's type carries them as its second type parameter, such as `PostgresClient<Contract, { Post: typeof PostCollection }>`. The clients are built on `orm({ runtime, context, collections })`, which takes the same classes; an application has no reason to call it.
 
-Register a class only for a model that is not a variant. A variant model, one declared with `@@base`, takes no class of its own: `collections: { Bug: BugCollection }` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Register the class for the base model, such as `collections: { Task: TaskCollection }`, and reach the variant with `variant('bug')`, where `'bug'` is the value from `@@base(Task, "bug")`, or with `db.Bug`, which is the same collection (see [Variant collections](#variant-collections)). After `variant(...)` the class's methods are gone, as below. Only methods that use the base model's fields fit on that class. A query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection (see [Query fragments](#query-fragments)): `const critical = db.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, applied as `db.Bug.with(critical)`.
+Register a class only for a model that is not a variant. A variant model, one declared with `@@base`, takes no class of its own: `collections: { Bug: BugCollection }` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Register the class for the base model, such as `collections: { Task: TaskCollection }`, and call its methods before `variant('bug')`, because they are gone after it, as below. Only methods that use the base model's fields fit on that class. A query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection (see [Query fragments](#query-fragments)): `const critical = db.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, applied as `db.Bug.with(critical)`.
 
 `where`, `orderBy`, `limit`, `offset`, `distinct`, `distinctOn`, `cursor` and `include` return the collection they were called on, so the class's methods stay available. What a chain has established is added to the type as a fact: `where` gives `Filtered<Self>`, `orderBy` gives `Ordered<Self>`, and `include` gives `Including<Self, ...>`, whose rows also have the included relation. Write a filtered collection's type as `Filtered<C>`; it is `C & HasWhere`. `select` changes the row and `variant` changes the collection's type argument, so both return the base `Collection` type and the class's methods are gone after them.
 
@@ -414,11 +414,17 @@ The argument is checked at compile time. These are refused:
 
 The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` is refused, in the key or beside it (`problem: 'undefined-filter-value'`). A field whose value is `null` counts as not given. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
 
-On a polymorphic model, the accepted keys are those of the model's own table. The criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
+On a polymorphic model, the accepted keys are those of the base model's table. On a collection narrowed to a variant stored in its own table, a unique constraint of that table is accepted too.
+
+The criteria of a relation's `connect` and `disconnect` have the same type, so the compiler refuses the same criteria, as long as the client's contract type names the model's keys, as an emitted `Contract` does. A client typed `Contract<SqlStorage>` accepts any object. When the call runs, nothing checks that a criterion names a whole key. It is checked as an object filter is: an empty one, an unknown field, a value that is `undefined` and a field that cannot be compared for equality are refused, and `null` matches rows with no value. So in plain JavaScript, after a cast or with such a client, a criterion such as `{ published: false }` can match several rows:
+
+- On a relation the related rows hold the key for, `connect` links every matching row to the record, also rows of other records, and `disconnect` unlinks every matching row of the record.
+- On a relation the record holds the key for, `connect` links one of the matching rows, and which one is unspecified. `disconnect` unlinks the record when the row it is linked to matches.
+- On a many-to-many relation, `connect` and `disconnect` each use one of the matching rows, and which one is unspecified.
 
 `conflictOn` in `upsert`, `createAll`, `createAndCount` and a nested `create` is not a criterion: it is the list of the field names of one conflict target, in any order, such as `['email']` or `['roleId', 'userId']`. The row is found by the `create` values of those fields, so the list holds no values.
 
-- **What it can name.** The primary key, a unique constraint, or a unique index the contract declares over plain columns with no `where` condition. A partial or expression unique index cannot be named, because the database needs its condition or expression to match it. So `conflictOn` accepts a unique index that `whereUnique` does not. On a polymorphic model the targets are those of the model's own table.
+- **What it can name.** The primary key, a unique constraint, or a unique index the contract declares over plain columns with no `where` condition. A partial or expression unique index cannot be named, because the database needs its condition or expression to match it. So `conflictOn` accepts a unique index that `whereUnique` does not. On a polymorphic model, and after `variant(...)`, the targets are those of the base model's table.
 - **The check when the call runs.** A list that is not exactly one target, such as part of a compound key, a field that is not unique, two keys, a field named twice or an empty list, is refused with `ORM.ARGUMENT_INVALID`, which names the model's targets. So is a value that is not a list of field names. A name that is not a field of the model is refused first, with `ORM.FIELD_UNKNOWN`.
 - **Leaving it out.** `upsert` then resolves conflicts on the primary key, and `createAll` and `createAndCount` skip on any unique key.
 - **What the type refuses.** Where the client's contract type names the model's keys, as the emitted `Contract` from `contract.d.ts` and a contract built with `defineContract` do, the type refuses every such list except one that names a field twice. Where it does not, such as a client typed `Contract<SqlStorage>`, any field names compile and only the check when the call runs refuses them.
@@ -539,21 +545,37 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 
 The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way (`updateAndCount` with nothing to set sends none), except `updateAndCount` on a variant stored in its own table when the update writes that table, which finds the rows and then writes each table that has a value to set (see [Updating rows of a variant](#updating-rows-of-a-variant)). Creating or upserting rows of a variant stored in its own table still needs `returning`.
 
-## Creating rows of a polymorphic model
+## Polymorphic models
 
-Every row of a polymorphic model is a row of one of its variants, so rows are created only through `variant(value)`, which sets the discriminator and writes the variant's own table when it has one:
+A polymorphic model has a base model and variants. The examples below use this schema, with its relations to other models left out. `Bug` has no `@@map`, so it is stored in the base table, `tasks`. `Feature` is stored in its own table, `features`, joined to `tasks` by the primary key.
 
-```ts
-await db.orm.public.Task.variant('bug').create({ title: 'Crash on login', severity: 'high' });
+```prisma
+model Task {
+  id    Int    @id @default(autoincrement())
+  title String
+  type  String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+
+  @@base(Task, "bug")
+}
+
+model Feature {
+  priority Int
+
+  @@base(Task, "feature")
+  @@map("features")
+}
 ```
 
-When the discriminator is also a foreign key, to a table of types for example, no relation write may give a row another variant. A `create` or `connect` that would do so throws `ORM.FIELD_IMMUTABLE`, and the write is rolled back. This holds for a callback on that relation in a create or an update, and for a write from the other side, such as creating or connecting events in an update of their event type. Through `variant(value)`, a row whose key is the variant's own value is accepted. Without `variant()`, every such write is refused, because the client does not know which variant the row is. The client does not check a change of the key in the row it points to: when the foreign key has `onUpdate: Cascade`, renaming an event type makes the database give its events the new discriminator.
+`db.Task` reads every task, typed as the union of the variants. (`db` is short for the namespace's collections, `db.orm.public` in an application.) An update on it takes only the base's fields, and a delete removes a feature's row in `features` too, through that table's cascading foreign key. `db.Task.variant('bug')` narrows it to one variant, named by its discriminator value.
 
-`create`, `createAll`, `createAndCount` and `upsert` on the base model without `variant()`, and a nested `r.create(...)` on a relation whose target is the base model, are type errors, and throw `ORM.VARIANT_REQUIRED` at run time before anything is written. A default on the discriminator does not choose a variant. Data typed `any` hides the mistake from the compiler, so only the run-time check refuses it.
-
-A field the variant declares required must be given, unless it has a default or a generator, or it is a foreign key that a relation callback in the row or the parent of a nested create supplies. The type of the row requires it, and a create without it, or with `null`, throws `ORM.FIELD_REQUIRED` before anything is written. The row given to `upsert`'s `create` is checked the same way, whether or not the row exists. This holds for a variant that shares the base model's table too, although its column is nullable there, because the rows of other variants leave it null. A missing required field of the base model, such as `title`, is a type error too, but `ORM.FIELD_REQUIRED` does not cover it: at run time the database refuses the row, as for any other model.
-
-## Variant collections
+### Variant collections
 
 A variant model, one declared with `@@base`, has a collection of its own, and it is the base model's collection narrowed to the variant: `db.Bug` is `db.Task.variant('bug')` ([ADR 353](../../../docs/architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
@@ -564,24 +586,50 @@ await db.Feature.where({ id: 1 }).deleteAll();                  // the base row 
 ```
 
 - It has every field and relation of the base model and of the variant, and its rows are `Scalars<Models.public_Bug>`.
+- The variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, `optionalFilters`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
+- `select` and `include` before `variant()` keep their effect, in the rows and in the result type.
 - `variant()` on it is a type error and throws `ORM.OPERATION_UNSUPPORTED`, because the variant is already selected.
-- A bulk write on it needs a `where`. To write every row of the variant, use `where(all())`.
-- `whereUnique` also takes a unique key of the variant's own table.
+- A variant is not a filter, so a bulk write on it needs a `where`. To write every row of the variant, use `where(all())`.
 - To name its type, for a function parameter for example, write `VariantCollection<Contract, 'Bug', 'public'>`; `Collection<Contract, 'Bug'>` is not its type. An object filter is `ShorthandWhereFilter<Contract, 'public', 'Task', 'bug'>`, with the variant's value as the fourth argument. `CreateInput<Contract, 'Bug'>` and `ModelAccessor<Contract, 'Bug'>` have only the variant's own fields, and the full ones have no named type yet: write the object or the callback inline, where it is inferred.
 
-A relation whose target is a variant reaches the same collection. With `features Feature[]` on `Person`, `include('features')` returns full feature rows, the refinement, relation filters and counts take inherited fields and the variant's own, and nested writes act on rows of the variant, as `r.variant(value)` does on a relation to the base model. The mutator of such a relation has no `variant()`.
+A relation whose target is a variant reaches the same collection. With `features Feature[]` on `Person`, `include('features')` returns full feature rows, and its refinement, relation filters and counts take inherited fields and the variant's own. Nested writes act only on rows of the variant. The mutator of such a relation has no `variant()`.
 
-## Updating rows of a variant
+### Creating rows of a polymorphic model
 
-After `variant(...)` and on a variant's collection, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, `optionalFilters`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
+Every row of a polymorphic model is a row of one of its variants, so rows are created only through `variant(value)` or the variant's collection, which sets the discriminator and writes the variant's own table when it has one:
 
 ```ts
-await db.orm.public.Task.variant('feature')
+await db.Task.variant('bug').create({ title: 'Crash on login', severity: 'high' });
+```
+
+`create`, `createAll`, `createAndCount` and `upsert` on the base model without `variant()`, and a nested `r.create(...)` on a relation whose target is the base model, are type errors, and throw `ORM.VARIANT_REQUIRED` at run time before anything is written. A default on the discriminator does not choose a variant. Data typed `any` hides the mistake from the compiler, so only the run-time check refuses it.
+
+A field the variant declares required must be given, unless it has a default or a generator, or it is a foreign key that a relation callback in the row or the parent of a nested create supplies. The type of the row requires it, and a create without it, or with `null`, throws `ORM.FIELD_REQUIRED` before anything is written. The row given to `upsert`'s `create` is checked the same way, whether or not the row exists. This holds for a variant that shares the base model's table too, although its column is nullable there, because the rows of other variants leave it null. A missing required field of the base model, such as `title`, is a type error too, but `ORM.FIELD_REQUIRED` does not cover it: at run time the database refuses the row, as for any other model.
+
+The data of a variant's row takes relation callbacks for the base model's relations and the variant's own, in `create()` on the variant's collection and in a nested `r.variant(value).create(data)`, whether the variant is stored in the base table or in its own:
+
+```ts
+await db.Task.variant('feature').create({
+  title: 'Dark mode',
+  priority: 1,
+  project: (project) => project.connect({ id: 1 }),
+  comments: (comments) => comments.create({ body: 'Seen it' }),
+});
+```
+
+A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the row that holds the relation's key: the base row for a relation of the base model, and the variant row for one of the variant. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
+
+Two calls are not available on a variant stored in its own table, and throw `ORM.OPERATION_UNSUPPORTED` (`reason: 'mti-variant'`): `createAndCount()`, for which `createAll()` is the replacement, and any create with the `onConflict` option. On a contract that does not require `db.returning`, `create()`, `createAll()` and nested creates of such a variant throw `ORM.CAPABILITY_MISSING`, because the variant row is written under the key the insert of the base row returns. Prisma does not provide that capability on MySQL and MariaDB. There, insert both rows with the SQL query builder in one transaction, as the error reference describes under [`ORM.CAPABILITY_MISSING`](../../../docs/reference/error-reference.md#ormcapability_missing).
+
+### Updating rows of a variant
+
+```ts
+await db.Task.variant('feature')
   .where({ priority: 3 })
   .updateAll({ title: 'Later', priority: 4 });
 ```
 
-`Feature` is stored in its own table, `features`, joined to `tasks` by the key, so this update writes both tables, in one transaction. In general an update that sets at least one field or foreign key writes each table that has a value to set or an update default; `updateAll({})` writes neither. One that writes only `tasks` is an ordinary update of `tasks`. One that writes `features` works like this:
+This update writes both tables, in one transaction. In general an update that sets at least one field or foreign key writes each table that has a value to set or an update default; `updateAll({})` writes neither. One that writes only `tasks` is an ordinary update of `tasks`. One that writes `features` works like this:
 
 - **Finding the rows.** It finds the rows first, locked with `FOR UPDATE OF tasks` where the contract has `db.forUpdate`. `updateFirst` after `distinct` or `distinctOn`, which cannot carry the lock, finds its row again by its key with the filter, locked, before either write.
 - **Writing `tasks`.** `updateAll` and `updateAndCount` keep the filter on this `UPDATE`. `updateFirst` updates the row it found by its key.
@@ -591,15 +639,19 @@ await db.orm.public.Task.variant('feature')
 A row of such a variant is one row in two tables, which decides what an update may read and which defaults it applies:
 
 - **Update defaults.** An update that sets a field or a foreign key of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. An `updateFirst` whose callbacks only write related rows applies none, because it does not write the row.
-- **The exception.** `r.disconnect(criteria)` and `r.deleteFirst()` on a relation the record holds the key for each clear the key in a statement of their own, after the rest of the update, and only when they find a matching row. That statement applies the update defaults of the table that holds the key and not of the other one, so after such a call with no field or other foreign key in the same `updateFirst`, only the key's table has a new `updatedAt`.
-- **Values that read a field.** A value that reads a field of the other table, such as `priority: f.id`, is refused with `ORM.OPERATION_UNSUPPORTED`, because each table is written by its own statement.
+- **The exception.** Two nested operations clear a foreign key the record holds in a statement of their own, after the rest of the update, and only when they find a matching row: `r.disconnect(criteria)` and `r.deleteFirst()`. That statement applies the update defaults of the key's table only. So `updateFirst({ project: (project) => project.deleteFirst() })` on a feature that has a project, which sets nothing else, gives `tasks` a new `updatedAt` and not `features`.
+- **Values that read a field.** Each table is written by its own statement, so a value may read only fields of the table it is written to, such as `priority: f.priority`. One that reads the other table, such as `priority: f.id` or `title: f.priority`, is refused with `ORM.OPERATION_UNSUPPORTED` before any statement is sent.
 
-## Upserting a row of a variant
+An update cannot change which variant a row is: data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Delete the row and create it through the other variant, or change it with raw SQL in one transaction.
+
+When the discriminator is also a foreign key, to a table of types for example, no relation write may give a row another variant. A `create` or `connect` that would do so throws `ORM.FIELD_IMMUTABLE`, and the write is rolled back. This holds for a callback on that relation in a create or an update, and for a write from the other side, such as creating or connecting events in an update of their event type. Through `variant(value)`, a row whose key is the variant's own value is accepted. Without `variant()`, every such write is refused, because the client does not know which variant the row is. The client does not check a change of the key in the row it points to: when the foreign key has `onUpdate: Cascade`, renaming an event type makes the database give its events the new discriminator.
+
+### Upserting a row of a variant
 
 `upsert()` after `variant(value)` creates or updates a row of that variant. `create` and `update` take the base model's fields and the variant's own:
 
 ```ts
-await db.orm.public.Task.variant('feature').upsert({
+await db.Task.variant('feature').upsert({
   create: { id: 7, title: 'Dark mode', priority: 1 },
   update: { priority: 2 },
 });
@@ -607,19 +659,19 @@ await db.orm.public.Task.variant('feature').upsert({
 
 The call is the same for a variant that shares the base table and for one stored in its own table, as `Feature` is here.
 
-**What `conflictOn` can name.** The row is found in the base table, so `conflictOn` takes only unique keys of the base model; a unique field of the variant is a type error there. When a create or an update collides on such a field, the call fails with the database's unique violation and does not update the row that holds the value.
+**What `conflictOn` can name.** Without it, the row is found by the primary key. The row is found in the base table, so `conflictOn` takes only unique keys of the base model; a unique field of the variant is a type error there. When a create or an update collides on such a field, the call fails with the database's unique violation and does not update the row that holds the value.
 
-**A key another variant holds.** All variants of a model share its key, so the conflict values can be held by a row of another variant. The call then rejects with `ORM.VARIANT_KEY_CONFLICT`, and leaves that row unchanged. To find out, it checks with a `SELECT`, in a transaction, that its row is a row of the variant, and rolls back when it is not. With `where()` or `whereUnique()`, the read before the upsert that finds the row its conflict values match rejects with the same code, before anything is written; if another transaction inserts that row after the read, the check after the upsert rejects. When the check comes after the upsert, a database error from the upsert itself comes first: `create` values that break a constraint of the base table fail with that error, also when another variant holds the key.
+**A key another variant holds.** All variants of a model share its key, so the conflict values can be held by a row of another variant. The call then rejects with `ORM.VARIANT_KEY_CONFLICT`, and leaves that row unchanged. To find out, it checks with a `SELECT`, in a transaction, that its row is a row of the variant, and rolls back when it is not. With `where()` or `whereUnique()`, the upsert first reads the row that holds its conflict values, and rejects with the same code before it writes. The check after the upsert still runs, for a row another transaction inserts in between. Without a filter there is no such read, so `create` values that break a constraint of the base table fail with the database's error first, also when another variant holds the key.
 
 **With nothing to update in the base table**, the upsert assigns the discriminator its stored value there, so that the row is locked and returned. That is an update: update triggers fire. On a variant stored in its own table, the variant row's key is assigned its own value in the same way when nothing in that table is updated, so its update triggers fire too.
 
-### On a variant stored in its own table
+#### On a variant stored in its own table
 
 Without `where()`, the call sends four statements in one transaction: it upserts the base row, checks that the row is a row of the variant, upserts the variant row under the base row's key, and reads the row back from both tables. When any of these fails, both tables are left unchanged. `where()` adds the reads described under [Creating through a filtered collection](#creating-through-a-filtered-collection); its filter is checked after both tables are written, so it may name the variant's own fields.
 
 - `create` must be a complete row, also when the row exists.
 - An update of a field of either table applies the update defaults of both, as for [other updates](#updating-rows-of-a-variant).
-- Without `where()`, when the base row exists but its variant row is missing, the base row takes the `update` values and the variant row is created from the `create` values. With `where()`, that row is outside the collection, and the upsert is refused with `ORM.ARGUMENT_INVALID` before it writes.
+- Without `where()`, when the base row exists but its variant row is missing, which an earlier release or raw SQL can leave behind, the base row takes the `update` values and the variant row is created from the `create` values. With `where()`, that row is outside the collection, and the upsert is refused with `ORM.ARGUMENT_INVALID` before it writes.
 
 When two transactions upsert the same key, the second waits for the first to end. On PostgreSQL at read committed:
 
@@ -627,7 +679,7 @@ When two transactions upsert the same key, the second waits for the first to end
 - an upsert that waited for a create of another variant with its key rejects with `ORM.VARIANT_KEY_CONFLICT`;
 - a create of another variant that waited for the upsert fails on the primary key.
 
-### When it is refused before it writes
+#### When it is refused before it writes
 
 - On a contract that does not require `conn.interactiveTransactions`: `ORM.CAPABILITY_MISSING`.
 - On a queryable that cannot open a transaction: `ORM.OPERATION_UNSUPPORTED` (`reason: 'no-transaction'`).
@@ -738,20 +790,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 });
 ```
 
-`r.create(data)` without `variant()` on a polymorphic target is a type error and throws `ORM.VARIANT_REQUIRED`, as a collection's `create()` on a polymorphic base model without `variant()` does (see [Creating rows of a polymorphic model](#creating-rows-of-a-polymorphic-model)). Use `r.variant(value).create(data)`.
-
-The data of a variant's row takes relation callbacks for the base model's relations and the variant's own, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
-
-```ts
-await db.Task.variant('feature').create({
-  title: 'Dark mode',
-  priority: 1,
-  project: (project) => project.connect({ id: 1 }),
-  comments: (comments) => comments.create({ body: 'Seen it' }),
-});
-```
-
-A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the row that holds the relation's key: the base row for a relation of the base model, and the variant row for one of the variant. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
+`r.create(data)` without `variant()` is refused with `ORM.VARIANT_REQUIRED`, as [a collection's `create()` is](#creating-rows-of-a-polymorphic-model).
 
 #### Connecting and disconnecting rows
 
@@ -765,7 +804,7 @@ await db.Project.where({ id: 1 }).updateFirst({
 
 #### Updating and deleting rows of a variant
 
-`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `updateFirst()`. `updateAll` data takes the base model's fields and the variant's own fields, and writes both tables of a variant stored in its own table; a field of another variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. `updateAll` and `updateFirst` also take a callback whose first argument has the variant's fields; the object it returns sets the base model's and the variant's fields, and on a variant stored in its own table a value that reads the other table is refused with `ORM.OPERATION_UNSUPPORTED` (see [Updating with expressions](#updating-with-expressions)). Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
+`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `updateFirst()`. The data of `updateAll` and `updateFirst`, as an object or from a callback, takes the base model's fields and the variant's own, and follows [the rules of an update on the variant's collection](#updating-rows-of-a-variant). A field of another variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
 
 ```ts
 await db.Project.where({ id: 1 }).updateFirst({
