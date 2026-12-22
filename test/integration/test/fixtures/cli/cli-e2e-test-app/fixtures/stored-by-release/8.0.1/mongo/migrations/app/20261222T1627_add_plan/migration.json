@@ -5,6 +5,6 @@
   "providedInvariants": [
     "user-plan-filled"
   ],
-  "createdAt": "2026-12-22T15:47:07.917Z",
-  "migrationHash": "779a77115393556e74e00fb0d178c7105f341d5898dac30e947cecd99274c138"
+  "createdAt": "2026-12-22T16:27:10.489Z",
+  "migrationHash": "e0183c91545b08b43b26cdec1326228c89646241940bf60685accae00aa58fc0"
 }

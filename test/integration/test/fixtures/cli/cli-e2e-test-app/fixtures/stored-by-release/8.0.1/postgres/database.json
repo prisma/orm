@@ -50,7 +50,7 @@
     "contract": [
       {
         "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
-        "created_at": "2026-12-22T15:47:08.822+00:00",
+        "created_at": "2026-12-22T16:27:11.037+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -212,7 +212,7 @@
       },
       {
         "core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
-        "created_at": "2026-12-22T15:47:08.822+00:00",
+        "created_at": "2026-12-22T16:27:11.037+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -1320,7 +1320,7 @@
       },
       {
         "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
-        "created_at": "2026-12-22T15:47:19.234+00:00",
+        "created_at": "2026-12-22T16:27:20.412+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -2446,7 +2446,7 @@
       {
         "id": 1,
         "space": "_prisma",
-        "created_at": "2026-12-22T15:47:08.685+00:00",
+        "created_at": "2026-12-22T16:27:10.928+00:00",
         "operations": [
           {
             "id": "_prisma.check-release-candidate-columns.marker",
@@ -3556,7 +3556,7 @@
       {
         "id": 2,
         "space": "audit",
-        "created_at": "2026-12-22T15:47:08.822+00:00",
+        "created_at": "2026-12-22T16:27:11.037+00:00",
         "operations": [
           {
             "id": "schema.audit",
@@ -3642,8 +3642,8 @@
             "operationClass": "additive"
           }
         ],
-        "migration_hash": "b0918df1f546822c0d62582015f1632f97c2bd2350a28b0d79108c038256fda0",
-        "migration_name": "20261222T1547_create_audit_event",
+        "migration_hash": "e1311da9351d87dbe88d0eea0701680f604c756eabb9e6bcc1afa2b58efd62a2",
+        "migration_name": "20261222T1627_create_audit_event",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
         "destination_core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
@@ -3652,7 +3652,7 @@
       {
         "id": 3,
         "space": "app",
-        "created_at": "2026-12-22T15:47:08.822+00:00",
+        "created_at": "2026-12-22T16:27:11.037+00:00",
         "operations": [
           {
             "id": "schema.billing",
@@ -4589,8 +4589,8 @@
             "operationClass": "additive"
           }
         ],
-        "migration_hash": "40b8f82ed54f72fed4016999baa44940902f383496fb8b1bb1128ad8607b104b",
-        "migration_name": "20261222T1547_init",
+        "migration_hash": "ff5806f98381c31d39b054d0c296d1036457958dc5e9dec6c7abbc87f228103c",
+        "migration_name": "20261222T1627_init",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
         "destination_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
@@ -4599,7 +4599,7 @@
       {
         "id": 4,
         "space": "app",
-        "created_at": "2026-12-22T15:47:19.234+00:00",
+        "created_at": "2026-12-22T16:27:20.412+00:00",
         "operations": [
           {
             "id": "column.public.user.plan",
@@ -4766,8 +4766,8 @@
             "operationClass": "widening"
           }
         ],
-        "migration_hash": "9f38b35581638306a0694f678834819930059345fdddf3fcaf25b3f03ed34d88",
-        "migration_name": "20261222T1547_add_plan",
+        "migration_hash": "40b746bc1aed32ae8525e9bf29020967283b8f6f62679b4dd8a7a79bed7e8ccd",
+        "migration_name": "20261222T1627_add_plan",
         "origin_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
         "origin_profile_hash": null,
         "destination_core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
@@ -4778,21 +4778,21 @@
       {
         "space": "_prisma",
         "core_hash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307",
-        "signed_at": "2026-12-22T15:47:08.685+00:00",
+        "signed_at": "2026-12-22T16:27:10.928+00:00",
         "invariants": [],
         "profile_hash": "9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204"
       },
       {
         "space": "audit",
         "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
-        "signed_at": "2026-12-22T15:47:08.822+00:00",
+        "signed_at": "2026-12-22T16:27:11.037+00:00",
         "invariants": [],
         "profile_hash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7"
       },
       {
         "space": "app",
         "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
-        "signed_at": "2026-12-22T15:47:19.234+00:00",
+        "signed_at": "2026-12-22T16:27:20.412+00:00",
         "invariants": [
           "user-plan-filled"
         ],
