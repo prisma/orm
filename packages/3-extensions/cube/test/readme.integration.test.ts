@@ -1,5 +1,5 @@
 /**
- * The README's queries and its statements about a required cube column added to a table with rows, run against a database.
+ * The README's queries, and its statements about a required cube column added to a table with rows and about `min` and `max`, run against a database.
  */
 
 import postgres from '@internal/postgres/runtime';
@@ -8,6 +8,39 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import cube from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 import { controlClient } from './helpers/control';
+
+describe('a required cube column added to a table with rows', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+    await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE EXTENSION cube');
+      await client.query('CREATE TABLE place (id int4 PRIMARY KEY)');
+      await client.query('INSERT INTO place VALUES (1)');
+    });
+  }, timeouts.spinUpPpgDev);
+
+  afterAll(async () => {
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  it('is refused, and the database does not change', async () => {
+    const update = await control.applyUpdate(contract);
+
+    if (update.ok) expect.unreachable('db update filled a required cube column');
+    expect({ code: update.failure.code, meta: update.failure.meta }).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      meta: { databaseUnchanged: true },
+    });
+  });
+});
 
 describe('the cube README', {
   concurrent: false,
@@ -20,13 +53,8 @@ describe('the cube README', {
   beforeAll(async () => {
     database = await createDevDatabase();
     control = await controlClient(database.connectionString);
-    await withClient(database.connectionString, async (client) => {
-      await client.query('CREATE EXTENSION cube');
-      await client.query('CREATE TABLE place (id int4 PRIMARY KEY)');
-      await client.query('INSERT INTO place VALUES (1)');
-    });
-    const update = await control.applyUpdate(contract);
-    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+    const init = await control.dbInit(contract);
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
     db = postgres({ contract, url: database.connectionString, extensions: [cube] });
   }, timeouts.spinUpPpgDev);
 
@@ -36,22 +64,7 @@ describe('the cube README', {
     await database?.close();
   }, timeouts.spinUpPpgDev);
 
-  it('fills a new required column with a point with no dimensions', async () => {
-    const rows = await db.orm.public.Place.select('position', 'area').all();
-    const measured = db.sql.public.place
-      .select((f, fns) => ({
-        distance: fns.distance(f.position, [3, 4]),
-        insideBoxAroundOrigin: fns.containedIn(f.position, { from: [-1, -1], to: [1, 1] }),
-      }))
-      .build();
-
-    expect({ rows, measured: await db.query(measured).toArray() }).toEqual({
-      rows: [{ position: [], area: null }],
-      measured: [{ distance: 5, insideBoxAroundOrigin: true }],
-    });
-  });
-
-  it('runs the nearest, within-a-box and range queries', async () => {
+  it('runs the nearest, within-a-box and coordinate queries', async () => {
     await db.orm.public.Place.createAndCount([
       { id: 2, position: [1, 1], area: { from: [0, 0], to: [2, 2] } },
       { id: 3, position: [5, 5], area: null },
@@ -79,15 +92,15 @@ describe('the cube README', {
 
     expect({ nearest, inBox, rows: await db.query(plan).toArray() }).toEqual({
       nearest: [{ id: 3 }, { id: 2 }],
-      inBox: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      inBox: [{ id: 2 }, { id: 3 }],
       rows: [{ id: 3, distance: Math.hypot(4, 4), dimensions: 2, x: 5 }],
     });
   });
 
-  it('has no like, and no min or max', async () => {
+  it.each(['min', 'max'])('has no %s', async (aggregate) => {
     await expect(
       withClient(database.connectionString, (client) =>
-        client.query('SELECT max(position) FROM place'),
+        client.query(`SELECT ${aggregate}(position) FROM place`),
       ),
     ).rejects.toMatchObject({ code: '42883' });
   });

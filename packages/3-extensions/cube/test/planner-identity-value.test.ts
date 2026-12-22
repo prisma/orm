@@ -114,7 +114,7 @@ async function planAddingRequiredCubeColumn() {
 }
 
 describe('adding a required cube column with no default to an existing table', () => {
-  it('fills existing rows with the point with no dimensions', async () => {
+  it('adds the column only when the table is empty', async () => {
     const addPosition = await planAddingRequiredCubeColumn();
 
     expect({
@@ -123,11 +123,9 @@ describe('adding a required cube column with no default to an existing table', (
     }).toEqual({
       precheck: [
         'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "information_schema"."columns" WHERE ("table_schema" = current_schema() AND "table_name" = $1 AND "column_name" = $2)) AS "result"',
+        'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "user" LIMIT 1) AS "result"',
       ],
-      execute: [
-        `ALTER TABLE "user" ADD COLUMN "position" cube DEFAULT ('()') NOT NULL`,
-        'ALTER TABLE "user" ALTER COLUMN "position" DROP DEFAULT',
-      ],
+      execute: ['ALTER TABLE "user" ADD COLUMN "position" cube NOT NULL'],
     });
   });
 });

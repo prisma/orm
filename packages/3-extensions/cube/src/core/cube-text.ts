@@ -25,7 +25,12 @@ const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const INFINITY = /^([+-]?)inf(inity)?$/i;
 
 function parseNumber(text: string): number | undefined {
-  if (NUMBER.test(text)) return Number(text);
+  if (NUMBER.test(text)) {
+    const number = Number(text);
+    const [mantissa = ''] = text.split(/e/i);
+    const outOfRange = !Number.isFinite(number) || (number === 0 && /[1-9]/.test(mantissa));
+    return outOfRange ? undefined : number;
+  }
   const infinity = INFINITY.exec(text);
   if (infinity !== null)
     return infinity[1] === '-' ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
@@ -45,14 +50,16 @@ function parseCorner(text: string): readonly number[] | undefined {
 
 const CORNERS = /^\(([^()]*)\)(?:\s*,\s*\(([^()]*)\))?$/;
 
-/** Reads the forms of `cube` input PostgreSQL reads: a point or two corners, with or without parentheses around a point and brackets around the whole. */
+/** Reads the forms of `cube` input PostgreSQL reads: a point, with or without parentheses, or two corners, with or without brackets around them. */
 export function parseCube(text: string): Cube | undefined {
   let body = text.trim();
-  if (body.startsWith('[') && body.endsWith(']')) body = body.slice(1, -1).trim();
-  if (!body.includes('(')) return body === '' ? undefined : parseCorner(body);
+  const bracketed = body.startsWith('[') && body.endsWith(']');
+  if (bracketed) body = body.slice(1, -1).trim();
+  if (!body.includes('(')) return bracketed || body === '' ? undefined : parseCorner(body);
   const corners = CORNERS.exec(body);
   if (corners === null) return undefined;
   const [, first = '', second] = corners;
+  if (bracketed && second === undefined) return undefined;
   const from = parseCorner(first);
   if (from === undefined || second === undefined) return from;
   const to = parseCorner(second);

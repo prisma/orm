@@ -7,7 +7,8 @@ import { cubePackMeta } from '../core/descriptor-meta';
 import { cubeQueryOperations } from '../core/query-operations';
 
 const cubeControlPlaneHooks: CodecControlHooks = {
-  resolveIdentityValue: () => "'()'",
+  // A point with no dimensions is inside every box, so no value can stand in for one the user did not give.
+  resolveIdentityValue: () => null,
 };
 
 const cubeExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {

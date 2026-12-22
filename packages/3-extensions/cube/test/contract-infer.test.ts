@@ -38,9 +38,14 @@ function inferFrom(extensions: readonly (typeof cubeControl)[]) {
                   name: 'int4',
                 },
               },
-              path: { name: 'path', typeText: 'cube', nullable: false, reportedType: cubeType },
-              paths: {
-                name: 'paths',
+              position: {
+                name: 'position',
+                typeText: 'cube',
+                nullable: false,
+                reportedType: cubeType,
+              },
+              positions: {
+                name: 'positions',
                 typeText: 'cube',
                 nullable: false,
                 many: true,
@@ -65,7 +70,7 @@ function inferFrom(extensions: readonly (typeof cubeControl)[]) {
   return () => sqlFamilyDescriptor.create(stack).inferPslContract(tree);
 }
 
-describe('contract infer over an cube column', () => {
+describe('contract infer over a cube column', () => {
   it('prints cube.Cube when the pack is configured', async () => {
     const fields = flatPslModels(await inferFrom([cubeControl])())[0]?.fields ?? [];
     expect(
@@ -76,8 +81,8 @@ describe('contract infer over an cube column', () => {
       })),
     ).toEqual([
       { name: 'id', path: ['Int'], list: false },
-      { name: 'path', path: ['cube', 'Cube'], list: false },
-      { name: 'paths', path: ['cube', 'Cube'], list: true },
+      { name: 'position', path: ['cube', 'Cube'], list: false },
+      { name: 'positions', path: ['cube', 'Cube'], list: true },
     ]);
   });
 
@@ -85,7 +90,7 @@ describe('contract infer over an cube column', () => {
     await expect(inferFrom([])()).rejects.toThrow(
       expect.objectContaining({
         code: 'CONTRACT.INFER_COLUMN_TYPE_UNCLAIMED',
-        meta: { columns: ['public.place.path: cube', 'public.place.paths: cube[]'] },
+        meta: { columns: ['public.place.position: cube', 'public.place.positions: cube[]'] },
       }),
     );
   });

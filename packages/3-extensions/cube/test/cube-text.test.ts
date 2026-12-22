@@ -35,10 +35,20 @@ describe('the text of a cube', () => {
     expect(parseCube(text)).toEqual(value);
   });
 
-  it.each(['', 'a', '(1,)', '(1),(2,3)', '(1),(2),(3)', '(1', '0x10', '[]'])(
-    'refuses %j',
-    (text) => {
-      expect(parseCube(text)).toBeUndefined();
-    },
-  );
+  it.each([
+    '',
+    'a',
+    '(1,)',
+    '(1),(2,3)',
+    '(1),(2),(3)',
+    '(1',
+    '0x10',
+    '[]',
+    '(1e999)',
+    '(1e-999)',
+    '[1,2]',
+    '[(1)]',
+  ])('refuses %j', (text) => {
+    expect(parseCube(text)).toBeUndefined();
+  });
 });

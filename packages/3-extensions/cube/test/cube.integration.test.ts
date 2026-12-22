@@ -242,14 +242,26 @@ describe('cube against a database', {
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
   });
 
+  it('keeps a value with more dimensions than the box outside it, unless the extra ones are 0', async () => {
+    const plan = db.sql.public.place
+      .select('id')
+      .select((f, fns) => ({ inside: fns.containedIn(f.position, { from: [0], to: [2] }) }))
+      .where((f, fns) => fns.eq(f.id, 1))
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([{ id: 1, inside: false }]);
+  });
+
   it('keeps the grouping of raw SQL given as either operand, and of a result used inside raw SQL', async () => {
     const plan = db.sql.public.place
       .select('id')
       .select((f, fns) => {
-        const box = fns.raw`CASE WHEN true THEN ${f.position} END`.returns('pg/cube@1');
+        const subquery = fns.raw`SELECT ${f.position}`.returns('pg/cube@1');
         return {
-          distance: fns.distance(box, box),
-          contains: fns.contains(box, box),
+          distance: fns.distance(subquery, subquery),
+          contains: fns.contains(subquery, subquery),
+          containedIn: fns.containedIn(subquery, subquery),
+          overlaps: fns.overlaps(subquery, subquery),
           text: fns.raw`${fns.contains(f.position, [1, 1])}::text`.returns('pg/text@1'),
         };
       })
@@ -257,7 +269,7 @@ describe('cube against a database', {
       .build();
 
     expect(await db.query(plan).toArray()).toEqual([
-      { id: 1, distance: 0, contains: true, text: 'true' },
+      { id: 1, distance: 0, contains: true, containedIn: true, overlaps: true, text: 'true' },
     ]);
   });
 

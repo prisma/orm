@@ -1017,11 +1017,11 @@ A value is a point or a box:
 
 The type of a field is `Cube`, exported from `@prisma/orm-postgres-contrib/cube/codec-types`. A row can hold either, so tell them apart with `Array.isArray(value)`.
 
-PostgreSQL keeps a box's corners as you wrote them, and compares and measures the box by its lower and upper coordinates, so `from` need not be the lower corner. A box whose corners are equal is a point, and reads back as one. Both corners need the same number of dimensions, and a cube has at most 100. Numbers are double precision and read back exactly, including `-0`, `NaN` and `Infinity`.
+PostgreSQL keeps a box's corners as you wrote them, and compares and measures the box by its lower and upper coordinates, so `from` need not be the lower corner. A box whose corners are equal is a point, and reads back as one. Both corners need the same number of dimensions, and a cube has at most 100. Numbers are double precision and read back exactly, including `-0`, `NaN` and `Infinity`. Avoid `NaN`: PostgreSQL treats it as equal to any number when it compares cubes.
 
 A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `distance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
 
-A new required cube column on a table that has rows gives those rows `()`, a point with no dimensions. `distance` treats it as the origin, so its distance to `[3, 4]` is 5, but `containedIn` finds it inside every box, wherever the box is. Set real values before you search, or make the field optional.
+A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` fails its precheck and changes nothing. Add the field as optional, set the values, then make it required.
 
 A column declared as ``Raw(sql`cube`)`` can switch to `cube.Cube` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Cube`.
 
@@ -1041,7 +1041,7 @@ Every operation applies to cube fields. An `other` argument is a cube value or a
 
 An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row.
 
-When the two sides of `contains` or `containedIn` differ in dimensions, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1.
+Give every value in a column the same number of dimensions. When the two sides of `contains` or `containedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `overlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `containedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
 
 In the ORM, each operation is a method of a cube field and is also in `fns`, in `where` and `orderBy`:
 
@@ -1094,5 +1094,6 @@ Without the pack, `contract infer` fails and names each cube column. It reads on
 
 ### What the cube pack does not cover
 
-- **The taxicab and Chebyshev distances (`<#>`, `<=>`), ordering by one coordinate (`~>`), `->`, `cube_union`, `cube_inter`, `cube_enlarge`, `cube_subset` and building a cube from columns (`cube(...)`).** Use raw SQL.
+- **The taxicab and Chebyshev distances (`<#>`, `<=>`), ordering by one coordinate (`~>`), `->`, `cube_union`, `cube_inter`, `cube_enlarge`, `cube_subset`, `cube_is_point`, `cube_size` and building a cube from columns (`cube(...)`).** Use raw SQL.
+- **Operations on `cube[]` lists.** The operations apply to a single cube.
 - **`seg`, the line-segment type.** It is a separate module.
