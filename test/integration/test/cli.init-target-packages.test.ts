@@ -23,7 +23,7 @@ function disagreements(
   contribution: InitContribution,
   peerDependencies: PeerDependencies,
 ): string[] {
-  const drivers = Object.keys(entry.peerPackages);
+  const drivers = Object.keys(entry.driverRanges);
   return [
     ...(contribution.label === entry.label
       ? []
@@ -33,7 +33,7 @@ function disagreements(
       : [
           `peerPackages: list ${drivers.join(', ')}, contribution ${contribution.peerPackages.join(', ')}`,
         ]),
-    ...Object.entries(entry.peerPackages).flatMap(([name, range]) =>
+    ...Object.entries(entry.driverRanges).flatMap(([name, range]) =>
       peerDependencies[name] === range
         ? []
         : [`${name}: list ${range}, package.json ${peerDependencies[name]}`],
@@ -93,7 +93,7 @@ describe('the list of known target packages agrees with the published packages',
     ).toEqual([
       `label: list ${entry.label}, contribution Other`,
       'peerPackages: list pg, contribution other-driver',
-      `pg: list ${entry.peerPackages.pg}, package.json ^1.0.0`,
+      `pg: list ${entry.driverRanges.pg}, package.json ^1.0.0`,
       `configModule: other/config, not ${entry.packageName}/config`,
     ]);
   });

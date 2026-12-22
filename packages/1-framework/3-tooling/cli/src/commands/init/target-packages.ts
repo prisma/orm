@@ -25,40 +25,40 @@ export interface KnownTargetPackage {
    * Prisma 6 setup installs them before `init` has installed anything. The package's other
    * required peers, such as the driver's type package, are not installed yet.
    */
-  readonly peerPackages: Readonly<Record<string, string>>;
+  readonly driverRanges: Readonly<Record<string, string>>;
 }
 
 export const KNOWN_TARGET_PACKAGES = [
   {
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     shortName: 'postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     aliases: ['postgresql'],
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     packageName: '@prisma/orm-postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     workspacePackageName: '@internal/postgres',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     label: 'PostgreSQL',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     provider: { name: 'postgresql', writtenBy: 7 },
-    peerPackages: { pg: '^8.22.0' },
+    driverRanges: { pg: '^8.22.0' },
   },
   {
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     shortName: 'mongodb',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     aliases: ['mongo'],
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     packageName: '@prisma/orm-mongo',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     workspacePackageName: '@internal/mongo',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     label: 'MongoDB',
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
     provider: { name: 'mongodb', writtenBy: 6 },
-    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names only
-    peerPackages: { mongodb: '^7.0.0' },
+    // biome-ignore lint/plugin/no-family-vocabulary: an entry of the list of known target packages, which holds names and driver ranges
+    driverRanges: { mongodb: '^7.0.0' },
   },
 ] as const satisfies readonly KnownTargetPackage[];
 
@@ -122,7 +122,7 @@ export function reportedTargetName(target: TargetPackage): string {
  * `peerPackages` go into the later install.
  */
 export function firstInstallDrivers(target: TargetPackage): Readonly<Record<string, string>> {
-  return target.listed?.peerPackages ?? {};
+  return target.listed?.driverRanges ?? {};
 }
 
 /**
@@ -132,7 +132,7 @@ export function firstInstallDrivers(target: TargetPackage): Readonly<Record<stri
 export function driverSpecifier(
   target: TargetPackage,
   driver: string,
-  facadePeers: ReadonlyMap<string, string>,
+  facadePeers: ReadonlyMap<string, string> = new Map(),
 ): string {
   const range = facadePeers.get(driver) ?? firstInstallDrivers(target)[driver];
   return range === undefined ? driver : `${driver}@${range}`;

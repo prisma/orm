@@ -213,31 +213,6 @@ describe(
       });
     });
 
-    it('names the driver at the range of the facade on disk', async () => {
-      writePrisma6Project();
-      write(
-        'node_modules/@prisma/orm-mongo/package.json',
-        JSON.stringify({
-          name: '@prisma/orm-mongo',
-          version: '8.0.0',
-          peerDependencies: { mongodb: '^6.0.0' },
-        }),
-      );
-      const { prompt } = scriptedPrompt();
-
-      const error = await rejectionOf(
-        resolveInputs({ cwd: projectDir, flags: flags(), prompt, packageManager: 'pnpm' }),
-      );
-
-      expect(error).toMatchObject({
-        nextActions: expect.arrayContaining([
-          expect.objectContaining({
-            command: 'pnpm add @prisma/orm-mongo dotenv "mongodb@^6.0.0"',
-          }),
-        ]),
-      });
-    });
-
     it('warns that the packages it could not read must be added too', async () => {
       writePrisma6Project();
       const { prompt } = scriptedPrompt();

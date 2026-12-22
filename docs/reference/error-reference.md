@@ -334,7 +334,7 @@ Retired. `prisma orm init` used to fetch the agent skills from GitHub with `skil
 - **`--skip-install` was given, and the package is not installed.** Nothing was changed.
 - **Init's own install command succeeded, but the package still cannot be found.** This happens, for example, under Yarn Plug'n'Play. The install may have changed `package.json` and the lockfile. `why` names the command that ran.
 
-The next action gives the install command, such as `pnpm add @prisma/orm-postgres "pg@^8.22.0"`. Under `--skip-install` it adds this advice: if the package manager refuses the add or an install, or a package stays at another version, something pins it (an override, a resolution or the lockfile), so remove that and install again. npm, for one, refuses to install a project that both lists a package and overrides it.
+The next action gives the install command, such as `pnpm add @prisma/orm-postgres@8.0.1 "pg@^8.22.0"`. Under `--skip-install` it adds this advice: if the package manager refuses the add or an install, or a package stays at another version, something pins it (an override, a resolution or the lockfile), so remove that and install again. npm, for one, refuses to install a project that both lists a package and overrides it.
 
 Two things differ when the database was given as a package name and not as one of the short names, such as `postgres`:
 

@@ -201,9 +201,7 @@ export function createTargetPackagePreparation(ctx: {
       );
       // The install replaces a facade on disk that the project does not declare, so only one that
       // stays says which drivers it accepts.
-      const facadePeers = installsTarget
-        ? new Map<string, string>()
-        : installedFacadePeers(ctx.cwd, packageName);
+      const facadePeers = installsTarget ? undefined : installedFacadePeers(ctx.cwd, packageName);
       const deps = [
         ...(installsTarget ? [targetSpecifier(packageName, ctx.releaseVersions)] : []),
         ...(declaredBefore.has('dotenv') ? [] : ['dotenv']),
@@ -458,6 +456,7 @@ async function loadContribution(
     readonly packageManager: PackageManager;
     readonly install: boolean;
     readonly importFromProject: ImportFromProject;
+    readonly releaseVersions: ReleaseVersions;
   },
   target: TargetPackage,
   /** The install command init ran and that exited successfully; `undefined` under `--skip-install`. */
@@ -469,19 +468,21 @@ async function loadContribution(
   const unlisted = target.listed === undefined;
   const entrypoint = await ctx.importFromProject(ctx.cwd, `${packageName}/init`);
   switch (entrypoint.kind) {
-    case 'not-installed':
+    case 'not-installed': {
+      const declared = declaredPackages(ctx.cwd);
       throw errorInitTargetPackageNotInstalled({
         packageName,
         installCommand: installCommand(ctx.packageManager, [
-          packageName,
-          ...Object.keys(firstInstallDrivers(target)).map((driver) =>
-            driverSpecifier(target, driver, new Map()),
-          ),
+          targetSpecifier(packageName, ctx.releaseVersions),
+          ...Object.keys(firstInstallDrivers(target))
+            .filter((driver) => !declared.has(driver))
+            .map((driver) => driverSpecifier(target, driver)),
         ]),
         ranCommand,
         unlisted,
         packageManager: ctx.packageManager,
       });
+    }
     case 'not-exported':
       throw errorInitContributionUnavailable({
         packageName,

@@ -362,7 +362,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, pg, \\"temporal-polyfill@^1.0.8\\"`,
+        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, \\"pg@^8.22.0\\", \\"temporal-polyfill@^1.0.8\\"`,
       );
     },
     timeouts.coldTransformImport,

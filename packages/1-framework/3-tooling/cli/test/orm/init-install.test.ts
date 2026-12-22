@@ -1203,17 +1203,57 @@ describe('init installs', () => {
       expect(run.exitCode).toBe(0);
       expect(calls.map((call) => call.args)).toEqual([
         ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`],
-        ['add', 'dotenv', 'pg'],
+        ['add', 'dotenv', 'pg@^8.20.0'],
         ['add', '-D', 'prisma@8.0.0-rc.45', '@types/node'],
       ]);
       expect(run.presented?.data).toMatchObject({
-        packagesInstalled: { deps: ['@prisma/orm-postgres', 'dotenv', 'pg'] },
+        packagesInstalled: { deps: ['@prisma/orm-postgres', 'dotenv', 'pg@^8.20.0'] },
       });
     },
     timeouts.coldTransformImport,
   );
 
+  it(
+    'never asks for a driver the project lists as a dependency',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', dependencies: { pg: '8.22.1' } })}\n`,
+        'utf-8',
+      );
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect(run.exitCode).toBe(0);
+      expect(calls.map((call) => call.args)).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv'],
+        ['add', '-D', 'prisma@8.0.0-rc.45', '@types/node'],
+      ]);
+    },
+    timeouts.coldTransformImport,
+  );
+
   describe('--skip-install', () => {
+    it(
+      'prints a package the project lists at its own line',
+      async () => {
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ name: 'app', dependencies: { pg: '~8.22.1', dotenv: '^16.0.0' } })}\n`,
+          'utf-8',
+        );
+
+        const run = await harness().run(scaffoldArgv('--skip-install', '--json'), {
+          cwd: projectDir,
+        });
+
+        expect(JSON.stringify(run.presented?.presentation.next)).toContain(
+          '\\"dotenv@^16.0.0\\", pg@~8.22.1 (and',
+        );
+      },
+      timeouts.coldTransformImport,
+    );
+
     it(
       'installs nothing and emits nothing',
       async () => {

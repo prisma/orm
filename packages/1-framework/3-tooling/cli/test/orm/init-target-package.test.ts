@@ -218,17 +218,41 @@ describe('init takes the project from the facade', () => {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
           meta: {
             packageName: '@prisma/orm-postgres',
-            installCommand: `pnpm add @prisma/orm-postgres "${PG}"`,
+            installCommand: `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"`,
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
-              label: expect.stringContaining(`\`pnpm add @prisma/orm-postgres "${PG}"\``),
+              label: expect.stringContaining(
+                `\`pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"\``,
+              ),
             }),
           ]),
         },
       });
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'leaves a driver the project lists out of the install command it names',
+    async () => {
+      writeProjectFile(
+        'package.json',
+        JSON.stringify({ name: 'app', dependencies: { pg: '8.22.1' } }),
+      );
+
+      const run = await harness(loadsAs({ kind: 'not-installed' })).run(
+        [...STARTER, '--skip-install'],
+        { cwd: projectDir },
+      );
+
+      expect(run.envelope).toMatchObject({
+        error: {
+          meta: { installCommand: `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION}` },
+        },
+      });
     },
     timeouts.coldTransformImport,
   );
@@ -291,19 +315,19 @@ describe('init takes the project from the facade', () => {
 
   it.each(KNOWN_TARGET_PACKAGES)(
     'never asks for a driver of $packageName without a range',
-    async ({ shortName, peerPackages }) => {
+    async ({ shortName, driverRanges }) => {
       const run = await harness().run(
         ['orm', 'init', '--target', shortName, '--authoring', 'psl', '--json'],
         { cwd: projectDir },
       );
 
-      const drivers = Object.keys(peerPackages);
+      const drivers = Object.keys(driverRanges);
       expect(run.exitCode).toBe(0);
       expect(
         installs
           .flat()
           .filter((arg) => drivers.some((name) => arg === name || arg.startsWith(`${name}@`))),
-      ).toEqual(Object.entries(peerPackages).map(([name, range]) => `${name}@${range}`));
+      ).toEqual(Object.entries(driverRanges).map(([name, range]) => `${name}@${range}`));
     },
     timeouts.coldTransformImport,
   );
