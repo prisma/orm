@@ -4053,25 +4053,23 @@ type MissingKeysOfRow<Given, Keys> = Given extends unknown
     : MissingKeyNames<keyof Given, Keys>
   : never;
 
-type AnyIndex = ReturnType<typeof JSON.parse>;
-
-/** `'complete'` when a member of `Given` lacks no key. */
-type CompleteRow<Given, Keys> = Given extends unknown
-  ? [MissingKeysOfRow<Given, Keys>] extends [never]
-    ? 'complete'
-    : never
-  : never;
+/** `'complete'` when a member of `Given` lacks no key, otherwise `never`. */
+type CompleteRow<Given, Keys> = [object] extends [Given]
+  ? 'complete'
+  : Given extends unknown
+    ? [MissingKeysOfRow<Given, Keys>] extends [never]
+      ? 'complete'
+      : never
+    : never;
 
 // TypeScript infers `Given` from the last branch of `CheckedCreateInput`, which is never taken. In its first pass over a row with an inline callback it has not inferred it yet, and `Given` is `object`.
 //
-// A row whose type contains a type parameter may have more properties than the compiler knows, so it gets only the check against `Row`. That is why the check is a lookup: TypeScript cannot decide `CompleteRow` for such a row, and then compares the row with the lookup's constraint. A conditional type whose other branch is `any` has the first branch, `'complete'`, as its constraint. In a decided type, `any` as an index selects the index signature.
-type RowWithKeys<Given, Row, Keys> = ({ readonly complete: Row } & {
-  readonly [Verdict in string]: KeyFields<Keys, MissingKeysOfRow<Given, Keys>> & Row;
-})[[object] extends [Given]
-  ? 'complete'
-  : [CompleteRow<Given, Keys>] extends [never]
-    ? AnyIndex
-    : 'complete'];
+// A row whose type contains a type parameter may have more properties than the compiler knows, so it gets only the check against `Row`. TypeScript cannot decide the condition for such a row, and then compares the row with the lookup's constraint, which is `Row`, because `never` adds nothing to it. For a row that certainly lacks a key the lookup is `never`, and the second member of the union remains, so the compile error names the keys.
+type RowWithKeys<Given, Row, Keys> =
+  | { readonly complete: Row }[[CompleteRow<Given, Keys>] extends [never] ? never : 'complete']
+  | ([CompleteRow<Given, Keys>] extends [never]
+      ? KeyFields<Keys, MissingKeysOfRow<Given, Keys>> & Row
+      : never);
 
 type UpdateRelationFields<
   TContract extends Contract<SqlStorage>,
