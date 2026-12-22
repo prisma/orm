@@ -176,7 +176,9 @@ See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-in
 
 ### Migrating as a custom role, such as the `prisma` role of Supabase's Prisma guide
 
-Run these as `postgres` before the first `prisma db init`:
+If the contract reaches into `auth` (a relation to `auth.users`, or `auth.uid()` in a policy), which RLS through `supabase()` almost always does, do not use a custom role: connect the CLI and the runtime as `postgres` through one connection string. A custom role cannot create those objects, and `postgres` cannot grant it what they need.
+
+Otherwise, run these as `postgres` before the first `prisma db init`; both kinds of statement need `postgres` to be a member of the role, which the guide's `grant prisma to postgres` gives:
 
 ```sql
 create schema if not exists prisma authorization prisma;  -- Prisma's own records; the role may not create schemas
@@ -186,9 +188,8 @@ alter default privileges for role prisma in schema public grant all on routines 
 ```
 
 - Supabase's default grants on `public` cover only tables `postgres` creates; the last three statements give the role's tables the same grants.
-- The role cannot create a foreign key into `auth.users` or a policy that calls `auth.uid()`, and `postgres` cannot grant it that. Such a contract migrates as `postgres`.
-- `asUser` / `asAnon` / `asServiceRole` need a login role that is a member of `anon`, `authenticated` and `service_role`. `postgres` is; the guide's role is not. Give `supabase()` the `postgres` connection string.
-- A role named `prisma` has Prisma's schema first on its default search path (`"$user", public`), so unqualified names in raw SQL resolve there. `alter role prisma set search_path = public, extensions` avoids that.
+- The CLI connects as the role (`db: { connection: process.env['MIGRATE_DATABASE_URL']! }` in `prisma.config.ts`), and `supabase()` keeps the `postgres` connection string: `asUser` / `asAnon` / `asServiceRole` need a login role that is a member of `anon`, `authenticated` and `service_role`, which `postgres` is and the guide's role is not.
+- A custom role's default search path is `"$user", public`, without Supabase's `extensions`, so a column whose type comes from an extension declared in `namespace extensions` fails with `type "vector" does not exist`. For a role named `prisma`, `"$user"` is also Prisma's schema, so unqualified names in raw SQL, and an extension in `namespace unbound`, land there. `alter role prisma set search_path = public, extensions` fixes both; a role with another name uses `"$user", public, extensions`.
 
 ### Authoring RLS in TypeScript
 

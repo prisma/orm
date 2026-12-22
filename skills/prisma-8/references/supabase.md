@@ -206,24 +206,39 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 
 ## Workflow — A custom `prisma` role
 
-The concept: Supabase's own Prisma guide has `postgres` create a role named `prisma` for the CLI. Everything else in this reference assumes the CLI connects as `postgres`. With the guide's role, run these as `postgres` after the guide's setup:
+The concept: Supabase's own Prisma guide creates a role named `prisma` for the CLI. Decide first whether to use it:
+
+- **The contract reaches into `auth`** (a `supabase:auth.AuthUser` relation, or `auth.uid()` / any `auth.*` call in a policy), as RLS through `supabase()` almost always does: do not use the role. Connect the CLI and the runtime as `postgres`, through the one `DATABASE_URL`. The role cannot create those objects (`permission denied for schema auth`), and `postgres` cannot grant it USAGE on `auth` or REFERENCES on `auth.users`, since it holds them without grant option.
+- **Otherwise** the role works with the setup below.
+
+Run as `postgres` after the guide's setup, before `db init`; both kinds of statement need `postgres` to be a member of the role, which the guide's `grant prisma to postgres` gives:
 
 ```sql
--- required: Prisma's own schema
 create schema if not exists prisma authorization prisma;
--- required for RLS through supabase(): grants on the tables this role creates
 alter default privileges for role prisma in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges for role prisma in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges for role prisma in schema public grant all on routines to anon, authenticated, service_role;
 ```
 
-- **The schema.** Prisma keeps its own records in a schema named `prisma`, which `db init` / `db update` / `db migrate` create first. The guide's role has no CREATE privilege on the database, so without this the first command fails with `MIGRATION.EXECUTION_FAILED` and `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
-- **The grants.** Supabase's default privileges on `public` apply to tables `postgres` creates. Tables `prisma` creates get no grants for `anon` / `authenticated` / `service_role`, so role-bound queries fail with `permission denied for table …`. These statements give that role's future tables the same grants. Run them before `db init`; for tables created earlier, `grant all on all tables in schema public to anon, authenticated, service_role` (and the same for sequences and routines).
-- **Nothing that reaches into `auth`.** A foreign key into `auth.users` needs USAGE on schema `auth` and REFERENCES on `auth.users`, and a policy calling `auth.uid()` needs USAGE on `auth` (`permission denied for schema auth`). `postgres` cannot grant either: `supabase_auth_admin` and `supabase_admin` own them and gave `postgres` no grant option. A contract with a `supabase:auth.AuthUser` relation or an `auth.*` call in a policy must run the CLI as `postgres`.
-- **Run the `supabase()` runtime as `postgres`.** The guide's role is not a member of `anon`, `authenticated` or `service_role`, so `asUser` / `asAnon` / `asServiceRole` fail with `permission denied to set role`. `postgres` is a member of all three and needs no grant, and the `.supabase` admin root needs it anyway. Granting the three roles to `prisma` also works, but gives the CLI's role everything `service_role` may do. So use two connection strings: the CLI's as `prisma` (`--db`, or `db: { connection: … }` in the config), the runtime's `url` as `postgres`.
-- **Session pooler username** for the custom role: `prisma.<project-ref>`.
+- **The schema.** Prisma keeps its own records in schema `prisma`, which the first `db init` / `db update` / `db migrate` creates. The role may not create schemas, so without this the command fails with `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
+- **The grants.** Supabase's default privileges on `public` cover only tables `postgres` creates; without these, role-bound queries on the role's tables fail with `permission denied for table …`. For tables created earlier: `grant all on all tables in schema public to anon, authenticated, service_role` (and sequences, routines).
+- **Two connection strings.** The runtime still connects as `postgres`: binding `anon` / `authenticated` / `service_role` needs membership in them, which `postgres` has and the guide's role lacks (`permission denied to set role`). Granting them to `prisma` would give the CLI's role everything `service_role` may do. The session pooler username for the role is `prisma.<project-ref>`.
 
-**The search path, only when needed.** The role's default search path is `"$user", public`, and for a role named `prisma` `"$user"` is Prisma's schema. Prisma's own queries are unaffected, but unqualified names in raw SQL resolve there first (`create table notes` lands in `prisma.notes`), and an extension in `namespace unbound` is created there and refused (see `references/contract.md`). When the project has either, propose this to the user; do not run it without their approval:
+```typescript
+// prisma.config.ts: the CLI connects as prisma
+orm: ormConfig({
+  contract: './src/contract.prisma',
+  extensions: [supabasePack],
+  db: { connection: process.env['MIGRATE_DATABASE_URL']! },
+}),
+```
+
+```typescript
+// db.ts: the runtime connects as postgres
+export const db = await supabase({ contract, url: process.env['DATABASE_URL'], jwksUrl: process.env['SUPABASE_JWKS_URL'] });
+```
+
+**The search path, only when needed.** The role's default search path is `"$user", public`, and for a role named `prisma` `"$user"` is Prisma's schema. Prisma's own queries are unaffected, but unqualified names in raw SQL resolve there first (`create table notes` lands in `prisma.notes`), and an extension in `namespace unbound` is created there and refused (see `references/contract.md`). And without `extensions` on the path, a column whose type comes from an extension declared in `namespace extensions` fails with `type "vector" does not exist`. When the project has any of the three, propose this to the user; do not run it without their approval:
 
 ```sql
 alter role prisma set search_path = public, extensions;
@@ -243,7 +258,7 @@ alter role prisma set search_path = public, extensions;
 8. **Unquoted camelCase columns or missing casts in predicates.** Predicates are verbatim SQL: `"userId"` needs quotes; compare uuid to `auth.uid()` with a `::uuid` cast where the column isn't already `uuid`.
 9. **Passing both `jwksUrl` and `jwtSecret`** (or neither) — the `supabase()` promise rejects with `SUPABASE.CONFIG_INVALID`. It's an async factory, so the misconfiguration surfaces as a rejection (`await` / `.catch`), not a synchronous throw.
 10. **Treating an RLS-filtered write as an error.** An `UPDATE` against a row the role can't see affects **0 rows** (no exception); only `withCheck` violations raise.
-11. **Following Supabase's Prisma guide with its custom `prisma` role and nothing else.** The first `db init` fails with `permission denied for database postgres`, its tables get no grants for the API roles, and `supabase()` cannot bind roles — see *Workflow — A custom `prisma` role*.
+11. **Using Supabase's Prisma guide's `prisma` role as is.** A contract that reaches into `auth` fails with `permission denied for schema auth`; without that, the first `db init` fails with `permission denied for database postgres`, its tables get no grants for the API roles, and `supabase()` cannot bind roles — see *Workflow — A custom `prisma` role*.
 
 ## What Prisma 8 doesn't do yet
 
@@ -268,5 +283,5 @@ alter role prisma set search_path = public, extensions;
 - [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string), or as a role that already has privileges on the tables you read; no grants added.
 - [ ] No per-table grants added for your own `public` tables when the CLI connects as `postgres` — Supabase default privileges cover them; RLS does the protecting.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
-- [ ] A custom CLI role from Supabase's Prisma guide has schema `prisma` and default privileges for the API roles; the runtime connects as `postgres`; a contract with an `auth.users` foreign key or `auth.*` calls in policies runs the CLI as `postgres`.
+- [ ] A contract that reaches into `auth` connects the CLI and the runtime as `postgres`; otherwise a custom CLI role from Supabase's Prisma guide has schema `prisma` and default privileges for the API roles, and the runtime still connects as `postgres`.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.
