@@ -1737,9 +1737,6 @@ importers:
       colorette:
         specifier: ^2.0.20
         version: 2.0.20
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
@@ -1798,6 +1795,9 @@ importers:
       '@types/validate-npm-package-name':
         specifier: ^4.0.2
         version: 4.0.2
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -6861,9 +6861,6 @@ importers:
       colorette:
         specifier: ^2.0.20
         version: 2.0.20
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
