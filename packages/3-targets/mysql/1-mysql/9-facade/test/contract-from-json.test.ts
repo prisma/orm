@@ -6,6 +6,31 @@ import mysqlStatic, { contractFromJson } from '../src/exports/static';
 import type { Contract } from './fixtures/generated/contract.d';
 import fixtureContractJson from './fixtures/generated/contract.json' with { type: 'json' };
 
+describe('a MySQL contract.json the application loads', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have, through contractFromJson and a client', () => {
+    const json = structuredClone(fixtureContractJson);
+    json.domain.namespaces.unbound.models.Post.fields.authorId.type.codecId = 'mysql/datetime@1';
+
+    expect(() => new MysqlContractSerializer().deserializeContract(json)).not.toThrow();
+    expect(() => contractFromJson(json)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "authorId" has type "mysql/datetime@1"',
+        ),
+      }),
+    );
+    expect(() => mysqlStatic({ contract: json as unknown as Contract })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "authorId" has type "mysql/datetime@1"',
+        ),
+      }),
+    );
+  });
+});
+
 describe('a MySQL contract and its format version', () => {
   it('reads a contract file in a format version it knows', () => {
     expect(contractFromJson<Contract>(structuredClone(fixtureContractJson)).target).toBe('mysql');
@@ -18,10 +43,10 @@ describe('a MySQL contract and its format version', () => {
     expect(() => mysqlStatic({ contract: newer as unknown as Contract })).toThrow(refusal);
   });
 
-  it('reads a contract a release candidate wrote', () => {
+  it('refuses a contract a release candidate wrote', () => {
     const { formatVersion: _, ...rest } = fixtureContractJson;
-    expect(contractFromJson<Contract>({ schemaVersion: '1', ...rest })).toEqual(
-      contractFromJson<Contract>(structuredClone(fixtureContractJson)),
+    expect(() => contractFromJson<Contract>({ schemaVersion: '1', ...rest })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }),
     );
   });
 

@@ -112,6 +112,7 @@ The SQL contract builder (`buildSqlContractFromDefinition`, where shared-table v
 
 - two variants that map one column with different types (codec or type parameters);
 - a variant field whose name is a base field's name, or whose column is a base field's column, unless it restates the base field exactly; an exact restatement is accepted and emitted once, on the base, as MongoDB PSL already does;
+- on a variant with its own table, a field of another name in the column of the base's key, whatever its type: the variant inherits the key, and its table gets that column to join on;
 - a variant with its own table whose base has no primary key;
 - `@default(autoincrement())` on a field of a variant that shares the base table.
 

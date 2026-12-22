@@ -12742,5 +12742,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "5304e6ceb158014b",
     "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./contract/stored-format",
+    "export": "CONTRACT_FORMAT",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "62c8e13dee7cc750",
+    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/pending/format-version-0-refused."
+  },
+  {
+    "path": "./contract/stored-format",
+    "export": "CONTRACT_FORMAT_VERSIONS_READ",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3006dac955e99c7b",
+    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/pending/format-version-0-refused."
   }
 ]

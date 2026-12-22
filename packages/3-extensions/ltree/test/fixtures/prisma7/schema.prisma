@@ -1,0 +1,17 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [ltree]
+}
+
+model Category {
+  id   Int                    @id
+  name String
+  path Unsupported("ltree")
+
+  @@index([path], type: Gist)
+}
