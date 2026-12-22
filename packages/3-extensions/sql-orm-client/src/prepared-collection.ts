@@ -51,7 +51,7 @@ export interface PreparedCollection<
   first(
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
@@ -89,7 +89,7 @@ export interface PreparedCollection<
           State['variantValue'],
           State['nsId']
         >,
-        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
       ) =>
         | WhereCallbackResult<TContract>
         | 'the function must return a condition; if the filter is optional, move the test into with()'
@@ -115,7 +115,7 @@ export interface PreparedCollection<
   firstOrThrow(
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<Row>>;
@@ -153,7 +153,7 @@ export interface PreparedCollection<
           State['variantValue'],
           State['nsId']
         >,
-        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
       ) =>
         | WhereCallbackResult<TContract>
         | 'the function must return a condition; if the filter is optional, move the test into with()'

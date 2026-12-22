@@ -154,7 +154,7 @@ describe('collection row query', () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
-  it('creates 24 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
+  it('creates 22 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
     const { collection } = createCollectionFor('User');
     const selected = collection
       .select('name')
@@ -201,7 +201,7 @@ describe('collection row query', () => {
     const two = await measure(2);
     const hundred = await measure(100);
     expect({ perPost: two - one, growth: hundred - one }).toEqual({
-      perPost: 24,
+      perPost: 22,
       growth: 99 * (two - one),
     });
   });

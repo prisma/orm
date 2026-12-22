@@ -21,6 +21,31 @@
     "namespaces": {
       "public": {
         "models": {
+          "Article": {
+            "base": {
+              "model": "Note",
+              "namespace": "public"
+            },
+            "fields": {
+              "summary": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "summary": {
+                  "column": "summary"
+                }
+              },
+              "namespaceId": "public",
+              "table": "articles"
+            }
+          },
           "Memo": {
             "base": {
               "model": "Note",
@@ -100,6 +125,10 @@
               "table": "notes"
             },
             "variants": {
+              "article": {
+                "model": "Article",
+                "namespace": "public"
+              },
               "memo": {
                 "model": "Memo",
                 "namespace": "public"
@@ -210,11 +239,72 @@
       "public": {
         "entries": {
           "table": {
+            "articles": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "summary": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "articles"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notes"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "summary"
+                  ],
+                  "name": "articles_search_851c5385",
+                  "options": {
+                    "language": "english",
+                    "weightGroups": [
+                      [
+                        "summary"
+                      ]
+                    ]
+                  },
+                  "prefix": "articles_search",
+                  "type": "fullText",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "notes": {
               "checks": [
                 {
-                  "expression": "\"kind\" IN ('memo')",
-                  "name": "notes_kind_check_97646eca",
+                  "expression": "\"kind\" IN ('article', 'memo')",
+                  "name": "notes_kind_check_75ab55bd",
                   "prefix": "notes_kind_check"
                 },
                 {
@@ -362,6 +452,7 @@
             "Note.kind": {
               "kind": "valueSet",
               "values": [
+                "article",
                 "memo"
               ]
             }
@@ -371,7 +462,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "9d820cdcc1fe599f8da5ba038440b8c234898e58e806b330586ca48b334d962e"
+    "storageHash": "12dfb302d2803d1d5eed8751dae9e7543ecf7f70742e68b9641a08e51ebfe3f7"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

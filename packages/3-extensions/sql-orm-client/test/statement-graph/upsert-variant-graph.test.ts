@@ -83,7 +83,7 @@ describe('upsert() on a variant stored in its own table', () => {
         createVariantGraph(
           target,
           ownTableVariant,
-          [{ scalarData: create, relationMutations: [] }],
+          [{ scalarData: create, relationMutations: [], variantRelationMutations: [] }],
           'create',
         ),
       ),

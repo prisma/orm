@@ -47,8 +47,10 @@ export function relatedCollectionOf(
   context: ExecutionContext<Contract<SqlStorage>> = getTestContext(),
 ): RelatedCollection {
   const runtime = createMockRuntime();
-  return (relation) =>
-    new Collection({ runtime, context }, relation.to, { namespaceId: relation.toNamespace });
+  return ({ to, toNamespace, toVariantValue }) => {
+    const related = new Collection({ runtime, context }, to, { namespaceId: toNamespace });
+    return toVariantValue === undefined ? related : related.variant(toVariantValue as never);
+  };
 }
 
 export function createCollection() {

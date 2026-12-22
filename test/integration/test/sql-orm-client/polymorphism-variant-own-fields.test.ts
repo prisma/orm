@@ -611,9 +611,9 @@ describe('integration/polymorphism-variant-own-fields', () => {
           const features = tasksOf(runtime).variant('feature').where({ id: 4 });
           await expect(features.updateAndCount((f) => ({ priority: f.id }))).rejects.toMatchObject({
             code: 'ORM.OPERATION_UNSUPPORTED',
-            message: 'Cannot set "priority" of model "Task" from column "id" of table "tasks"',
+            message: 'Cannot set "priority" of model "Feature" from column "id" of table "tasks"',
             meta: {
-              model: 'Task',
+              model: 'Feature',
               field: 'priority',
               column: 'id',
               table: 'tasks',

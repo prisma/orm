@@ -155,6 +155,7 @@
 ./contract-builder: export type NumericOperationEntry from @prisma/orm-family-sql/relational-core/query-operations
 ./contract-builder: export type PgInterval from @prisma/orm-target-postgres/target/codec-types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type QueryOperationTypes from @prisma/orm-target-postgres/target/operation-types
 ./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers

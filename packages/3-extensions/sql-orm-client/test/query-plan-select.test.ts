@@ -1201,7 +1201,7 @@ describe('compileSelect MTI JOINs', () => {
     const selectedMtiPlan = compileSelect(
       contract,
       'Task',
-      tableState(contract, 'tasks', { selectedFields: ['id', 'priority'] }),
+      tableState(contract, 'tasks', { selectedFields: ['id', 'features__priority'] }),
     );
 
     expect(implicitPlan.ast).toEqual(
@@ -1349,7 +1349,7 @@ describe('compileSelectWithIncludes polymorphic targets', () => {
     const selectedMtiState = stateWithInclude(
       contract,
       'Project',
-      includeFor(contract, 'Project', 'tasks', { selectedFields: ['id', 'priority'] }),
+      includeFor(contract, 'Project', 'tasks', { selectedFields: ['id', 'features__priority'] }),
     );
 
     const implicitPlan = compileSelectWithIncludes(

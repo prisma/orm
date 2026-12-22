@@ -1,4 +1,9 @@
-import { type AnyExpression, SelectAst, type TableSource } from '@internal/sql-relational-core/ast';
+import {
+  type AnyExpression,
+  type JoinAst,
+  SelectAst,
+  type TableSource,
+} from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { resolveRowIdentityColumns, supportsDefaultInInsert } from '../collection-contract';
 import type { CollectionTables } from '../collection-tables';
@@ -44,6 +49,8 @@ export interface KeyFilter {
 
 export interface JunctionFilter extends KeyFilter {
   readonly junction: TableSource;
+  /** Tables joined to `junction`, when its rows reach the target through another table. */
+  readonly joins?: readonly JoinAst[];
   readonly targets: readonly ColumnMapping[];
 }
 
@@ -174,8 +181,8 @@ export function deleteRows(
   });
 }
 
-function linkEdge({ from, columns, junction, targets }: JunctionFilter): JunctionFilterData {
-  return new JunctionFilterData(from, columns, junction, targets);
+function linkEdge({ from, columns, junction, joins, targets }: JunctionFilter): JunctionFilterData {
+  return new JunctionFilterData(from, columns, junction, targets, joins);
 }
 
 export function findRows(

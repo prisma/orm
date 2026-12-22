@@ -23,7 +23,7 @@ const TAG_ID_1 =
   }
     ? string
     : string;
-type TagId = Parameters<Collection<TestContract, 'Tag'>['create']>[0]['id'];
+type TagId = NonNullable<Parameters<Collection<TestContract, 'Tag'>['create']>[0]['id']>;
 const tagId = (s: string): TagId => s as unknown as TagId;
 
 // Builds a contract clone where `Tag` has a non-nullable `updatedAt`

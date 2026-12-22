@@ -27,6 +27,7 @@ import {
 } from './ast/types';
 import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
+  anyNullable,
   type CodecExpression,
   type CodecTypesBase,
   type ComparisonOperand,
@@ -34,6 +35,7 @@ import {
   createRawSql,
   type Expression,
   isExpression,
+  isNullableOperand,
   type RawCodecInferer,
   type RawSqlTag,
   type ScopeField,
@@ -179,10 +181,15 @@ type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
     expr: Expression<{ codecId: CodecId; nullable: N; many?: never; input?: Input }>,
     values: V[],
   ): FunctionCondition<CT, AnyTrue<N | OperandsNullable<V>>>;
-  <CodecId extends string, N extends boolean, L extends boolean>(
+  <CodecId extends string, N extends boolean, L extends boolean, E extends boolean>(
     expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
-    list: Expression<{ codecId: NoInfer<CodecId>; nullable: L; many: true }>,
-  ): FunctionCondition<CT, AnyTrue<N | L>>;
+    list: Expression<{
+      codecId: NoInfer<CodecId>;
+      nullable: L;
+      many: true;
+      elementNullable?: E;
+    }>,
+  ): FunctionCondition<CT, AnyTrue<N | L | E>>;
 };
 
 type Logical<CT extends CodecTypes> = <
@@ -243,14 +250,6 @@ function toLiteralExpr(value: unknown): AstExpression {
   return new LiteralExpr(value);
 }
 
-function isNullableOperand(operand: unknown): boolean {
-  return operand === null || (isExpression(operand) && operand.returnType.nullable);
-}
-
-function anyNullable(operands: readonly unknown[]): boolean {
-  return operands.some(isNullableOperand);
-}
-
 type MembershipOperand =
   | Subquery<Record<string, ScopeField>>
   | Expression<ScopeField>
@@ -259,7 +258,13 @@ type MembershipOperand =
 function membershipNullable(expr: Expression<ScopeField>, operand: MembershipOperand): boolean {
   if (isNullableOperand(expr)) return true;
   if (Array.isArray(operand)) return anyNullable(operand);
-  if ('returnType' in operand) return operand.returnType.nullable;
+  if ('returnType' in operand) {
+    const { returnType } = operand;
+    return (
+      returnType.nullable ||
+      !('elementNullable' in returnType && returnType.elementNullable === false)
+    );
+  }
   return Object.values(operand.getRowFields()).some((field) => field.nullable);
 }
 
