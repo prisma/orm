@@ -196,6 +196,10 @@ A `warn` diagnostic on a `prisma orm init` run: the directory had no `package.js
 
 A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"type"` in a project that already has dependencies, or declares a type other than `module`. Init keeps it, and says how the scaffolded `db.ts`, an ES module, loads under it. Set `"type": "module"` when the project is ready for it. The run still exits `0`. Payload: none.
 
+### CLI.INIT_PNPM_ALLOW_BUILDS_SHARED
+
+A `warn` diagnostic on a `prisma orm init` run under pnpm 11 or later: `allowBuilds` in the `pnpm-workspace.yaml` pnpm reads for the project is a YAML alias, or has an anchor that another value uses, and nothing in it decides about esbuild's build script. Init leaves the file alone, because an edit would change the other value too. If the install stops on esbuild, add `esbuild: false` to `allowBuilds` in that file and run init again. The warning alone does not change the exit code. Payload: none.
+
 ### CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED
 
 An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script, a script a package runs when it is installed, is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. It also changes and reports nothing when the file sets `strictDepBuilds: false` or `dangerouslyAllowAllBuilds: true`. A run that fails later still carries this diagnostic, because the file stays changed. Payload: none.

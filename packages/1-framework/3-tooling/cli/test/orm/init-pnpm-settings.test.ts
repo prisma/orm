@@ -1,4 +1,3 @@
-import { exec } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -13,13 +12,12 @@ import type { PackageManagerId } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import {
   type AskPnpm,
-  askPnpm,
   createFindPnpmSettingsFile,
   type PnpmSettingsFile,
 } from '../../src/orm/pnpm-settings';
@@ -29,6 +27,11 @@ import { declareAddedPackages } from '../utils/fake-package-manager';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 
 vi.mock('node:child_process', { spy: true });
+// Test files share loaded modules, so an earlier one may have loaded this module without the mock.
+vi.resetModules();
+const { exec } = await import('node:child_process');
+const { askPnpm } = await import('../../src/orm/pnpm-settings');
+afterAll(() => vi.resetModules());
 
 const SETTINGS = 'pnpm-workspace.yaml';
 const SKIPPED = 'allowBuilds:\n  esbuild: false\n';
@@ -275,23 +278,37 @@ describe('orm init under pnpm 11 and later', () => {
   );
 
   it.each([
-    { name: 'installing', extra: [] },
-    { name: '--skip-install', extra: ['--skip-install'] },
+    {
+      name: 'a decision for some versions only',
+      extra: [],
+      settings: 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n',
+      code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
+      says: 'only for `esbuild@0.25.11 || 0.27.2`',
+    },
+    {
+      name: 'a decision for some versions only, under --skip-install',
+      extra: ['--skip-install'],
+      settings: 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n',
+      code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
+      says: 'only for `esbuild@0.25.11 || 0.27.2`',
+    },
+    {
+      name: 'an allowBuilds other values share',
+      extra: [],
+      settings: 'x: &a\n  sharp: true\nallowBuilds: *a\n',
+      code: 'CLI.INIT_PNPM_ALLOW_BUILDS_SHARED',
+      says: 'add `esbuild: false` to allowBuilds in pnpm-workspace.yaml',
+    },
   ])(
-    'warns once about a decision for some versions only: $name',
-    async ({ extra }) => {
-      const settings = 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n';
+    'carries on with one warning about $name',
+    async ({ extra, settings, code, says }) => {
       write(join(projectDir, SETTINGS), settings);
 
       const run = await init(extra);
 
+      expect(run.exitCode).toBe(0);
       expect(settingsIn(projectDir)).toBe(settings);
-      expect(pnpmWarnings(run)).toEqual([
-        {
-          code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
-          summary: expect.stringContaining('only for `esbuild@0.25.11 || 0.27.2`'),
-        },
-      ]);
+      expect(pnpmWarnings(run)).toEqual([{ code, summary: expect.stringContaining(says) }]);
     },
     timeouts.coldTransformImport,
   );

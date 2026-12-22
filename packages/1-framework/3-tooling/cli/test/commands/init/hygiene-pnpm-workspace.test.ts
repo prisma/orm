@@ -61,11 +61,6 @@ describe('skipEsbuildBuildScript', () => {
       'x: &v later\nallowBuilds:\n  esbuild: false\n',
     ],
     [
-      'an aliased allowBuilds that decides nothing',
-      'x: &a\n  sharp: true\nallowBuilds: *a # shared\n',
-      'x: &a\n  sharp: true\nallowBuilds:\n  <<: *a\n  esbuild: false # shared\n',
-    ],
-    [
       'a merged placeholder',
       'x: &d\n  esbuild: later\nallowBuilds:\n  <<: *d\n',
       'x: &d\n  esbuild: later\nallowBuilds:\n  <<: *d\n  esbuild: false\n',
@@ -92,6 +87,22 @@ describe('skipEsbuildBuildScript', () => {
     "allowBuilds:\n  esbuild: true\n  'esbuild@0.28.2': false\n",
   ])('leaves a decision the project made: %j', (existing) => {
     expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'decided' });
+  });
+
+  it.each([
+    'x: &a\n  sharp: true\nallowBuilds: *a\n',
+    'x: &n\nallowBuilds: *n\n',
+    'allowBuilds: &a\n  sharp: true\nother: *a\n',
+    'allowBuilds: &n\nother: *n\n',
+  ])('leaves an allowBuilds that other values share: %j', (existing) => {
+    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'shared' });
+  });
+
+  it('edits an allowBuilds whose anchor nothing uses', () => {
+    expect(skipEsbuildBuildScript('allowBuilds: &a\n  sharp: true\n')).toEqual({
+      kind: 'edit',
+      content: 'allowBuilds: &a\n  sharp: true\n  esbuild: false\n',
+    });
   });
 
   it('names the entries when only versions are decided', () => {

@@ -114,9 +114,18 @@ export function planEsbuildScriptSkipped(cwd: string, file: PnpmSettingsFile): P
       return { kind: 'nothing' };
     case 'decided-for-versions':
       return { kind: 'warn', warning: esbuildVersionsOnly(name, skip.entries) };
+    case 'shared':
+      return { kind: 'warn', warning: allowBuildsShared(name) };
     case 'edit':
       return { kind: 'write', write: { path, name, content: skip.content } };
   }
+}
+
+function allowBuildsShared(name: string): InitWarning {
+  return {
+    code: 'CLI.INIT_PNPM_ALLOW_BUILDS_SHARED',
+    summary: `init left allowBuilds in ${name} alone, because other values in the file share it through a YAML anchor or alias, and a change would reach them too. pnpm 11 and later fail the install on esbuild, which the prisma package brings, until its build script (a script a package runs when it is installed) is allowed or skipped. If the install stops on esbuild, add \`esbuild: false\` to allowBuilds in ${name} and run init again.`,
+  };
 }
 
 function esbuildVersionsOnly(name: string, entries: readonly string[]): InitWarning {

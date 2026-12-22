@@ -25,6 +25,8 @@ export type EsbuildScriptSkip =
   | { readonly kind: 'decided' }
   /** Only `entries`, such as `esbuild@0.25.11`, decide, so another version still fails the install. */
   | { readonly kind: 'decided-for-versions'; readonly entries: readonly string[] }
+  /** The edit would change other values, which share `allowBuilds` through a YAML anchor or alias. */
+  | { readonly kind: 'shared' }
   | { readonly kind: 'edit'; readonly content: string };
 
 type Values = Readonly<Record<string, unknown>>;
@@ -63,6 +65,10 @@ export function skipEsbuildBuildScript(existing: string | undefined): EsbuildScr
     return { kind: 'decided-for-versions', entries };
   }
 
+  const allowBuildsNode = document.get(ALLOW_BUILDS, true);
+  if (isAlias(allowBuildsNode)) {
+    return { kind: 'shared' };
+  }
   const skipped = { ...allowBuilds, [ESBUILD]: false };
   const expected = { ...values, [ALLOW_BUILDS]: skipped };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -70,14 +76,12 @@ export function skipEsbuildBuildScript(existing: string | undefined): EsbuildScr
   if (edited !== undefined && holds(edited, expected)) {
     return { kind: 'edit', content: edited };
   }
-  const allowBuildsNode = document.get(ALLOW_BUILDS, true);
   if (isMap(allowBuildsNode)) allowBuildsNode.set(ESBUILD, false);
   else document.set(ALLOW_BUILDS, document.createNode(skipped));
-  const rewritten = document.toString({ lineWidth: 0 }).replaceAll('\n', eol);
-  if (!holds(rewritten, expected)) {
-    throw new PnpmWorkspaceParseError(`init cannot add \`${ESBUILD}\` to \`${ALLOW_BUILDS}\` here`);
-  }
-  return { kind: 'edit', content: rewritten };
+  const rewritten = writeOut(document, eol);
+  return rewritten !== undefined && holds(rewritten, expected)
+    ? { kind: 'edit', content: rewritten }
+    : { kind: 'shared' };
 }
 
 function parseWorkspace(text: string): Document.Parsed<ParsedNode> {
@@ -128,11 +132,6 @@ function editText(
   }
 
   const { value } = pair;
-  if (isAlias(value) && value.range) {
-    const [start, end] = value.range;
-    const merged = `${eol}${topIndent}  <<: *${value.source}${eol}${line}`;
-    return `${text.slice(0, start).trimEnd()}${merged}${text.slice(end)}`;
-  }
   if (isScalar(value) && value.range) {
     const [start, end] = value.range;
     return insertLineAfter(`${text.slice(0, start)}${text.slice(end)}`, start, line, eol);
@@ -167,7 +166,20 @@ function insertLineAfter(text: string, offset: number, line: string, eol: string
     : `${text.slice(0, lineEnd + 1)}${line}${eol}${text.slice(lineEnd + 1)}`;
 }
 
+/** `undefined` when the document cannot be written, as when an alias has lost its anchor. */
+function writeOut(document: Document, eol: string): string | undefined {
+  try {
+    return document.toString({ lineWidth: 0 }).replaceAll('\n', eol);
+  } catch {
+    return undefined;
+  }
+}
+
 function holds(text: string, expected: Values): boolean {
-  const written = parseDocument(text, { merge: true });
-  return written.errors.length === 0 && isDeepStrictEqual(written.toJS(), expected);
+  try {
+    return isDeepStrictEqual(valuesOf(parseWorkspace(text)), expected);
+  } catch (error) {
+    if (error instanceof PnpmWorkspaceParseError) return false;
+    throw error;
+  }
 }

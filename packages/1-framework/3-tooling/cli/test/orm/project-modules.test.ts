@@ -1,7 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importFromProject } from '../../src/orm/project-modules';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 /** What `createRequire(…).resolve` answers in this process; the real resolution when unset. */
@@ -18,6 +17,10 @@ vi.mock('node:module', async (importOriginal) => {
   };
   return { ...real, createRequire, default: { ...real, createRequire } };
 });
+// Test files share loaded modules, so an earlier one may have loaded this module without the mock.
+vi.resetModules();
+const { importFromProject } = await import('../../src/orm/project-modules');
+afterAll(() => vi.resetModules());
 
 let projectDir: string;
 

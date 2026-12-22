@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emitScaffoldedContract } from '../../src/orm/init-emit';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What `createRequire(…).resolve` answers in this process; the real resolution when unset. */
 const processResolution = vi.hoisted((): { answer: string | undefined } => ({ answer: undefined }));
@@ -19,6 +18,10 @@ vi.mock('node:module', async (importOriginal) => {
   };
   return { ...real, createRequire, default: { ...real, createRequire } };
 });
+// Test files share loaded modules, so an earlier one may have loaded this module without the mock.
+vi.resetModules();
+const { emitScaffoldedContract } = await import('../../src/orm/init-emit');
+afterAll(() => vi.resetModules());
 
 let projectDir: string;
 
