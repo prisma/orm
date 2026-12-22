@@ -10,7 +10,7 @@ Changelog tracking starts at **v0.12.0**, the first release cut after this conve
 
 This is release 8.0, the first stable release of Prisma 8. It is published as `8.0.1`; there is no `8.0.0`. It is the code of `8.0.0-rc.30`, so between those two only package versions change. Every project on a release candidate writes new Prisma entries in `package.json` by hand, as [below](#what-to-write-in-packagejson).
 
-- **A new project:** run `prisma orm init`, which writes the entries for you. See the [docs](https://www.prisma.io/docs/orm).
+- **A new project:** run `prisma orm init` with `prisma` 8.0.1 or later, which writes the entries for you. See the [docs](https://www.prisma.io/docs/orm).
 - **A Prisma 7 application:** follow the [migration guides](https://www.prisma.io/docs/guides/upgrade-prisma-orm), not the steps here.
 
 **Coming from `8.0.0-rc.29` or earlier?** Most projects are, because `8.0.0-rc.30` came out just before this release. Upgrade in this order:
@@ -19,6 +19,8 @@ This is release 8.0, the first stable release of Prisma 8. It is published as `8
 2. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Install every `@prisma/orm-*` package released with the ORM at exactly `8.0.0-rc.30`, and the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`. If you use Prisma Composer, move it to the version that `prisma` depends on, as [below](#with-prisma-composer). This is the step that changes code. Do not deploy yet.
 3. Follow the guide to 8.0: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.30-to-8.0/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/).
 4. Deploy, and do for each database what "[Deploy and sign every database](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md#deploy-and-sign-every-database)" in the guide to `8.0.0-rc.30` says. The commands depend on whether your project keeps migrations.
+
+**Coming from `8.0.0-rc.30`:** do step 3 and deploy. Nothing needs signing, if you did what its guide says at that deploy.
 
 **If you use ParadeDB,** stay on `8.0.0-rc.29` until a ParadeDB extension is published for this release. ParadeDB maintains one, [`@paradedb/prisma-paradedb`](https://github.com/paradedb/prisma-paradedb); it is not one of the packages below.
 
@@ -124,6 +126,7 @@ Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on
 None of these is new in this release: `8.0.0-rc.30` has them too. The last two concern packages in Early Access.
 
 - **In a callback, a required field of a variant that shares its base's table is typed as nullable.** So is the result of an operation on it, and `updateAll((b) => ({ flagged: b.severity.ilike('%x%') }))` does not compile when `flagged` is required. An update of such a field accepts an operation's result that can be null, which PostgreSQL then refuses. A later 8.x release will correct this, and that second kind of update then stops compiling.
+- **`create()` can compile without a required foreign key.** A callback on any relation of the model is enough for TypeScript, so a row that leaves out another required foreign key compiles, and the database refuses it. A later 8.x release will refuse such a row when it compiles, which can stop code compiling. ([#31569](https://github.com/prisma/orm/pull/31569))
 - **On a new hosted Supabase project, `prisma db sign` and `prisma db verify` exit with an error** (`MIGRATION.SIGN_SPACES_NOT_SIGNED`, `CONTRACT.SCHEMA_VERIFICATION_FAILED`), because `@prisma/orm-extension-supabase` describes an older version of Supabase's own tables. `db sign` still signs your application when its message says `signed "app"`, which is all this upgrade needs. Let a deploy script that stops on errors allow for this one. Migrations and queries work.
 - **On MongoDB, `include()` loses the value of a field that is stored under the relation's name,** such as `authorId String @map("author")` beside a relation named `author`. Give the relation another name in your schema.
 

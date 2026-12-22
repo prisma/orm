@@ -889,7 +889,7 @@ The contract signature row exists but its column values fail schema validation: 
 
 ### CONTRACT.SOURCE_IMPORT_DISALLOWED
 
-The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `allowlist`, `disallowed`.
+The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code. Payload: `allowlist`, `disallowed`.
 
 ### CONTRACT.SOURCE_DIAGNOSTIC
 
@@ -2342,7 +2342,7 @@ The `migration.ts` in a package directory does not default-export a valid migrat
 
 ### MIGRATION.INVALID_DEST_NAME
 
-A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `destName`.
+A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and no command calls that function and no published package exports it, so a user cannot meet this code. Payload: `destName`.
 
 ### MIGRATION.INVALID_INVARIANT_ID
 

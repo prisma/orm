@@ -22,7 +22,7 @@
 
 ## Prerequisites
 
-- Node.js 24 or newer
+- Node.js 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26 or newer
 - A package manager (`npm`, `pnpm`, or `yarn`)
 
 ## Getting started

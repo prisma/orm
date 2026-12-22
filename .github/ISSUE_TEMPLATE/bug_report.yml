@@ -56,7 +56,7 @@ body:
       description: |
         Node version, OS, package manager, target database (Postgres / SQLite / Mongo) + version, anything else relevant.
       placeholder: |
-        - Node: 24.5.0
+        - Node: 24.11.0
         - OS: macOS 15.1 / Ubuntu 24.04 / Windows 11
         - Package manager: pnpm 10.27.0
         - Database: Postgres 17.0
