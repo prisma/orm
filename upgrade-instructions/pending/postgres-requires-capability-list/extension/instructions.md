@@ -49,7 +49,7 @@ export const contract = defineContract(
 );
 ```
 
-`[...postgres18, ...postgresDriver]` is the list the contract required before by default, so its profile hash does not change. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
+`[...postgres18, ...postgresDriver]` is the list the contract required before by default. Writing the list does not change what the contract requires. This release does add keys to the PostgreSQL lists, though, so the contract's profile hash changes once, and each database is signed again, as `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order` say. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
 
 ## `missing-capability-list-default-removed`
 
