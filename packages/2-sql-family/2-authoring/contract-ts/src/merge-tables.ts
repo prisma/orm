@@ -19,6 +19,7 @@ import {
   type TableDescription,
   tableKey,
 } from './storage-description';
+import { assertVariantColumnsFitBaseTable } from './variant-refusals';
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
 
@@ -100,7 +101,12 @@ export function mergeTables(
     const table = tables.get(key);
     if (table === undefined) continue;
     assertVariantColumnsOnBaseTable(variant, table);
-    variantsByTable.set(key, [...(variantsByTable.get(key) ?? []), variant]);
+    const earlierVariants = variantsByTable.get(key) ?? [];
+    const baseModel = modelOfTable.get(key);
+    if (baseModel !== undefined) {
+      assertVariantColumnsFitBaseTable(variant, table, baseModel, earlierVariants);
+    }
+    variantsByTable.set(key, [...earlierVariants, variant]);
   }
   for (const [key, sharing] of variantsByTable) {
     const table = tables.get(key);

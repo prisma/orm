@@ -1,5 +1,7 @@
 /**
  * The registry shows only the `@prisma/orm-postgres-contrib` README, so each module's `## Using <module>` section there repeats the user-facing sections of the module's own README. This keeps the two copies equal for every module the shell publishes.
+ *
+ * Setup that is the same for every module (where the extension can go, the config and runtime entrypoints) appears once in the contrib README. A module README keeps its own copy between `<!-- shared setup -->` and `<!-- /shared setup -->`, which the comparison leaves out.
  */
 
 import { readFileSync } from 'node:fs';
@@ -17,6 +19,7 @@ const sectionsForContributors = new Set(['Capabilities', 'References']);
 /** The module README's sections a user needs, with headings one level deeper, as the contrib README nests them. */
 function moduleUsage(text: string, module: string): string {
   return text
+    .replace(/<!-- shared setup -->[\s\S]*?<!-- \/shared setup -->\n*/g, '')
     .split(/^(?=## )/m)
     .slice(1)
     .filter((section) => {
@@ -26,6 +29,7 @@ function moduleUsage(text: string, module: string): string {
     .join('')
     .replace(/^(#{2,}) /gm, '#$1 ')
     .replace('### What this package does not cover', `### What the ${module} pack does not cover`)
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 

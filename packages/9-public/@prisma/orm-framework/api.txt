@@ -3801,7 +3801,7 @@
 ./contract/hashing: type SerializeContract = (contract: Contract) => JsonObject
 ./contract/is-plain-record: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
 ./contract/stored-format: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
+./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [1]
 ./contract/stored-format: function carriesFormatVersion(value: unknown): boolean
 ./contract/stored-format: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
 ./contract/stored-format: function isContractBuiltInMemory(value: unknown): boolean

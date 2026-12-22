@@ -96,7 +96,7 @@ describe('pg_trgm against a database', {
       }))
       .orderBy('id')
       .build();
-    const rows = await db.runtime().query(plan).toArray();
+    const rows = await db.query(plan).toArray();
     const expected = await withClient(database.connectionString, (client) =>
       client.query(
         `SELECT id,

@@ -123,8 +123,8 @@ import {
 import {
   columnsPhrase,
   composedExtensionPackRefs,
+  foreignKeyNodeView,
   mergeSharedTable,
-  type SharedForeignKeyView,
   type SharedTableMerge,
   type SharedTableRefusal,
   type TableSharer,
@@ -184,6 +184,11 @@ import {
   sqlAttributeSpecs,
 } from './sql-attribute-specs';
 import type { ValueObjectTypes } from './value-object-default';
+import {
+  type VariantDeclaration,
+  variantRefusals,
+  withoutRestatedFields,
+} from './variant-refusals';
 
 export interface InterpretPslDocumentToSqlContractInput {
   readonly documents: readonly DocumentAst[];
@@ -2266,19 +2271,6 @@ function tableSharerOf(node: ModelNode): TableSharer<ForeignKeyNode> {
   };
 }
 
-function foreignKeyNodeView(foreignKey: ForeignKeyNode): SharedForeignKeyView {
-  const { columns, references, constraint, index, ...rest } = foreignKey;
-  const { columns: targetColumns, ...target } = references;
-  return {
-    columns,
-    targetColumns,
-    rest: { ...rest, target, constraint: constraint ?? true, index: index ?? true },
-    constraint: constraint !== false,
-    derivesIndex: index === undefined || index === true,
-    namedIndex: typeof index === 'string' ? index : undefined,
-  };
-}
-
 /**
  * Drop the storage-only link fields (added by
  * {@link materializeMtiVariantStorageLinks}) from a variant's domain model, so
@@ -3036,10 +3028,32 @@ export function interpretPslDocumentToSqlContract(
     }
   }
 
+  const variantDeclarations: VariantDeclaration[] = [];
+  for (const [variantKey, baseDecl] of baseDeclarations) {
+    const variantNode = modelNodes.get(baseDecl.model);
+    const baseNode = modelNodes.get(baseDecl.base.model);
+    if (variantNode === undefined || baseNode === undefined) continue;
+    variantDeclarations.push({
+      variant: baseDecl.model,
+      variantNode,
+      base: baseDecl.base.model,
+      baseNode,
+      sharesTable: stiVariantKeys.has(variantKey),
+    });
+  }
+  const refusedVariants = variantRefusals(
+    variantDeclarations,
+    input.sources,
+    (node) => constraintSites.get(node),
+    [...modelNodes.values()],
+  );
+  for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
+
   const { modelNodes: mtiLinkedModelNodes, syntheticPkFieldsByVariant } =
     materializeMtiVariantStorageLinks(
       Array.from(modelNodes, ([symbol, model]) => ({
         ...model,
+        fields: withoutRestatedFields(model, refusedVariants.restatedFields.get(symbol)),
         ...(modelRelations.has(symbol)
           ? {
               relations: [...(modelRelations.get(symbol) ?? [])].sort((left, right) =>
@@ -3090,6 +3104,7 @@ export function interpretPslDocumentToSqlContract(
     );
     const baseDecl = variantKey === undefined ? undefined : baseDeclarations.get(variantKey);
     invariant(baseDecl !== undefined, "a shared-table refusal names one of the base's variants");
+    if (refusedVariants.refusedVariants.has(baseDecl.model)) continue;
     const node =
       refusal.kind === 'foreignKey' || refusal.kind === 'defaultedForeignKey'
         ? refusal.foreignKey

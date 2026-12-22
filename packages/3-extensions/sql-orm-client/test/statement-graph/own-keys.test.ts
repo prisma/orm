@@ -77,6 +77,13 @@ function polymorphicContract(): Contract<SqlStorage> {
         { fieldName: 'severity', columnName: 'severity', descriptor: text, nullable: false },
       ],
       id: { columns: ['id'] },
+      foreignKeys: [
+        {
+          columns: ['id'],
+          references: { model: 'Task', table: 'task', columns: ['id'] },
+          constraint: true,
+        },
+      ],
       base: crossRef('Task', 'public'),
     },
   ];
