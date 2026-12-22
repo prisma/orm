@@ -278,7 +278,7 @@ The code for one version of one kind of file is a unit. It can hold three things
 - a **printer**, which writes that document in that version. Every version a release writes has one;
 - a **converter**, which turns a document of the version before it into one of its own. Every version after the oldest has one.
 
-Version 1 is the oldest version a release from `8.0.0` reads, so it has no converter. Until then a converter into version 1 read version 0, and nothing wrote it.
+Version 1 is the oldest version a release from `8.0.0` reads, so it has no converter. Up to `8.0.0-rc.29` a converter into version 1 read version 0, and nothing wrote it.
 
 - **Reading.** One shared path reads the version number and reports the refusals of rule 2. It has two entries: `readStoredDocument`, and for a contract `convertContractDocument`. It then converts the document one version at a time to the newest, and the caller parses it with the newest version's parser. Every read takes this one path.
 - **Who owns the units.** The contents of a contract differ between families, so each family owns its contract parser and printer. The units for `migration.json` and ref files live with the migration tooling.
