@@ -154,12 +154,11 @@ The upgrade instructions also give queries that find rows damaged by the defects
 
 ### After 8.0.1
 
-Bug fixes, the first of which can stop a build, with upgrade instructions and a release-note entry in the release that ships it.
+A bug fix that can stop a build, with upgrade instructions and a release-note entry in the release that ships it.
 
 | Today | New | What the user does |
 | --- | --- | --- |
 | `create` on any model with a relation callback compiles without a required key that the callback does not supply. The database refuses the row, unless a trigger or a default the contract does not declare fills the key | Type error | Supply the key or the callback of its own relation |
-| When the discriminator is a foreign key, a `create` or `connect` on its relation, or from the row it points to, stores the row as another variant | `ORM.FIELD_IMMUTABLE`, and nothing is stored | Leave the relation out, or link the variant's own value |
 
 ## Non-goals
 
@@ -226,7 +225,7 @@ Each holds on PostgreSQL, with an integration test against PGlite unless noted. 
 
 ## Constraints
 
-- The compatibility policy (`docs/oss/versioning.md`): after 8.0 no GA change may alter which code compiles or what a call does, except bug fixes. Everything in this spec lands before 8.0, except the bug fixes under "After 8.0.1".
+- The compatibility policy (`docs/oss/versioning.md`): after 8.0 no GA change may alter which code compiles or what a call does, except bug fixes. Everything in this spec lands before 8.0, except the bug fix under "After 8.0.1".
 - Never change the framework domain (`packages/1-framework`). If a design here needs it, stop and raise it. The planner's backfill marking uses the framework's existing `RowsWithoutValue`.
 - One query, one statement (ADR 003) holds for a query plan; multi-statement writes are the statement graph's explicit orchestration in one transaction, as today.
 - No target branches in shared code; target behaviour goes through adapters.

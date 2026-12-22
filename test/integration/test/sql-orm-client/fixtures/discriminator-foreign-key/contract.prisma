@@ -1,0 +1,56 @@
+// use prisma-8
+
+model Project {
+  id     Int     @id
+  name   String
+  events Event[]
+
+  @@map("projects")
+}
+
+model Catalog {
+  id         Int         @id
+  eventTypes EventType[]
+
+  @@map("catalogs")
+}
+
+model EventType {
+  name      String   @id
+  catalogId Int?     @map("catalog_id")
+  catalog   Catalog? @relation(fields: [catalogId], references: [id])
+  events    Event[]
+
+  @@map("event_types")
+}
+
+// The discriminator is also a foreign key.
+model Event {
+  id        Int       @id @default(autoincrement())
+  type      String
+  projectId Int       @map("project_id")
+  eventType EventType @relation(fields: [type], references: [name])
+  project   Project   @relation(fields: [projectId], references: [id])
+
+  @@discriminator(type)
+  @@map("events")
+}
+
+model Deploy {
+  target String
+
+  @@base(Event, "deploy")
+}
+
+model Rollback {
+  reason String?
+
+  @@base(Event, "rollback")
+}
+
+model Audit {
+  auditor String
+
+  @@base(Event, "audit")
+  @@map("audits")
+}

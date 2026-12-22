@@ -90,7 +90,7 @@ Both CLIs are published as `prisma`, so one package name cannot resolve to both.
 
 ```sh
 pnpm add @prisma/orm-mongo@<version> @prisma/orm-framework@<version> @prisma/orm-family-mongo@<version> @prisma/orm-target-mongo@<version> @prisma/orm-toolchain@<version>
-pnpm add dotenv mongodb
+pnpm add dotenv "mongodb@^7.0.0"
 pnpm add -D prisma@latest prisma6@npm:prisma@6.19.3
 ```
 

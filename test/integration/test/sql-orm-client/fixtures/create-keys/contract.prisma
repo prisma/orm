@@ -99,18 +99,9 @@ model Article {
   @@map("articles")
 }
 
-model Catalog {
-  id         Int         @id
-  eventTypes EventType[]
-
-  @@map("catalogs")
-}
-
 model EventType {
-  name      String   @id
-  catalogId Int?     @map("catalog_id")
-  catalog   Catalog? @relation(fields: [catalogId], references: [id])
-  events    Event[]
+  name   String  @id
+  events Event[]
 
   @@map("event_types")
 }

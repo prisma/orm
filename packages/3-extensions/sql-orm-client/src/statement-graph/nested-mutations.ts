@@ -1109,13 +1109,23 @@ function addChildOwned(
   const localColumns = localColumnsOf(contract, model, relation);
   const fromParentTo = ({ table, columns }: TargetSide) =>
     columnMappings(contract, model.tables.root, localColumns, table, columns);
-  const checkDiscriminator = (keys: readonly KeyFilter[], variantValue: string | undefined) =>
+  const writesRows =
+    mutation.kind === 'create' ? mutation.data.length > 0 : mutation.criteria?.length !== 0;
+  const checkDiscriminator = (
+    target: TargetSide,
+    keys: readonly KeyFilter[],
+    variantValue: string | undefined,
+  ) => {
+    if (target.inOwnTable || !writesRows) {
+      return;
+    }
     addDiscriminatorCheck(b, relatedModel(contract, relation, undefined), parent, keys, {
       relation: name,
       kind: mutation.kind === 'create' ? 'create' : 'connect',
       variantValue,
       from: 'key-target',
     });
+  };
   if (mutation.kind === 'create') {
     const resolved = nestedConflictOf(b, name, relation, mutation);
     if (
@@ -1126,7 +1136,7 @@ function addChildOwned(
         mutation,
         (target) => {
           const keys = [{ from: parent.node, columns: fromParentTo(target) }];
-          if (!target.inOwnTable) checkDiscriminator(keys, mutation.variant);
+          checkDiscriminator(target, keys, mutation.variant);
           return keys;
         },
         () => undefined,
@@ -1138,7 +1148,7 @@ function addChildOwned(
     const target = targetSideOf(contract, relation, related.tables);
     const keys = [{ from: parent.node, columns: fromParentTo(target) }];
     const variantValue = mutation.variant;
-    if (!target.inOwnTable) checkDiscriminator(keys, variantValue);
+    checkDiscriminator(target, keys, variantValue);
     const rows = mutation.data.map((row) =>
       parseCreateInput(b, related, row, relatedCollection, mutation.variant),
     );
@@ -1195,12 +1205,11 @@ function addChildOwned(
   const writtenWhere = (where: AnyExpression | undefined) =>
     target.inOwnTable ? ownRowsWhere(contract, related.tables, target.table, where) : where;
   if (mutation.kind === 'connect') {
-    if (!target.inOwnTable && mutation.criteria.length > 0) {
-      checkDiscriminator(
-        [{ from: parent.node, columns: fromParent }],
-        mutation.state?.variantValue,
-      );
-    }
+    checkDiscriminator(
+      target,
+      [{ from: parent.node, columns: fromParent }],
+      mutation.state?.variantValue,
+    );
     for (const criterion of mutation.criteria) {
       updateRows(
         b,

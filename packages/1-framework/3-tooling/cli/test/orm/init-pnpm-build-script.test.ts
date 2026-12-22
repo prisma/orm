@@ -435,6 +435,18 @@ describe('orm init under pnpm 11 and later', () => {
       code: 'CLI.UNEXPECTED',
     },
     {
+      name: 'a file system error while it writes the version lines after the install',
+      extra: [],
+      arrange: () => {
+        write(
+          join(projectDir, 'package.json'),
+          JSON.stringify({ name: 'app', dependencies: { '@prisma/composer': '1.0.0' } }),
+        );
+        mkdirSync(join(projectDir, `package.json.${process.pid}.tmp`));
+      },
+      code: 'CLI.UNEXPECTED',
+    },
+    {
       name: 'a failed --strict-probe',
       extra: ['--probe-db', '--strict-probe'],
       arrange: () => {},

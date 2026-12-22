@@ -3,8 +3,10 @@ import { orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
-import type { Contract } from './fixtures/create-keys/generated/contract';
-import contractJson from './fixtures/create-keys/generated/contract.json' with { type: 'json' };
+import type { Contract } from './fixtures/discriminator-foreign-key/generated/contract';
+import contractJson from './fixtures/discriminator-foreign-key/generated/contract.json' with {
+  type: 'json',
+};
 import { timeouts, withPushedContractRuntime } from './integration-helpers';
 import type { PgIntegrationRuntime } from './runtime-helpers';
 
@@ -21,7 +23,6 @@ function clientOf(runtime: PgIntegrationRuntime) {
 type Client = ReturnType<typeof clientOf>;
 
 type EventsCallback = NonNullable<Parameters<Client['EventType']['create']>[0]['events']>;
-type EventsMutator = Parameters<EventsCallback>[0];
 
 async function withEvents(
   run: (db: Client, stored: () => Promise<unknown>) => Promise<void>,
@@ -39,9 +40,10 @@ async function withEvents(
     `);
     await runtime.query("insert into audits (id, auditor) values (103, 'Ada')");
     await run(clientOf(runtime), async () => ({
-      events: await runtime.query('select id, type, project_id from events order by id'),
+      events: await runtime.query('select id, type, project_id, target from events order by id'),
       audits: await runtime.query('select id, auditor from audits order by id'),
       types: await runtime.query('select name from event_types order by name'),
+      projects: await runtime.query('select id, name from projects order by id'),
     }));
   });
 }
@@ -258,9 +260,13 @@ describe('integration/discriminator-foreign-key', () => {
     timeouts.spinUpPpgDev,
   );
 
-  it.each<[string, (events: EventsMutator) => ReturnType<EventsMutator['connect']>]>([
+  it.each<[string, EventsCallback]>([
     ['connect([])', (events) => events.connect([])],
     ['connect([]) on another variant', (events) => events.variant('deploy').connect([])],
+    [
+      'create([]) on another variant with its own table',
+      (events) => events.variant('audit').create([]),
+    ],
   ])(
     '%s from the row the discriminator points to changes nothing',
     async (_, events) => {
@@ -299,18 +305,22 @@ describe('integration/discriminator-foreign-key', () => {
         });
         expect(await stored()).toEqual({
           events: [
-            { id: 1, type: 'deploy', project_id: 8 },
-            { id: 2, type: 'audit', project_id: 8 },
-            { id: 3, type: 'deploy', project_id: 8 },
-            { id: 101, type: 'deploy', project_id: 8 },
-            { id: 102, type: 'rollback', project_id: 7 },
-            { id: 103, type: 'audit', project_id: 7 },
+            { id: 1, type: 'deploy', project_id: 8, target: 'us' },
+            { id: 2, type: 'audit', project_id: 8, target: null },
+            { id: 3, type: 'deploy', project_id: 8, target: 'ap' },
+            { id: 101, type: 'deploy', project_id: 8, target: 'eu' },
+            { id: 102, type: 'rollback', project_id: 7, target: null },
+            { id: 103, type: 'audit', project_id: 7, target: null },
           ],
           audits: [
             { id: 2, auditor: 'Grace' },
             { id: 103, auditor: 'Ada' },
           ],
           types: [{ name: 'audit' }, { name: 'deploy' }, { name: 'rollback' }],
+          projects: [
+            { id: 7, name: 'Launch' },
+            { id: 8, name: 'Beta' },
+          ],
         });
       });
     },

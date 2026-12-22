@@ -16,10 +16,6 @@
       "model": "Badge",
       "namespace": "public"
     },
-    "catalogs": {
-      "model": "Catalog",
-      "namespace": "public"
-    },
     "categories": {
       "model": "Category",
       "namespace": "public"
@@ -412,43 +408,6 @@
               },
               "namespaceId": "public",
               "table": "tasks"
-            }
-          },
-          "Catalog": {
-            "fields": {
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {
-              "eventTypes": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "catalogId"
-                  ]
-                },
-                "to": {
-                  "model": "EventType",
-                  "namespace": "public"
-                }
-              }
-            },
-            "storage": {
-              "fields": {
-                "id": {
-                  "column": "id"
-                }
-              },
-              "namespaceId": "public",
-              "table": "catalogs"
             }
           },
           "Category": {
@@ -1076,13 +1035,6 @@
           },
           "EventType": {
             "fields": {
-              "catalogId": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -1092,22 +1044,6 @@
               }
             },
             "relations": {
-              "catalog": {
-                "cardinality": "N:1",
-                "nullable": true,
-                "on": {
-                  "localFields": [
-                    "catalogId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Catalog",
-                  "namespace": "public"
-                }
-              },
               "events": {
                 "cardinality": "1:N",
                 "on": {
@@ -1126,9 +1062,6 @@
             },
             "storage": {
               "fields": {
-                "catalogId": {
-                  "column": "catalog_id"
-                },
                 "name": {
                   "column": "name"
                 }
@@ -3346,23 +3279,6 @@
               },
               "uniques": []
             },
-            "catalogs": {
-              "columns": {
-                "id": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [],
-              "indexes": [],
-              "primaryKey": {
-                "columns": [
-                  "id"
-                ]
-              },
-              "uniques": []
-            },
             "categories": {
               "columns": {
                 "id": {
@@ -3892,48 +3808,14 @@
             },
             "event_types": {
               "columns": {
-                "catalog_id": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": true
-                },
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
                 }
               },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "event_types_catalog_id_idx_564fec55"
-                  },
-                  "source": {
-                    "columns": [
-                      "catalog_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "event_types"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "catalogs"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": [
-                    "catalog_id"
-                  ],
-                  "name": "event_types_catalog_id_idx_564fec55",
-                  "prefix": "event_types_catalog_id_idx",
-                  "unique": false
-                }
-              ],
+              "foreignKeys": [],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
                   "name"
@@ -6025,7 +5907,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8217e958365314737225fb58b13d5260ed6b50f810c7dfaf7e26ab56a1939467"
+    "storageHash": "03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

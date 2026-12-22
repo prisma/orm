@@ -7,6 +7,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '\.\s*(?:connect|create)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:connect|create)[''"]\]'
 ---
 
 ## `relation-write-keeps-the-variant`
@@ -26,7 +27,7 @@ await db.orm.public.Deploy.create({ target: 'eu' });
 
 The compiler reports nothing. In the files matched by `detection`, find the writes that use that relation, from either side, and change them:
 
-- In a create through a variant, leave the relation out. A callback that connects the variant's own value still works.
+- In a create through a variant, leave the relation out. A callback that connects or creates the variant's own value still works: keep a `create` where the call has to store that row, such as the event type `deploy`, first.
 - In an update of the polymorphic model without `variant(...)`, any `connect` or `create` on the relation throws. Call `variant(value)` first if it links the row to its own type, and otherwise remove it: a row cannot change its variant this way.
 - In a write from the other side, such as an `updateFirst` of `EventType` with `events: (events) => events.connect(...)`, call `events.variant(value)` with the value of the row being updated. Without `variant(...)`, or with another value, it throws.
 

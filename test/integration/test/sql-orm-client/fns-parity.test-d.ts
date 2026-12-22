@@ -172,22 +172,24 @@ test("a result in the ORM's fns is nullable when an operand is, and a PostGIS di
   expectTypeOf(vectors.cosineDistance(vector, null).returnType.nullable).toEqualTypeOf<true>();
   expectTypeOf(texts.ilike(text, '%a%').returnType.nullable).toEqualTypeOf<false>();
   expectTypeOf(texts.ilike(nullableText, '%a%').returnType.nullable).toEqualTypeOf<true>();
-  expectTypeOf(geometries.area(geometry).returnType.nullable).toEqualTypeOf<false>();
-  expectTypeOf(geometries.area(nullableGeometry).returnType.nullable).toEqualTypeOf<true>();
-  expectTypeOf(geometries.contains(geometry, geometry).returnType.nullable).toEqualTypeOf<false>();
-  expectTypeOf(geometries.distance(geometry, geometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(geometries.stArea(geometry).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(geometries.stArea(nullableGeometry).returnType.nullable).toEqualTypeOf<true>();
   expectTypeOf(
-    geometries.distanceSphere(geometry, geometry).returnType.nullable,
+    geometries.stContains(geometry, geometry).returnType.nullable,
+  ).toEqualTypeOf<false>();
+  expectTypeOf(geometries.stDistance(geometry, geometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(
+    geometries.stDistanceSphere(geometry, geometry).returnType.nullable,
   ).toEqualTypeOf<true>();
   expectTypeOf(
-    geometries.distanceMeters(geometry, geometry).returnType.nullable,
+    geometries.stDistanceMeters(geometry, geometry).returnType.nullable,
   ).toEqualTypeOf<true>();
 });
 
 test('every operation has an overload that is never null and one that can be, but for those listed', () => {
   expectTypeOf<WithoutBothOverloads<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
   expectTypeOf<WithoutBothOverloads<PostgisOperations<CT>>>().toEqualTypeOf<
-    'distance' | 'distanceSphere' | 'distanceMeters'
+    'stDistance' | 'stDistanceSphere' | 'stDistanceMeters'
   >();
   expectTypeOf<
     Exclude<
