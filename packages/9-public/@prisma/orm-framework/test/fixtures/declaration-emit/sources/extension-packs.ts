@@ -3,13 +3,14 @@ import postgis from '@prisma/orm-extension-postgis/pack';
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
 import citext from '@prisma/orm-postgres-contrib/citext/pack';
 import fuzzystrmatch from '@prisma/orm-postgres-contrib/fuzzystrmatch/pack';
+import ltree from '@prisma/orm-postgres-contrib/ltree/pack';
 import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/pack';
 import unaccent from '@prisma/orm-postgres-contrib/unaccent/pack';
 
 export const contract = defineContract(
   {
     requiredCapabilities: [...postgres18, ...postgresDriver],
-    extensions: { pgvector, postgis, citext, pg_trgm: pgTrgm, unaccent, fuzzystrmatch },
+    extensions: { pgvector, postgis, citext, pg_trgm: pgTrgm, unaccent, fuzzystrmatch, ltree },
   },
   ({ field, model, type }) => ({
     models: {
@@ -19,6 +20,7 @@ export const contract = defineContract(
           name: field.column(type.String()),
           label: field.column(type.citext.Citext()),
           embedding: field.column(type.pgvector.Vector(3)),
+          path: field.column(type.ltree.Ltree()),
           place: field.column(type.postgis.Geometry(4326)),
         },
       }).sql({ table: 'item' }),

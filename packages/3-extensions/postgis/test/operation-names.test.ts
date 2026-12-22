@@ -14,7 +14,10 @@ function onTheListFor8(name: string): boolean {
   const registry = createSqlOperationRegistry();
   const ours = descriptor.queryOperations!()[name]!;
   registry.register(name, ours, descriptor.id);
-  registry.register(name, { self: { codecId: 'acme/shape@1' }, impl }, 'acme');
+  // An operation with no `self` may share its name with no other, so it is checked alone.
+  if (ours.self !== undefined) {
+    registry.register(name, { self: { codecId: 'acme/shape@1' }, impl }, 'acme');
+  }
   return registry.settle([], 'postgres').fnsFallback.get(name)?.includes(ours) ?? false;
 }
 

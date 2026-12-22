@@ -176,8 +176,9 @@ describe('Collection', () => {
       expect(paged.state.limit).toBe(10);
       expect(paged.state.offset).toBe(5);
 
-      expect(postCollection.distinct('userId').state.distinct).toEqual(['user_id']);
-      expect(ordered.distinctOn('userId').state.distinctOn).toEqual(['user_id']);
+      const { root } = postCollection.state.tables;
+      expect(postCollection.distinct('userId').state.distinct).toEqual([root.column('user_id')]);
+      expect(ordered.distinctOn('userId').state.distinctOn).toEqual([root.column('user_id')]);
       expect(postCollection.select('userId').state.selectedFields).toEqual(['user_id']);
     });
 

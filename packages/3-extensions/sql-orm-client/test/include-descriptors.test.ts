@@ -1,3 +1,4 @@
+import { ColumnRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import {
   createIncludeCombine,
@@ -23,12 +24,16 @@ describe('include-descriptors', () => {
 
   it('createIncludeScalar() preserves explicit columns', () => {
     const state = emptyTableState(getTestContract(), 'posts');
-    const selector = createIncludeScalar<number | null>('sum', state, 'views');
+    const selector = createIncludeScalar<number | null>(
+      'sum',
+      state,
+      ColumnRef.of('posts', 'views'),
+    );
 
     expect(selector).toEqual({
       kind: 'includeScalar',
       fn: 'sum',
-      column: 'views',
+      column: ColumnRef.of('posts', 'views'),
       state,
     });
   });

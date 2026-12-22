@@ -239,7 +239,7 @@ export function getModelFieldColumns(
 /**
  * The column each field of the model and of the variant `variantValue` maps, keyed by field name. Without a variant, the model's fields alone.
  *
- * A surface accepts a variant's field only when it can place that field's column on the variant's table. A collection narrowed to a variant reads that variant's table, so `select`, the `where` and `orderBy` accessor and a variant create accept the narrowed variant's fields. A collection that is not narrowed reads the base table only, so only `select`, whose polymorphic projection joins each variant's table, accepts variant fields there (`getModelAndEveryVariantFieldColumns`).
+ * Which surface accepts which field, and on which table, is `callerColumn`'s rule (`collection-column-mapping.ts`): after `variant()`, every surface that takes a field accepts the narrowed variant's fields, each on the table that holds it. A collection that is not narrowed reads the base table only, so only `select`, whose polymorphic projection joins each variant's table, accepts variant fields there (`getModelAndEveryVariantFieldColumns`).
  */
 export function getModelAndVariantFieldColumns(
   contract: Contract<SqlStorage>,

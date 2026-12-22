@@ -31,7 +31,11 @@ import { baseContract } from './collection-fixtures';
 import { emptyTableState, getTestAggregates, publicTables } from './helpers';
 
 const defaultAggSpec = {
-  totalViews: { kind: 'aggregate' as const, fn: 'sum' as const, column: 'views' },
+  totalViews: {
+    kind: 'aggregate' as const,
+    fn: 'sum' as const,
+    column: ColumnRef.of('posts', 'views'),
+  },
 };
 
 function compileWithHaving(having: AnyExpression) {
@@ -39,7 +43,7 @@ function compileWithHaving(having: AnyExpression) {
     baseContract,
     getTestAggregates(),
     emptyTableState(baseContract, 'posts'),
-    ['user_id'],
+    [ColumnRef.of('posts', 'user_id')],
     defaultAggSpec,
     having,
   );
@@ -76,7 +80,7 @@ describe('query plan aggregate', () => {
         emptyTableState(baseContract, 'posts'),
         [],
         {
-          totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' },
+          totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') },
         },
         undefined,
       ),
@@ -87,7 +91,7 @@ describe('query plan aggregate', () => {
         baseContract,
         getTestAggregates(),
         emptyTableState(baseContract, 'posts'),
-        ['user_id'],
+        [ColumnRef.of('posts', 'user_id')],
         {},
         undefined,
       ),
@@ -104,8 +108,8 @@ describe('query plan aggregate', () => {
         baseContract,
         getTestAggregates(),
         emptyTableState(baseContract, 'posts'),
-        ['user_id'],
-        { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+        [ColumnRef.of('posts', 'user_id')],
+        { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
         BinaryExpr.gte(
           AggregateExpr.sum(ColumnRef.of('posts', 'views')),
           ParamRef.of(1, { name: 'views', codec: { codecId: 'pg/int4@1' } }),
@@ -118,8 +122,8 @@ describe('query plan aggregate', () => {
         baseContract,
         getTestAggregates(),
         emptyTableState(baseContract, 'posts'),
-        ['user_id'],
-        { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+        [ColumnRef.of('posts', 'user_id')],
+        { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
         BinaryExpr.in(
           AggregateExpr.sum(ColumnRef.of('posts', 'views')),
           ListExpression.of([ParamRef.of(1, { name: 'views', codec: { codecId: 'pg/int4@1' } })]),
@@ -132,8 +136,8 @@ describe('query plan aggregate', () => {
         baseContract,
         getTestAggregates(),
         emptyTableState(baseContract, 'posts'),
-        ['user_id'],
-        { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+        [ColumnRef.of('posts', 'user_id')],
+        { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
         ExistsExpr.exists(scalarSubquery),
       ),
     ).toThrow('Unsupported grouped having expression kind "exists"');
@@ -143,8 +147,8 @@ describe('query plan aggregate', () => {
         baseContract,
         getTestAggregates(),
         emptyTableState(baseContract, 'posts'),
-        ['user_id'],
-        { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
+        [ColumnRef.of('posts', 'user_id')],
+        { totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') } },
         NullCheckExpr.isNull(ColumnRef.of('posts', 'views')),
       ),
     ).toThrow('groupBy().having() only supports aggregate metric expressions');
@@ -155,10 +159,10 @@ describe('query plan aggregate', () => {
       baseContract,
       getTestAggregates(),
       emptyTableState(baseContract, 'posts'),
-      ['user_id'],
+      [ColumnRef.of('posts', 'user_id')],
       {
         postCount: { kind: 'aggregate', fn: 'count' },
-        totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' },
+        totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') },
       },
       AndExpr.of([
         BinaryExpr.in(
@@ -188,10 +192,10 @@ describe('query plan aggregate', () => {
       baseContract,
       getTestAggregates(),
       emptyTableState(baseContract, 'posts'),
-      ['user_id'],
+      [ColumnRef.of('posts', 'user_id')],
       {
         postCount: { kind: 'aggregate', fn: 'count' },
-        totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' },
+        totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') },
       },
       OrExpr.of([
         BinaryExpr.gte(
@@ -213,7 +217,7 @@ describe('query plan aggregate', () => {
       getTestAggregates(),
       { ...emptyTableState(baseContract, 'posts'), filters: [filteredViews] },
       {
-        totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' },
+        totalViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') },
       },
     );
 
@@ -234,8 +238,8 @@ describe('query plan aggregate', () => {
       getTestAggregates(),
       emptyTableState(baseContract, 'posts'),
       {
-        minViews: { kind: 'aggregate', fn: 'min', column: 'views' },
-        maxViews: { kind: 'aggregate', fn: 'max', column: 'views' },
+        minViews: { kind: 'aggregate', fn: 'min', column: ColumnRef.of('posts', 'views') },
+        maxViews: { kind: 'aggregate', fn: 'max', column: ColumnRef.of('posts', 'views') },
       },
     );
 
@@ -256,8 +260,8 @@ describe('query plan aggregate', () => {
       emptyTableState(baseContract, 'posts'),
       {
         total: { kind: 'aggregate', fn: 'count' },
-        sumViews: { kind: 'aggregate', fn: 'sum', column: 'views' },
-        avgViews: { kind: 'aggregate', fn: 'avg', column: 'views' },
+        sumViews: { kind: 'aggregate', fn: 'sum', column: ColumnRef.of('posts', 'views') },
+        avgViews: { kind: 'aggregate', fn: 'avg', column: ColumnRef.of('posts', 'views') },
       },
     );
 
@@ -275,8 +279,8 @@ describe('query plan aggregate', () => {
       baseContract,
       getTestAggregates(),
       emptyTableState(baseContract, 'posts'),
-      ['user_id'],
-      { peakViews: { kind: 'aggregate', fn: 'max', column: 'views' } },
+      [ColumnRef.of('posts', 'user_id')],
+      { peakViews: { kind: 'aggregate', fn: 'max', column: ColumnRef.of('posts', 'views') } },
       undefined,
     );
 

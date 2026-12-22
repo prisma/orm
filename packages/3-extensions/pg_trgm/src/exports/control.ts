@@ -11,5 +11,4 @@ const pgTrgmExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {
   }),
 };
 
-export { pgTrgmExtensionDescriptor };
 export default pgTrgmExtensionDescriptor;
