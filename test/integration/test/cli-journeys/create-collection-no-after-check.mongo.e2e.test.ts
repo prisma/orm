@@ -193,7 +193,12 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     mkdirSync(refs, { recursive: true });
     writeFileSync(
       join(refs, 'production.json'),
-      JSON.stringify({ hash: manifest.to, invariants: [], policies: { change: ['migrate'] } }),
+      JSON.stringify({
+        formatVersion: 1,
+        hash: manifest.to,
+        invariants: [],
+        policies: { change: ['migrate'] },
+      }),
     );
     const recorded = await runMigrate(ctx, [
       '--to',

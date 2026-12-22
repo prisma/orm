@@ -129,6 +129,40 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     ]);
   });
 
+  it('distance and intersectsBbox take a raw expression as either operand, and their results go into raw SQL', async () => {
+    const rows = await db
+      .query(
+        db.sql.public.place
+          .select((f, fns) => {
+            const below = fns.raw`'SRID=4326;POINT(' || ${f.id} || ' 0)'`.returns('pg/geometry@1');
+            const same = fns.raw`'SRID=4326;POINT(3 ' || ${f.id} + 2 || ')'`.returns(
+              'pg/geometry@1',
+            );
+            return {
+              distanceRight: fns.distance(f.location, below),
+              distanceLeft: fns.distance(below, f.location),
+              bboxRight: fns.intersectsBbox(f.location, same),
+              bboxLeft: fns.intersectsBbox(same, f.location),
+              doubled: fns.raw`2 * ${fns.distance(f.location, origin)} * 2`.returns('pg/float8@1'),
+              negated: fns.raw`NOT ${fns.intersectsBbox(f.location, same)}`.returns('pg/bool@1'),
+            };
+          })
+          .where((f, fns) => fns.eq(f.id, 2))
+          .build(),
+      )
+      .toArray();
+    expect(rows).toEqual([
+      {
+        distanceRight: Math.hypot(1, 4),
+        distanceLeft: Math.hypot(1, 4),
+        bboxRight: true,
+        bboxLeft: true,
+        doubled: 20,
+        negated: false,
+      },
+    ]);
+  });
+
   it('distanceSphere gives the distance in metres on a sphere', async () => {
     const rows = await db
       .query(

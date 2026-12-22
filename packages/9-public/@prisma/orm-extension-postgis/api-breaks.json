@@ -140,7 +140,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f30856485027b7e6",
+    "fingerprint": "e55727c46013d9c4",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -149,7 +149,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7452d2640bafb9a9",
+    "fingerprint": "5c15aff4bf5fedf0",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -158,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7452d2640bafb9a9",
+    "fingerprint": "5c15aff4bf5fedf0",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -167,7 +167,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7d0e8b7e81fd953f",
+    "fingerprint": "07dcea055efbbe95",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {

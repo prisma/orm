@@ -73,6 +73,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** the PostGIS functions an application query uses are typed, including distance in metres, and `_nearest` orders by `<->`.
 - **Depends on:** S3.
 - **Acceptance criteria:** the functions, metre functions and aggregates in the spec, each pinned by a unit test and checked against the database; `<field>_nearest(point, { maxDistance })` uses a GiST index, shown with `EXPLAIN`; README with the GiST, SP-GiST and BRIN indexes and the `geography` cast index.
+- **Status:** Merged in #31546.
 
 ### S5. pg_trgm
 
@@ -94,6 +95,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** a tree-path column type with its hierarchy queries and GiST index.
 - **Depends on:** S5 (pattern), S6 merged or rebased (shared lists).
 - **Acceptance criteria:** `ltree` type and codec, `lquery` and `ltxtquery` argument types, the operations in the spec, GiST index; spec criteria 1 to 6, 9 and 10; README section on replacing a Prisma 7 `Unsupported("ltree")` field.
+- **Status:** merged in #31554.
 
 ### S8. pgcrypto
 

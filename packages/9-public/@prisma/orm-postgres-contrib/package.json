@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent and fuzzystrmatch, for Prisma 8",
+  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent, fuzzystrmatch and ltree, for Prisma 8",
   "keywords": [
     "prisma-orm-extension"
   ],
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@internal/extension-citext": "workspace:8.0.0-rc.29",
     "@internal/extension-fuzzystrmatch": "workspace:8.0.0-rc.29",
+    "@internal/extension-ltree": "workspace:8.0.0-rc.29",
     "@internal/extension-pg_trgm": "workspace:8.0.0-rc.29",
     "@internal/extension-unaccent": "workspace:8.0.0-rc.29",
     "@prisma/orm-family-sql": "workspace:8.0.0-rc.29",
@@ -51,6 +52,12 @@
     "./fuzzystrmatch/operation-types": "./dist/fuzzystrmatch__operation-types.mjs",
     "./fuzzystrmatch/pack": "./dist/fuzzystrmatch__pack.mjs",
     "./fuzzystrmatch/runtime": "./dist/fuzzystrmatch__runtime.mjs",
+    "./ltree/codec-types": "./dist/ltree__codec-types.mjs",
+    "./ltree/column-types": "./dist/ltree__column-types.mjs",
+    "./ltree/control": "./dist/ltree__control.mjs",
+    "./ltree/operation-types": "./dist/ltree__operation-types.mjs",
+    "./ltree/pack": "./dist/ltree__pack.mjs",
+    "./ltree/runtime": "./dist/ltree__runtime.mjs",
     "./pg_trgm/control": "./dist/pg_trgm__control.mjs",
     "./pg_trgm/operation-types": "./dist/pg_trgm__operation-types.mjs",
     "./pg_trgm/pack": "./dist/pg_trgm__pack.mjs",
