@@ -1,10 +1,15 @@
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { describe, expect, it } from 'vitest';
 import sqliteTargetDescriptor from '../src/exports/control';
 
-// Databases have recorded these hashes. Never change or remove a row; add one with each new migration.
-const migrationsOfPrismaTables = [
+// Every contract of this space that a release has shipped. Add to this list, and never remove from it, even when migrations are merged into fewer.
+const recordedContracts = [
+  '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507',
+  '739fdda6ebbb590075bafede5d1c4bdeb2072c02da4f2869f9ee630b35ab1f20',
+];
+
+// Once released, a row stays as it is: databases that ran the migration never get an edit to it.
+const shippedMigrations = [
   {
     dirName: '20261201T1200_create_prisma_tables',
     from: null,
@@ -19,35 +24,36 @@ const migrationsOfPrismaTables = [
   },
 ];
 
-const ADVICE =
-  'A database that recorded a hash we no longer recognise is refused after an upgrade. See "Its released hashes never change" in ADR 339. If this is a new migration, add a row for it.';
+function prismaSpace() {
+  const space = sqliteTargetDescriptor.contractSpace;
+  if (space === undefined) throw new Error('the SQLite target carries no contract space');
+  return space;
+}
 
 describe('the hashes of the SQLite migrations of Prisma’s own tables', () => {
-  const space = sqliteTargetDescriptor.contractSpace;
-  const migrations = space?.migrations ?? [];
-
-  it('are the ones databases have recorded', () => {
+  it('are the released ones', () => {
     expect(
-      migrations.map(({ dirName, metadata }) => ({
+      prismaSpace().migrations.map(({ dirName, metadata }) => ({
         dirName,
         from: metadata.from,
         to: metadata.to,
         migrationHash: metadata.migrationHash,
       })),
-      ADVICE,
-    ).toEqual(migrationsOfPrismaTables);
+      'Do not edit a released migration or change its hashes: add a migration, and a row for it here. See "Its released hashes never change" in ADR 339.',
+    ).toEqual(shippedMigrations);
   });
 
-  it.each([EMPTY_CONTRACT_HASH, ...migrationsOfPrismaTables.map(({ to }) => to)])(
-    'lead a database that recorded the contract %s to the current one',
+  it.each(recordedContracts)(
+    'lead a database at the contract %s to the current one',
     (recorded) => {
-      const outcome = findPathWithDecision(
-        reconstructGraph(migrations),
-        recorded,
-        space?.headRef.hash ?? '',
-        { required: new Set(space?.headRef.invariants) },
-      );
-      expect(outcome.kind, ADVICE).toBe('ok');
+      const { migrations, headRef } = prismaSpace();
+      const outcome = findPathWithDecision(reconstructGraph(migrations), recorded, headRef.hash, {
+        required: new Set(headRef.invariants),
+      });
+      expect(
+        outcome.kind,
+        'A release refuses a database at a contract it no longer recognises. See "Its released hashes never change" in ADR 339.',
+      ).toBe('ok');
     },
   );
 });
