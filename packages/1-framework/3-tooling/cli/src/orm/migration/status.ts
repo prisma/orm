@@ -13,7 +13,9 @@ import type { AggregateContractSpace } from '@internal/migration-tools/aggregate
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  lackedInvariants,
 } from '@internal/migration-tools/aggregate-verification';
+import type { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import { type ContractRef, isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';
@@ -44,7 +46,7 @@ import {
 } from '../../control-api/operations/migration-list';
 import {
   appliedHashesFromLedger,
-  deriveStatusEdgeAnnotations,
+  deriveStatusOverlay,
   statusForMigrationHash,
 } from '../../control-api/operations/migration-status-overlay';
 import {
@@ -56,7 +58,6 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
-import { shellQuoted } from '../../control-api/statements/statement-flag';
 import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
@@ -65,6 +66,7 @@ import {
   readContractEnvelope,
 } from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import { errorExtensionNoInvariantPath } from '../../utils/extension-path-failure';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
 import {
@@ -81,9 +83,12 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  dbMigrateTo,
   noSignatureText,
   type PrintedPlan,
   printedPlan,
+  quotedInvariants,
+  rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -236,9 +241,10 @@ function spaceStateOf(inputs: {
   readonly signatureDiverged: boolean;
   readonly hasNoPath: boolean;
   readonly atTarget: boolean;
+  readonly pendingCount: number;
 }): SpaceState {
   if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
-  return inputs.atTarget ? 'up-to-date' : 'pending';
+  return inputs.atTarget && inputs.pendingCount === 0 ? 'up-to-date' : 'pending';
 }
 
 function describeDatabaseState(signature: ContractSignatureRecordLike | undefined): string {
@@ -323,6 +329,8 @@ export function buildNoPathSummary(args: {
 
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
+  /** The invariants the ref requires that the database does not record, which the pending migrations provide. */
+  readonly requiredInvariants?: readonly string[];
   readonly targetHash: string;
   /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
   readonly refName?: string | undefined;
@@ -336,15 +344,22 @@ export function buildStatusHeadline(args: {
   if (args.signatureDiverged && args.signatureHash !== undefined) {
     return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
   }
+  const command =
+    args.refName === undefined
+      ? cliCommand(args.invocation, 'db migrate', ['--to', shortDisplayHash(args.targetHash)])
+      : dbMigrateTo(args.invocation, args.refName);
+  const migrate = `run \`${command}\``;
   if (args.pendingCount === 0) {
     return 'Up to date';
   }
-  const to =
-    args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  const migrate = `run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  const required = args.requiredInvariants ?? [];
+  const pending =
+    required.length > 0
+      ? `${args.pendingCount} pending, providing data changes ${quotedInvariants(required)}`
+      : `${args.pendingCount} pending`;
   return args.unsigned
-    ? `${args.pendingCount} pending — the database has no contract signature; if it is empty, ${migrate}`
-    : `${args.pendingCount} pending — ${migrate}`;
+    ? `${pending} — the database has no contract signature; if it is empty, ${migrate}`
+    : `${pending} — ${migrate}`;
 }
 
 interface SpaceSection {
@@ -643,6 +658,9 @@ export const migrationStatusCommand = defineOrmCommand({
       let appHasMigrationsLeft = false;
       let headlineTargetHash = activeRefHash ?? contractHash;
       let totalPending = 0;
+      /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
+      let extensionFailure: MigrationToolsError | undefined;
+      let appDataRunsAgain = false;
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -658,6 +676,11 @@ export const migrationStatusCommand = defineOrmCommand({
         }
         return undefined;
       };
+      const held = new Set(appSignature?.invariants ?? []);
+      const appInScope = scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId);
+      const requiredInvariants = appInScope
+        ? [...(activeRefEntry?.invariants ?? [])].sort().filter((id) => !held.has(id))
+        : [];
       for (const entry of scopedSpaces) {
         const space: AggregateContractSpace | undefined = aggregate.space(entry.space);
         if (space === undefined) {
@@ -745,12 +768,46 @@ export const migrationStatusCommand = defineOrmCommand({
         }
 
         const ledger = database.ledgersBySpace.get(entry.space) ?? [];
-        const annotations = deriveStatusEdgeAnnotations({
+        const targetInvariants =
+          isAppSpace && activeRefEntry !== undefined
+            ? activeRefEntry.invariants
+            : (space.headRef?.invariants ?? []);
+        const required = lackedInvariants(targetInvariants, signature);
+        const { annotations, unsatisfied } = deriveStatusOverlay({
           graph,
           targetHash,
           originHash,
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
+          requiredInvariants: new Set(required),
         });
+        if (isAppSpace) {
+          appDataRunsAgain = [...annotations].some(
+            ([hash, annotation]) =>
+              annotation.runsAgain === true &&
+              (graph.migrationByHash.get(hash)?.invariants ?? []).some((id) =>
+                requiredInvariants.includes(id),
+              ),
+          );
+        }
+        if (unsatisfied !== undefined && !isAppSpace) {
+          extensionFailure ??= errorExtensionNoInvariantPath({
+            spaceId: entry.space,
+            fromHash: originHash,
+            targetHash,
+            required,
+            unsatisfied,
+            command: 'db migrate',
+            invocation: {
+              ...invocation,
+              rerunArgs: rerunFlags({
+                to,
+                advanceRef: undefined,
+                noAdvanceRef: undefined,
+                permitPolicyChange: undefined,
+              }),
+            },
+          });
+        }
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
           ...plannedMigrationOf(migration),
           refs: [...migration.refs],
@@ -769,6 +826,7 @@ export const migrationStatusCommand = defineOrmCommand({
             signatureDiverged,
             hasNoPath,
             atTarget: originHash === targetHash,
+            pendingCount: pending,
           }),
           ...ifDefined('currentContract', signature?.storageHash),
           targetContract: targetHash,
@@ -795,25 +853,34 @@ export const migrationStatusCommand = defineOrmCommand({
         });
       }
 
-      const requiredInvariants = [...(activeRefEntry?.invariants ?? [])].sort();
       if (requiredInvariants.length > 0) {
-        const held = new Set(appSignature?.invariants ?? []);
-        const missing = requiredInvariants.filter((id) => !held.has(id));
-        if (missing.length > 0) {
-          findings.push(missingInvariantsFinding({ missing, refName: activeRefName, invocation }));
-          if (activeRefHash !== undefined) {
-            const unreachable = refuseMissingInvariantPath({
-              graph: appGraph,
-              originHash: contractHashAtSignature(appSignature),
-              targetHash: activeRefHash,
-              missing,
-              ...ifDefined('refName', activeRefName),
-            });
-            if (unreachable) {
-              return notOk(normalizeError(unreachable));
-            }
+        findings.push(
+          missingInvariantsFinding({
+            required: requiredInvariants,
+            refName: activeRefName,
+            runsAgain: appDataRunsAgain,
+            invocation,
+          }),
+        );
+        if (activeRefHash !== undefined) {
+          const unreachable = refuseMissingInvariantPath({
+            spaceId: aggregate.app.spaceId,
+            graph: appGraph,
+            originHash: contractHashAtSignature(appSignature),
+            targetHash: activeRefHash,
+            required: requiredInvariants,
+            ...ifDefined('refName', activeRefName),
+            emittedHash: contractHash,
+            apply: dbMigrateTo(invocation, activeRefName),
+            invocation,
+          });
+          if (unreachable) {
+            return notOk(normalizeError(unreachable));
           }
         }
+      }
+      if (extensionFailure !== undefined) {
+        return notOk(normalizeError(extensionFailure));
       }
 
       const declaredPolicies = activeRefEntry?.policies;
@@ -850,6 +917,7 @@ export const migrationStatusCommand = defineOrmCommand({
           ? buildNoPathSummary(noPath)
           : buildStatusHeadline({
               pendingCount: totalPending,
+              requiredInvariants,
               targetHash: headlineTargetHash,
               refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,

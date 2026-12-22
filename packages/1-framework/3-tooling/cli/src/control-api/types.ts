@@ -778,6 +778,13 @@ export interface MigrateOptions
   readonly invocation: CliInvocation;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
   readonly contract: unknown;
+  /**
+   * The storage hash of the emitted contract, the one at the config's contract path that
+   * `migration new` writes to, as on `DbUpdateOptions`. It differs from `contract` when `target`
+   * names a ref or migration whose stored contract the run applies. When absent, failure advice
+   * takes `contract` as the emitted one.
+   */
+  readonly emittedContractHash?: string;
   /** Migrations root directory (`migrations/` under the project). */
   readonly migrationsDir: string;
   /**
