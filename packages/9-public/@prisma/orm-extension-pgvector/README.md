@@ -170,9 +170,9 @@ The second argument is a maximum distance, or an object with these options:
 | --- | --- | --- |
 | `distance` | `'cosine'` (the default), `'l2'`, `'innerProduct'`, `'l1'` | The distance to order by. `'innerProduct'` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. |
 | `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
-| `precision` | `'half'` | Compare at half precision, so the query uses a `halfvec` index (see [Half precision](#half-precision)). |
+| `precision` | `'half'` | Compare at half precision, which lets Postgres use a matching `halfvec` index when there is one (see [Half precision](#half-precision)). |
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN`, not a number, or negative for any distance but `'innerProduct'`, throws the same code with `problem: 'option-invalid'`.
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders. Rows whose vector is null come back last, but only when Postgres does not use a vector index: pgvector does not index null vectors, so a search through the index leaves those rows out. To get the same rows either way, filter them out: `where((p) => p.embedding.isNotNull())`. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN`, not a number, or negative for any distance but `'innerProduct'`, throws the same code with `problem: 'option-invalid'`.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -247,7 +247,7 @@ fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
 // (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))
 ```
 
-The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, in two cases: a column declared as `vector()`, and the result of `subvector`, whose length depends on the data.
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, when the first vector is a column declared as `vector()`, the result of `subvector`, whose length depends on the data, or a plain array. So write the column first: `fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })`.
 
 ### What to know about this form
 

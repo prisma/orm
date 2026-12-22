@@ -48,7 +48,7 @@ type NearestMethodTable<Model extends CollectionMethodModelType> = {
   };
 };
 
-/** One method for each vector field of a model, named `<field>_nearest`: the rows nearest to a vector, nearest first, by cosine distance or the distance the options name, optionally only those within `maxDistance`. Without `maxDistance` it only orders, so rows whose field is null come back too, last. It declares no filter, because it filters only when `maxDistance` is given. */
+/** One method for each vector field of a model, named `<field>_nearest`: the rows nearest to a vector, nearest first, by cosine distance or the distance the options name, optionally only those within `maxDistance`. Without `maxDistance` it only orders. Rows whose field is null come back last, but only when Postgres does not use a vector index: pgvector does not index null vectors, so a search through the index leaves those rows out. It declares no filter, because it filters only when `maxDistance` is given. */
 export interface PgvectorNearestMethods extends CollectionMethodContributionType {
   readonly methods: NearestMethodTable<this['model']>;
 }

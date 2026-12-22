@@ -377,6 +377,43 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
     });
   });
 
+  it('returns rows without a vector last from a table scan, and leaves them out of an index scan', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    await driver!.query('ALTER TABLE item ALTER COLUMN embedding DROP NOT NULL');
+    await insert([
+      [1, [0, 1, 0]],
+      [2, [1, 0, 0]],
+    ]);
+    await driver!.query('INSERT INTO item (id, embedding) VALUES (3, NULL)');
+    const { sql: text, params } = db.toSql(
+      db.orm.public.Item.using.embedding_nearest([1, 0, 0]).select('id').limit(5).prepared.all()
+        .plan,
+    );
+    const idsWithout = async (scan: 'enable_seqscan' | 'enable_indexscan') => {
+      await driver!.query('BEGIN');
+      try {
+        await driver!.query(`SET LOCAL ${scan} = off`);
+        const { rows } = await driver!.query<{ id: number }>(
+          text,
+          params.map((param) => (Array.isArray(param) ? JSON.stringify(param) : param)),
+        );
+        return rows.map((row) => row.id);
+      } finally {
+        await driver!.query('ROLLBACK');
+      }
+    };
+
+    expect({
+      tableScan: await idsWithout('enable_indexscan'),
+      indexScan: await idsWithout('enable_seqscan'),
+      filtered: await db.orm.public.Item.where((p) => p.embedding.isNotNull())
+        .using.embedding_nearest([1, 0, 0])
+        .select('id')
+        .all(),
+    }).toEqual({ tableScan: [2, 1, 3], indexScan: [2, 1], filtered: [{ id: 2 }, { id: 1 }] });
+  });
+
   describe('uses the HNSW index of the operator class that matches the distance', () => {
     async function indexesUsed(
       options: Parameters<typeof db.orm.public.Item.using.embedding_nearest>[1],
