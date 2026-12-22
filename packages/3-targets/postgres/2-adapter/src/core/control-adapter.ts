@@ -737,8 +737,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =
         declaredTables.size > 0
-          ? await this.resolveNamespaceSchemas(driver, declaredTables)
-          : new Map([[schema, { tables: new Set<string>(), namespaceIds: [] }]]);
+          ? await this.resolveNamespaceSchemas(driver, declaredTables, contract)
+          : new Map([
+              [schema, { tables: new Set<string>(), enums: new Set<string>(), namespaceIds: [] }],
+            ]);
       const contractColumnsOf = contractColumns(contract);
 
       // Walk schemas sequentially: every introspectSchema call shares the one
@@ -749,10 +751,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         const namespace = await this.introspectSchema(
           driver,
           resolved,
-          {
-            tables: declaredHere.tables,
-            enums: contractNativeEnumTypeNames(contract, declaredHere.namespaceIds),
-          },
+          declaredHere,
           (table, column) => contractColumnsOf.columnOf(declaredHere.namespaceIds, table, column),
         );
         defineOwn(namespaces, resolved, namespace);
@@ -874,6 +873,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async resolveNamespaceSchemas(
     driver: SqlControlDriverInstance<'postgres'>,
     declaredTables: ReadonlyMap<string, readonly string[]>,
+    contract: unknown,
   ): Promise<ReadonlyMap<string, DeclaredInSchema>> {
     const bySchema = new Map<string, { tables: Set<string>; namespaceIds: string[] }>();
     for (const [id, tableNames] of declaredTables) {
@@ -883,7 +883,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       declared.namespaceIds.push(id);
       bySchema.set(resolved, declared);
     }
-    return bySchema;
+    return new Map(
+      [...bySchema].map(([resolved, declared]) => [
+        resolved,
+        { ...declared, enums: contractNativeEnumTypeNames(contract, declared.namespaceIds) },
+      ]),
+    );
   }
 
   private async currentSchema(driver: SqlControlDriverInstance<'postgres'>): Promise<string> {
@@ -902,7 +907,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async introspectSchema(
     driver: SqlControlDriverInstance<'postgres'>,
     schema: string,
-    declared: DeclaredObjects,
+    declared: DeclaredInSchema,
     contractColumnOf: (table: string, column: string) => ContractColumn | undefined,
   ): Promise<PostgresNamespaceSchemaNode> {
     // Issue the schema-wide queries one at a time. A single control connection
@@ -1710,12 +1715,6 @@ function freezeStringArray(values: readonly string[]): readonly string[] {
 /** What introspection holds of a column's reported default. */
 type ReadDefault = ReadColumnDefault | { readonly resolvedDefault?: ColumnDefault };
 
-/** The tables and native enum types a contract declares in the database schema being read. Introspection keeps an object an extension owns only when the contract declares it. */
-interface DeclaredObjects {
-  readonly tables: ReadonlySet<string>;
-  readonly enums: ReadonlySet<string>;
-}
-
 /** The type names of the native enums `contract` declares in the namespaces `namespaceIds`. */
 function contractNativeEnumTypeNames(
   contract: unknown,
@@ -1737,9 +1736,10 @@ function recordAt(value: unknown, key: string): Readonly<Record<string, unknown>
   return isRecord(found) ? found : undefined;
 }
 
-/** The tables a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. */
+/** The tables and native enum types a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. Introspection keeps an object an extension owns only when the contract declares it. */
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
+  readonly enums: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
 }
 
