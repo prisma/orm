@@ -95,6 +95,16 @@ describe('pgvector operations render through fns', () => {
       'binary_quantize("item"."embedding")',
     ],
     [
+      'vectorDims of a plain array',
+      item.select('value', (_f, fns) => fns.vectorDims([1, 2, 3])),
+      'vector_dims($1::vector)',
+    ],
+    [
+      'l2Distance from a plain array',
+      item.select('value', (f, fns) => fns.l2Distance(q, f.embedding)),
+      '$1::vector <-> "item"."embedding"',
+    ],
+    [
       'one operation nested in another',
       item.select('value', (f, fns) => fns.l2Distance(fns.l2Normalize(f.embedding), q)),
       'l2_normalize("item"."embedding") <-> $1::vector',
@@ -388,6 +398,24 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
       sql: expect.stringContaining('WHERE ("item"."embedding" <#> $1::vector) < $2'),
       params: [expect.anything(), -0.8],
     });
+  });
+
+  it.each([
+    ['a bigint distance', { distance: 1n }, 'distance', 'the distance 1 is not one of'],
+    [
+      'an object precision',
+      { precision: Object.create(null) },
+      'precision',
+      'the precision an object is not',
+    ],
+  ])('refuses %s with the structured error', (_name, options, field, message) => {
+    expect(() => nearest(q, options as unknown as number)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: expect.stringContaining(message),
+        meta: expect.objectContaining({ field, problem: 'option-invalid' }),
+      }),
+    );
   });
 
   it('accepts Infinity as a maxDistance, as before', () => {

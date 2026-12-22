@@ -170,7 +170,7 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 
 - **`name:`** declares a wire-named index: its physical name is `<name>_<8-hex hash>`, a hash of the index's definition, and on PostgreSQL a rename is planned as `ALTER INDEX … RENAME`.
 - **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
-- **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint; with an expression that names an operator class (a pgvector or trigram index), the schema check fails and the migration rolls back, so use `name:`.
+- **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint; with an expression that is a plain column and its operator class (a pgvector or trigram index such as `"embedding" vector_cosine_ops`), Postgres reads it back as a column without the operator class, so the schema check fails and the migration rolls back; use `name:` there.
 - **`expression:`** requires `name:` or `map:`.
 - **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 

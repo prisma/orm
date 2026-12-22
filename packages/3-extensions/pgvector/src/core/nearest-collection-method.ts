@@ -12,6 +12,7 @@ import type { Vector } from '../types/codec-types';
 import type { VectorDistanceOptions } from '../types/operation-types';
 import { VECTOR_CODEC_ID } from './constants';
 import { pgVectorError } from './errors';
+import { shownValue } from './shown-value';
 
 /** The distance a nearest-neighbour search orders by. `innerProduct` orders by pgvector's negative inner product (`<#>`), so the largest inner product comes first. */
 export type NearestDistance = 'cosine' | 'l2' | 'innerProduct' | 'l1';
@@ -110,10 +111,6 @@ function invalidOption(
   });
 }
 
-function shown(value: unknown): string {
-  return typeof value === 'string' ? JSON.stringify(value) : String(value);
-}
-
 function checkedMaxDistance(
   call: Call,
   field: string | undefined,
@@ -121,7 +118,7 @@ function checkedMaxDistance(
   distance: NearestDistance,
 ): number {
   if (typeof value !== 'number' || Number.isNaN(value)) {
-    throw invalidOption(call, field, `maxDistance ${shown(value)} is not a number`, value);
+    throw invalidOption(call, field, `maxDistance ${shownValue(value)} is not a number`, value);
   }
   if (value < 0 && distance !== 'innerProduct') {
     throw invalidOption(call, field, `maxDistance ${value} is negative, and no distance is`, value);
@@ -166,7 +163,7 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
     throw invalidOption(
       call,
       undefined,
-      `the second argument ${shown(maxDistanceOrOptions)} is neither a number nor an options object`,
+      `the second argument ${shownValue(maxDistanceOrOptions)} is neither a number nor an options object`,
       maxDistanceOrOptions,
     );
   }
@@ -175,7 +172,7 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
     throw invalidOption(
       call,
       'distance',
-      `the distance ${JSON.stringify(distance)} is not one of "cosine", "l2", "innerProduct" or "l1"`,
+      `the distance ${shownValue(distance)} is not one of "cosine", "l2", "innerProduct" or "l1"`,
       distance,
     );
   }
@@ -184,7 +181,7 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
     throw invalidOption(
       call,
       'precision',
-      `the precision ${JSON.stringify(givenPrecision)} is not "half"`,
+      `the precision ${shownValue(givenPrecision)} is not "half"`,
       givenPrecision,
     );
   }

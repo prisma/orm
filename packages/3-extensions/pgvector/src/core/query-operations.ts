@@ -9,11 +9,18 @@ import type {
 } from '../types/operation-types';
 import { VECTOR_CODEC_ID } from './constants';
 import { pgVectorError } from './errors';
+import { shownValue } from './shown-value';
 
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
 const FLOAT8 = { codecId: 'pg/float8@1', nullable: false } as const;
 const INT4_REF = { codecId: 'pg/int4@1' } as const;
+const VECTOR_REF = { codecId: VECTOR_CODEC_ID } as const;
+
+/** The codec of the first vector: an expression's own, or the vector codec for a plain array. */
+function vectorCodecOf(self: unknown): CodecRef {
+  return codecOf(self) ?? VECTOR_REF;
+}
 
 function dimensionOf(codec: CodecRef | undefined): number | undefined {
   const typeParams = codec?.typeParams;
@@ -37,7 +44,7 @@ function halfPrecisionType(
   if (precision !== 'half') {
     throw pgVectorError(
       'RUNTIME.ARGUMENT_INVALID',
-      `${method}: the precision ${JSON.stringify(precision)} is not one pgvector knows. Pass { precision: 'half' }, or leave the option out.`,
+      `${method}: the precision ${shownValue(precision)} is not one pgvector knows. Pass { precision: 'half' }, or leave the option out.`,
       { meta: { helper: method, argument: 'options', received: precision } },
     );
   }
@@ -54,7 +61,7 @@ function distance<CT extends CodecTypesBase>(
   return {
     self: { codecId: VECTOR_CODEC_ID },
     impl: (self, other, options) => {
-      const selfCodec = codecOf(self);
+      const selfCodec = vectorCodecOf(self);
       const cast = halfPrecisionType(method, selfCodec, options);
       const operand = (placeholder: string) =>
         cast === undefined ? placeholder : `(${placeholder})::${cast}`;
@@ -81,7 +88,7 @@ function vectorFunction<CT extends CodecTypesBase, Result extends string>(
     impl: (self) =>
       buildOperation({
         method,
-        args: [toExpr(self, codecOf(self))],
+        args: [toExpr(self, vectorCodecOf(self))],
         returns: { codecId, nullable: false },
         lowering: { targetFamily: 'sql', template: `${sqlFunction}({{self}})` },
       }),
@@ -101,7 +108,7 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     l2Normalize: {
       self: { codecId: VECTOR_CODEC_ID },
       impl: (self) => {
-        const selfCodec = codecOf(self);
+        const selfCodec = vectorCodecOf(self);
         return buildOperation({
           method: 'l2Normalize',
           args: [toExpr(self, selfCodec)],
@@ -115,7 +122,11 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
       impl: (self, start, count) =>
         buildOperation({
           method: 'subvector',
-          args: [toExpr(self, codecOf(self)), toExpr(start, INT4_REF), toExpr(count, INT4_REF)],
+          args: [
+            toExpr(self, vectorCodecOf(self)),
+            toExpr(start, INT4_REF),
+            toExpr(count, INT4_REF),
+          ],
           returns: { codecId: VECTOR_CODEC_ID, nullable: false },
           lowering: { targetFamily: 'sql', template: 'subvector({{self}}, {{arg0}}, {{arg1}})' },
         }),
