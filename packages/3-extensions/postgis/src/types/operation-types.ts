@@ -40,83 +40,87 @@ export type OperationTypes = {
   };
 };
 
-type Float8 = Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
-type Bool = Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
-type GeometryResult = Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
-
-type GeometryArgument<CT extends CodecTypesBase> = CodecExpression<'pg/geometry@1', boolean, CT>;
-type Float8Argument<CT extends CodecTypesBase> = CodecExpression<'pg/float8@1', boolean, CT>;
-type Int4Argument<CT extends CodecTypesBase> = CodecExpression<'pg/int4@1', boolean, CT>;
-
-type Unary<CT extends CodecTypesBase, Result> = {
+// Arguments and results name `CodecExpression` and `Expression` themselves: behind a private alias, an application's exported contract spells out their internals, which its declaration output cannot name.
+type Unary<CT extends CodecTypesBase, ResultCodecId extends string> = {
   readonly self: GeometrySelf;
-  readonly impl: (self: GeometryArgument<CT>) => Result;
+  readonly impl: (
+    self: CodecExpression<'pg/geometry@1', boolean, CT>,
+  ) => Expression<{ codecId: ResultCodecId; nullable: false }>;
 };
 
-type Binary<CT extends CodecTypesBase, Result> = {
+type Binary<CT extends CodecTypesBase, ResultCodecId extends string> = {
   readonly self: GeometrySelf;
-  readonly impl: (self: GeometryArgument<CT>, other: GeometryArgument<CT>) => Result;
+  readonly impl: (
+    self: CodecExpression<'pg/geometry@1', boolean, CT>,
+    other: CodecExpression<'pg/geometry@1', boolean, CT>,
+  ) => Expression<{ codecId: ResultCodecId; nullable: false }>;
 };
 
 type WithDistance<CT extends CodecTypesBase> = {
   readonly self: GeometrySelf;
   readonly impl: (
-    self: GeometryArgument<CT>,
-    other: GeometryArgument<CT>,
-    distance: Float8Argument<CT>,
-  ) => Bool;
+    self: CodecExpression<'pg/geometry@1', boolean, CT>,
+    other: CodecExpression<'pg/geometry@1', boolean, CT>,
+    distance: CodecExpression<'pg/float8@1', boolean, CT>,
+  ) => Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
 };
 
 type WithSrid<CT extends CodecTypesBase> = {
   readonly self: GeometrySelf;
-  readonly impl: (self: GeometryArgument<CT>, srid: Int4Argument<CT>) => GeometryResult;
+  readonly impl: (
+    self: CodecExpression<'pg/geometry@1', boolean, CT>,
+    srid: CodecExpression<'pg/int4@1', boolean, CT>,
+  ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
 };
 
 export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
   CT,
   {
-    readonly distance: Binary<CT, Float8>;
-    readonly distanceSphere: Binary<CT, Float8>;
+    readonly distance: Binary<CT, 'pg/float8@1'>;
+    readonly distanceSphere: Binary<CT, 'pg/float8@1'>;
     readonly dwithin: WithDistance<CT>;
-    readonly contains: Binary<CT, Bool>;
-    readonly within: Binary<CT, Bool>;
-    readonly intersects: Binary<CT, Bool>;
-    readonly intersectsBbox: Binary<CT, Bool>;
+    readonly contains: Binary<CT, 'pg/bool@1'>;
+    readonly within: Binary<CT, 'pg/bool@1'>;
+    readonly intersects: Binary<CT, 'pg/bool@1'>;
+    readonly intersectsBbox: Binary<CT, 'pg/bool@1'>;
     readonly postgisMakePoint: {
       readonly impl: (
-        x: Float8Argument<CT>,
-        y: Float8Argument<CT>,
-        srid?: Int4Argument<CT>,
-      ) => GeometryResult;
+        x: CodecExpression<'pg/float8@1', boolean, CT>,
+        y: CodecExpression<'pg/float8@1', boolean, CT>,
+        srid?: CodecExpression<'pg/int4@1', boolean, CT>,
+      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
     };
     readonly postgisMakeEnvelope: {
       readonly impl: (
-        xmin: Float8Argument<CT>,
-        ymin: Float8Argument<CT>,
-        xmax: Float8Argument<CT>,
-        ymax: Float8Argument<CT>,
-        srid: Int4Argument<CT>,
-      ) => GeometryResult;
+        xmin: CodecExpression<'pg/float8@1', boolean, CT>,
+        ymin: CodecExpression<'pg/float8@1', boolean, CT>,
+        xmax: CodecExpression<'pg/float8@1', boolean, CT>,
+        ymax: CodecExpression<'pg/float8@1', boolean, CT>,
+        srid: CodecExpression<'pg/int4@1', boolean, CT>,
+      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
     };
     readonly setSrid: WithSrid<CT>;
     readonly transform: WithSrid<CT>;
-    readonly area: Unary<CT, Float8>;
-    readonly length: Unary<CT, Float8>;
-    readonly perimeter: Unary<CT, Float8>;
-    readonly distanceMeters: Binary<CT, Float8>;
+    readonly area: Unary<CT, 'pg/float8@1'>;
+    readonly length: Unary<CT, 'pg/float8@1'>;
+    readonly perimeter: Unary<CT, 'pg/float8@1'>;
+    readonly distanceMeters: Binary<CT, 'pg/float8@1'>;
     readonly dwithinMeters: WithDistance<CT>;
-    readonly covers: Binary<CT, Bool>;
-    readonly coveredBy: Binary<CT, Bool>;
-    readonly touches: Binary<CT, Bool>;
-    readonly crosses: Binary<CT, Bool>;
-    readonly overlaps: Binary<CT, Bool>;
-    readonly disjoint: Binary<CT, Bool>;
-    readonly equals: Binary<CT, Bool>;
+    readonly covers: Binary<CT, 'pg/bool@1'>;
+    readonly coveredBy: Binary<CT, 'pg/bool@1'>;
+    readonly touches: Binary<CT, 'pg/bool@1'>;
+    readonly crosses: Binary<CT, 'pg/bool@1'>;
+    readonly overlaps: Binary<CT, 'pg/bool@1'>;
+    readonly disjoint: Binary<CT, 'pg/bool@1'>;
+    readonly equals: Binary<CT, 'pg/bool@1'>;
     readonly buffer: {
       readonly self: GeometrySelf;
-      readonly impl: (self: GeometryArgument<CT>, radius: Float8Argument<CT>) => GeometryResult;
+      readonly impl: (
+        self: CodecExpression<'pg/geometry@1', boolean, CT>,
+        radius: CodecExpression<'pg/float8@1', boolean, CT>,
+      ) => Expression<{ codecId: 'pg/geometry@1'; nullable: false }>;
     };
-    readonly centroid: Unary<CT, GeometryResult>;
+    readonly centroid: Unary<CT, 'pg/geometry@1'>;
   }
 >;
 

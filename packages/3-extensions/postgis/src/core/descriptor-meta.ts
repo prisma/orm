@@ -100,7 +100,7 @@ const postgisMakeEnvelope = (
  */
 export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
-    distance: onGeometry('distance', '({{self}} <-> {{arg0}})', returnsFloat8, 1),
+    distance: onGeometry('distance', '(({{self}}) <-> ({{arg0}}))', returnsFloat8, 1),
     distanceSphere: onGeometry(
       'distanceSphere',
       'ST_DistanceSphere({{self}}, {{arg0}})',
@@ -117,7 +117,7 @@ export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperat
     contains: onGeometry('contains', 'ST_Contains({{self}}, {{arg0}})', returnsBool, 1),
     within: onGeometry('within', 'ST_Within({{self}}, {{arg0}})', returnsBool, 1),
     intersects: onGeometry('intersects', 'ST_Intersects({{self}}, {{arg0}})', returnsBool, 1),
-    intersectsBbox: onGeometry('intersectsBbox', '({{self}} && {{arg0}})', returnsBool, 1),
+    intersectsBbox: onGeometry('intersectsBbox', '(({{self}}) && ({{arg0}}))', returnsBool, 1),
 
     postgisMakePoint: { impl: postgisMakePoint },
     postgisMakeEnvelope: { impl: postgisMakeEnvelope },

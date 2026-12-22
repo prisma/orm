@@ -89,7 +89,7 @@ describe('the SQL of the PostGIS operations', () => {
       selecting('ST_Disjoint("place"."location", $1::geometry)'),
       selecting('ST_Equals("place"."location", $1::geometry)'),
       selecting('ST_Distance(("place"."location")::geography, ($1::geometry)::geography)'),
-      selecting('("place"."location" <-> $1::geometry)'),
+      selecting('(("place"."location") <-> ($1::geometry))'),
     ]);
   });
 
@@ -141,7 +141,7 @@ describe('the SQL of <field>_nearest', () => {
   it('orders by distance, the <-> operator, nearest first', () => {
     const plan = db.orm.public.Place.using.location_nearest(here).select('id').prepared.all().plan;
     expect(db.toSql(plan).sql).toMatchInlineSnapshot(
-      `"SELECT "place"."id" AS "id" FROM "public"."place" ORDER BY ("place"."location" <-> $1::geometry) ASC"`,
+      `"SELECT "place"."id" AS "id" FROM "public"."place" ORDER BY (("place"."location") <-> ($1::geometry)) ASC"`,
     );
   });
 
@@ -151,7 +151,7 @@ describe('the SQL of <field>_nearest', () => {
       .select('id')
       .prepared.all().plan;
     expect(db.toSql(plan).sql).toMatchInlineSnapshot(
-      `"SELECT "place"."id" AS "id" FROM "public"."place" WHERE ST_DWithin("place"."location", $1::geometry, $2) ORDER BY ("place"."location" <-> $3::geometry) ASC"`,
+      `"SELECT "place"."id" AS "id" FROM "public"."place" WHERE ST_DWithin("place"."location", $1::geometry, $2) ORDER BY (("place"."location") <-> ($3::geometry)) ASC"`,
     );
   });
 

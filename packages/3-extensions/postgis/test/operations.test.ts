@@ -63,12 +63,12 @@ describe('postgis operations', () => {
     const operations = postgisDescriptor.queryOperations!();
 
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ['distance', '({{self}} <-> {{arg0}})'],
+      ['distance', '(({{self}}) <-> ({{arg0}}))'],
       ['distanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'],
       ['contains', 'ST_Contains({{self}}, {{arg0}})'],
       ['within', 'ST_Within({{self}}, {{arg0}})'],
       ['intersects', 'ST_Intersects({{self}}, {{arg0}})'],
-      ['intersectsBbox', '({{self}} && {{arg0}})'],
+      ['intersectsBbox', '(({{self}}) && ({{arg0}}))'],
     ];
 
     for (const [method, template] of cases) {

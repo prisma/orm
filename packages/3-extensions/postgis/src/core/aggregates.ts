@@ -17,17 +17,27 @@ const extentAsGeometry: SqlAggregateLowering = (context) =>
     FunctionCallExpr.of('MAX', [call('ST_SRID')(context)]),
   ]);
 
-const overGeometry = <const Operation extends string>(
+/** The descriptor type without `lower`: an application's exported contract spells out this type, and the lowering's type comes from a package the application cannot name. */
+type GeometryAggregate<Operation extends string> = {
+  readonly operation: Operation;
+  readonly input: { readonly kind: 'codec'; readonly codecId: typeof POSTGIS_GEOMETRY_CODEC_ID };
+  readonly output: { readonly kind: 'codec'; readonly codecId: typeof POSTGIS_GEOMETRY_CODEC_ID };
+  readonly nullable: true;
+};
+
+function overGeometry<const Operation extends string>(
   operation: Operation,
   lower: SqlAggregateLowering,
-) =>
-  ({
+): GeometryAggregate<Operation> {
+  const descriptor = {
     operation,
     input: { kind: 'codec', codecId: POSTGIS_GEOMETRY_CODEC_ID },
     output: { kind: 'codec', codecId: POSTGIS_GEOMETRY_CODEC_ID },
     nullable: true,
     lower,
-  }) as const;
+  } as const satisfies SqlAggregateDescriptor;
+  return descriptor;
+}
 
 /** The PostGIS aggregates over `geometry`: the bounding box, the union and the collection of a set of geometries. Every ORM collection and `fns` gets them, so they take the package's name as a prefix. Each is outside the SQL aggregate alphabet, so it is available in a projection only. */
 export const postgisAggregateDescriptors = [
