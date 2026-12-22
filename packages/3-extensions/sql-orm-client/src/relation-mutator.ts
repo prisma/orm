@@ -26,6 +26,7 @@ import type {
 } from './types';
 import { assertFilter, describeGiven, isPromise, markNestedWrite } from './undefined-values';
 import { isWhereDirectInput } from './where-interop';
+import { assertCreatesThroughVariant } from './write-guards';
 
 export interface RelationCollection<
   TContract extends Contract<SqlStorage>,
@@ -149,6 +150,12 @@ function createVariantAwareMutator<
       data: CreateData<TContract, ModelName> | readonly CreateData<TContract, ModelName>[],
       options?: NestedCreateOptions<TContract, ModelName>,
     ) {
+      const { modelName, namespaceId } = related;
+      assertCreatesThroughVariant(
+        related.ctx.context.contract,
+        { modelName, namespaceId, variantValue },
+        'create',
+      );
       const rows = Array.isArray(data) ? [...data] : [data];
       return {
         kind: 'create',

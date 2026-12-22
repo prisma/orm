@@ -31,7 +31,10 @@ type ModelStorageFields = Record<string, { column?: string }>;
 type ModelEntry = {
   storage?: { table?: string; fields?: ModelStorageFields };
   relations?: Record<string, unknown>;
-  fields?: Record<string, { type?: ContractFieldType; many?: ContractField['many'] }>;
+  fields?: Record<
+    string,
+    { type?: ContractFieldType; many?: ContractField['many']; nullable?: boolean }
+  >;
   discriminator?: { field: string };
   variants?: Record<string, CrossReference>;
   base?: CrossReference;
@@ -324,6 +327,34 @@ export function getModelAndEveryVariantFieldColumns(
       );
     }
     return columns;
+  });
+}
+
+export interface RequiredField {
+  readonly name: string;
+  /** Whether a row that leaves the field out still gets a value: from the column's default, or generated on create. */
+  readonly hasDefault: boolean;
+}
+
+/** The model's own fields that the contract declares required. The declaration is the domain field's: the column of a variant that shares its base's table is nullable. */
+export function getOwnRequiredFields(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+): readonly RequiredField[] {
+  return cachedFor(contract, ['ownRequiredFields', namespaceId, modelName], () => {
+    const model = modelOf(contract, namespaceId, modelName);
+    const table = model?.storage?.table;
+    if (table === undefined) return [];
+    const { columns } = storageTableForContract(contract, namespaceId, table);
+    return Object.entries(getOwnFieldColumns(contract, namespaceId, modelName))
+      .filter(([name]) => model?.fields?.[name]?.nullable === false)
+      .map(([name, column]) => ({
+        name,
+        hasDefault:
+          columns[column]?.default !== undefined ||
+          hasExecutionCreateDefault(contract, namespaceId, table, column),
+      }));
   });
 }
 

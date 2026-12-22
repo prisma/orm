@@ -178,7 +178,8 @@ function insertWithRelations(
       addBeforeWrite(b, declaredBy, parent, relationMutations).keys,
   );
   const row =
-    storageRow ?? createRowOf(b.context, model, variantValue, parsed.scalarData, undefined);
+    storageRow ??
+    createRowOf(b.context, model, variantValue, parsed.scalarData, undefined, 'create');
   return insertRows(b, model, [row], {
     conflict: nested?.conflict,
     keys: [...keysFromParent, ...keysBefore],
@@ -289,7 +290,7 @@ function addLinkedCreates(
     parseCreateInput(b, related, row, relatedCollection, mutation.variant),
   );
   const values = rows.map((row) =>
-    createRowOf(b.context, related, mutation.variant, row.scalarData, undefined),
+    createRowOf(b.context, related, mutation.variant, row.scalarData, undefined, 'create'),
   );
   const nested = conflictOf(b, related, name, [], resolved, rows, values, mutation.variant);
   rows.forEach((row, index) => {
@@ -349,7 +350,7 @@ export function addVariantCreates(
     root.storage.tableName,
   );
   const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
-  for (const row of variantCreateRowsOf(collection, mti, variantTable, rows)) {
+  for (const row of variantCreateRowsOf(collection, mti, variantTable, rows, operation)) {
     const { relationMutations, variantRelationMutations } = row;
     const before = addBeforeWrite(b, model, parent, relationMutations);
     const variantBefore = addBeforeWrite(b, variantModel, parent, variantRelationMutations);
@@ -999,7 +1000,7 @@ function addChildOwned(
       parseCreateInput(b, related, row, relatedCollection, mutation.variant),
     );
     const values = rows.map((row) =>
-      createRowOf(context, related, variantValue, row.scalarData, undefined),
+      createRowOf(context, related, variantValue, row.scalarData, undefined, 'create'),
     );
     const nested = conflictOf(
       b,
