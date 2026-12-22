@@ -98,6 +98,10 @@ The columns a relation joins on can be on either of a variant's two tables. `Per
 
 Each query is still one statement, and a nested write is still several statements in one transaction ([ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md)).
 
+## Cost
+
+Measured as type instantiations on 2026-12-22, with TypeScript 5.9.3, against the built packages. `examples/prisma-8-demo`, whose `Task` has two variants, goes from 1,246,258 to 1,292,561 (+3.7%); most of that is the two variants' collections, which now have the base's fields and relations. Eleven chains on `db.Bug` and `db.Feature` over the integration tests' polymorphism contract cost 43,764 as a whole program, and the same chains on `db.Task.variant(...)` 44,015, so the namespace member costs no more than the call. A schema without variants pays about 40 instantiations for each relation of a model whose update data is checked, and every query in `test/type-perf` stays within its budget and costs the same on 10 models and on 500.
+
 ## Consequences
 
 - `db.Bug` and `db.Task.variant('bug')` are interchangeable. A fragment made from one applies to the other, and a value of one type is assignable to the other.

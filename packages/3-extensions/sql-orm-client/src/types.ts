@@ -3633,15 +3633,15 @@ type VariantRelationMutationCallback<
   RelName extends RelationNames<TContract, ModelName, NsId>,
   Context extends 'create' | 'update',
   NsId extends string,
-  Target extends CollectionTarget<string, string, string>,
   Variant extends string = RelatedModelName<TContract, ModelName, RelName, NsId> & string,
   VariantNs extends string = RelationTargetNamespaceKey<TContract, ModelName, RelName, NsId>,
+  Target extends CollectionTarget = CollectionTargetOf<TContract, Variant, VariantNs>,
   Cardinality = RelationCardinality<TContract, ModelName, RelName, NsId>,
 > = (
   mutator: VariantRelationMutator<
     TContract,
     Target['model'],
-    Target['variantValue'],
+    Target['variantValue'] & string,
     HasRequiredJunctionPayload<TContract, ModelName, RelName, NsId>,
     HasJunctionThrough<TContract, ModelName, RelName, NsId>,
     Context extends 'create'
@@ -3669,18 +3669,22 @@ type VariantRelationMutationCallback<
   ? ToOneRelationMutationResult<TContract, Target['model'], Target['namespace']>
   : RelationMutationResult<TContract, Target['model'], Target['namespace']>;
 
+/** The models of a namespace in which `ModelName` is a variant. It answers whether a relation's target is one for less than resolving the target would cost on every relation. */
+type VariantModelNamed<ModelName> = {
+  readonly [K in ModelName & string]: { readonly base: object };
+};
+
 type RelationMutationFields<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   Context extends 'create' | 'update' = 'update',
   NsId extends string = never,
 > = Partial<{
-  [K in RelationNames<TContract, ModelName, ConcreteNsId<NsId>>]: CollectionTargetOf<
+  [K in RelationNames<TContract, ModelName, ConcreteNsId<NsId>>]: NamespaceModelsOf<
     TContract,
-    RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>> & string,
     RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
-  > extends infer Target extends CollectionTarget<string, string, string>
-    ? VariantRelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>, Target>
+  > extends VariantModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
+    ? VariantRelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>
     : RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>;
 }>;
 
