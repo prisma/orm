@@ -20,7 +20,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\w$.])prisma7Schema\s*\(\s*(?:[''"`][^''"`]*[''"`]|[\w$.]+)\s*,?\s*\)'
+        - '(?<![\w$.])prisma7Schema\s*\('
   - id: postgres-built-source-lists-capabilities
     summary: |
       A contract source a config builds itself and passes to the PostgreSQL `defineConfig`, `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`, without `requiredCapabilities`, no longer gets PostgreSQL's mixins or the default list. A schema whose `capabilities` block includes `+postgres18` now needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract`, or the inclusion is a mixin that cannot be found. A source with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`. Pass `capabilityMixins`, and list the capabilities in the schema's block or in `requiredCapabilities`.
@@ -43,7 +43,7 @@ These changes apply to a project on `@prisma/orm-postgres`. Each change that add
 
 ## `postgres-schema-lists-capabilities`
 
-`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It does not find a contract path the config computes, such as one held in a variable or chosen by a condition; for such a config, open each schema it can name. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a folder or a glob, open every `.prisma` file it reads. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
+`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It does not find a contract path the config computes, such as one held in a variable or chosen by a condition; for such a config, open each schema it can name. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a glob, open every `.prisma` file it matches. A path that names a folder is refused: change it to a glob such as `./prisma/*.prisma` first. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
 
 ```prisma
 capabilities {
@@ -135,7 +135,7 @@ export default definePrismaConfig({
 });
 ```
 
-A call with an empty second argument, `prisma7Schema(path, {})`, or whose path is itself a call, such as `prisma7Schema(join(root, 'schema.prisma'))`, needs the same list; `detection` does not find it. Type-check the project, which reports each call without the list. Then run `prisma contract emit`.
+`detection` finds every file that calls `prisma7Schema`, including a call that already has the list: check each one. A call with an empty second argument, `prisma7Schema(path, {})`, or whose path is itself a call, such as `prisma7Schema(join(root, 'schema.prisma'))`, needs the same list. Type-check the project, which reports each call without the list. Then run `prisma contract emit`.
 
 ## `postgres-built-source-lists-capabilities`
 
