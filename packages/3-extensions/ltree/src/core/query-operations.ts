@@ -1,0 +1,100 @@
+import {
+  buildOperation,
+  type CodecTypesBase,
+  toExpr,
+} from '@internal/sql-relational-core/expression';
+import { PG_BOOL_CODEC_ID, PG_INT4_CODEC_ID } from '@internal/target-postgres/codec-ids';
+import type { QueryOperationTypes } from '../types/operation-types';
+import { LQUERY_CODEC_ID, LTREE_CODEC_ID, LTXTQUERY_CODEC_ID } from './constants';
+
+const LTREE_REF = { codecId: LTREE_CODEC_ID } as const;
+const LQUERY_REF = { codecId: LQUERY_CODEC_ID } as const;
+const LTXTQUERY_REF = { codecId: LTXTQUERY_CODEC_ID } as const;
+const INT4_REF = { codecId: PG_INT4_CODEC_ID } as const;
+
+const SELF = { codecId: LTREE_CODEC_ID } as const;
+
+function operation<Result extends string>(
+  method: string,
+  template: string,
+  result: Result,
+  args: readonly { readonly ref: { readonly codecId: string }; readonly value: unknown }[],
+  self: unknown,
+) {
+  return buildOperation({
+    method,
+    args: [toExpr(self, LTREE_REF), ...args.map(({ ref, value }) => toExpr(value, ref))],
+    returns: { codecId: result, nullable: false },
+    lowering: { targetFamily: 'sql', template },
+  });
+}
+
+function predicate(method: string, operator: string, ref: { readonly codecId: string }) {
+  return {
+    self: SELF,
+    impl: (self: unknown, other: unknown) =>
+      operation(
+        method,
+        `(({{self}}) ${operator} ({{arg0}}))`,
+        PG_BOOL_CODEC_ID,
+        [{ ref, value: other }],
+        self,
+      ),
+  } as const;
+}
+
+const placeholders = (count: number) =>
+  Array.from({ length: count }, (_, index) => `{{arg${index}}}`);
+
+export function ltreeQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
+  return {
+    isAncestorOf: predicate('isAncestorOf', '@>', LTREE_REF),
+    isDescendantOf: predicate('isDescendantOf', '<@', LTREE_REF),
+    matchesLquery: predicate('matchesLquery', '~', LQUERY_REF),
+    matchesLtxtquery: predicate('matchesLtxtquery', '@', LTXTQUERY_REF),
+    nlevel: {
+      self: SELF,
+      impl: (self) => operation('nlevel', 'nlevel({{self}})', PG_INT4_CODEC_ID, [], self),
+    },
+    subpath: {
+      self: SELF,
+      impl: (self, offset, length) => {
+        const args = [offset, ...(length === undefined ? [] : [length])];
+        return operation(
+          'subpath',
+          `subpath(${['{{self}}', ...placeholders(args.length)].join(', ')})`,
+          LTREE_CODEC_ID,
+          args.map((value) => ({ ref: INT4_REF, value })),
+          self,
+        );
+      },
+    },
+    subltree: {
+      self: SELF,
+      impl: (self, start, end) =>
+        operation(
+          'subltree',
+          'subltree({{self}}, {{arg0}}, {{arg1}})',
+          LTREE_CODEC_ID,
+          [
+            { ref: INT4_REF, value: start },
+            { ref: INT4_REF, value: end },
+          ],
+          self,
+        ),
+    },
+    lca: {
+      self: SELF,
+      impl: (self, other, ...more) => {
+        const others = [other, ...more];
+        return operation(
+          'lca',
+          `lca(ARRAY[${['{{self}}', ...placeholders(others.length)].join(', ')}])`,
+          LTREE_CODEC_ID,
+          others.map((value) => ({ ref: LTREE_REF, value })),
+          self,
+        );
+      },
+    },
+  };
+}
