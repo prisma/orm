@@ -206,7 +206,7 @@ export function renderLoweredSql(
   contract: PostgresContract,
   codecDescriptorRegistry: PostgresCodecDescriptorRegistry,
   dataTypeLookup: DataTypeLookup,
-  /** Ignored. Prisma 8.0 removes this parameter. */
+  /** @deprecated Ignored. Prisma 9.0 removes this parameter. */
   _capabilities?: readonly string[],
 ): { readonly sql: string; readonly params: readonly LoweredParam[] } {
   const orderedRefs = collectOrderedParamRefs(ast);

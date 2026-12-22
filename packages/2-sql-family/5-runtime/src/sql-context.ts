@@ -515,7 +515,7 @@ export function createExecutionContext<
 >(options: {
   readonly contract: TContract;
   readonly stack: SqlExecutionStack<TTargetId>;
-  /** Ignored. Prisma 8.0 removes this option. */
+  /** @deprecated Ignored. Prisma 9.0 removes this option. */
   readonly driver?: RuntimeDriverDescriptor<
     'sql',
     TTargetId,

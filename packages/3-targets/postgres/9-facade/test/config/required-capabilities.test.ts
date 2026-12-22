@@ -190,7 +190,7 @@ const block = 'capabilities {\n  +postgres18\n  +postgresDriver\n}';
 function blockNotListed(sourceId: string) {
   return {
     code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
-    message: `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Add this to your schema:\n\n${block}`,
+    message: `Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Add this to your schema:\n\n${block}`,
     sourceId,
     severity: 'warning',
     data: { block },
@@ -199,7 +199,7 @@ function blockNotListed(sourceId: string) {
 
 describe('contract emit for a contract that lists no required capabilities', () => {
   const notListed = (where: string, line: string, imports: string) =>
-    `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
+    `Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
 
   it.each([
     ['a bare path', (schemaPath: string) => schemaPath],
@@ -385,7 +385,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       warnings: [
         expect.objectContaining({
           code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
-          message: `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this in defineContract, with its import:\n\nrequiredCapabilities: [...postgres18, ...postgresDriver]\n\nimport { postgres18, postgresDriver } from '@internal/postgres/contract-builder';`,
+          message: `Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Write this in defineContract, with its import:\n\nrequiredCapabilities: [...postgres18, ...postgresDriver]\n\nimport { postgres18, postgresDriver } from '@internal/postgres/contract-builder';`,
           sourceId: 'typescriptContract',
         }),
       ],

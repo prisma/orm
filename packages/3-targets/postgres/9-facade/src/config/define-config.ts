@@ -23,7 +23,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import { newProjectCapabilityLists } from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 import {
@@ -37,7 +37,7 @@ import {
 /**
  * The contract entry of a PostgreSQL config: a Prisma schema (`.prisma` or a glob) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  *
- * A Prisma schema that lists them in neither place requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for configs written before the list existed: Prisma 8.0 removes it and requires the list.
+ * A Prisma schema that lists them in neither place requires PostgreSQL 18's list and the driver's, and `prisma contract emit` warns. That default is kept for configs written before the list existed: Prisma 9.0 removes it and requires the list.
  */
 export type PostgresContractEntry<Path extends string = string> = {
   readonly path: Path;
@@ -47,7 +47,7 @@ export type PostgresContractEntry<Path extends string = string> = {
 
 /** The options of the PostgreSQL `defineConfig`. */
 export interface PostgresConfigOptions<Path extends string = string> {
-  /** The contract entry, a contract path, or a ready `ContractConfig` such as `prisma7Schema(...)`. A ready `ContractConfig` writes the capabilities it was given; one given none requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns, until Prisma 8.0 removes that default. */
+  /** The contract entry, a contract path, or a ready `ContractConfig` such as `prisma7Schema(...)`. A ready `ContractConfig` writes the capabilities it was given; one given none requires PostgreSQL 18's list and the driver's, and `prisma contract emit` warns, until Prisma 9.0 removes that default. */
   readonly contract: string | PostgresContractEntry<Path> | ContractConfig;
   readonly output?: string;
   readonly db?: {
@@ -73,7 +73,7 @@ function isContractEntry(contract: object): contract is UntypedEntry {
   return Object.hasOwn(contract, 'path');
 }
 
-/** A Prisma schema lists its capabilities in a `capabilities` block, or in `requiredCapabilities` here; with neither, Prisma 8.0 removes its default and the warning. */
+/** A Prisma schema lists its capabilities in a `capabilities` block, or in `requiredCapabilities` here; with neither, Prisma 9.0 removes its default and the warning. */
 function contractConfigFromEntry(
   entry: UntypedEntry,
   output: string,
@@ -99,7 +99,7 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, defaultRequiredCapabilityLists),
+        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, newProjectCapabilityLists),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,

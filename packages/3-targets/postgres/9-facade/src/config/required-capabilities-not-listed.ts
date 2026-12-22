@@ -20,7 +20,7 @@ import { defaultRequiredCapabilityLists } from '../contract/default-required-cap
 import { contractBuilderModule } from './components';
 import { configModule } from './module-base';
 
-/** What the author writes to list the capabilities a contract left out, rendered as `init` writes it, and where. Prisma 8.0 removes it. */
+/** What the author writes to list the capabilities a contract left out, rendered in the form `init` writes, and where. Prisma 9.0 removes it. */
 export interface RequiredCapabilitiesPlace {
   /** The property the author writes: `requiredCapabilities` or `contract`. */
   readonly key: string;
@@ -33,7 +33,7 @@ export interface RequiredCapabilitiesPlace {
   readonly alreadyImported: readonly string[];
 }
 
-/** The place in `defineContract`, for a TypeScript contract. Prisma 8.0 removes it. */
+/** The place in `defineContract`, for a TypeScript contract. Prisma 9.0 removes it. */
 export function inDefineContract(path: string): RequiredCapabilitiesPlace {
   return {
     key: 'requiredCapabilities',
@@ -44,7 +44,7 @@ export function inDefineContract(path: string): RequiredCapabilitiesPlace {
   };
 }
 
-/** The place in the config, where `entry` replaces the contract entry of a config that already imports `alreadyImported`. Prisma 8.0 removes it. */
+/** The place in the config, where `entry` replaces the contract entry of a config that already imports `alreadyImported`. Prisma 9.0 removes it. */
 export function asTheContractEntry(
   entry: TsExpression,
   path: string,
@@ -60,9 +60,9 @@ export function asTheContractEntry(
 }
 
 const DEFAULTED =
-  'Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list.';
+  'Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list.';
 
-/** The warning for a Prisma schema that lists no required capabilities: the `capabilities` block to add to it. Prisma 8.0 removes it. */
+/** The warning for a Prisma schema that lists no required capabilities: the `capabilities` block to add to it. Prisma 9.0 removes it. */
 export function capabilitiesBlockNotListed(sourceId: string): ContractSourceDiagnostic {
   const block = capabilitiesBlockSource(defaultRequiredCapabilityLists);
   return {
@@ -74,14 +74,14 @@ export function capabilitiesBlockNotListed(sourceId: string): ContractSourceDiag
   };
 }
 
-/** What a Prisma schema whose contract lists no capabilities requires: the default list, recorded on the contract the source finally returns, so that `warnWhenPrismaSchemaDefaulted` warns. Prisma 8.0 removes it. */
+/** What a Prisma schema whose contract lists no capabilities requires: the default list, recorded on the contract the source finally returns, so that `warnWhenPrismaSchemaDefaulted` warns. Prisma 9.0 removes it. */
 export const prismaSchemaDefault: MissingRequiredCapabilities = {
   kind: 'default',
   requiredCapabilities: defaultRequiredCapabilities,
   onDefaulted: (contract) => recordDefaultRequiredCapabilities(contract),
 };
 
-/** `config`, a Prisma schema at `path` built with `prismaSchemaDefault`, whose source reports `capabilitiesBlockNotListed` each time it loads a contract that took the default. It wraps any target check, so a refused contract warns nothing. Prisma 8.0 removes it. */
+/** `config`, a Prisma schema at `path` built with `prismaSchemaDefault`, whose source reports `capabilitiesBlockNotListed` each time it loads a contract that took the default. It wraps any target check, so a refused contract warns nothing. Prisma 9.0 removes it. */
 export function warnWhenPrismaSchemaDefaulted(
   config: ContractConfig,
   path: string,
@@ -102,7 +102,7 @@ export function warnWhenPrismaSchemaDefaulted(
   };
 }
 
-/** The warning the commands that load the contract source report for a contract that lists no required capabilities: what to write and its import. Prisma 8.0 removes it. */
+/** The warning the commands that load the contract source report for a contract that lists no required capabilities: what to write and its import. Prisma 9.0 removes it. */
 export function requiredCapabilitiesNotListed(
   place: RequiredCapabilitiesPlace,
   sourceId: string,
@@ -128,7 +128,7 @@ function reportNotListed(context: ContractSourceContext, place: RequiredCapabili
   );
 }
 
-/** `config` whose source reports `requiredCapabilitiesNotListed` each time it loads a contract that `defaulted` says was built with the default list. Prisma 8.0 removes it. */
+/** `config` whose source reports `requiredCapabilitiesNotListed` each time it loads a contract that `defaulted` says was built with the default list. Prisma 9.0 removes it. */
 export function warnWhenRequiredCapabilitiesDefaulted(
   config: ContractConfig,
   place: RequiredCapabilitiesPlace,
@@ -156,7 +156,7 @@ const inTheSourceOptions: Omit<RequiredCapabilitiesPlace, 'path'> = {
 };
 
 /**
- * A ready `ContractConfig`, such as `prismaContract(...)` or `typescriptContract(contract)`, given the default required capabilities and the warning when its source lists none, and refused by `refuse` when it was built for another target. Prisma 8.0 removes this default and requires the list.
+ * A ready `ContractConfig`, such as `prismaContract(...)` or `typescriptContract(contract)`, given the default required capabilities and the warning when its source lists none, and refused by `refuse` when it was built for another target. Prisma 9.0 removes this default and requires the list.
  *
  * `rebuild` is how to build the source again, recorded when it was built with no `requiredCapabilities` option, read before any wrapper spreads the source. A Prisma 8 schema is built again with this package's mixins and its rule for a missing list, so its `capabilities` block decides the list and the default applies only when it has none. A Prisma 7 schema is built again with the default list, and warns each time it loads. One given `requiredCapabilities`, even `[]`, is left as written. A TypeScript contract built by `defineContract` without a list already has the default.
  */

@@ -163,7 +163,7 @@ changes:
         - 'pgvector\.cosine|postgis\.geometry|paradedb/bm25'
   - id: extension-client-goes-by-the-contract
     summary: |
-      The SQL runtime no longer adds the target's, adapter's, driver's and extensions' capabilities to the contract's. `createExecutionContext` ignores its `driver` option, and Prisma 8.0 removes it. A contract stores what it requires as `requiredCapabilities`, a sorted list of keys prefixed `db.` or `conn.`, such as `db.returning`. A contract built by hand, as in a test, lists every capability the code uses there, and `transaction()` needs it to require `conn.interactiveTransactions`.
+      The SQL runtime no longer adds the target's, adapter's, driver's and extensions' capabilities to the contract's. `createExecutionContext` ignores its `driver` option, and Prisma 9.0 removes it. A contract stores what it requires as `requiredCapabilities`, a sorted list of keys prefixed `db.` or `conn.`, such as `db.returning`. A contract built by hand, as in a test, lists every capability the code uses there, and `transaction()` needs it to require `conn.interactiveTransactions`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -173,7 +173,7 @@ changes:
         - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(?:sql|postgres)[''"]?\s*:'
   - id: extension-capability-exports-moved
     summary: |
-      `postgresAdapterCapabilities` is now empty, and Prisma 8.0 removes it. `POSTGRES_MIN_SERVER_VERSION`'s new home is `@prisma/orm-target-postgres/target/server-version-range`; its old import path keeps working until Prisma 8.0 removes it. `renderLoweredSql` ignores its last argument, the capabilities, and Prisma 8.0 removes it. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
+      `postgresAdapterCapabilities` is now empty, and Prisma 9.0 removes it. `POSTGRES_MIN_SERVER_VERSION`'s new home is `@prisma/orm-target-postgres/target/server-version-range`; its old import path keeps working until Prisma 9.0 removes it. `renderLoweredSql` ignores its last argument, the capabilities, and Prisma 9.0 removes it. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -1219,7 +1219,7 @@ export const contract = defineContract(
 );
 ```
 
-Without the list, the contract requires the newest PostgreSQL version's list and the driver's. Under the PostgreSQL `defineConfig`, the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Under the core `defineConfig` with `typescriptContract`, as extension configs usually are, nothing warns, so nothing tells you the default was used. That default is a stopgap for contracts written before the list existed, and Prisma 8.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
+Without the list, the contract requires the newest PostgreSQL version's list and the driver's. Under the PostgreSQL `defineConfig`, the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Under the core `defineConfig` with `typescriptContract`, as extension configs usually are, nothing warns, so nothing tells you the default was used. That default is a stopgap for contracts written before the list existed, and Prisma 9.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
 
 An empty list throws:
 
@@ -1369,7 +1369,7 @@ The `contract-hash-inputs` script removes them from the extension's stored contr
 
 The SQL runtime used to add the capabilities of the target, adapter, driver and extensions to the contract's. It no longer does: the contract's list is the list, and the query builder and the ORM client offer exactly what it holds.
 
-`createExecutionContext` from `@prisma/orm-family-sql/runtime` ignores its `driver` option, and Prisma 8.0 removes it. Remove it now. Before:
+`createExecutionContext` from `@prisma/orm-family-sql/runtime` ignores its `driver` option, and Prisma 9.0 removes it. Remove it now. Before:
 
 ```ts
 const context = createExecutionContext({ contract, stack, driver });
@@ -1393,7 +1393,7 @@ A package that adds a SQL target answers what a database lacks of the contract's
 
 ### `extension-capability-exports-moved`
 
-Change these, if the extension has them. The old import paths and the ignored last argument of `renderLoweredSql` keep compiling until Prisma 8.0 removes them. `pgVersion` is gone now, and `postgresAdapterCapabilities` is empty, so code that reads one of its flags no longer compiles:
+Change these, if the extension has them. The old import paths and the ignored last argument of `renderLoweredSql` keep compiling until Prisma 9.0 removes them. `pgVersion` is gone now, and `postgresAdapterCapabilities` is empty, so code that reads one of its flags no longer compiles:
 
 | Before | After |
 | --- | --- |

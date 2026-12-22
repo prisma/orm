@@ -92,7 +92,7 @@ type PostgresBaseScaffold<
   /**
    * Everything the contract requires of its database and its connection, each capability as its key: `[...postgres18, ...postgresDriver]`, with what the application does not use filtered or left out. The list must not be empty.
    *
-   * A contract that leaves it out requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for contracts written before the list existed: Prisma 8.0 removes it and requires the list.
+   * A contract that leaves it out requires PostgreSQL 18's list and the driver's, and `prisma contract emit` warns. That default is kept for contracts written before the list existed: Prisma 9.0 removes it and requires the list.
    */
   readonly requiredCapabilities?: Required;
   /** Contract-wide defaults for foreign keys' `constraint` and `index`. */
@@ -141,7 +141,7 @@ type PostgresScaffold<
   readonly namespaces?: Namespaces;
 };
 
-/** Defines a PostgreSQL contract. `requiredCapabilities` lists everything it requires of the database and the connection; a contract that leaves it out requires the newest version's list and the driver's, until Prisma 8.0 removes that default and the type parameter's default. */
+/** Defines a PostgreSQL contract. `requiredCapabilities` lists everything it requires of the database and the connection; a contract that leaves it out requires PostgreSQL 18's list and the driver's, until Prisma 9.0 removes that default and the type parameter's default. */
 export function defineContract<
   const Required extends RequiredCapabilities = DefaultRequiredCapabilities,
   const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>,

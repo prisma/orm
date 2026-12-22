@@ -75,10 +75,10 @@ const CONTRACT_HASH_INPUTS_SCRIPT = upgradeScript('contract-hash-inputs');
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 
 const notListed = (where: string, line: string, imports: string) =>
-  `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
+  `Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
 
 const blockNotListed =
-  'Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}';
+  'Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}';
 
 const projects = {
   prismaSchema: {

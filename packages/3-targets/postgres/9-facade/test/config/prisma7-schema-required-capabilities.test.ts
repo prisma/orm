@@ -45,7 +45,7 @@ describe('prisma7Schema', () => {
     expect(result.sourceWarnings).toEqual([
       {
         code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
-        message: `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this as the contract entry in the config, with its import:\n\n${line}\n\n${imports}`,
+        message: `Your contract does not list the capabilities it requires, so it requires those of PostgreSQL 18 and of the driver. Prisma 9.0 removes this default and requires the list. Write this as the contract entry in the config, with its import:\n\n${line}\n\n${imports}`,
         sourceId: schemaPath,
         severity: 'warning',
         data: { line, imports },

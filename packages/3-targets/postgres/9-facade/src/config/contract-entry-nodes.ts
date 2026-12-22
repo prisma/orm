@@ -10,7 +10,7 @@ import {
   tsObjectSource,
 } from '@internal/ts-render';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import { newProjectCapabilityLists } from '../contract/default-required-capability-lists';
 import { configModule } from './module-base';
 
 /** A call of `callee` with arguments that are already source, on one line when it fits and one argument per line when it does not. */
@@ -20,12 +20,16 @@ function callSource(callee: string, args: readonly string[]): string {
   return `${callee}(\n${args.map((arg) => `  ${arg}`).join(',\n')},\n)`;
 }
 
-/** A Prisma 7 schema's entry: `prisma7Schema` with the path and the capabilities it requires. */
+/** A Prisma 7 schema's entry: `prisma7Schema` with the path and the capabilities it requires, by default those `init` writes into a new project. */
 export class Prisma7SchemaContractEntry extends TsExpression {
-  readonly #required = new RequiredCapabilitiesList(configModule, defaultRequiredCapabilityLists);
+  readonly #required: RequiredCapabilitiesList;
 
-  constructor(private readonly path: string) {
+  constructor(
+    private readonly path: string,
+    capabilityLists: readonly string[] = newProjectCapabilityLists,
+  ) {
     super();
+    this.#required = new RequiredCapabilitiesList(configModule, capabilityLists);
   }
 
   renderTypeScript(): string {
