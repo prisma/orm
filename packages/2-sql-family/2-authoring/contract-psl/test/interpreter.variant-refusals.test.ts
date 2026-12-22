@@ -336,35 +336,28 @@ model Chore {
 });
 
 describe('an own-table variant field on the base key column under another name', () => {
-  it('is refused at the field when its type differs from the base key', () => {
+  it.each([
+    ['of the type of the base key', 'key Int @id @map("id")'],
+    ['without a primary key', 'key Int @map("id")'],
+    ['that is optional', 'key Int? @map("id")'],
+    ['of another type', 'key String @id @map("id")'],
+  ])('is refused at the field: one %s', (_what, written) => {
     const schema = `${task()}
 
 model Feature {
-  key String @id @map("id")
+  ${written}
 
   @@base(Task, "feature")
   @@map("features")
 }`;
     expect(diagnosticsOf(schema)).toEqual([
       expect.objectContaining({
-        code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
+        code: 'PSL_DUPLICATE_STORED_NAME',
         message:
-          'Field "Feature.key" maps column "id", which holds the key of base model "Task" that its table joins on, but with a different type than "Task.id". Give "key" the type of "Task.id", or remove it from the variant.',
-        span: at(schema, 'key String'),
+          'Fields "Task.id" and "Feature.key" are both stored in column "id". "Feature" inherits "id", the key of its base model "Task", and its table gets that column to join on. Remove "key" from "Feature", or give it its own column with @map.',
+        span: at(schema, 'key '),
       }),
     ]);
-  });
-
-  it('is accepted with the type of the base key', () => {
-    const schema = `${task()}
-
-model Feature {
-  key Int @id @map("id")
-
-  @@base(Task, "feature")
-  @@map("features")
-}`;
-    expect(interpret(schema).ok).toBe(true);
   });
 });
 

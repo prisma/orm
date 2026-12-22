@@ -324,48 +324,54 @@ describe('a variant with a table of its own', () => {
     );
   });
 
-  it('is refused when a field of another name maps the key its table joins on with another type', () => {
-    expect(() =>
-      build(
-        definitionOf([
-          task(),
-          {
-            ...linked([]),
-            fields: [field('taskId', 'pg/text@1', { columnName: 'id' }), field('priority')],
-          },
-        ]),
-      ),
-    ).toThrow(
+  describe('when a field of another name is stored in the column of the base key', () => {
+    const taskId = (codecId?: string, extra = {}) =>
+      field('taskId', codecId, { columnName: 'id', ...extra });
+    const refusal = expect.objectContaining({
+      code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+      message:
+        'Model "Feature" stores its field "taskId" in column "id" of its table "features", which holds the key of its base model "Task" that the table joins on. The variant inherits that key, so remove "taskId" from "Feature", or give it a column of its own.',
+      meta: {
+        modelName: 'Feature',
+        baseModelName: 'Task',
+        namespaceId: 'public',
+        tableName: 'features',
+        fieldName: 'taskId',
+      },
+    });
+
+    it.each([
+      ['of the same type', { ...linked([]), fields: [taskId(), field('priority')] }],
+      ['of another type', { ...linked([]), fields: [taskId('pg/text@1')] }],
+      [
+        'that is optional, with no primary key',
+        ownTable([taskId('pg/int4@1', { nullable: true })]),
+      ],
+    ])('is refused: a field %s', (_what, variant) => {
+      expect(() => build(definitionOf([task(), variant]))).toThrow(refusal);
+    });
+
+    it('is refused though a single-table sibling maps that column too', () => {
+      const bug = sharing('Bug', [field('bugId', 'pg/int4@1', { columnName: 'id' })]);
+      expect(() => build(definitionOf([task(), bug, ownTable([taskId()])]))).toThrow(refusal);
+    });
+  });
+
+  it('is refused when it restates the base key with another type, though a single-table sibling maps that column', () => {
+    const bug = sharing('Bug', [field('bugId', 'pg/int4@1', { columnName: 'id' })]);
+    expect(() => build(definitionOf([task(), bug, ownTable([field('id', 'pg/text@1')])]))).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
-        message: expect.stringContaining(
-          'but its field "taskId" stores it as "pg/text@1", where the base stores it as "pg/int4@1".',
-        ),
+        message: expect.stringContaining('but its field "id" stores it as "pg/text@1"'),
       }),
     );
   });
 
-  it('is refused when the base key column has another type, though the variant declares no primary key', () => {
-    expect(() =>
-      build(definitionOf([task(), ownTable([field('taskId', 'pg/text@1', { columnName: 'id' })])])),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE' }));
-  });
-
-  it('is refused when the base key column has another type, though a single-table sibling maps that column', () => {
-    expect(() =>
-      build(
-        definitionOf([
-          task(),
-          sharing('Bug', [field('bugId', 'pg/int4@1', { columnName: 'id' })]),
-          ownTable([field('taskId', 'pg/text@1', { columnName: 'id' })]),
-        ]),
-      ),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
-        message: expect.stringContaining('but its field "taskId" stores it as "pg/text@1"'),
-      }),
-    );
+  it('leaves the restated base key out of its domain though a single-table sibling maps that column', () => {
+    const bug = sharing('Bug', [field('bugId', 'pg/int4@1', { columnName: 'id' })]);
+    const contract = accepted(definitionOf([task(), bug, linked([field('priority')])]));
+    const feature = contract.domain.namespaces['public']?.models['Feature'];
+    expect(Object.keys(feature?.fields ?? {})).toEqual(['priority']);
   });
 
   it.each([

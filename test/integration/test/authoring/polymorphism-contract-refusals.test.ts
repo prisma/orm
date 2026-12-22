@@ -41,6 +41,11 @@ describe('contract emit of polymorphic shapes the contract cannot honour', () =>
     expect(await codesOf(`${task()}\n\n${bug}`)).toEqual(['PSL_DUPLICATE_STORED_NAME']);
   });
 
+  it('refuses an own-table variant field stored in the column of the base key', async () => {
+    const feature = variant('Feature', 'feature', '  key Int @id @map("id")\n  @@map("features")');
+    expect(await codesOf(`${task()}\n\n${feature}`)).toEqual(['PSL_DUPLICATE_STORED_NAME']);
+  });
+
   it('refuses one column given two types by two variants', async () => {
     const bug = variant('Bug', 'bug', '  a String @map("shared")');
     const chore = variant('Chore', 'chore', '  b Int? @map("shared")');

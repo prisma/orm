@@ -10,11 +10,7 @@ import type { PslSources } from '@internal/psl-parser/syntax';
 import { indexColumnName } from '@internal/sql-contract/index-naming';
 import { sameSqlFieldElementType, sameSqlFieldType } from '@internal/sql-contract/validators';
 import type { ModelNode } from '@internal/sql-contract-ts/contract-builder';
-import {
-  modelFieldType,
-  sameForeignKeyNode,
-  sameStoredType,
-} from '@internal/sql-contract-ts/family-wiring';
+import { modelFieldType, sameForeignKeyNode } from '@internal/sql-contract-ts/family-wiring';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { getAttribute } from './psl-attribute-parsing';
 
@@ -45,7 +41,7 @@ export interface VariantRefusals {
 type ModelField = ModelNode['fields'][number];
 
 /**
- * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, and `autoincrement()`; and a table of its own when the base has no primary key to join it on. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
+ * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, and `autoincrement()`; and a table of its own when the base has no primary key to join it on, or when a field of another name is stored in the column of that key. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
  */
 export function variantRefusals(
   declarations: readonly VariantDeclaration[],
@@ -109,10 +105,10 @@ export function variantRefusals(
         const keyField = baseNode.fields.find(
           (candidate) => candidate.columnName === field.columnName,
         );
-        if (keyField === undefined || sameStoredType(keyField, field)) continue;
+        if (keyField === undefined) continue;
         refuse(variant, {
-          code: 'PSL_VARIANT_FIELD_DIFFERS_FROM_BASE',
-          message: `Field "${variant.name}.${field.fieldName}" maps column "${field.columnName}", which holds the key of base model "${base.name}" that its table joins on, but with a different type than "${base.name}.${keyField.fieldName}". Give "${field.fieldName}" the type of "${base.name}.${keyField.fieldName}", or remove it from the variant.`,
+          code: 'PSL_DUPLICATE_STORED_NAME',
+          message: `Fields "${base.name}.${keyField.fieldName}" and "${variant.name}.${field.fieldName}" are both stored in column "${field.columnName}". "${variant.name}" inherits "${keyField.fieldName}", the key of its base model "${base.name}", and its table gets that column to join on. Remove "${field.fieldName}" from "${variant.name}", or give it its own column with @map.`,
           ...at(symbol),
         });
       }

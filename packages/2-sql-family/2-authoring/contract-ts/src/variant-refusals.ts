@@ -5,6 +5,7 @@ import {
 } from '@internal/sql-contract/validators';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import { ifDefined } from '@internal/utils/defined';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { modelNamespaceId } from './model-references';
@@ -136,7 +137,7 @@ function storedType(field: ModelField): SqlFieldType {
 }
 
 /** Whether two model fields' columns store the same type: the same codec, type parameters and native list shape. */
-export function sameStoredType(a: ModelField, b: ModelField): boolean {
+function sameStoredType(a: ModelField, b: ModelField): boolean {
   return sameSqlFieldType(storedType(a), storedType(b));
 }
 
@@ -254,18 +255,18 @@ function assertNoNameOfBase(
   );
 }
 
-/** Whether a variant's field restates the base key its table joins on differently. The key field may leave out the base's enum or value object, default, generated value and element optionality, as the join column the PSL source adds does: it holds the base's value. What it states has to match. The stored type is compared for every join column, before this. */
-function keyRestatementDiffers(own: ModelField, inherited: ModelField): boolean {
-  const statedDiffers = (stated: unknown, base: unknown) =>
-    stated !== undefined && canonicalStringify(stated) !== canonicalStringify(base ?? null);
+/** A variant's field for the base key its table joins on, with what it leaves out taken from the base's field: the enum or value object, element optionality, default and generated value. The join column the PSL source adds states none of them, and holds the base's value. */
+function withOmissionsOfBaseKey(own: ModelField, inherited: ModelField): ModelField {
   const statesDomainType = 'valueObjectName' in own || own.enumTypeHandle !== undefined;
-  return (
-    own.nullable !== inherited.nullable ||
-    (own.elementNullable === true && inherited.elementNullable !== true) ||
-    (statesDomainType && !sameSqlFieldType(modelFieldType(own), modelFieldType(inherited))) ||
-    statedDiffers(own.default, inherited.default) ||
-    statedDiffers(own.executionDefaults, inherited.executionDefaults)
-  );
+  const typed = statesDomainType
+    ? own
+    : { ...inherited, columnName: own.columnName, nullable: own.nullable };
+  return {
+    ...typed,
+    ...ifDefined('elementNullable', own.elementNullable ?? inherited.elementNullable),
+    ...ifDefined('default', own.default ?? inherited.default),
+    ...ifDefined('executionDefaults', own.executionDefaults ?? inherited.executionDefaults),
+  };
 }
 
 /** A model of a definition as the build describes it, with the fields of a variant's table that hold the base's key to join on, which the variant's domain leaves out: its domain lists only its own fields. */
@@ -275,7 +276,7 @@ export interface ModelToDescribe {
 }
 
 /**
- * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. Refuses a variant field or relation that takes the name of a base field or relation it inherits. Refuses also such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, and a field that restates a base field differently. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
+ * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. Refuses a variant field or relation that takes the name of a base field or relation it inherits. Refuses also such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, a field that restates a base field differently, and a field of another name in the column of the base's key. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
  */
 export function modelsWithoutRestatedBaseFields(
   definition: ContractDefinition,
@@ -306,51 +307,45 @@ export function modelsWithoutRestatedBaseFields(
     const linkColumns = model.id?.columns ?? [];
     const joinKeyFields: string[] = [];
     const fields = model.fields.filter((field) => {
+      const meta = {
+        modelName: model.modelName,
+        baseModelName: base.modelName,
+        namespaceId,
+        tableName: model.tableName,
+        fieldName: field.fieldName,
+      };
       const joinsOnBaseKey = baseKey.includes(field.columnName);
       const keyField = joinsOnBaseKey
         ? base.fields.find((candidate) => candidate.columnName === field.columnName)
         : undefined;
+      if (joinsOnBaseKey && keyField?.fieldName !== field.fieldName) {
+        throw contractError(
+          'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
+          `Model "${model.modelName}" stores its field "${field.fieldName}" in column "${field.columnName}" of its table "${model.tableName}", which holds the key of its base model "${base.modelName}" that the table joins on. The variant inherits that key, so remove "${field.fieldName}" from "${model.modelName}", or give it a column of its own.`,
+          { meta },
+        );
+      }
       if (keyField !== undefined && !sameStoredType(field, keyField)) {
         throw contractError(
           'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
           `Model "${model.modelName}" joins its table "${model.tableName}" to its base model "${base.modelName}" on column "${field.columnName}", but its field "${field.fieldName}" stores it as ${describeSqlFieldType(storedType(field))}, where the base stores it as ${describeSqlFieldType(storedType(keyField))}. Give the join key the type of the base's key.`,
-          {
-            meta: {
-              modelName: model.modelName,
-              baseModelName: base.modelName,
-              namespaceId,
-              tableName: model.tableName,
-              fieldName: field.fieldName,
-            },
-          },
+          { meta },
         );
       }
-      const inherited = baseFields.find((candidate) => candidate.fieldName === field.fieldName);
+      const inherited =
+        keyField ?? baseFields.find((candidate) => candidate.fieldName === field.fieldName);
       if (inherited === undefined) return true;
-      if (
-        joinsOnBaseKey &&
-        field.columnName === inherited.columnName &&
-        !keyRestatementDiffers(field, inherited)
-      ) {
-        joinKeyFields.push(field.fieldName);
-        return true;
-      }
-      if (restatementDiffers(field, inherited)) {
+      const restated = keyField === undefined ? field : withOmissionsOfBaseKey(field, keyField);
+      if (restatementDiffers(restated, inherited)) {
         throw contractError(
           'CONTRACT.VARIANT_FIELD_DIFFERS_FROM_BASE',
           `Model "${model.modelName}" restates field "${field.fieldName}" of its base model "${base.modelName}" differently. A variant's rows hold its base's fields, so restate it exactly or remove it from the variant.`,
-          {
-            meta: {
-              modelName: model.modelName,
-              baseModelName: base.modelName,
-              namespaceId,
-              tableName: model.tableName,
-              fieldName: field.fieldName,
-            },
-          },
+          { meta },
         );
       }
-      return false;
+      if (keyField === undefined) return false;
+      joinKeyFields.push(field.fieldName);
+      return true;
     });
     if (fields.length === model.fields.length) return { model, joinKeyFields };
     const kept = new Set(fields.map((field) => field.columnName));

@@ -270,6 +270,23 @@ describe('a column two shared-table variants map', () => {
 });
 
 describe('a variant with its own table', () => {
+  it('is refused when a field maps the column of the base key, which it joins on', () => {
+    const contract = contractOf(
+      { tasks: tasksTable(), features: table({ id: int4() }, { pk: pk('id') }) },
+      {
+        Task: task({ feature: 'Feature' }),
+        Feature: variant('features', { key: { column: 'id', codecId: 'pg/int4@1' } }),
+      },
+    );
+    expect(() => validateSqlContract(contract)).toThrow(
+      new ContractValidationError(
+        'Variant model "unbound:Feature" field "key" maps column "id" of table "unbound.features", which holds the key of its base model "unbound:Task" that the table joins on. A variant inherits that key; remove the field from the variant, or give it a column of its own.',
+        'storage',
+        { modelName: 'Feature', baseModelName: 'Task', fieldName: 'key' },
+      ),
+    );
+  });
+
   it('is refused when its base table has no primary key', () => {
     const contract = contractOf(
       {

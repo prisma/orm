@@ -113,7 +113,7 @@ function validateFieldTypesMatchColumns(contract: Contract<SqlStorage>): void {
 }
 
 /**
- * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on. Throws `ContractValidationError` on the first.
+ * What polymorphic storage cannot honour: a variant field with the name of a base field; on a variant that shares its base's table, a field on a column a base field maps, a column two variants give different types, and an `autoincrement()` column; and a variant with a table of its own whose base table has no primary key to join on, or with a field in the column of that key. Throws `ContractValidationError` on the first.
  */
 function validateVariantStorage(contract: Contract<SqlStorage>): void {
   const entries = modelEntries(contract);
@@ -150,11 +150,21 @@ function validateVariantStorage(contract: Contract<SqlStorage>): void {
     }
 
     if (!sharesTable) {
-      if (tableOf(contract, base.storage)?.primaryKey === undefined) {
+      const baseKey = tableOf(contract, base.storage)?.primaryKey;
+      if (baseKey === undefined) {
         throw new ContractValidationError(
           `Variant model ${label(entry)} has table ${tableLabel(entry.storage)} of its own, but table ${tableLabel(base.storage)} of its base model ${label(base)} has no primary key to join its rows on.`,
           'storage',
           { modelName: entry.modelName, baseModelName: base.modelName },
+        );
+      }
+      for (const fieldName of Object.keys(entry.model.fields)) {
+        const mapped = columnOf(contract, entry, fieldName);
+        if (mapped === undefined || !baseKey.columns.includes(mapped.name)) continue;
+        throw new ContractValidationError(
+          `Variant model ${label(entry)} field "${fieldName}" maps column "${mapped.name}" of table ${tableLabel(entry.storage)}, which holds the key of its base model ${label(base)} that the table joins on. A variant inherits that key; remove the field from the variant, or give it a column of its own.`,
+          'storage',
+          { modelName: entry.modelName, baseModelName: base.modelName, fieldName },
         );
       }
       continue;
