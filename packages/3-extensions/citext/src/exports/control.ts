@@ -26,5 +26,4 @@ const citextExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {
   }),
 };
 
-export { citextExtensionDescriptor };
 export default citextExtensionDescriptor;
