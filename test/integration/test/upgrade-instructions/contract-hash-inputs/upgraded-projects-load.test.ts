@@ -59,13 +59,31 @@ const projects: readonly Project[] = [
 describe.each(projects)(
   'the $name project 8.0.0-rc.25 wrote, after the format version and contract hash scripts',
   (project) => {
-    const root = copyDirectory(join(fixturesDir, 'written-by-8.0.0-rc.25', project.name));
+    const original = join(fixturesDir, 'written-by-8.0.0-rc.25', project.name);
+    const root = copyDirectory(original);
     const runs = [runFormatVersionScript(root), runContractHashInputsScript(root)];
     const migrationsDir = join(root, 'migrations');
     const snapshots = readdirSync(join(migrationsDir, 'snapshots')).sort();
     const verifySnapshotContent = createSnapshotContentVerifier(project.normalizeStorage);
     const readContract = (path: string) =>
       project.deserializeContract(JSON.parse(readFileSync(join(root, path), 'utf8')));
+
+    it('was refused before the scripts, for its missing format version', async () => {
+      const migrations = join(original, 'migrations');
+      const [firstMigration = ''] = readdirSync(join(migrations, 'app')).sort();
+      const contractJson = JSON.parse(readFileSync(join(original, project.contract), 'utf8'));
+      expect(() => project.deserializeContract(contractJson)).toThrowError(
+        expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }) as unknown as Error,
+      );
+      await expect(
+        readMigrationPackage(join(migrations, 'app', firstMigration), {
+          migrationsDir: migrations,
+        }),
+      ).rejects.toMatchObject({ code: 'MIGRATION.FORMAT_VERSION_MISSING' });
+      await expect(readRefs(join(migrations, 'app/refs'))).rejects.toMatchObject({
+        code: 'MIGRATION.FORMAT_VERSION_MISSING',
+      });
+    });
 
     it('is upgraded by both scripts', () => {
       expect(runs.map(({ status, stderr }) => ({ status, stderr }))).toEqual([
@@ -114,11 +132,15 @@ describe.each(projects)(
       expect({
         snapshotHashes,
         migrationsVerified: packages.map((pkg) => verifyMigrationHash(pkg).ok),
+        migrationEndsAreSnapshots: packages.every(({ metadata: { from, to } }) =>
+          [from, to].every((hash) => hash === null || snapshots.includes(hash)),
+        ),
         refs: Object.keys(refs).sort(),
         refsNameSnapshots: Object.values(refs).every((ref) => snapshots.includes(ref.hash)),
       }).toEqual({
         snapshotHashes: snapshots,
         migrationsVerified: [true, true],
+        migrationEndsAreSnapshots: true,
         refs: ['db', 'production'],
         refsNameSnapshots: true,
       });

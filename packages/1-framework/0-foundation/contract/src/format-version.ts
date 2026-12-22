@@ -359,15 +359,18 @@ function missingFix(
     kind === 'contract'
       ? [
           ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
-          '`stored-files-format-version` script, then the `contract-hash-inputs` script,',
+          'the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` and `contract-hash-inputs` scripts',
         ]
-      : ['', '`stored-files-format-version` script'];
+      : [
+          '',
+          'the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version',
+        ];
   return {
     fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`,
     nextActions: [
       {
         kind: 'open-url',
-        label: `Run the ${scripts} of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide`,
+        label: `Follow the upgrade guide of each release since the one that wrote the file; ${scripts}`,
         url: UPGRADE_GUIDES_URL,
       },
     ],

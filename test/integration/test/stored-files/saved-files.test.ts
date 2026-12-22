@@ -103,7 +103,7 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
   },
   {
     path: `${upgrade}/contract-hash-inputs/fixtures/`,
-    why: 'the fixtures of the contract hash script: copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
+    why: 'the fixtures of the contract hash script: projects 8.0.0-rc.25 wrote, copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
   },
   ...telemetrySnapshots.map((file) => ({
     path: `apps/telemetry-backend/${file}`,

@@ -110,7 +110,7 @@ describe('readFormatVersion', () => {
         {
           kind: 'open-url',
           label:
-            'Run the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide',
+            'Follow the upgrade guide of each release since the one that wrote the file; the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version',
           url: UPGRADE_GUIDES_URL,
         },
       ],
@@ -120,7 +120,7 @@ describe('readFormatVersion', () => {
         {
           kind: 'open-url',
           label:
-            'Run the `stored-files-format-version` script, then the `contract-hash-inputs` script, of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide',
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` and `contract-hash-inputs` scripts',
           url: UPGRADE_GUIDES_URL,
         },
       ],
