@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 /**
- * Paths of committed JSON files that are not the repository's own contracts: the fixtures of every upgrade script's tests (synthetic, some in the old format), the old-format contract that tests the refusal, the hash inputs that hold each family's hash rules fixed (storage with no domain or hashes), the files a past release stored, which keep the hashes that release computed, and the projects a release candidate wrote, which tests keep as it wrote them.
+ * Paths of committed JSON files that are not the repository's own contracts: the fixtures of every upgrade script's tests (synthetic, some in the old format), the old-format contract that tests the refusal, the hash inputs that hold each family's hash rules fixed (storage with no domain or hashes), and the files a past release stored, which keep the hashes that release computed.
  */
 const notRepositoryContracts = [
   ':(exclude,glob)test/integration/test/upgrade-instructions/*/fixtures/**',
@@ -10,7 +10,6 @@ const notRepositoryContracts = [
   ':(exclude,glob)test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/required-variant-field-rc29-stored/**',
   ':(exclude,glob)**/test/fixtures/hash-rules/**',
   ':(exclude,glob)**/fixtures/release-candidate/**',
-  ':(exclude,glob)test/integration/test/release-candidate-projects/fixtures/**',
   ':(exclude,glob)packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/**',
 ];
 

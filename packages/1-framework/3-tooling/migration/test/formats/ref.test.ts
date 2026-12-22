@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { refV1FromV0 } from '../../src/formats/ref/v1';
 import { parseRefDocument, printRefDocument } from '../../src/formats/ref/versions';
 
 const content = {
@@ -94,20 +93,12 @@ describe('ref file format version 1', () => {
   });
 });
 
-describe('ref file format version 0, which a release candidate wrote', () => {
-  it('converts to the version 1 document the format script writes, and parses into the same ref', () => {
-    expect(refV1FromV0(content)).toEqual({ formatVersion: 1, ...content });
-    expect(parseRefDocument(content, '/r/prod.json').assertOk()).toEqual(content);
-  });
-
-  it('drops the fields a ref does not have, which a release candidate ignored, as the format script does', () => {
-    expect(refV1FromV0({ ...content, note: 'by hand' })).toEqual({ formatVersion: 1, ...content });
-    expect(parseRefDocument({ ...content, note: 'by hand' }, '/r/prod.json').assertOk()).toEqual(
-      content,
-    );
-  });
-
-  it('is refused when it has no hash', () => {
-    expect(parseRefDocument({ invariants: [] }, '/r/prod.json').ok).toBe(false);
+describe('a ref file with no formatVersion, which a release candidate wrote', () => {
+  it('is refused, with the advice to follow the upgrade instructions', () => {
+    expect(caught(() => parseRefDocument(content, '/r/prod.json'))).toMatchObject({
+      code: 'MIGRATION.FORMAT_VERSION_MISSING',
+      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+      where: { path: '/r/prod.json' },
+    });
   });
 });
