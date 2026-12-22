@@ -6863,6 +6863,9 @@ importers:
       '@internal/extension-fuzzystrmatch':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/fuzzystrmatch
+      '@internal/extension-hstore':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../../3-extensions/hstore
       '@internal/extension-ltree':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/ltree

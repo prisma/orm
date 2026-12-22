@@ -103,6 +103,20 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   [
+    'hstore',
+    new Set([
+      'containedIn',
+      'contains',
+      'get',
+      'hasAllKeys',
+      'hasAnyKeys',
+      'hasKey',
+      'keys',
+      'toJsonb',
+      'values',
+    ]),
+  ],
+  [
     'ltree',
     new Set([
       'isAncestorOf',

@@ -1161,6 +1161,19 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           subpaths: ['codec-types', 'column-types', 'control', 'pack', 'runtime'],
         },
         {
+          dir: 'packages/3-extensions/hstore',
+          name: '@internal/extension-hstore',
+          entry: 'hstore',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
           dir: 'packages/3-extensions/ltree',
           name: '@internal/extension-ltree',
           entry: 'ltree',

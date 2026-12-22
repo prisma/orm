@@ -48,6 +48,14 @@ export async function controlClient(connectionString: string) {
         skipSchema: false,
         skipSignature: false,
       }),
+    applyUpdate: (contract: Parameters<typeof serializer.serializeContract>[0]) =>
+      client.dbUpdate({
+        invocation,
+        contract: serializer.serializeContract(contract),
+        mode: 'apply',
+        migrationsDir,
+        answerQuestions: async () => [],
+      }),
     async inferredPsl() {
       const document = await client.inferPslContract(await client.introspect({}));
       if (document === undefined) throw new Error('the Postgres family infers a PSL contract');
