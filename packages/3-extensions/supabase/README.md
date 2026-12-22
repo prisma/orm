@@ -174,25 +174,28 @@ The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser`
 
 See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
-### Migrating as a custom role, such as the `prisma` role of Supabase's Prisma guide
+### Grants on your own tables
 
-If the contract reaches into `auth` (a relation to `auth.users`, or `auth.uid()` in a policy), which RLS through `supabase()` almost always does, do not use a custom role: connect the CLI and the runtime as `postgres` through one connection string. A custom role cannot create those objects, and `postgres` cannot grant it what they need.
-
-Do the same when the contract has tables in a namespace other than `public`: the role may not create that schema, and this setup grants nothing in it.
-
-Otherwise, run these as `postgres` before the first `prisma db init`; both kinds of statement need `postgres` to be a member of the role, which the guide's `grant prisma to postgres` gives:
+A policy filters rows only for a role that has privileges on the table. Supabase [no longer grants](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically) `anon`, `authenticated` and `service_role` select, insert, update and delete on new tables in `public`, so grant them yourself. This works on older projects too:
 
 ```sql
-create schema if not exists prisma authorization prisma;  -- Prisma's own records; the role may not create schemas
-alter default privileges for role prisma in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges for role prisma in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges for role prisma in schema public grant all on routines to anon, authenticated, service_role;
+grant select, insert, update on public.profile to authenticated;
 ```
 
-- If schema `prisma` already exists, `if not exists` leaves its owner as it is. When it is empty, run `alter schema prisma owner to prisma`. When it holds tables, leave it: another role has already migrated the database, so keep migrating as that role, or the schema is the project's own and needs another name.
-- Supabase's default grants on `public` cover only tables `postgres` creates; the last three statements give the role's tables the same grants.
-- The CLI connects as the role (`db: { connection: process.env['MIGRATE_DATABASE_URL']! }` in `prisma.config.ts`), and `supabase()` keeps the `postgres` connection string: `asUser` / `asAnon` / `asServiceRole` need a login role that is a member of `anon`, `authenticated` and `service_role`, which `postgres` is and the guide's role is not.
-- A custom role's default search path is `"$user", public`, without Supabase's `extensions`, so a column whose type comes from an extension declared in `namespace extensions` fails with `type "vector" does not exist`. For a role named `prisma`, `"$user"` is also Prisma's schema, so unqualified names in raw SQL, and an extension in `namespace unbound`, land there. `alter role prisma set search_path = public, extensions` fixes both; a role with another name uses `"$user", public, extensions`.
+Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`. For databases that `db migrate` changes, put the grants in the migration as a `rawSql` operation.
+
+### The `prisma` role of Supabase's Prisma guide
+
+Do not use it with this extension. Connect the CLI and the runtime as `postgres`, through one connection string. The guide's role has no access to `auth`, and `postgres` cannot grant it, so `db verify` reports the extension's `auth` tables as missing, foreign keys into `auth.users` and policies that call `auth.uid()` fail, and `asUser` / `asAnon` / `asServiceRole` cannot bind their roles.
+
+A project on Supabase that does not use this extension can use the role, once `postgres` has run:
+
+```sql
+grant create on database postgres to prisma;              -- Prisma creates its own schema, and migrations run CREATE SCHEMA IF NOT EXISTS
+alter role prisma set search_path = public, extensions;   -- the default would put Prisma's own schema first
+```
+
+If it uses an extension in schema `extensions`, such as `vector`, also run `grant usage on schema extensions to prisma`; PostgreSQL otherwise ignores that schema on the search path.
 
 ### Authoring RLS in TypeScript
 
