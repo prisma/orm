@@ -83,7 +83,7 @@
   {
     "path": "./citext/column-types",
     "export": "citextColumn",
-    "test": "exists",
+    "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
@@ -92,7 +92,7 @@
   {
     "path": "./citext/control",
     "export": "citextExtensionDescriptor",
-    "test": "exists",
+    "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
