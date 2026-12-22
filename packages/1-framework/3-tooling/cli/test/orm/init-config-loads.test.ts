@@ -84,7 +84,12 @@ function singleQuoted(line: string): string {
 }
 
 async function loadWrittenConfig(resolved: ResolvedInitInputs) {
-  await scaffoldProject({ cwd: projectDir, inputs: resolved, packageManager: 'pnpm' });
+  await scaffoldProject({
+    cwd: projectDir,
+    inputs: resolved,
+    packageManager: 'pnpm',
+    filesWrittenBefore: [],
+  });
   return loadOrmConfig({ cwd: projectDir });
 }
 

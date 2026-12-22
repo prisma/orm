@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type } from 'arktype';
 import { dirname, join } from 'pathe';
@@ -20,13 +19,22 @@ const ANSWER_END = '\u0000prisma-resolution-end\u0000';
 
 /**
  * Asks a child, started in the project folder, to resolve the specifier with
- * `import.meta.resolve`, so the project's own resolution, conditions and all, decides. The answer
- * sits between fixed sentinels, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
+ * `import.meta.resolve`, so the project's own resolution, conditions and all, decides. Given a
+ * `package.json` first, it resolves as `require` does from there. The child also sees packages
+ * installed since this process started, which Bun does not when it started with no `node_modules`.
+ * The answer sits between fixed sentinels, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
  */
 const RESOLVE_IN_PROJECT = `
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const [requireFrom, specifier] = process.argv.slice(-2);
 const answer = (value) => process.stdout.write(${JSON.stringify(ANSWER_START)} + JSON.stringify(value) + ${JSON.stringify(ANSWER_END)});
 try {
-  answer({ url: import.meta.resolve(process.argv.at(-1)) });
+  answer({
+    url: requireFrom === ''
+      ? import.meta.resolve(specifier)
+      : pathToFileURL(createRequire(requireFrom).resolve(specifier)).href,
+  });
 } catch (error) {
   answer({ code: error?.code, message: String(error?.message ?? error) });
 }`;
@@ -50,10 +58,14 @@ function answerIn(stdout: string): string | undefined {
  * differently: Node sets `ERR_PACKAGE_PATH_NOT_EXPORTED` and Bun sets `ERR_MODULE_NOT_FOUND`.
  * Under Bun that case is therefore `unloadable`, not `not-exported`.
  */
-function resolveWithNode(cwd: string, specifier: string): NodeResolution {
+function resolveWithNode(
+  cwd: string,
+  specifier: string,
+  requireFrom: string | undefined,
+): NodeResolution {
   const child = spawnSync(
     process.execPath,
-    ['--input-type=module', '-e', RESOLVE_IN_PROJECT, '--', specifier],
+    ['--input-type=module', '-e', RESOLVE_IN_PROJECT, '--', requireFrom ?? '', specifier],
     { cwd, encoding: 'utf-8' },
   );
   const command = `${process.execPath} resolving ${specifier} in ${cwd}`;
@@ -77,10 +89,6 @@ function resolveWithNode(cwd: string, specifier: string): NodeResolution {
     return { failed: new Error(`${command} gave no answer it could read: ${child.stdout}`) };
   }
   return resolution;
-}
-
-function errorCode(error: unknown): unknown {
-  return error instanceof Error ? Reflect.get(error, 'code') : undefined;
 }
 
 /** The package a bare specifier names: `@scope/name` or `name`. */
@@ -130,24 +138,15 @@ function resolveFromProject(cwd: string, specifier: string): Resolution {
       cause: new Error(`${manifestPath} cannot be read as JSON`, { cause }),
     };
   }
-  if (!isRecord(manifest) || manifest['exports'] === undefined) {
-    try {
-      return { kind: 'resolved', path: createRequire(manifestPath).resolve(specifier) };
-    } catch (error) {
-      if (errorCode(error) === 'MODULE_NOT_FOUND') {
-        return { kind: 'not-exported' };
-      }
-      throw error;
-    }
-  }
-  const resolved = resolveWithNode(cwd, specifier);
+  const hasExports = isRecord(manifest) && manifest['exports'] !== undefined;
+  const resolved = resolveWithNode(cwd, specifier, hasExports ? undefined : manifestPath);
   if ('failed' in resolved) {
     return { kind: 'unreadable', cause: resolved.failed };
   }
   if ('url' in resolved) {
     return { kind: 'resolved', path: fileURLToPath(resolved.url) };
   }
-  if (resolved.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+  if (resolved.code === (hasExports ? 'ERR_PACKAGE_PATH_NOT_EXPORTED' : 'MODULE_NOT_FOUND')) {
     return { kind: 'not-exported' };
   }
   return {
