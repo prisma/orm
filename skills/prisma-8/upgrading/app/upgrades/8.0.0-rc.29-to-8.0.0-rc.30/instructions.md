@@ -667,13 +667,13 @@ Every project does the steps marked "all". Skip any other step whose condition t
 5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
 6. **Application code**, then type-check and test: if a schema has `@@base`, "Polymorphic models in the SQL ORM client" first, because nothing reports one of its changes; then "ORM client, SQL", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
-8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead, and signs after it only if it uses an extension with its own tables, such as Supabase; where another tool migrates, only the sign is needed. The other sections do not repeat it.
+8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
 Which databases need what:
 
 | Project | Migration | `db sign` after the deploy |
 | --- | --- | --- |
-| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs the application by itself, but not an extension with its own tables, such as Supabase: sign after it), unless the emit changed no `profileHash` and no extension has a contract of its own |
+| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs by itself), unless the emit changed no `profileHash` and no extension has a contract of its own |
 | MySQL, MariaDB | As above | As above |
 | SQLite | As above | As for PostgreSQL, but only if you changed the capability list |
 | MongoDB | None | No |
@@ -2202,7 +2202,7 @@ The new capability keys change what a database's contract signature records (its
 
 Which commands to run depends on how the project changes its databases:
 
-- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. If the project uses an extension with its own tables, such as Supabase, run `prisma db sign --no-advance-ref` after `prisma db update`: it also updates the extension's record, which `db update` leaves with the old keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section.
+- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section, except the note on Supabase below.
 - **Another tool migrates the database,** such as Prisma 7: run only `prisma db sign --no-advance-ref`, once that tool's migrations have run. Do not run `prisma db update`. The point on `--force` below applies.
 - **It keeps migrations:** in the deploy of the release that upgrades Prisma, run these in this order:
 
@@ -2211,7 +2211,7 @@ prisma db migrate
 prisma db sign --no-advance-ref
 ```
 
-- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails with `MIGRATION.SIGN_SPACES_NOT_SIGNED` and `CONTRACT.SCHEMA_VERIFICATION_FAILED`. Do not run the `prisma db update` it suggests: run `prisma db migrate`, then sign. Where the schema happens to match, it signs the database past a migration that then never runs.
+- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails for `"app"` with `MIGRATION.SIGN_SPACES_NOT_SIGNED` and `CONTRACT.SCHEMA_VERIFICATION_FAILED`. Do not run the `prisma db update` it suggests: run `prisma db migrate`, then sign. Where the schema happens to match, it signs the database past a migration that then never runs.
 - **Sign even when `db migrate` ran.** `db migrate` records the new keys only for a contract it applies a migration to. One `db sign` covers the application, every extension and every entry in this guide. Where there is nothing left to sign, it changes nothing.
 - Add `--force` to `db sign` where the database's change policy permits only migrations (usually production). It overrides only that refusal; the schema is still checked. Ask the user before running it against production yourself.
 - If the deploy names a ref, such as `prisma db migrate --to production`, sign for the same one: `prisma db sign production --no-advance-ref`.
@@ -2219,4 +2219,18 @@ prisma db sign --no-advance-ref
 - **A new, empty database** needs only `db migrate`. The `db sign` after it does no harm, so one script can serve both.
 - Until a database is signed, running clients log one `CONTRACT.SIGNATURE_MISMATCH` warning each; queries still run.
 
-Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes; then remove the `db sign` line.
+**On a Supabase project, `prisma db sign` can end with an error although it did what this upgrade needs.** Supabase's extension for Prisma describes the tables Supabase owns, such as those in `storage`, as an older Supabase version made them, so on a current hosted project some differ. 8.0.0-rc.29 does the same. The command then exits with code 2 and prints:
+
+```text
+✘ [MIGRATION.SIGN_SPACES_NOT_SIGNED] Database schema does not satisfy contract for space "supabase"; signed "app"
+✘ [CONTRACT.SCHEMA_VERIFICATION_FAILED] Database schema does not satisfy contract (36 failures)
+```
+
+- **`signed "app"` means that the application's signature is up to date.** That is all this upgrade needs, and running clients stop logging the warning. If the message does not say that `"app"` was signed, or names another space than `"supabase"`, it is a different error: fix that one.
+- **Leave the listed differences alone.** They are in tables Supabase owns. Do not change those tables, and do not run the `prisma db update` the error suggests.
+- **A deploy script that stops on an error** has to allow for this one, and only when the output contains `for space "supabase"; signed "app"`.
+- `prisma db verify` fails with `CONTRACT.SCHEMA_VERIFICATION_FAILED` for the same differences, before and after the upgrade.
+- A project with no migrations does not need `db sign`: `prisma db update` has signed the application.
+- Where the Supabase tables match, there is no error, and the same `prisma db sign --no-advance-ref` also updates the extension's record.
+
+Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes, except for the Supabase differences above; then remove the `db sign` line.
