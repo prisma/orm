@@ -354,7 +354,7 @@ Where the extension goes is the declaration's namespace:
 
 Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
 
-With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
+With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema, or, with the user's approval, takes Prisma's schema off the role's search path with `ALTER ROLE prisma SET search_path = public` (on Supabase, `public, extensions`; see `references/supabase.md`).
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 

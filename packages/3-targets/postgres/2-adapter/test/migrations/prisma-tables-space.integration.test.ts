@@ -481,6 +481,46 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
+  async function applyAsMigratorWithoutCreateOnDatabase(): Promise<
+    Awaited<ReturnType<typeof apply>>
+  > {
+    await allowDevelopmentServerLog('grant', 'to');
+    await driver.query('set role prisma_migrator');
+    try {
+      return await apply();
+    } finally {
+      await driver.query('reset role');
+      await allowDevelopmentServerLog('revoke', 'from');
+    }
+  }
+
+  it('stops, saying how to give the role schema prisma, when the role may not create schemas in the database', {
+    timeout: testTimeout,
+  }, async () => {
+    const result = await applyAsMigratorWithoutCreateOnDatabase();
+
+    expect(
+      result.ok ? result.value : { code: result.failure.code, why: result.failure.why },
+    ).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining(
+        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Have a role that has it, such as the owner of the database, create the schema for the role that runs this command with CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>, or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>, then run the command again.',
+      ),
+    });
+    expect(await schemas()).toEqual([]);
+  });
+
+  it('sets up its tables in a schema prisma created for a role that may not create schemas in the database', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma authorization prisma_migrator');
+
+    const result = await applyAsMigratorWithoutCreateOnDatabase();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
+  });
+
   it("stops, saying what it needs, when the role owns the release candidate's schema but not a table in it", {
     timeout: testTimeout,
   }, async () => {

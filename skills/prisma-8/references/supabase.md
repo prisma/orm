@@ -202,6 +202,20 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 
 `.env` carries `DATABASE_URL` and the JWT key source. For current projects that is `SUPABASE_JWKS_URL` — `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json` (local stack: `http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`). Only legacy HS256 projects use `SUPABASE_JWT_SECRET` (Project Settings → API → JWT Secret) — and note `supabase status` prints a `JWT_SECRET` even on ES256 projects, so don't infer the mode from its presence; check the JWKS endpoint or a token's header `alg`.
 
+## Workflow — A custom `prisma` role
+
+The concept: Supabase's own Prisma guide has `postgres` create a role named `prisma` and connect as it. Such a role needs two more statements, run as `postgres` after the guide's role setup:
+
+```sql
+create schema if not exists prisma authorization prisma;
+alter role prisma set search_path = public, extensions;
+```
+
+- **The schema.** Prisma keeps its own records in a schema named `prisma`, which `prisma db init` / `db update` / `db migrate` create before anything else. The guide's role has no CREATE privilege on the database, so without this line the first command fails with `MIGRATION.EXECUTION_FAILED` and `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
+- **The search path.** A role's default search path is `"$user", public`, and for a role named `prisma` `"$user"` is Prisma's schema. Unqualified names in raw SQL then resolve there first: `create table notes` lands in `prisma.notes`, and `select ... from config` reads Prisma's own table. Prisma's own statements are unaffected. `extensions` keeps Supabase's extensions on the path, as it is on `postgres`'s.
+
+A role with another name needs only the first statement, with its own name after `authorization`.
+
 ## Common Pitfalls
 
 1. **Using the transaction pooler (port 6543).** Session GUC role binding requires a session-capable connection — use the session pooler (5432) or the direct connection.
@@ -214,6 +228,7 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 8. **Unquoted camelCase columns or missing casts in predicates.** Predicates are verbatim SQL: `"userId"` needs quotes; compare uuid to `auth.uid()` with a `::uuid` cast where the column isn't already `uuid`.
 9. **Passing both `jwksUrl` and `jwtSecret`** (or neither) — the `supabase()` promise rejects with `SUPABASE.CONFIG_INVALID`. It's an async factory, so the misconfiguration surfaces as a rejection (`await` / `.catch`), not a synchronous throw.
 10. **Treating an RLS-filtered write as an error.** An `UPDATE` against a row the role can't see affects **0 rows** (no exception); only `withCheck` violations raise.
+11. **Following Supabase's Prisma guide with its custom `prisma` role and nothing else.** The first `db init` fails with `permission denied for database postgres`, and raw SQL with unqualified names reaches Prisma's schema — see *Workflow — A custom `prisma` role*.
 
 ## What Prisma 8 doesn't do yet
 
@@ -238,4 +253,5 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 - [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string), or as a role that already has privileges on the tables you read; no grants added.
 - [ ] No per-table grants added for your own `public` tables — Supabase default privileges cover them; RLS does the protecting.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
+- [ ] A custom role from Supabase's Prisma guide has schema `prisma` created for it, and, when it is named `prisma`, `search_path = public, extensions`.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.

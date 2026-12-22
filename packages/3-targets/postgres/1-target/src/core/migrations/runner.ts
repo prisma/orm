@@ -88,6 +88,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
+import { schemaCreationRefusedWhy } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -446,7 +447,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           }
         }
 
-        const executeResult = await this.runExecuteSteps(driver, operation, position);
+        const executeResult = await this.runExecuteSteps(driver, operation, position, {
+          skippedOnceDone: runPostchecks && runIdempotency && operation.postcheck.length > 0,
+        });
         if (!executeResult.ok) {
           return executeResult;
         }
@@ -710,6 +713,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
     plan: PlanPosition,
+    { skippedOnceDone }: { readonly skippedOnceDone: boolean },
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     for (const step of operation.execute) {
       try {
@@ -765,7 +769,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               ? dependentsSummary(details, operation.label, dependents)
               : `Operation ${operation.id} failed during execution: ${step.description}`,
             {
-              why: error.message,
+              why:
+                schemaCreationRefusedWhy({
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  message: error.message,
+                  skippedOnceSchemaExists: skippedOnceDone,
+                }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),
                 ...ifDefined('blockingObjects', dependents.length > 0 ? dependents : undefined),
