@@ -18,6 +18,7 @@ import { errorCodeOf } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { PG } from '../utils/listed-drivers';
 import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
@@ -129,7 +130,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         [
           'add',
           `@prisma/orm-postgres@${VERSION}`,
@@ -139,8 +140,10 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         ],
       ]);
       expect(
-        installs.flat().filter((arg) => arg === 'pg' || arg.startsWith('@prisma/cli-engine')),
-      ).toEqual(['pg']);
+        installs
+          .flat()
+          .filter((arg) => arg.startsWith('pg') || arg.startsWith('@prisma/cli-engine')),
+      ).toEqual([PG]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           requiredPeers: [
@@ -361,7 +364,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, pg, \\"temporal-polyfill@^1.0.8\\"`,
+        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, \\"pg@^8.22.0\\", \\"temporal-polyfill@^1.0.8\\"`,
       );
     },
     timeouts.coldTransformImport,

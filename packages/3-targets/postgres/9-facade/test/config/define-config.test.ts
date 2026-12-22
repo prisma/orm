@@ -31,6 +31,7 @@ describe('defineConfig facade', () => {
         output: './prisma/contract.json',
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
+        requiredCapabilities: [...postgres18, ...postgresDriver],
       }),
     });
 
@@ -254,6 +255,7 @@ describe('defineConfig facade', () => {
         output: './prisma/contract.json',
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
+        requiredCapabilities: [...postgres18, ...postgresDriver],
       }),
       migrations: { dir: 'db' },
     });

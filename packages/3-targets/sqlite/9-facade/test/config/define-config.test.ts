@@ -37,6 +37,7 @@ describe('defineConfig facade', () => {
         output: './prisma/contract.json',
         target: sqlitePackRef,
         createNamespace: sqliteCreateNamespace,
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       }),
     });
 

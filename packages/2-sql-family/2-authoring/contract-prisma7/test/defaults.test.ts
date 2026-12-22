@@ -12,6 +12,7 @@ import {
   loadFixtureTable,
   postgresSourceContext,
   postgresSourceContextWithout,
+  requiredCapabilities,
 } from './support';
 
 describe('DateTime string defaults', () => {
@@ -187,6 +188,7 @@ async function diagnosticsOf(
   const schemaPath = join(fixturesDir, caseName, file);
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
+    requiredCapabilities,
   }).source.load(contextFor([schemaPath]));
   return result.ok ? [] : result.failure.diagnostics.map((diagnostic) => diagnostic.message);
 }

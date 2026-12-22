@@ -172,18 +172,27 @@ describe('the indexes of a collection narrowed by variant', () => {
     context: buildTestContextFromContract(poly),
   }).public.Task;
 
-  it('are the indexes of the base model table', () => {
+  it('are the indexes of the base model table and of the own table of the variant', () => {
     const features = tasks.variant('feature').select('id');
 
     const filtered = features.where((_t, { fns, indexes }) => {
       expectTypeOf<keyof typeof indexes>().toEqualTypeOf<
-        'tasks_bug_assignee_person_id_idx' | 'tasks_project_id_idx' | 'tasks_reporter_id_idx'
+        | 'tasks_bug_assignee_person_id_idx'
+        | 'tasks_project_id_idx'
+        | 'tasks_reporter_id_idx'
+        | 'features_feature_assignee_person_id_idx'
       >();
-      return fns.eq(indexes.tasks_project_id_idx.columns.project_id, 1);
+      return fns.and(
+        fns.eq(indexes.tasks_project_id_idx.columns.project_id, 1),
+        fns.eq(
+          indexes.features_feature_assignee_person_id_idx.columns.feature_assignee_person_id,
+          2,
+        ),
+      );
     });
 
     expect(sqlOf(poly, compileSelect(poly, 'Task', filtered.state))).toBe(
-      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND "tasks"."project_id" = $2)',
+      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND ("tasks"."project_id" = $2 AND "features"."feature_assignee_person_id" = $3))',
     );
   });
 });

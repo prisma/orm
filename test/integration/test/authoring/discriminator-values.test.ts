@@ -4,7 +4,9 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
+import { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -18,8 +20,11 @@ describe.each([
   {
     name: 'Postgres',
     stack: createControlStack({ family: sql, target: postgres, adapter: postgresAdapter }),
-    pack: postgresPackRef,
-    createNamespace: postgresCreateNamespace,
+    source: {
+      target: postgresPackRef,
+      createNamespace: postgresCreateNamespace,
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    },
     lengthLimited: 'Varchar(5)',
     notText: [
       ['Uuid', '"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"'],
@@ -29,12 +34,15 @@ describe.each([
   {
     name: 'SQLite',
     stack: createControlStack({ family: sql, target: sqlite, adapter: sqliteAdapter }),
-    pack: sqlitePackRef,
-    createNamespace: sqliteCreateNamespace,
+    source: {
+      target: sqlitePackRef,
+      createNamespace: sqliteCreateNamespace,
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+    },
     lengthLimited: undefined,
     notText: [['Int', '"1"']],
   },
-])('@@base values on $name', ({ stack, pack, createNamespace, lengthLimited, notText }) => {
+])('@@base values on $name', ({ stack, source, lengthLimited, notText }) => {
   const folders: string[] = [];
   afterAll(() => {
     for (const folder of folders) rmSync(folder, { recursive: true, force: true });
@@ -55,7 +63,7 @@ describe.each([
       `// use prisma-8\n\nmodel Shape {\n  id   Int @id\n  kind ${kindType}\n\n  @@discriminator(kind)\n}\n\n${variants}`,
       'utf-8',
     );
-    return prismaContract(schemaPath, { target: pack, createNamespace }).source.load({
+    return prismaContract(schemaPath, source).source.load({
       composedExtensions: [],
       defaultNamespaceId: stack.target.defaultNamespaceId,
       composedExtensionContracts: new Map(),

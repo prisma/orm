@@ -134,7 +134,7 @@ Each facade publishes one function, named after the Prisma version whose schema 
 
 - `prisma7Schema(path, options)` on `@prisma/orm-postgres/config` reads a Prisma 7 PostgreSQL schema.
 - The MongoDB reader is `prisma6Schema(path)` on `@prisma/orm-mongo/config`, because Prisma 6 is the last version with a MongoDB connector.
-- `prisma7Contract(path, { binding })` is the family-level factory the facades wrap. The facade name says `Schema` because the user points it at a schema file; the family name says `Contract` because it returns a `ContractConfig`.
+- `prisma7Contract(path, { binding, requiredCapabilities })` is the family-level factory the facades wrap. The facade name says `Schema` because the user points it at a schema file; the family name says `Contract` because it returns a `ContractConfig`.
 
 The version in the name tells the user which schema language is accepted, which differs by family. A second name for the same function would put two spellings into guides and examples for one thing.
 

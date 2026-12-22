@@ -7,7 +7,6 @@ import {
   readFileSync,
   rmSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,9 +15,9 @@ import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/removed-renamed-type-names/app/scripts/rename-removed-type-names.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/scripts/removed-renamed-type-names/rename-removed-type-names.ts',
   extension:
-    'upgrade-instructions/pending/removed-renamed-type-names/extension/scripts/rename-removed-type-names.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/scripts/removed-renamed-type-names/rename-removed-type-names.ts',
 } as const;
 
 const KEPT = [
@@ -103,26 +102,29 @@ afterAll(() => {
   for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function copyBefore(framework: 'workspace' | 'without-parser' | 'none' = 'workspace'): string {
+function writeManifest(dir: string, version: string, exports: Record<string, string>): void {
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({ name: '@prisma/orm-framework', version, type: 'module', exports }),
+  );
+}
+
+function copyBefore(framework: 'recorded' | 'without-parser' | 'none' = 'recorded'): string {
   const dir = mkdtempSync(join(tmpdir(), 'removed-renamed-type-names-'));
   workDirs.push(dir);
   cpSync(join(fixturesDir, 'before'), dir, { recursive: true });
   const installed = join(dir, 'node_modules/@prisma/orm-framework');
   mkdirSync(dirname(installed), { recursive: true });
   if (framework === 'none') return dir;
-  if (framework === 'workspace') {
-    symlinkSync(join(repoRoot, 'packages/9-public/@prisma/orm-framework'), installed);
+  if (framework === 'recorded') {
+    cpSync(join(fixturesDir, 'recorded-psl-parser'), installed, { recursive: true });
+    writeManifest(installed, '8.0.0-rc.30', {
+      './psl-parser': './psl-parser.mjs',
+      './psl-parser/syntax': './psl-parser.mjs',
+    });
   } else {
     mkdirSync(installed);
-    writeFileSync(
-      join(installed, 'package.json'),
-      JSON.stringify({
-        name: '@prisma/orm-framework',
-        version: '8.0.0-rc.1',
-        type: 'module',
-        exports: { './psl-parser/syntax': './syntax.js' },
-      }),
-    );
+    writeManifest(installed, '8.0.0-rc.1', { './psl-parser/syntax': './syntax.js' });
     writeFileSync(join(installed, 'syntax.js'), 'export const parse = () => undefined;\n');
   }
   return dir;

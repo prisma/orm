@@ -4,7 +4,9 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
+import { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -22,6 +24,7 @@ describe.each([
     stack: createControlStack({ family: sql, target: postgres, adapter: postgresAdapter }),
     pack: postgresPackRef,
     createNamespace: postgresCreateNamespace,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     integer: 'pg/int4',
     fraction: 'pg/numeric',
     beyondInteger: {
@@ -34,6 +37,7 @@ describe.each([
     stack: createControlStack({ family: sql, target: sqlite, adapter: sqliteAdapter }),
     pack: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
     integer: 'sqlite/integer',
     fraction: 'sqlite/real',
     beyondInteger: {
@@ -43,7 +47,7 @@ describe.each([
   },
 ])(
   'default function arguments on $name',
-  ({ stack, pack, createNamespace, integer, fraction, beyondInteger }) => {
+  ({ stack, pack, createNamespace, requiredCapabilities, integer, fraction, beyondInteger }) => {
     const folders: string[] = [];
     afterAll(() => {
       for (const folder of folders) rmSync(folder, { recursive: true, force: true });
@@ -58,7 +62,11 @@ describe.each([
         `// use prisma-8\n\nmodel Row {\n  id Int @id\n${FIELD_PREFIX}${call})\n}\n`,
         'utf-8',
       );
-      return prismaContract(schemaPath, { target: pack, createNamespace }).source.load({
+      return prismaContract(schemaPath, {
+        target: pack,
+        createNamespace,
+        requiredCapabilities,
+      }).source.load({
         composedExtensions: [],
         defaultNamespaceId: stack.target.defaultNamespaceId,
         composedExtensionContracts: new Map(),

@@ -63,13 +63,19 @@ function relatedCollection(ctx: TestContext = context) {
     new Collection({ runtime, context: ctx }, relation.to, { namespaceId: relation.toNamespace });
 }
 
-function parsed(modelName: string, data: Record<string, unknown>, ctx: TestContext = context) {
+function parsed(
+  modelName: string,
+  data: Record<string, unknown>,
+  ctx: TestContext = context,
+  variantValue?: string,
+) {
   return parseMutationInput(
     ctx.contract,
     'public',
     modelName,
     data as never,
     relatedCollection(ctx),
+    variantValue,
   );
 }
 
@@ -160,16 +166,6 @@ function thrownBy(run: () => unknown): { code?: unknown; message?: unknown; meta
   throw new Error('expected the call to throw');
 }
 
-function topLevelBugCreate(data: Record<string, unknown>): Graph {
-  const bugs = new Collection({ runtime: createMockRuntime(), context }, 'Task', {
-    namespaceId: 'public',
-  }).variant('bug');
-  return createGraph(
-    { context, state: bugs.state, modelName: 'Task', namespaceId: 'public' },
-    parsed('Task', data),
-  );
-}
-
 describe('a nested create of a variant stored in the base table with a relation callback in its row', () => {
   it('inserts each row with the discriminator in its own Insert in updateFirst()', () => {
     const graph = updateOf('Project', {
@@ -195,23 +191,25 @@ describe('a nested create of a variant stored in the base table with a relation 
     expect(insertedRows(graph, 'tasks')).toEqual([crashRow, hangRow]);
   });
 
-  it('refuses a callback on a relation of the variant with the error of the top-level variant create', () => {
-    const assignee = { assignee: (person: CommentMutator) => person.create({ name: 'Ada' }) };
-    const topLevel = thrownBy(() => topLevelBugCreate({ ...crash, ...assignee }));
-    const nested = thrownBy(() =>
-      createOf('Project', {
-        id: 1,
-        name: 'Launch',
-        tasks: (tasks: VariantMutator) => tasks.variant('bug').create({ ...crash, ...assignee }),
-      }),
-    );
-
-    expect(topLevel).toMatchObject({ code: 'ORM.FIELD_UNKNOWN' });
-    expect(nested).toMatchObject({
-      code: topLevel.code,
-      message: topLevel.message,
-      meta: topLevel.meta,
+  it('writes a relation of the variant with the key on the row of the variant', () => {
+    const graph = createOf('Project', {
+      id: 1,
+      name: 'Launch',
+      tasks: (tasks: VariantMutator) =>
+        tasks.variant('bug').create({
+          ...crash,
+          assignee: (person: CommentMutator) => person.create({ name: 'Ada' }),
+        }),
     });
+
+    expect(printGraph(graph)).toBe(
+      [
+        'n1 Insert projects_tbl',
+        'n2 Insert people',
+        'n3 Insert tasks <- PayloadData n1 (id->project_id), PayloadData n2 (id->bug_assignee_person_id)',
+        'result: n1',
+      ].join('\n'),
+    );
   });
 });
 
@@ -322,7 +320,7 @@ describe('a nested create of a variant stored in its own table', () => {
     }).variant('feature');
     return createGraph(
       { context, state: features.state, modelName: 'Task', namespaceId: 'public' },
-      parsed('Task', row),
+      parsed('Task', row, context, 'feature'),
     );
   }
 
@@ -926,7 +924,10 @@ describe('updateAll and deleteAll on a variant', () => {
 });
 
 describe('the discriminator in update data', () => {
-  const refusal = { code: 'ORM.FIELD_IMMUTABLE', meta: { model: 'Task', field: 'type' } };
+  const refusal = (model: string) => ({
+    code: 'ORM.FIELD_IMMUTABLE',
+    meta: { model, field: 'type' },
+  });
 
   it('is refused by every top-level update before any statement runs', async () => {
     const runtime = createMockRuntime();
@@ -964,7 +965,7 @@ describe('the discriminator in update data', () => {
       ),
     );
 
-    expect(errors).toMatchObject(calls.map(() => refusal));
+    expect(errors).toMatchObject(['Task', 'Task', 'Feature', 'Bug', 'Task', 'Bug'].map(refusal));
     expect(runtime.executions).toEqual([]);
   });
 
@@ -980,6 +981,6 @@ describe('the discriminator in update data', () => {
         tasks.variant('bug').where({ title: 'Crash' }).updateFirst({ type: 'feature' }),
     ].map((tasks) => thrownBy(() => updateOf('Project', { tasks })));
 
-    expect(errors).toMatchObject(errors.map(() => refusal));
+    expect(errors).toMatchObject(['Task', 'Task', 'Feature', 'Bug', 'Bug'].map(refusal));
   });
 });
