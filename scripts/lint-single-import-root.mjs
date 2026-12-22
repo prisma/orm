@@ -27,6 +27,11 @@
  * projects a script rewrites as text; nothing imports them. Each fragment's
  * `detection.test.ts` holds sample import lines as strings to match its
  * detection patterns against; those specifiers are sample text, not imports.
+ * The stored samples are user projects too, so they name the published root:
+ * their sources and the script that writes them under
+ * `test/integration/scripts/`, and what each release wrote under
+ * `fixtures/stored-by-release/`. The test that runs a sample's code beside the
+ * internal readers passes it only strings, JSON and callbacks.
  *
  * Exits 1 listing every mixed package; exits 0 otherwise.
  */
@@ -40,6 +45,8 @@ const EXEMPT_SUBTREES = [
   /^test\/integration\/test\/packaging\//,
   /^test\/integration\/test\/upgrade-instructions\/[^/]+\/fixtures\//,
   /^test\/integration\/test\/upgrade-instructions\/[^/]+\/detection\.test\.ts$/,
+  /^test\/integration\/scripts\/(save-stored-samples\.ts$|stored-samples\/)/,
+  /^test\/integration\/test\/fixtures\/cli\/cli-e2e-test-app\/fixtures\/stored-by-release\//,
 ];
 const INTERNAL_SCOPE = '@internal/';
 const PUBLISHED_SCOPE = '@prisma/orm-';

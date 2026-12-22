@@ -164,8 +164,8 @@ If the plain install fails, init stops with `CLI.INIT_INSTALL_FAILED`, and:
 
 *Which version or range it writes.* This depends on how the installed facade lists its `@prisma/orm-*` peers.
 
-- **The facade lists them at exact versions,** as every `8.0.0-rc.N` and every development build does. Every `@prisma/orm-*` line init writes gets that same version, exactly. A peer the project already lists keeps its own line, such as a caret the package manager wrote on an earlier release candidate, when it counts as listing the peer (see the table below).
-- **The facade lists them with ranges,** as every release from 8.0 does, **and init adds the facade itself.** Every line is written the same way, so an update moves them together.
+- **The facade lists them at exact versions,** as every development build does. Every `@prisma/orm-*` line init writes gets that same version, exactly. A peer the project already lists keeps its own line, such as a caret the package manager wrote for an earlier version, when it counts as listing the peer (see the table below).
+- **The facade lists them with ranges,** as every release does, **and init adds the facade itself.** Every line is written the same way, so an update moves them together.
   - *A GA facade,* such as `8.1.2`: a caret on every line. The facade gets `^8.1.0`, and so does a peer that the facade lists at `~8.1.0`. The caret is wider than what the facade lists, and that is safe because the facade's own line moves with it.
   - *A facade below GA,* such as `8.1.0-ea.1`: a tilde on every line. The facade gets `~8.1.0-ea.1`, and each peer gets the range the facade lists, such as `~8.1.0` or `~8.1.0-ea.0`.
 
@@ -174,7 +174,7 @@ If the plain install fails, init stops with `CLI.INIT_INSTALL_FAILED`, and:
 - **The versions init asks for.** The lines above are what init writes. What it asks the package manager to install is the release running it, not whatever the registry's `latest` names, because `prisma` runs ORM commands only beside the ORM it carries:
   - *A facade of ours* is installed at the version it was released at with the running toolchain. That is not always the toolchain's own version: a facade below GA has its own, such as `8.0.1-ea.0` beside a toolchain at `8.0.1`. Each release records the version of every package it publishes, and init reads it there. A facade from anyone else is installed without a version.
   - *Each `@prisma/orm-*` required peer* is installed at the version recorded for it when the range the facade lists admits that version, and then gets the line described above. Otherwise, for a facade built for another release, it is installed at that line and the package manager picks the version.
-  - *`prisma`* is installed at the version of the `prisma` running init, such as `prisma@8.0.0-rc.45`. `prisma` numbers its releases apart from the ORM, so this is not the toolchain's version. This repository's own stand-in for `prisma`, which is not published, reports the toolchain's version as its own, so under it init asks for an unrelated `prisma` release.
+  - *`prisma`* is installed at the version of the `prisma` running init, such as `prisma@8.0.2`. `prisma`'s patch number counts its own releases, so this can differ from the toolchain's version. This repository's own stand-in for `prisma`, which is not published, reports the toolchain's version as its own, so under it init asks for an unrelated `prisma` release.
 - **`prisma`'s line.** Init writes `prisma`'s line on the installed version.
   - *Its range* is the kind of range of the `@prisma/orm-toolchain` and `@prisma/orm-framework` lines, the two packages `prisma` pins, as init writes them or the project already lists them: an exact version, a tilde or a caret. An update then moves `prisma` with them. `prisma`'s major and minor are the ORM's, so a tilde reaches the matching release as a caret does.
   - *When the two lines do not decide it,* because they differ in kind, or either is missing or a `catalog:` or `workspace:` line, init leaves the line the package manager wrote and warns with what to write.
@@ -190,11 +190,11 @@ If the plain install fails, init stops with `CLI.INIT_INSTALL_FAILED`, and:
 | For a peer that is not an `@prisma/orm-*` package | Always, unless the peer is required at one exact version. In that case the rows below for an `@prisma/orm-*` package apply to it too. |
 | For an `@prisma/orm-*` package: exactly the line init would write | Always. |
 | For an `@prisma/orm-*` package: an exact version | When the line init would write accepts that version. The installed copy does not matter, because the next clean install follows the line. |
-| Anything else: another range, such as the caret a package manager wrote for an earlier release candidate, a dist-tag, or a `workspace:`, `catalog:`, `link:`, `file:` or alias line | When the line init would write accepts the installed copy. An exact line needs the same version. A tilde needs the same major and minor. A caret needs the same major, from that minor on. It also counts when nothing is installed yet, because there is no copy to compare, and the install will follow the line. |
+| Anything else: another range, such as the caret a package manager wrote for an earlier version, a dist-tag, or a `workspace:`, `catalog:`, `link:`, `file:` or alias line | When the line init would write accepts the installed copy. An exact line needs the same version. A tilde needs the same major and minor. A caret needs the same major, from that minor on. It also counts when nothing is installed yet, because there is no copy to compare, and the install will follow the line. |
 
 When a line does not count as listed, init leaves it as it is and warns.
 
-*When versions disagree.* Each of our packages lists the other packages of ours it needs as peer dependencies. On the release candidates each is listed at one exact version. From release 8.0 a facade and the platform packages list each other at a range within one release, and an extension accepts later releases too. So a set of versions that does not fit together is reported at install. When the packages that disagree are ones the application lists itself, npm refuses the install, and pnpm, Yarn and Bun install and print a peer dependency warning. A successful install does not prove that the versions match, so read the peer warnings it prints.
+*When versions disagree.* Each of our packages lists the other packages of ours it needs as peer dependencies. A facade and the platform packages list each other at a range within one release, and an extension accepts later releases too. A development build lists each at one exact version. So a set of versions that does not fit together is reported at install. When the packages that disagree are ones the application lists itself, npm refuses the install, and pnpm, Yarn and Bun install and print a peer dependency warning. A successful install does not prove that the versions match, so read the peer warnings it prints.
 
 A facade that lists no `@prisma/orm-*` peer gets only the facade install itself, whatever other peers it lists.
 
@@ -274,10 +274,10 @@ A failed dependency install or contract emit fails the run at exit `2`, with `CL
     "deps": [],
     "devDeps": [],
     "requiredPeers": [
-      { "name": "@prisma/orm-family-sql", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-framework", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-target-postgres", "version": "8.0.0-rc.26", "outcome": "to-install" },
-      { "name": "@prisma/orm-toolchain", "version": "8.0.0-rc.26", "outcome": "already-listed" },
+      { "name": "@prisma/orm-family-sql", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-framework", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-target-postgres", "version": "^8.0.1", "outcome": "to-install" },
+      { "name": "@prisma/orm-toolchain", "version": "^8.0.1", "outcome": "already-listed" },
       { "name": "@types/pg", "version": "^8.20.0", "outcome": "to-install" },
       { "name": "pg", "version": "^8.22.0", "outcome": "already-listed" },
       { "name": "temporal-polyfill", "version": "^1.0.8", "outcome": "to-install" }

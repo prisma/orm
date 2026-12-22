@@ -216,6 +216,10 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
     why: 'a contract as a release before the family normal form emitted it',
   },
   {
+    path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/',
+    why: 'what each release wrote, which stored-by-release.test.ts reads',
+  },
+  {
     path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
     why: 'projects before the unbound-namespace-id script, as 8.0.0-rc.28 wrote them',
   },

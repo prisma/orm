@@ -111,9 +111,8 @@ The first two parts of a version, which every package of one release shares. Rel
 
 The `version` in the repository's root `package.json`. It names the release a commit belongs to, and it decides what the publish workflow publishes.
 
-- Until release 8.0 it is `8.0.0-rc.N`.
 - For release 8.0 it is `8.0.1`.
-- After that it is the [release number](#release-number) with patch 0, such as `8.3.0`.
+- For every later release it is the [release number](#release-number) with patch 0, such as `8.3.0`.
 
 It is not the version of every published package. Those come from the release plan. See [Releasing](oss/releasing.md#the-root-version-decides-what-is-published).
 

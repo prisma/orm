@@ -1,7 +1,7 @@
 {
   "name": "@internal/sql-builder",
   "private": true,
-  "version": "8.0.0-rc.30",
+  "version": "8.0.1",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -18,22 +18,22 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.30",
-    "@internal/framework-components": "workspace:8.0.0-rc.30",
-    "@internal/sql-contract": "workspace:8.0.0-rc.30",
-    "@internal/sql-operations": "workspace:8.0.0-rc.30",
-    "@internal/sql-relational-core": "workspace:8.0.0-rc.30"
+    "@internal/contract": "workspace:8.0.1",
+    "@internal/framework-components": "workspace:8.0.1",
+    "@internal/sql-contract": "workspace:8.0.1",
+    "@internal/sql-operations": "workspace:8.0.1",
+    "@internal/sql-relational-core": "workspace:8.0.1"
   },
   "devDependencies": {
-    "@internal/adapter-postgres": "workspace:8.0.0-rc.30",
-    "@internal/family-sql": "workspace:8.0.0-rc.30",
-    "@internal/ids": "workspace:8.0.0-rc.30",
-    "@internal/sql-contract-ts": "workspace:8.0.0-rc.30",
-    "@internal/target-postgres": "workspace:8.0.0-rc.30",
-    "@repo/test-utils": "workspace:8.0.0-rc.30",
-    "@internal/utils": "workspace:8.0.0-rc.30",
-    "@repo/tsconfig": "workspace:8.0.0-rc.30",
-    "@repo/tsdown": "workspace:8.0.0-rc.30",
+    "@internal/adapter-postgres": "workspace:8.0.1",
+    "@internal/family-sql": "workspace:8.0.1",
+    "@internal/ids": "workspace:8.0.1",
+    "@internal/sql-contract-ts": "workspace:8.0.1",
+    "@internal/target-postgres": "workspace:8.0.1",
+    "@repo/test-utils": "workspace:8.0.1",
+    "@internal/utils": "workspace:8.0.1",
+    "@repo/tsconfig": "workspace:8.0.1",
+    "@repo/tsdown": "workspace:8.0.1",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

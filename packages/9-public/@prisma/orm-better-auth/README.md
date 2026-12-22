@@ -2,7 +2,7 @@
 
 Use [Better Auth](https://www.better-auth.com) with Prisma 8. The adapter stores Better Auth's users, sessions, accounts and verification tokens through your application's Prisma 8 client, on Postgres or SQLite.
 
-> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
+> **Maturity level: Generally Available.** No later 8.x release breaks code that uses this package. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 ```ts
 // src/lib/auth.ts
@@ -20,8 +20,7 @@ export const auth = betterAuth({
 
 Install the adapter from the same release as your Prisma 8 packages, together with Better Auth 1.7.22 or a later 1.7 release.
 
-- **Until release 8.0,** use the same exact `8.0.0-rc.N` as your database package.
-- **From release 8.0,** the adapter is Generally Available, so its version has no level suffix, even when your database package is below GA. Write its line the way your other Prisma lines are written: with a caret beside `@prisma/orm-postgres`, which is GA, and with a tilde beside `@prisma/orm-sqlite`, which is not. With a tilde, an update cannot move the adapter to a release that your database package cannot follow.
+The adapter is Generally Available, so its version has no level suffix, even when your database package is below GA. Write its line the way your other Prisma lines are written: with a caret beside `@prisma/orm-postgres`, which is GA, and with a tilde beside `@prisma/orm-sqlite`, which is not. With a tilde, an update cannot move the adapter to a release that your database package cannot follow.
 
 For release 8.0:
 
@@ -288,4 +287,4 @@ The package imports only published entrypoints, so it works outside the Prisma r
 
 ## Where this package lives
 
-The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository for now. The plan is to move it to its own repository when Prisma 8 reaches general availability, and not before: until then the Prisma 8 packages change in ways that the adapter has to follow in the same pull request, and its tests run against the unreleased packages in this repository. The package name, `@prisma/orm-better-auth`, stays the same after the move.
+The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository, and its tests run against the unreleased packages there.

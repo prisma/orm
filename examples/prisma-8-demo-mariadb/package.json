@@ -17,21 +17,21 @@
     "lint": "biome check . --error-on-warnings"
   },
   "dependencies": {
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.30",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.30",
-    "@prisma/orm-mariadb": "workspace:8.0.0-rc.30",
-    "@prisma/orm-mysql": "workspace:8.0.0-rc.30",
-    "@prisma/orm-target-mariadb": "workspace:8.0.0-rc.30",
-    "@prisma/orm-target-mysql": "workspace:8.0.0-rc.30",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.30"
+    "@prisma/orm-family-sql": "workspace:*",
+    "@prisma/orm-framework": "workspace:*",
+    "@prisma/orm-mariadb": "workspace:*",
+    "@prisma/orm-mysql": "workspace:*",
+    "@prisma/orm-target-mariadb": "workspace:*",
+    "@prisma/orm-target-mysql": "workspace:*",
+    "@prisma/orm-toolchain": "workspace:*"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.12.5",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.30",
-    "@repo/tsconfig": "workspace:8.0.0-rc.30",
+    "@repo/prisma-bin": "workspace:8.0.1",
+    "@repo/tsconfig": "workspace:8.0.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
-  "version": "8.0.0-rc.30"
+  "version": "8.0.1"
 }

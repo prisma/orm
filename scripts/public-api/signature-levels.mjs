@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { packageLevels } from '../../packages/0-shared/publish-surface/src/levels.ts';
 import { compareCodeUnits, exportOfLine } from './api-lines.mjs';
 
-const LEVEL_NAME = /^(?:ea|preview|rc|Ea|Preview|Rc)_/;
+export const LEVEL_NAME = /^(?:ea|preview|rc|Ea|Preview|Rc)_/;
 const LEVEL_TYPE = /(?<![\w$])(?:Ea|Preview|Rc)_[\w$]+/g;
 const MEMBER =
   /^(?:[a-z]+ )*(?:property|method|getter|setter|accessor) (?:\[([\w$]+)\]|'([^']*)'|"([^"]*)"|([\w$]+))/;
 
-function memberOf(line, name) {
+export function memberOf(line, name) {
   const marker = ` ${name}, `;
   const at = line.indexOf(marker);
   if (at === -1) return undefined;

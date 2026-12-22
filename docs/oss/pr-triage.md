@@ -48,7 +48,7 @@ Read the **base branch**, not the title and not the paths. [Supported versions](
 | Base branch | Line | What we accept |
 | --- | --- | --- |
 | `main` | Prisma 8 (8.x) | Bug fixes and directionally aligned features |
-| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after `8.0.0` final |
+| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after release 8.0 was published |
 
 A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If the base branch looks wrong for the change, that is the first thing to ask about — a rebase onto the right base is cheaper than a review against the wrong one.
 

@@ -207,7 +207,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:'
+        - '(?<![\s\S])(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:'
   - id: sqlite-unique-index-in-migrations
     summary: |
       On SQLite, `createIndex` in a migration now takes `unique: true`, and the planner writes it for `@@index(..., unique: true)`. Up to `8.0.0-rc.29` the planned migration created the index without `UNIQUE`, so applying it failed with `MIGRATION.SCHEMA_VERIFY_FAILED`. Such a migration needs `unique: true` added by hand.
@@ -448,7 +448,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b'
+        - '(?<![\s\S])(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b'
   - id: conflict-on-names-one-conflict-target
     summary: |
       In the SQL ORM client, `conflictOn` in `upsert()`, `createAll()`, `createAndCount()` and a nested `create()` must name exactly the fields of one conflict target the contract declares, in any order: the primary key, a unique constraint, or a unique index over plain columns with no `where` condition. Part of a compound key, a field that is not unique, two keys at once, a field named twice, an empty list, or a column only an undeclared, partial or expression index covers is refused at run time with `ORM.ARGUMENT_INVALID`, which names the model's targets. Where the client's contract type names the model's keys, as the emitted `Contract` from `contract.d.ts` does, all but a field named twice are type errors too; where it does not, such as a client typed `Contract<SqlStorage>`, any field names compile and only the run-time check refuses them.
@@ -1108,6 +1108,12 @@ On a database whose connecting role is named `prisma`, an extension created with
 3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`. How depends on the project:
    - **It has no migrations:** the deploy's `prisma db update` reads the database and moves the extension with `ALTER EXTENSION "vector" SET SCHEMA "public"`.
    - **It keeps migrations:** do not run `prisma db update`. Add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` at the end of `operations` in the one migration you plan in "Emit and plan", run that `migration.ts` with `node`, and deploy it with `prisma db migrate`. The same migration also runs on databases where the extension is already in `public`, and on new ones.
+
+**The move needs rights that a deploy role often lacks.** The role must be a superuser, or own the extension and every object in it and be allowed to create objects in the target schema. Having created the extension is not enough for one such as `citext`, whose types belong to a superuser. Without these rights the deploy's command stops with `MIGRATION.EXECUTION_FAILED` and a message such as `must be owner of extension vector` or `must be owner of type citext`, and changes nothing. In that case:
+
+- Have a superuser run `ALTER EXTENSION vector SET SCHEMA public;` on that database, then run the same command again. Leave the migration as it is: where the extension is already in `public`, the step passes.
+- If nobody can, and the extension is not in the schema `prisma`, declare it in the schema where it is, as the table in `declare-extension-for-pack` shows, and nothing has to move. In a project that keeps migrations, the role then needs `CREATE` on the database, because the migration also creates that schema if it is missing. If you already planned this upgrade's migration, delete it, emit, and plan again without `setExtensionSchema`: the planned one leads to the old declaration. Do that only if the migration has not run on any database. If it has, stop and tell the user.
+- If nobody can, and it is in the schema `prisma`, stop the upgrade: the project stays on `8.0.0-rc.29`. Tell the user.
 
 To move an extension to a schema other than `public`, first put that schema on the search path of every connection that runs migrations or queries, for example with `ALTER DATABASE <db> SET search_path = public, extensions`, which new connections take. Without it, `db migrate`, `db verify` and `db sign` succeed, and the application's queries then fail with `type "vector" does not exist`.
 
@@ -1817,6 +1823,8 @@ db.orm.public.Article.with((q) => status !== undefined && q.where((a) => a.statu
 ```
 
 For `first` and `firstOrThrow`, check the value before the query: without a condition they return any row. For an optional part of `and` or `or`, spread it in: `and(a.tenantId.eq(t), ...(status !== undefined ? [a.status.eq(status)] : []))`. In a nested write, call `where` only when there is a value.
+
+Hand-written fakes of the ORM client in unit tests fail only at run time: `and()` now refuses a plain object with `ORM.ARGUMENT_INVALID` (problem `not-a-condition`). Let a fake comparison return a real condition, for example `and()` with no arguments.
 
 ## `undefined-in-contributed-methods`
 
@@ -2548,6 +2556,11 @@ No change for an existing project.
 # Deploy and sign every database
 
 The new capability keys change what a database's contract signature records (its `profile_hash`), so `prisma db verify` fails with "The database is signed for other capabilities" until the database is signed again. A project whose `storageHash` and `profileHash` both stayed the same, and that uses no extension with a contract of its own, deploys as usual and skips this section, as every MongoDB project does. You usually cannot reach production: tell the user what to run.
+
+**Signing also affects checkouts that are still on `8.0.0-rc.29`,** such as open branches whose CI checks one shared database. Once this release has signed that database, their `prisma db verify` fails. Their `db migrate` and `migration status` still work, but if this upgrade applied a migration there, their `db migrate` fails too. Merge the upgrade into each branch, or give its CI a database of its own. Do not run `prisma db sign` or `prisma db update` from the old checkout, although its errors suggest them: both sign the database back, so that `db verify` fails on this release, and `db update` also undoes what the upgrade changed there, such as a new check constraint.
+
+- **If you revert the upgrade,** and it applied no migration to that database, signing back is right: run `prisma db sign` of `8.0.0-rc.29` in that deploy, before its `db verify`. If it did apply one, `db migrate` of `8.0.0-rc.29` fails there: stop and tell the user.
+- **An open branch that adds a migration** must run `prisma contract emit` again after it takes in the upgrade, and commit the snapshot that changes. Otherwise `prisma db sign <ref>` signs the old keys, and `db verify` fails.
 
 Which commands to run depends on how the project changes its databases:
 
