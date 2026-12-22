@@ -225,7 +225,12 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-mongo@${TOOLCHAIN_VERSION}`, 'dotenv', 'mongodb'],
+        [
+          'add',
+          `@prisma/orm-mongo@${RELEASE_VERSIONS.get('@prisma/orm-mongo')}`,
+          'dotenv',
+          'mongodb',
+        ],
         [
           'add',
           `@prisma/orm-mongo@${VERSION}`,

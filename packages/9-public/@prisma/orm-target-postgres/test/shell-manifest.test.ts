@@ -34,19 +34,11 @@ interface Manifest {
   readonly [field: string]: unknown;
 }
 
+/** The PostgreSQL facade's committed manifest, whose siblings are at the specifiers the release plan gives. */
 function facadeManifest(): Manifest {
-  const manifest: Manifest = JSON.parse(
+  return JSON.parse(
     readFileSync(join(repoRoot, 'packages/9-public/@prisma/orm-postgres/package.json'), 'utf8'),
   );
-  const dependencies = { ...manifest.dependencies };
-  const peerDependencies = { ...manifest.peerDependencies };
-  const devDependencies = { ...manifest.devDependencies };
-  for (const sibling of siblings) {
-    delete dependencies[sibling];
-    peerDependencies[sibling] = `workspace:${manifest.version}`;
-    devDependencies[sibling] = `workspace:${manifest.version}`;
-  }
-  return { ...manifest, dependencies, peerDependencies, devDependencies };
 }
 
 /** Links every entry of `from` into `to`, except `except`, which `to` gets as an empty folder. */
@@ -96,7 +88,7 @@ describe('the type re-exports every entry of a shell carries', () => {
 });
 
 describe('the shell build checks a shell manifest against its bundle', () => {
-  it('accepts a manifest that names every sibling it reaches as an exact peer', () => {
+  it('accepts a manifest that names every sibling it reaches as a peer at the planned range', () => {
     expect(validate(facadeManifest())).not.toThrow();
   });
 
@@ -132,11 +124,11 @@ describe('the shell build checks a shell manifest against its bundle', () => {
     const { '@prisma/orm-family-sql': _, ...peerDependencies } = manifest.peerDependencies;
 
     expect(validate({ ...manifest, peerDependencies })).toThrow(
-      `peerDependencies["@prisma/orm-family-sql"] should be "workspace:${manifest.version}", got undefined`,
+      `peerDependencies["@prisma/orm-family-sql"] should be "${manifest.peerDependencies['@prisma/orm-family-sql']}", got undefined`,
     );
   });
 
-  it('refuses a sibling peer that is not exact to the shell version', () => {
+  it('refuses a sibling peer that is not at the planned range', () => {
     const manifest = facadeManifest();
     const loose = {
       ...manifest,
@@ -147,7 +139,7 @@ describe('the shell build checks a shell manifest against its bundle', () => {
     };
 
     expect(validate(loose)).toThrow(
-      `peerDependencies["@prisma/orm-target-postgres"] should be "workspace:${manifest.version}", got "workspace:*"`,
+      `peerDependencies["@prisma/orm-target-postgres"] should be "${manifest.peerDependencies['@prisma/orm-target-postgres']}", got "workspace:*"`,
     );
   });
 
@@ -156,7 +148,7 @@ describe('the shell build checks a shell manifest against its bundle', () => {
     const { '@prisma/orm-toolchain': _, ...devDependencies } = manifest.devDependencies;
 
     expect(validate({ ...manifest, devDependencies })).toThrow(
-      `devDependencies["@prisma/orm-toolchain"] should be "workspace:${manifest.version}", got undefined`,
+      `devDependencies["@prisma/orm-toolchain"] should be "${manifest.devDependencies['@prisma/orm-toolchain']}", got undefined`,
     );
   });
 

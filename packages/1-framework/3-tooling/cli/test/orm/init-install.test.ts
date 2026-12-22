@@ -1153,7 +1153,12 @@ describe('init installs', () => {
       expect(run.exitCode).toBe(0);
       expect(calls[0]).toEqual({
         file: expect.any(String),
-        args: ['add', `@prisma/orm-mongo@${TOOLCHAIN_VERSION}`, 'dotenv', 'mongodb'],
+        args: [
+          'add',
+          `@prisma/orm-mongo@${RELEASE_VERSIONS.get('@prisma/orm-mongo')}`,
+          'dotenv',
+          'mongodb',
+        ],
         cwd: projectDir,
       });
       expect(calls.filter((call) => call.args.includes('mongodb'))).toHaveLength(1);
