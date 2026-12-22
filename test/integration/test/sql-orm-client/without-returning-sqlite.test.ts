@@ -377,18 +377,31 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('returns the full row of each variant from writes through the base model', async () => {
+  it('returns the full row of a variant from an update through the base model and a create through the variant', async () => {
     await withDatabase(async ({ db, database }) => {
       database.exec(
         "insert into tasks (id, title, type) values (1, 'Dark mode', 'feature'); insert into features (id, priority) values (1, 1)",
       );
       expect({
         updated: await db.Task.where({ id: 1 }).updateAll({ title: 'Dark mode v2' }),
-        created: await db.Task.create({ title: 'Crash', type: 'bug' } as never),
+        created: await db.Task.variant('bug').create({ title: 'Crash', severity: 'high' }),
       }).toEqual({
         updated: [{ id: 1, title: 'Dark mode v2', type: 'feature', priority: 1 }],
-        created: { id: 2, title: 'Crash', type: 'bug', severity: null },
+        created: { id: 2, title: 'Crash', type: 'bug', severity: 'high' },
       });
+    });
+  });
+
+  it('refuses a create without a required field of a variant in the base table, which SQLite would store as null', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(
+        // @ts-expect-error severity is required
+        db.Task.variant('bug').create({ title: 'Crash' }),
+      ).rejects.toMatchObject({
+        code: 'ORM.FIELD_REQUIRED',
+        meta: { method: 'create', model: 'Task', field: 'severity', variant: 'bug' },
+      });
+      expect(rowsOf(database, 'tasks')).toEqual([]);
     });
   });
 

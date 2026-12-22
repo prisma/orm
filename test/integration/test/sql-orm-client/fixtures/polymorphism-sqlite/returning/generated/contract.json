@@ -63,6 +63,31 @@
               "table": "tasks"
             }
           },
+          "Feature": {
+            "base": {
+              "model": "Task",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "priority": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "priority": {
+                  "column": "priority"
+                }
+              },
+              "namespaceId": "unbound",
+              "table": "features"
+            }
+          },
           "Task": {
             "discriminator": {
               "field": "kind"
@@ -124,6 +149,10 @@
               "chore": {
                 "model": "Chore",
                 "namespace": "unbound"
+              },
+              "feature": {
+                "model": "Feature",
+                "namespace": "unbound"
               }
             }
           }
@@ -136,6 +165,49 @@
       "unbound": {
         "entries": {
           "table": {
+            "features": {
+              "columns": {
+                "id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
+                },
+                "priority": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "unbound",
+                    "tableName": "features"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "unbound",
+                    "tableName": "tasks"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "tasks": {
               "columns": {
                 "code": {
@@ -196,7 +268,8 @@
               "kind": "valueSet",
               "values": [
                 "bug",
-                "chore"
+                "chore",
+                "feature"
               ]
             }
           }
@@ -204,7 +277,7 @@
         "id": "unbound"
       }
     },
-    "storageHash": "857b847454bac4854f315de62b6f297aa39d7df60520622f820ea996bbf02962"
+    "storageHash": "6781b022c42407df6a4127d3b9c80f3b27da7cfde7be005bf3522cb3544dd353"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

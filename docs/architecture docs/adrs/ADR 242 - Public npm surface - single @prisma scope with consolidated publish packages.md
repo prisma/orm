@@ -174,7 +174,7 @@ The consolidation boundaries follow the domain directories, and the dependency g
 `packages/1-framework` publishes as two packages, split along its layer boundary:
 
 - `@prisma/orm-framework` — layers `0-foundation`, `1-core`, `2-authoring`: everything application code and emitted contracts reach **at runtime**.
-- `@prisma/orm-toolchain` — layer `3-tooling`: the CLI, emitter, config-loader, language server, telemetry, and vite plugin, along with their heavy dependencies (esbuild, prettier, clipanion, vscode-languageserver).
+- `@prisma/orm-toolchain` — layer `3-tooling`: the CLI, emitter, config-loader, language server, telemetry, and vite plugin, along with their heavy dependencies (prettier, clipanion, vscode-languageserver).
 
 The split exists for deployment weight: a serverless bundle traces the runtime import graph and should not drag in a compiler toolchain.
 
