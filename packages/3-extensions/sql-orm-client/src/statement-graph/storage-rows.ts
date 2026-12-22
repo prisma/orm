@@ -8,6 +8,7 @@ import type { Simplify } from '@internal/utils/types';
 import { callerColumn } from '../collection-column-mapping';
 import {
   addressedModel,
+  addressedName,
   columnOfCallerField,
   getModelAndVariantFieldColumns,
   getModelFieldColumns,
@@ -306,10 +307,11 @@ export function mappedUpdateRow(
     Object.hasOwn(data, discriminator) &&
     data[discriminator] !== undefined
   ) {
+    const model = addressedName(context.contract, namespaceId, modelName, state.variantValue);
     throw ormError(
       'ORM.FIELD_IMMUTABLE',
-      `Update data for model "${modelName}" cannot set its discriminator "${discriminator}"`,
-      { meta: { model: modelName, field: discriminator } },
+      `Update data for model "${model}" cannot set its discriminator "${discriminator}"`,
+      { meta: { model, field: discriminator } },
     );
   }
   const base: Record<string, unknown> = {};
@@ -356,15 +358,16 @@ function refuseValueFromOtherTable(
   if (first === undefined) {
     return;
   }
-  const { modelName } = collection;
+  const { context, namespaceId, modelName, state } = collection;
+  const model = addressedName(context.contract, namespaceId, modelName, state.variantValue);
   throw ormError(
     'ORM.OPERATION_UNSUPPORTED',
-    `Cannot set "${fieldName}" of model "${modelName}" from column "${first.column}" of table "${other.storage.tableName}"`,
+    `Cannot set "${fieldName}" of model "${model}" from column "${first.column}" of table "${other.storage.tableName}"`,
     {
       why: `"${fieldName}" is stored in table "${table.storage.tableName}". An update of a variant with its own table writes each of its two tables with its own statement, which cannot read the other table.`,
       fix: 'Read the value first, then pass it to the update, or set the field from a value of its own table.',
       meta: {
-        model: modelName,
+        model,
         field: fieldName,
         column: first.column,
         table: other.storage.tableName,

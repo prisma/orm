@@ -140,10 +140,10 @@ describe('Collection.variant()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'variant("regular") cannot be called on model "User" because variant("admin") is already selected; call variant() on the base collection instead',
+          'variant("regular") cannot be called on a collection of "Admin", which is already narrowed to the variant "admin" of model "User"; use it as it is, or call variant() on "User"',
         meta: {
           method: 'variant',
-          model: 'User',
+          model: 'Admin',
           variant: 'Admin',
           selectedValue: 'admin',
           reason: 'variant-already-selected',

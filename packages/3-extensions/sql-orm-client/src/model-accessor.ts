@@ -569,7 +569,7 @@ function createRelationFilterAccessor<
               context.contract,
               relation.toNamespace,
               relation.to,
-              relation.toVariant,
+              relation.toVariantValue,
             ),
             prop,
           )
@@ -617,13 +617,13 @@ function relatedOrderableField<TContract extends Contract<SqlStorage>>(
   fieldName: string,
 ): Orderable | undefined {
   const { contract } = context;
-  const { to, toNamespace, toVariant } = relation;
-  const field = callerField(contract, toNamespace, to, toVariant, fieldName);
+  const { to, toNamespace, toVariantValue } = relation;
+  const field = callerField(contract, toNamespace, to, toVariantValue, fieldName);
   const column = resolveColumn(contract, field.namespaceId, field.table, field.column);
   if (!column || !hasTrait(context, column.codecId, 'order')) return undefined;
   return createOrderable(() => {
     const rows = correlate();
-    const child = callerColumn(contract, toNamespace, to, rows.tables, toVariant, fieldName);
+    const child = callerColumn(contract, toNamespace, to, rows.tables, toVariantValue, fieldName);
     return SubqueryExpr.of(
       rows.source
         .withProjection([ProjectionItem.of(child.column, child.table.column(child.column))])
@@ -662,16 +662,16 @@ type RelatedTables = Pick<CollectionTables, 'root' | 'variants'>;
 function relatedTablesOf(
   contract: Contract<SqlStorage>,
   scope: TableScope,
-  { to, toNamespace, toVariant }: ResolvedModelRelation,
+  { to, toNamespace, toVariantValue }: ResolvedModelRelation,
 ): { readonly tables: RelatedTables; readonly joins: readonly JoinAst[] } {
   const root = scope.aliasTable({
     namespaceId: toNamespace,
     tableName: resolveModelTableName(contract, toNamespace, to),
   });
   const variant =
-    toVariant === undefined
+    toVariantValue === undefined
       ? undefined
-      : resolvePolymorphismInfo(contract, toNamespace, to)?.variants.get(toVariant);
+      : resolvePolymorphismInfo(contract, toNamespace, to)?.variants.get(toVariantValue);
   if (variant?.strategy !== 'mti') {
     return { tables: { root, variants: new Map() }, joins: [] };
   }
@@ -697,7 +697,7 @@ function correlateRelatedRows<TContract extends Contract<SqlStorage>>(
   const child =
     target.ownTableOf === undefined ? tables.root : requireVariantTable(tables, target.ownTableOf);
   const ofTarget = (related: AnyExpression) =>
-    relation.toVariant === undefined
+    relation.toVariantValue === undefined
       ? related
       : and(
           related,
@@ -706,7 +706,7 @@ function correlateRelatedRows<TContract extends Contract<SqlStorage>>(
             relation.toNamespace,
             relation.to,
             tables.root,
-            relation.toVariant,
+            relation.toVariantValue,
           ),
         );
 
@@ -854,7 +854,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   if (!predicate) {
     return undefined;
   }
-  const { to, toNamespace, toVariant } = relation;
+  const { to, toNamespace, toVariantValue } = relation;
   const relatedModelName = relationTargetName(context.contract, relation);
 
   // Both callback and shorthand paths use the trait-gated accessor.
@@ -862,24 +862,24 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     context,
     toNamespace,
     to,
-    toVariant,
+    toVariantValue,
     scope,
     root,
-    toVariant === undefined ? undefined : variants.get(toVariant),
+    toVariantValue === undefined ? undefined : variants.get(toVariantValue),
     place,
   );
 
   if (typeof predicate === 'function') {
     const condition = predicate(
       accessor,
-      createModelCallbackTools(context, toNamespace, to, { root, variants }, toVariant, place),
+      createModelCallbackTools(context, toNamespace, to, { root, variants }, toVariantValue, place),
     );
     assertReturnedCondition(condition, { ...place, model: relatedModelName });
     return conditionExpr(condition);
   }
 
   // Shorthand object — skip fields without eq
-  assertModelFieldNames(context.contract, toNamespace, to, predicate, toVariant);
+  assertModelFieldNames(context.contract, toNamespace, to, predicate, toVariantValue);
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(predicate)) {
     const fieldAccessors = blindCast<

@@ -69,6 +69,13 @@ async function withRows(fn: (runtime: PgIntegrationRuntime) => Promise<void>): P
   });
 }
 
+async function insertStory(runtime: PgIntegrationRuntime): Promise<void> {
+  await runtime.query("insert into tasks (id, title, type) values (7, 'Sign in', 'story')");
+  await runtime.query(
+    "insert into stories (id, title, points, author_id) values (7, 'sign-in', 3, 1)",
+  );
+}
+
 async function storedIds(runtime: PgIntegrationRuntime) {
   return {
     tasks: (await runtime.query<{ id: number }>('select id from tasks order by id')).map(
@@ -447,6 +454,9 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
             .all(),
         ),
       }).toEqual({ inherited: [2], own: [1], every: [2], none: [2], ordered: [1, 2] });
+      expect(await db.Person.where({ id: 2 }).include('bugs').all()).toEqual([
+        { id: 2, name: 'Grace', bugs: [] },
+      ]);
     });
   });
 
@@ -629,6 +639,50 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     });
   });
 
+  test('disconnect is refused when the key of the variant is required, naming the variant', async () => {
+    await run(async (db, runtime) => {
+      const ada = db.Person.where({ id: 1 });
+      await insertStory(runtime);
+      await expect(
+        ada.updateFirst({
+          // @ts-expect-error authorId is required on Story
+          stories: (s) => s.disconnect(),
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { reason: 'required-foreign-key', model: 'Story', fields: ['authorId'] },
+      });
+      expect(await runtime.query('select author_id from stories')).toEqual([{ author_id: 1 }]);
+    });
+  });
+
+  test('update data that sets the key linking the variant to the parent is refused', async () => {
+    await run(async (db, runtime) => {
+      const before = await assignees(runtime);
+      await expect(
+        db.Person.where({ id: 1 }).updateFirst({
+          // @ts-expect-error assigneeId links the features to the person
+          features: (f) => f.updateAll({ assigneeId: 2 }),
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { problem: 'parent-link-column', fields: ['assigneeId'] },
+      });
+      expect(await assignees(runtime)).toEqual(before);
+    });
+  });
+
+  test('connect writes the own key of the variant, not the base column of the same name', async () => {
+    await run(async (db, runtime) => {
+      await insertStory(runtime);
+      await runtime.query('insert into chapters (id, story_slug) values (1, null)');
+      await db.Chapter.where({ id: 1 }).updateFirst({ story: (s) => s.connect({ id: 7 }) });
+      expect(await runtime.query('select story_slug from chapters')).toEqual([
+        { story_slug: 'sign-in' },
+      ]);
+    });
+  });
+
   test('variant() on the relation is refused', async () => {
     await run(async (db) => {
       const refused = expect.objectContaining({
@@ -643,6 +697,97 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
             (f as unknown as { variant(value: string): typeof f }).variant('feature').deleteAll(),
         }),
       ).rejects.toEqual(refused);
+    });
+  });
+});
+
+interface FeatureMutator {
+  connect(criterion: object): unknown;
+  create(row: object): unknown;
+  disconnect(criteria?: readonly object[]): unknown;
+}
+
+interface RelatedToFeature {
+  where(filter: object): {
+    updateFirst(data: Record<string, (features: FeatureMutator) => unknown>): Promise<unknown>;
+  };
+}
+
+/** Relations PSL does not accept yet: to Feature through a join table, and by the key it inherits. Their tables are those of the relations to Task. */
+function withRelationsToInheritedKey(): Contract {
+  const json = structuredClone(contractJson) as unknown as {
+    domain: {
+      namespaces: {
+        public: {
+          models: Record<string, { relations: Record<string, { to: { model: string } }> }>;
+        };
+      };
+    };
+  };
+  const { models } = json.domain.namespaces.public;
+  for (const [model, from, to] of [
+    ['Tag', 'tasks', 'features'],
+    ['Note', 'task', 'feature'],
+  ] as const) {
+    const relations = models[model]?.relations;
+    const relation = relations?.[from];
+    if (relations === undefined || relation === undefined) throw new Error(`${model}.${from}`);
+    relations[to] = { ...relation, to: { ...relation.to, model: 'Feature' } };
+  }
+  return new PostgresContractSerializer().deserializeContract<Contract>(json);
+}
+
+describe('integration/variant-collections relations PSL does not accept yet', () => {
+  const patched = withRelationsToInheritedKey();
+  const sync = { title: 'Sync', code: 'sync', priority: 9 };
+
+  async function withClient(
+    fn: (
+      db: { readonly Tag: RelatedToFeature; readonly Note: RelatedToFeature },
+      runtime: PgIntegrationRuntime,
+    ) => Promise<void>,
+  ): Promise<void> {
+    await withRows(async (runtime) => {
+      await runtime.query("insert into tags (id, name) values (1, 'ui')");
+      await runtime.query('insert into notes (id, task_id) values (1, null)');
+      const db = orm({ runtime, context: contextFor(patched, 'join') }).public;
+      await fn(db as unknown as { Tag: RelatedToFeature; Note: RelatedToFeature }, runtime);
+    });
+  }
+
+  test('through a join table, connect, create and disconnect write links to features only', async () => {
+    await withClient(async ({ Tag }, runtime) => {
+      const ui = Tag.where({ id: 1 });
+      const links = () => runtime.query('select task_id, tag_id from task_tags order by task_id');
+      await ui.updateFirst({ features: (f) => f.connect({ code: 'dark' }) });
+      await ui.updateFirst({ features: (f) => f.create(sync) });
+      expect(await links()).toEqual([
+        { task_id: 3, tag_id: 1 },
+        { task_id: 7, tag_id: 1 },
+      ]);
+      await expect(ui.updateFirst({ features: (f) => f.connect({ id: 1 }) })).rejects.toMatchObject(
+        { code: 'ORM.RELATION_ROW_MISSING' },
+      );
+      await ui.updateFirst({ features: (f) => f.disconnect([{ id: 3 }]) });
+      expect(await links()).toEqual([{ task_id: 7, tag_id: 1 }]);
+      expect((await storedIds(runtime)).features).toEqual([3, 4, 5, 7]);
+    });
+  });
+
+  test('by the inherited key, connect, create and disconnect write the id of a feature only', async () => {
+    await withClient(async ({ Note }, runtime) => {
+      const note = Note.where({ id: 1 });
+      const linked = () => runtime.query('select task_id from notes');
+      await note.updateFirst({ feature: (f) => f.connect({ code: 'export' }) });
+      expect(await linked()).toEqual([{ task_id: 4 }]);
+      await note.updateFirst({ feature: (f) => f.disconnect() });
+      expect(await linked()).toEqual([{ task_id: null }]);
+      await note.updateFirst({ feature: (f) => f.create(sync) });
+      expect(await linked()).toEqual([{ task_id: 7 }]);
+      await expect(
+        note.updateFirst({ feature: (f) => f.connect({ id: 1 }) }),
+      ).rejects.toMatchObject({ code: 'ORM.RELATION_ROW_MISSING' });
+      expect(await linked()).toEqual([{ task_id: 7 }]);
     });
   });
 });

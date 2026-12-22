@@ -4,6 +4,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   addressedModel,
+  addressedName,
   assertRelationInThisSpace,
   type ResolvedRelation,
   type ResolvedThrough,
@@ -55,13 +56,22 @@ export function parseMutationInput(
   relatedCollection: RelatedCollection,
   variantValue?: string | undefined,
 ): ParsedMutationInput {
-  const ofModel = parseModelInput(contract, namespaceId, modelName, input, relatedCollection);
+  const messageName = addressedName(contract, namespaceId, modelName, variantValue);
+  const ofModel = parseModelInput(
+    contract,
+    namespaceId,
+    modelName,
+    messageName,
+    input,
+    relatedCollection,
+  );
   if (variantValue === undefined) {
     return { ...ofModel, variantRelationMutations: [] };
   }
   const ofVariant = parseModelInput(
     contract,
     ...addressedModel(contract, namespaceId, modelName, variantValue),
+    messageName,
     ofModel.scalarData,
     relatedCollection,
   );
@@ -76,6 +86,7 @@ function parseModelInput(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
+  messageName: string,
   input: Readonly<Record<string, unknown>>,
   relatedCollection: RelatedCollection,
 ): Pick<ParsedMutationInput, 'scalarData' | 'relationMutations'> {
@@ -93,13 +104,13 @@ function parseModelInput(
     if (value === undefined) {
       continue;
     }
-    assertRelationInThisSpace(modelName, fieldName, relation);
+    assertRelationInThisSpace(messageName, fieldName, relation);
 
     if (!isRelationMutationCallback(value)) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `Relation field "${fieldName}" on model "${modelName}" expects a mutator callback`,
-        { meta: { relation: fieldName, model: modelName, problem: 'missing-callback' } },
+        `Relation field "${fieldName}" on model "${messageName}" expects a mutator callback`,
+        { meta: { relation: fieldName, model: messageName, problem: 'missing-callback' } },
       );
     }
 
@@ -110,7 +121,7 @@ function parseModelInput(
     const mutations = elements.map((element, index) => {
       const at = Array.isArray(result) ? index : undefined;
       if (Array.isArray(element) || !isRelationMutationDescriptor(element)) {
-        throw invalidRelationField(fieldName, modelName, Array.isArray(element), at);
+        throw invalidRelationField(fieldName, messageName, Array.isArray(element), at);
       }
       return element;
     });
@@ -120,11 +131,11 @@ function parseModelInput(
     ) {
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `Relation "${fieldName}" on model "${modelName}" is a to-one relation and takes one operation, not ${mutations.length}`,
+        `Relation "${fieldName}" on model "${messageName}" is a to-one relation and takes one operation, not ${mutations.length}`,
         {
           meta: {
             relation: fieldName,
-            model: modelName,
+            model: messageName,
             reason: 'to-one-relation',
             operations: mutations.length,
           },

@@ -502,7 +502,7 @@ A variant model (declared with `@@base`) takes no class: `collections: { Bug: Bu
 
 `db.orm.public.Bug` is the same collection as `db.orm.public.Task.variant('bug')`: only bugs, with `Task`'s fields and relations and `Bug`'s own. Use either; do not add a filter on the discriminator, and do not call `.variant(...)` on `Bug`. A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
 
-After `.variant(...)` and on a variant's collection, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
+After `.variant(...)` and on a variant's collection, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, `optionalFilters` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
 
 An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
 

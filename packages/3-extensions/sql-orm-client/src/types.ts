@@ -1357,7 +1357,14 @@ type VariantValueOf<
       }[keyof V & string]
     : never;
 
-/** The collection that stands for `ModelName`, resolved in this one type as `collectionTargetOf` resolves it at run time. */
+/**
+ * The models of a namespace in which `ModelName` is a variant: whether {@link CollectionTargetOf} narrows it, as a shortcut for `RelationMutationFields`, where resolving the target of every relation costs too much. The two must agree on what makes a model a variant, its `base`.
+ */
+type VariantModelNamed<ModelName> = {
+  readonly [K in ModelName & string]: { readonly base: object };
+};
+
+/** The collection that stands for `ModelName`, resolved in this type as `collectionTargetOf` resolves it at run time. {@link VariantModelNamed} answers only whether it is narrowed. */
 export type CollectionTargetOf<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -3668,11 +3675,6 @@ type VariantRelationMutationCallback<
 ) => Cardinality extends '1:1' | 'N:1'
   ? ToOneRelationMutationResult<TContract, Target['model'], Target['namespace']>
   : RelationMutationResult<TContract, Target['model'], Target['namespace']>;
-
-/** The models of a namespace in which `ModelName` is a variant. It answers whether a relation's target is one for less than resolving the target would cost on every relation. */
-type VariantModelNamed<ModelName> = {
-  readonly [K in ModelName & string]: { readonly base: object };
-};
 
 type RelationMutationFields<
   TContract extends Contract<SqlStorage>,

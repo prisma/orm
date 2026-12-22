@@ -1,14 +1,18 @@
+import { textColumn } from '@internal/adapter-postgres/column-types';
 import type { ResultType, Scalars } from '@internal/framework-components/runtime';
+import { field } from '@internal/sql-contract-ts/contract-builder';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { CollectionRowOf } from '../src/collection-types';
+import type { CollectionRowOf, Filtered } from '../src/collection-types';
 import { all } from '../src/filters';
-import { orm } from '../src/orm';
-import type { RuntimeQueryable } from '../src/types';
+import type { FragmentMember } from '../src/fragments';
+import { orm, type VariantCollection } from '../src/orm';
+import type { RuntimeQueryable, ShorthandWhereFilter } from '../src/types';
 import type { Contract, Models } from './fixtures/polymorphism/generated/contract';
 
 declare const runtime: RuntimeQueryable;
 declare const context: ExecutionContext<Contract>;
+declare const client: FragmentMember<Contract>;
 
 const db = orm({ runtime, context }).public;
 
@@ -78,6 +82,36 @@ describe('the collection of a variant model', () => {
     db.Feature.with(severe);
     // @ts-expect-error the fragment is for bugs
     db.Task.with(severe);
+  });
+});
+
+describe('a fragment for any model on the collection of a variant', () => {
+  test('applies when it declares a base field, or a field of the variant as the variant does', () => {
+    const titled = client.fragment({ title: field.column(textColumn) }, (rows) =>
+      rows.where((r) => r.title.eq('Crash')),
+    );
+    expectTypeOf(db.Bug.with(titled)).toEqualTypeOf<Filtered<typeof db.Bug>>();
+    const severe = client.fragment({ severity: field.column(textColumn) }, (rows) =>
+      rows.where((r) => r.severity.eq('high')),
+    );
+    expectTypeOf(db.Bug.with(severe)).toEqualTypeOf<Filtered<typeof db.Bug>>();
+    const optionalSeverity = client.fragment(
+      { severity: field.column(textColumn).optional() },
+      (rows) => rows.where((r) => r.severity.isNull()),
+    );
+    // @ts-expect-error Bug.severity is required
+    db.Bug.with(optionalSeverity);
+  });
+});
+
+describe('types named with a variant', () => {
+  test('VariantCollection names its collection, and ShorthandWhereFilter takes the variant value', () => {
+    expectTypeOf(db.Bug).toEqualTypeOf<VariantCollection<Contract, 'Bug', 'public'>>();
+    const filter: ShorthandWhereFilter<Contract, 'public', 'Task', 'bug'> = {
+      title: 'Crash',
+      severity: 'high',
+    };
+    db.Bug.where(filter);
   });
 });
 

@@ -1066,7 +1066,7 @@ function addChildOwned(
     contract,
     relation.toNamespace,
     relation.to,
-    relation.toVariant,
+    relation.toVariantValue,
   );
   rejectNullOnRequiredKey(
     contract,
@@ -1382,8 +1382,8 @@ function nestedConflictOf(
     return undefined;
   }
   const { contract } = b.context;
-  const { to, toNamespace, toVariant } = relation;
-  const variantValue = variant ?? toVariant;
+  const { to, toNamespace, toVariantValue } = relation;
+  const variantValue = variant ?? toVariantValue;
   const [namespaceId, modelName] = addressedModel(contract, toNamespace, to, variantValue);
   const resolved = resolveConflict(
     contract,

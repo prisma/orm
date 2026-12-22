@@ -889,14 +889,15 @@ export class CollectionBase<
     const selectedVariantValue = this.state.variantValue;
 
     if (selectedVariantValue !== undefined) {
+      const variantName = this.#addressedModelName();
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `variant("${value}") cannot be called on model "${this.modelName}" because variant("${selectedVariantValue}") is already selected; call variant() on the base collection instead`,
+        `variant("${value}") cannot be called on a collection of "${variantName}", which is already narrowed to the variant "${selectedVariantValue}" of model "${this.modelName}"; use it as it is, or call variant() on "${this.modelName}"`,
         {
           meta: {
             method: 'variant',
-            model: this.modelName,
-            variant: polyInfo?.variants.get(selectedVariantValue)?.modelName,
+            model: variantName,
+            variant: variantName,
             selectedValue: selectedVariantValue,
             reason: 'variant-already-selected',
           },
@@ -2552,7 +2553,7 @@ export class CollectionBase<
     throw ormError('ORM.OPERATION_UNSUPPORTED', message, {
       meta: {
         method,
-        model: this.modelName,
+        model: this.#addressedModelName(),
         variant: this.#addressedModelName(),
         reason: 'mti-variant',
       },
@@ -3167,7 +3168,7 @@ export class CollectionBase<
         relation.toNamespace,
         relation.to,
         emptyState(createCollectionTables(this.contract, relation.toNamespace, relation.to)),
-        relation.toVariant,
+        relation.toVariantValue,
       ),
       includeRefinementMode: false,
     });

@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'841213fff54fd64b45d9e7bec9d3ea8c4457557bee9bf3a75ce0a7ae3e3064db'>;
+  StorageHashBase<'56556f78e92853efe11f4f4b9df78aa562a6933c581ee99650a860dc3cf3095e'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -296,8 +296,8 @@ type FieldTypeOverrides = {
     readonly models: {
       readonly Task: {
         readonly type: {
-          readonly output: 'bug' | 'chore' | 'feature';
-          readonly input: 'bug' | 'chore' | 'feature';
+          readonly output: 'bug' | 'chore' | 'feature' | 'story';
+          readonly input: 'bug' | 'chore' | 'feature' | 'story';
         };
       };
     };
@@ -323,8 +323,8 @@ type ColumnTypeOverrides = {
   readonly public: {
     readonly tasks: {
       readonly type: {
-        readonly output: 'bug' | 'chore' | 'feature';
-        readonly input: 'bug' | 'chore' | 'feature';
+        readonly output: 'bug' | 'chore' | 'feature' | 'story';
+        readonly input: 'bug' | 'chore' | 'feature' | 'story';
       };
     };
   };
@@ -351,15 +351,19 @@ export namespace Models {
     type: 'bug';
     assigneeId: FieldOutputTypes['public']['Bug']['assigneeId'];
     severity: FieldOutputTypes['public']['Bug']['severity'];
+    notes: public_Note[];
+    tags: public_Tag[];
     assignee: public_Person | null;
-    readonly [RelationKeys]?: 'assignee';
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'assignee';
   };
   export type public_Chore = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
     type: 'chore';
     effort: FieldOutputTypes['public']['Chore']['effort'];
-    readonly [RelationKeys]?: never;
+    notes: public_Note[];
+    tags: public_Tag[];
+    readonly [RelationKeys]?: 'notes' | 'tags';
   };
   export type public_Feature = {
     id: FieldOutputTypes['public']['Task']['id'];
@@ -368,16 +372,25 @@ export namespace Models {
     assigneeId: FieldOutputTypes['public']['Feature']['assigneeId'];
     code: FieldOutputTypes['public']['Feature']['code'];
     priority: FieldOutputTypes['public']['Feature']['priority'];
+    notes: public_Note[];
+    tags: public_Tag[];
     assignee: public_Person | null;
     releases: public_Release[];
-    readonly [RelationKeys]?: 'assignee' | 'releases';
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'assignee' | 'releases';
+  };
+  export type public_Note = {
+    id: FieldOutputTypes['public']['Note']['id'];
+    taskId: FieldOutputTypes['public']['Note']['taskId'];
+    task: public_AnyTask | null;
+    readonly [RelationKeys]?: 'task';
   };
   export type public_Person = {
     id: FieldOutputTypes['public']['Person']['id'];
     name: FieldOutputTypes['public']['Person']['name'];
     bugs: public_Bug[];
     features: public_Feature[];
-    readonly [RelationKeys]?: 'bugs' | 'features';
+    stories: public_Story[];
+    readonly [RelationKeys]?: 'bugs' | 'features' | 'stories';
   };
   export type public_Release = {
     featureCode: FieldOutputTypes['public']['Release']['featureCode'];
@@ -386,13 +399,39 @@ export namespace Models {
     feature: public_Feature | null;
     readonly [RelationKeys]?: 'feature';
   };
+  export type public_Story = {
+    id: FieldOutputTypes['public']['Task']['id'];
+    title: FieldOutputTypes['public']['Task']['title'];
+    type: 'story';
+    authorId: FieldOutputTypes['public']['Story']['authorId'];
+    points: FieldOutputTypes['public']['Story']['points'];
+    notes: public_Note[];
+    tags: public_Tag[];
+    author: public_Person;
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'author';
+  };
+  export type public_Tag = {
+    id: FieldOutputTypes['public']['Tag']['id'];
+    name: FieldOutputTypes['public']['Tag']['name'];
+    tasks: public_AnyTask[];
+    readonly [RelationKeys]?: 'tasks';
+  };
   export type public_Task = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
-    type: 'bug' | 'chore' | 'feature';
-    readonly [RelationKeys]?: never;
+    type: 'bug' | 'chore' | 'feature' | 'story';
+    notes: public_Note[];
+    tags: public_Tag[];
+    readonly [RelationKeys]?: 'notes' | 'tags';
   };
-  export type public_AnyTask = public_Bug | public_Chore | public_Feature;
+  export type public_TaskTag = {
+    tagId: FieldOutputTypes['public']['TaskTag']['tagId'];
+    taskId: FieldOutputTypes['public']['TaskTag']['taskId'];
+    tag: public_Tag;
+    task: public_AnyTask;
+    readonly [RelationKeys]?: 'tag' | 'task';
+  };
+  export type public_AnyTask = public_Bug | public_Chore | public_Feature | public_Story;
 }
 
 export declare const models: {
@@ -400,9 +439,13 @@ export declare const models: {
     Bug: Models.public_Bug;
     Chore: Models.public_Chore;
     Feature: Models.public_Feature;
+    Note: Models.public_Note;
     Person: Models.public_Person;
     Release: Models.public_Release;
+    Story: Models.public_Story;
+    Tag: Models.public_Tag;
     Task: Models.public_Task;
+    TaskTag: Models.public_TaskTag;
     AnyTask: Models.public_AnyTask;
   };
 };
@@ -427,12 +470,6 @@ type ContractBase = Omit<
           readonly table: {
             readonly features: {
               columns: {
-                readonly code: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
                 readonly feature_assignee_id: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -451,9 +488,15 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['code'] }];
+              uniques: readonly [{ readonly columns: readonly ['title'] }];
               indexes: readonly [
                 {
                   readonly name: 'features_feature_assignee_id_idx_12d41ee5';
@@ -480,6 +523,46 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'features';
                     readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly notes: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly task_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'notes_task_id_idx_5d5ac774';
+                  readonly prefix: 'notes_task_id_idx';
+                  readonly columns: readonly ['task_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notes';
+                    readonly columns: readonly ['task_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -550,7 +633,143 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'features';
-                    readonly columns: readonly ['code'];
+                    readonly columns: readonly ['title'];
+                  };
+                },
+              ];
+            };
+            readonly stories: {
+              columns: {
+                readonly author_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly points: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'stories_author_id_idx_f3862461';
+                  readonly prefix: 'stories_author_id_idx';
+                  readonly columns: readonly ['author_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stories';
+                    readonly columns: readonly ['author_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'people';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stories';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly tags: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly task_tags: {
+              columns: {
+                readonly tag_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly task_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['task_id', 'tag_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'task_tags_tag_id_idx_94b47830';
+                  readonly prefix: 'task_tags_tag_id_idx';
+                  readonly columns: readonly ['tag_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'task_tags_task_id_idx_5d5ac774';
+                  readonly prefix: 'task_tags_task_id_idx';
+                  readonly columns: readonly ['task_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'task_tags';
+                    readonly columns: readonly ['tag_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tags';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'task_tags';
+                    readonly columns: readonly ['task_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
+                    readonly columns: readonly ['id'];
                   };
                 },
               ];
@@ -627,7 +846,7 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly 'Task.type': {
               readonly kind: 'valueSet';
-              readonly values: readonly ['bug', 'chore', 'feature'];
+              readonly values: readonly ['bug', 'chore', 'feature', 'story'];
             };
           };
         };
@@ -640,8 +859,11 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly notes: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
     readonly releases: { readonly namespace: 'public' & NamespaceId; readonly model: 'Release' };
+    readonly tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
+    readonly task_tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'TaskTag' };
     readonly tasks: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
   };
   readonly domain: {
@@ -743,11 +965,42 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly assigneeId: { readonly column: 'feature_assignee_id' };
-                readonly code: { readonly column: 'code' };
+                readonly code: { readonly column: 'title' };
                 readonly priority: { readonly column: 'priority' };
               };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Note: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly taskId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly task: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['taskId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'notes';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly taskId: { readonly column: 'task_id' };
+              };
+            };
           };
           readonly Person: {
             readonly fields: {
@@ -778,6 +1031,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['assigneeId'];
+                };
+              };
+              readonly stories: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Story';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['authorId'];
                 };
               };
             };
@@ -829,6 +1093,78 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Story: {
+            readonly fields: {
+              readonly authorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly points: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly author: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Person';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['authorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'stories';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly authorId: { readonly column: 'author_id' };
+                readonly points: { readonly column: 'points' };
+              };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Tag: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly tasks: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:M';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['tag_id'];
+                };
+                readonly through: {
+                  readonly table: 'task_tags';
+                  readonly namespaceId: 'public';
+                  readonly parentColumns: readonly ['tag_id'];
+                  readonly childColumns: readonly ['task_id'];
+                  readonly targetColumns: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'tags';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+              };
+            };
+          };
           readonly Task: {
             readonly fields: {
               readonly id: {
@@ -844,7 +1180,31 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly notes: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['taskId'];
+                };
+              };
+              readonly tags: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
+                readonly cardinality: 'N:M';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['task_id'];
+                };
+                readonly through: {
+                  readonly table: 'task_tags';
+                  readonly namespaceId: 'public';
+                  readonly parentColumns: readonly ['task_id'];
+                  readonly childColumns: readonly ['tag_id'];
+                  readonly targetColumns: readonly ['id'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'tasks';
               readonly namespaceId: 'public';
@@ -864,6 +1224,50 @@ type ContractBase = Omit<
               readonly feature: {
                 readonly namespace: 'public' & NamespaceId;
                 readonly model: 'Feature';
+              };
+              readonly story: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Story';
+              };
+            };
+          };
+          readonly TaskTag: {
+            readonly fields: {
+              readonly tagId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly taskId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly tag: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['tagId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly task: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['taskId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'task_tags';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly tagId: { readonly column: 'tag_id' };
+                readonly taskId: { readonly column: 'task_id' };
               };
             };
           };

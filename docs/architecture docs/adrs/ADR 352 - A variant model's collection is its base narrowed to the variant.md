@@ -81,13 +81,13 @@ So a variant's collection reads only rows of the variant, with the base's fields
 
 **On a narrowed collection, what a package or an index adds comes from both models.** A callback's `indexes` holds the indexes of the base's table and those of the variant's own table. `using` holds the methods packages contribute for the base and those for the variant. On a shared name the variant's wins, as the variant's own relation wins over a base relation of the same name.
 
-**Messages name the variant.** An error about `db.Bug` says `Bug`, not `Task`, and TypeScript prints its type as `VariantCollection<Contract, "Bug", "public">`.
+**Messages name the variant.** An error about `db.Bug` says `Bug`, not `Task`, in its message and in `meta.model`, and TypeScript prints its type as `VariantCollection<Contract, "Bug", "public">`. A message names the base where the base is what it is about: `ORM.VARIANT_KEY_CONFLICT`, because the variants share the base's key; a foreign key a nested write would set to null, which belongs to the model that declares it; and a fragment applied to the wrong collection, which it names by the call that gives each, such as `public.Task.variant('bug')`.
 
 This applies to the SQL ORM client. The MongoDB client has no collection for a variant: a variant is reached through `variant()` on its base.
 
 ## How it works
 
-One function, `collectionTargetOf`, turns a model name into the collection it stands for: the base's namespace and name, and the variant's discriminator value. One type, `CollectionTargetOf`, does the same for the compiler. The namespace member and every relation go through them. A resolved relation names the base model and the variant (`to`, `toVariant`), so code that follows a relation reads the base and narrows it, and never sees the variant model as a target of its own.
+One function, `collectionTargetOf`, turns a model name into the collection it stands for: the base's namespace and name, and the variant's discriminator value. One type, `CollectionTargetOf`, does the same for the compiler. The namespace member and every relation go through them. A resolved relation names the base model and the variant (`to`, `toVariantValue`), so code that follows a relation reads the base and narrows it, and never sees the variant model as a target of its own.
 
 The columns a relation joins on can be on either of a variant's two tables. `Person.features` joins on `features.assigneeId`. A relation that references a key the variant inherits joins on `tasks.id`; the client follows one, but PSL does not accept it yet. `resolveRelationTargetColumns` says which table holds them. When it is the variant's own table:
 

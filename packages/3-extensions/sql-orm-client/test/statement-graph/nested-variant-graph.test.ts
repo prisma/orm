@@ -63,13 +63,19 @@ function relatedCollection(ctx: TestContext = context) {
     new Collection({ runtime, context: ctx }, relation.to, { namespaceId: relation.toNamespace });
 }
 
-function parsed(modelName: string, data: Record<string, unknown>, ctx: TestContext = context) {
+function parsed(
+  modelName: string,
+  data: Record<string, unknown>,
+  ctx: TestContext = context,
+  variantValue?: string,
+) {
   return parseMutationInput(
     ctx.contract,
     'public',
     modelName,
     data as never,
     relatedCollection(ctx),
+    variantValue,
   );
 }
 
@@ -314,7 +320,7 @@ describe('a nested create of a variant stored in its own table', () => {
     }).variant('feature');
     return createGraph(
       { context, state: features.state, modelName: 'Task', namespaceId: 'public' },
-      parsed('Task', row),
+      parsed('Task', row, context, 'feature'),
     );
   }
 
@@ -918,7 +924,10 @@ describe('updateAll and deleteAll on a variant', () => {
 });
 
 describe('the discriminator in update data', () => {
-  const refusal = { code: 'ORM.FIELD_IMMUTABLE', meta: { model: 'Task', field: 'type' } };
+  const refusal = (model: string) => ({
+    code: 'ORM.FIELD_IMMUTABLE',
+    meta: { model, field: 'type' },
+  });
 
   it('is refused by every top-level update before any statement runs', async () => {
     const runtime = createMockRuntime();
@@ -956,7 +965,7 @@ describe('the discriminator in update data', () => {
       ),
     );
 
-    expect(errors).toMatchObject(calls.map(() => refusal));
+    expect(errors).toMatchObject(['Task', 'Task', 'Feature', 'Bug', 'Task', 'Bug'].map(refusal));
     expect(runtime.executions).toEqual([]);
   });
 
@@ -972,6 +981,6 @@ describe('the discriminator in update data', () => {
         tasks.variant('bug').where({ title: 'Crash' }).updateFirst({ type: 'feature' }),
     ].map((tasks) => thrownBy(() => updateOf('Project', { tasks })));
 
-    expect(errors).toMatchObject(errors.map(() => refusal));
+    expect(errors).toMatchObject(['Task', 'Task', 'Feature', 'Bug', 'Bug'].map(refusal));
   });
 });

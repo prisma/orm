@@ -127,8 +127,8 @@ describe('a relation to a variant', () => {
   const targetOf = (modelName: string, relation: string) => {
     const resolved = resolveModelRelations(contract, 'public', modelName)[relation];
     if (resolved === undefined) throw new Error(`no relation ${relation}`);
-    const { to, toNamespace, toVariant } = resolved;
-    return { to, toNamespace, toVariant, ...resolveRelationTargetColumns(contract, resolved) };
+    const { to, toNamespace, toVariantValue } = resolved;
+    return { to, toNamespace, toVariantValue, ...resolveRelationTargetColumns(contract, resolved) };
   };
 
   it("joins on the variant's own table for its own field, and on the base table for a field it inherits", () => {
@@ -141,28 +141,28 @@ describe('a relation to a variant', () => {
       sharedTable: {
         to: 'Task',
         toNamespace: 'public',
-        toVariant: 'bug',
+        toVariantValue: 'bug',
         columns: ['bug_assignee_person_id'],
         ownTableOf: undefined,
       },
       ownField: {
         to: 'Task',
         toNamespace: 'public',
-        toVariant: 'feature',
+        toVariantValue: 'feature',
         columns: ['feature_assignee_person_id'],
         ownTableOf: 'feature',
       },
       inheritedKey: {
         to: 'Task',
         toNamespace: 'public',
-        toVariant: 'feature',
+        toVariantValue: 'feature',
         columns: ['id'],
         ownTableOf: undefined,
       },
       throughJunction: {
         to: 'Task',
         toNamespace: 'public',
-        toVariant: 'feature',
+        toVariantValue: 'feature',
         columns: ['id'],
         ownTableOf: undefined,
       },
@@ -174,7 +174,7 @@ describe('a relation to a variant', () => {
       resolveRelationTargetColumns(contract, {
         to: 'Task',
         toNamespace: 'public',
-        toVariant: 'feature',
+        toVariantValue: 'feature',
         on: { targetFields: ['id', 'assigneeId'] },
       }),
     ).toThrow(/joins on fields of both of the variant's tables: id, assigneeId/);

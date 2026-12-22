@@ -548,6 +548,7 @@ await db.Feature.where({ id: 1 }).deleteAll();                  // the base row 
 - `variant()` on it is a type error and throws `ORM.OPERATION_UNSUPPORTED`, because the variant is already selected.
 - A bulk write on it needs a `where`. To write every row of the variant, use `where(all())`.
 - `whereUnique` also takes a unique key of the variant's own table.
+- To name its type, for a function parameter for example, write `VariantCollection<Contract, 'Bug', 'public'>`; `Collection<Contract, 'Bug'>` is not its type. An object filter is `ShorthandWhereFilter<Contract, 'public', 'Task', 'bug'>`, with the variant's value as the fourth argument. `CreateInput<Contract, 'Bug'>` and `ModelAccessor<Contract, 'Bug'>` have only the variant's own fields, and the full ones have no named type yet: write the object or the callback inline, where it is inferred.
 
 A relation whose target is a variant reaches the same collection. With `features Feature[]` on `Person`, `include('features')` returns full feature rows, the refinement, relation filters and counts take inherited fields and the variant's own, and nested writes act on rows of the variant, as `r.variant(value)` does on a relation to the base model. The mutator of such a relation has no `variant()`.
 

@@ -483,31 +483,33 @@ export function resolveRelationTargetColumns(
   contract: Contract<SqlStorage>,
   relation: RelationTargetReference,
 ): RelationTargetColumns {
-  const { to, toNamespace, toVariant, through } = relation;
+  const { to, toNamespace, toVariantValue, through } = relation;
   const ownFields =
-    toVariant === undefined ? {} : resolveVariantFieldColumns(contract, toNamespace, to, toVariant);
+    toVariantValue === undefined
+      ? {}
+      : resolveVariantFieldColumns(contract, toNamespace, to, toVariantValue);
   if (through !== undefined) {
     const ownColumns = Object.values(ownFields).map(({ column }) => column);
     const inOwnTable =
       ownColumns.length > 0 && through.targetColumns.every((column) => ownColumns.includes(column));
     return {
       columns: through.targetColumns,
-      ownTableOf: inOwnTable ? toVariant : undefined,
+      ownTableOf: inOwnTable ? toVariantValue : undefined,
     };
   }
   const { targetFields } = relation.on;
   const own = targetFields.filter((field) => Object.hasOwn(ownFields, field));
   if (own.length > 0 && own.length < targetFields.length) {
     throw new InvariantError(
-      `A relation to variant "${toVariant}" of model "${to}" joins on fields of both of the variant's tables: ${targetFields.join(', ')}`,
+      `A relation to variant "${toVariantValue}" of model "${to}" joins on fields of both of the variant's tables: ${targetFields.join(', ')}`,
     );
   }
-  const [namespaceId, modelName] = addressedModel(contract, toNamespace, to, toVariant);
+  const [namespaceId, modelName] = addressedModel(contract, toNamespace, to, toVariantValue);
   return {
     columns: targetFields.map((field) =>
       columnOfContractField(contract, namespaceId, modelName, field),
     ),
-    ownTableOf: own.length > 0 ? toVariant : undefined,
+    ownTableOf: own.length > 0 ? toVariantValue : undefined,
   };
 }
 
@@ -648,7 +650,7 @@ export interface RelationTargetReference {
   readonly to: string;
   readonly toNamespace: string;
   /** The variant the target's collection is narrowed to, by its discriminator value. */
-  readonly toVariant?: string;
+  readonly toVariantValue?: string;
   readonly on: { readonly targetFields: readonly string[] };
   readonly through?: Pick<ContractRelationThrough, 'targetColumns'>;
 }
@@ -666,9 +668,9 @@ export interface ResolvedRelation extends RelationTargetReference {
 /** The model a relation names in the contract, for messages: the variant, not its base. */
 export function relationTargetName(
   contract: Contract<SqlStorage>,
-  { to, toNamespace, toVariant }: RelationTargetReference,
+  { to, toNamespace, toVariantValue }: RelationTargetReference,
 ): string {
-  return addressedName(contract, toNamespace, to, toVariant);
+  return addressedName(contract, toNamespace, to, toVariantValue);
 }
 
 export interface ResolvedIncludeRelation {
@@ -759,7 +761,7 @@ export function resolveIncludeRelation(
     relatedModelName: relation.to,
     relatedNamespaceId: relation.toNamespace,
     relatedTableName,
-    ...ifDefined('relatedVariantValue', relation.toVariant),
+    ...ifDefined('relatedVariantValue', relation.toVariantValue),
     ...ifDefined('localVariantValue', localVariantValue),
     ...ifDefined('targetVariantValue', target.ownTableOf),
     targetColumns: relation.through === undefined ? target.columns : relation.on.targetFields,
@@ -896,7 +898,7 @@ export function resolveModelRelations(
     resolved[name] = {
       to: target.modelName,
       toNamespace: target.namespaceId,
-      ...ifDefined('toVariant', target.variantValue),
+      ...ifDefined('toVariantValue', target.variantValue),
       ...ifDefined('toSpace', rel.to.space),
       cardinality: parseRelationCardinality(rel.cardinality),
       on: {

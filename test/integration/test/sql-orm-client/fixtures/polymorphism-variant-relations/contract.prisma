@@ -1,11 +1,14 @@
 // use prisma-8
 
-// Relations whose target is a variant: to a variant in the base table (Bug) and to one with its own table (Feature), by a foreign key the variant holds and by one the other model holds.
+// Relations whose target is a variant: to a variant in the base table (Bug) and to one with its own table (Feature), by a foreign key the variant holds and by one the other model holds. Story requires its foreign key to Person, and stores its key `slug` in a column named `title`, which the base table also has. Tag and Note relate to Task by the keys a relation to Feature would use.
 
 model Task {
   id    Int    @id @default(autoincrement())
   title String
   type  String
+
+  tags  Tag[]
+  notes Note[]
 
   @@discriminator(type)
   @@map("tasks")
@@ -38,12 +41,25 @@ model Chore {
   @@base(Task, "chore")
 }
 
+model Story {
+  slug     String @unique @map("title")
+  points   Int
+  authorId Int    @map("author_id")
+
+  author   Person    @relation(fields: [authorId], references: [id])
+  chapters Chapter[]
+
+  @@base(Task, "story")
+  @@map("stories")
+}
+
 model Person {
   id   Int    @id
   name String
 
   bugs     Bug[]
   features Feature[]
+  stories  Story[]
 
   @@map("people")
 }
@@ -56,4 +72,42 @@ model Release {
   feature Feature? @relation(fields: [featureCode], references: [code])
 
   @@map("releases")
+}
+
+model Chapter {
+  id        Int     @id
+  storySlug String? @map("story_slug")
+
+  story Story? @relation(fields: [storySlug], references: [slug])
+
+  @@map("chapters")
+}
+
+model Tag {
+  id   Int    @id
+  name String
+
+  tasks Task[]
+
+  @@map("tags")
+}
+
+model TaskTag {
+  taskId Int @map("task_id")
+  tagId  Int @map("tag_id")
+
+  task Task @relation(fields: [taskId], references: [id])
+  tag  Tag  @relation(fields: [tagId], references: [id])
+
+  @@id([taskId, tagId])
+  @@map("task_tags")
+}
+
+model Note {
+  id     Int  @id
+  taskId Int? @map("task_id")
+
+  task Task? @relation(fields: [taskId], references: [id])
+
+  @@map("notes")
 }
