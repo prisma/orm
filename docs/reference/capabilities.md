@@ -108,7 +108,7 @@ A schema that has a block and whose config entry also has a list is refused with
 
 In `defineContract`, the config's contract entry and `prisma7Schema`, the list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which condition failed. So in these places, and in a `capabilities` block, a contract must require at least one capability. A source built with `prismaContract` takes any list, including `requiredCapabilities: []`, which emits a contract that requires nothing.
 
-A contract that leaves the list out is refused with `CONTRACT.ARGUMENT_INVALID`, which shows what to write. `defineContract` and `prisma7Schema` without it are a type error, and are refused when they run, with the line to write and its import. A Prisma schema with no `capabilities` block, given as a bare `.prisma` path or as a config entry with no list, is refused when its contract is loaded, with the block to add.
+A contract that leaves the list out is refused with `CONTRACT.ARGUMENT_INVALID`, which shows what to write, except one from a source the config builds itself (see below). `defineContract` and `prisma7Schema` without it are a type error, and are refused when they run, with the line to write and its import. A Prisma schema with no `capabilities` block, given as a bare `.prisma` path or as a config entry with no list, is refused when its contract is loaded, with the block to add.
 
 To leave a capability out, filter it out or write the keys yourself:
 
