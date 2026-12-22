@@ -8,6 +8,12 @@
     },
     {
       "package": "@prisma/orm-extension-pgvector",
+      "type": "NearestDistance",
+      "status": "input",
+      "reason": "Callers pass it to <field>_nearest to pick a distance; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-extension-pgvector",
       "type": "VectorConversionCode",
       "status": "input",
       "reason": "A caller passes it to PgVectorCodec.assertVector() as the code of the error to raise; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
