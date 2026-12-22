@@ -40,12 +40,13 @@ import { dirname, join } from 'pathe';
 import type { PreviousVersionLookup, VersionResult } from './determine-version-utils.ts';
 import {
   assertCanonicalBase,
+  latestDevVersionOf,
   planDispatchPublish,
   planPushPublish,
   RELEASE_TAG,
 } from './determine-version-utils.ts';
 
-// The counter reads one package's `dev` dist-tag as the high-water mark, so
+// The counter reads one package's `dev` dist-tag, beside the git tags, so
 // that package must be one this repo still publishes on every dev build.
 // The standalone bin used to be it, but #30005 retired it and stopped
 // publishing it — leaving its `dev` tag frozen one build behind the packages
@@ -77,7 +78,15 @@ function run(command: string): string | undefined {
 }
 
 function getLatestDevVersion(): string | undefined {
-  return run(`npm view "${PACKAGE_NAME}" dist-tags.dev`);
+  const distTag = run(`npm view "${PACKAGE_NAME}" dist-tags.dev`);
+  const gitTags = execFileSync('git', ['tag', '--list', 'v*-dev.*'], {
+    cwd: rootDir,
+    encoding: 'utf-8',
+  });
+  return latestDevVersionOf(baseVersion, [
+    ...(distTag === undefined ? [] : [distTag]),
+    ...gitTags.split('\n').map((tag) => tag.replace(/^v/, '')),
+  ]);
 }
 
 /**

@@ -138,6 +138,24 @@ export function composeDevVersion(
 }
 
 /**
+ * The newest development build towards the release after `baseVersion`. The registry shows a build
+ * only minutes after accepting it, so `versions` has to include the git tags as well as the `dev`
+ * dist-tag: a number read from the dist-tag alone can already belong to another commit.
+ */
+export function latestDevVersionOf(
+  baseVersion: string,
+  versions: readonly string[],
+): string | undefined {
+  const prefix = `${upcomingRootVersion(baseVersion)}-dev.`;
+  const numbers = versions
+    .filter((version) => version.startsWith(prefix))
+    .map((version) => version.slice(prefix.length))
+    .filter((number) => /^\d+$/.test(number))
+    .map(Number);
+  return numbers.length === 0 ? undefined : `${prefix}${Math.max(...numbers)}`;
+}
+
+/**
  * The root version of the release after `baseVersion`: `8.0.1` on the `8.0.0` release candidates,
  * the next minor's after them (`8.0.1` gives `8.1.0`). Before Prisma 8, `baseVersion` itself.
  */
