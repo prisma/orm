@@ -462,6 +462,8 @@ describe('nullability of a result', () => {
     const { impl } = findOperation(method);
     return Reflect.apply(impl, undefined, args).returnType.nullable;
   };
+  const documentOf = (...groups: boolean[][]) =>
+    fullTextDocument(groups.map((group) => group.map(column)) as unknown as FullTextDocumentGroups);
   const indexOf = (...columns: boolean[]) => ({
     type: 'fullText',
     options: { language: 'english', weightGroups: [columns.map((_, i) => `c${i}`)] },
@@ -492,7 +494,17 @@ describe('nullability of a result', () => {
         oneNullable: nullableResult(method, indexOf(true), TSQUERY),
         oneRequired: nullableResult(method, indexOf(false), TSQUERY),
         twoNullable: nullableResult(method, indexOf(true, true), TSQUERY),
-      }).toEqual({ oneNullable: true, oneRequired: false, twoNullable: false });
+        documentOfOne: nullableResult(method, documentOf([true]), TSQUERY),
+        documentOfTwo: nullableResult(method, documentOf([true, true]), TSQUERY),
+        documentOfTwoGroups: nullableResult(method, documentOf([true], [true]), TSQUERY),
+      }).toEqual({
+        oneNullable: true,
+        oneRequired: false,
+        twoNullable: false,
+        documentOfOne: true,
+        documentOfTwo: false,
+        documentOfTwoGroups: false,
+      });
     },
   );
 });

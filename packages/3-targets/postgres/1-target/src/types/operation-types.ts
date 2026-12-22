@@ -129,7 +129,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
         self: NullableTextualSelf<CT>,
         pattern:
           | TextOperand<CT>
-          | Expression<{ codecId: 'pg/text@1'; nullable: true; many?: never }>,
+          | Expression<{ codecId: 'pg/text@1'; nullable: boolean; many?: never }>,
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };

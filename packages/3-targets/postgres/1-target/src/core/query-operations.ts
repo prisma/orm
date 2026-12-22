@@ -2,7 +2,7 @@ import { type AnyExpression, BinaryExpr } from '@internal/sql-relational-core/as
 import {
   buildOperation,
   isExpression,
-  returnsNullWithOperands,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
@@ -196,7 +196,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         buildOperation({
           method: 'ilike',
           args: [toExpr(self), toExpr(pattern, TEXT_REF)],
-          returns: returnsNullWithOperands(PG_BOOL_CODEC_ID, [self, pattern]),
+          returns: returnsNullOnNullInput(PG_BOOL_CODEC_ID, [self, pattern]),
           lowering: { targetFamily: 'sql', template: '{{self}} ILIKE {{arg0}}' },
         }),
     },
@@ -207,7 +207,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         return buildOperation({
           method: 'fullTextMatches',
           args: [searched.self, toExpr(query, TSQUERY_REF), searched.language, ...searched.rest],
-          returns: returnsNullWithOperands(PG_BOOL_CODEC_ID, [...searched.nullSources, query]),
+          returns: returnsNullOnNullInput(PG_BOOL_CODEC_ID, [...searched.nullSources, query]),
           lowering: { targetFamily: 'sql', template: `${searched.template} @@ {{arg0}}` },
         });
       },
@@ -231,7 +231,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         return buildOperation({
           method: 'fullTextRank',
           args: [searched.self, toExpr(query, TSQUERY_REF), ...fixed, ...searched.rest],
-          returns: returnsNullWithOperands(PG_FLOAT4_CODEC_ID, [...searched.nullSources, query]),
+          returns: returnsNullOnNullInput(PG_FLOAT4_CODEC_ID, [...searched.nullSources, query]),
           lowering: {
             targetFamily: 'sql',
             template: `${fn}(${searched.template}, {{arg0}}${normalization === undefined ? '' : ', {{arg2}}'})`,
@@ -252,7 +252,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
             languageLiteral('fullTextHeadline', languageOf(options)),
             ...(headlineOptions === undefined ? [] : [headlineOptions]),
           ],
-          returns: returnsNullWithOperands(PG_TEXT_CODEC_ID, [self, query]),
+          returns: returnsNullOnNullInput(PG_TEXT_CODEC_ID, [self, query]),
           lowering: {
             targetFamily: 'sql',
             template: `${base}${headlineOptions === undefined ? '' : ', {{arg2}}'})`,

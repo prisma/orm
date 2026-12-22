@@ -2,7 +2,7 @@ import {
   buildOperation,
   codecOf,
   type Expression,
-  returnsNullWithOperands,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import type { CodecTypes } from '../types/codec-types';
@@ -71,7 +71,7 @@ function onGeometry<CodecId extends string>(
   return geometryOperation(
     method,
     template,
-    (operands) => returnsNullWithOperands(codecId, operands),
+    (operands) => returnsNullOnNullInput(codecId, operands),
     geometryArgs,
     otherArgs,
   );
@@ -93,7 +93,7 @@ const postgisMakePoint = (x: unknown, y: unknown, srid?: unknown) =>
       toExpr(y, float8Ref),
       ...(srid === undefined ? [] : [toExpr(srid, int4Ref)]),
     ],
-    returns: returnsNullWithOperands(POSTGIS_GEOMETRY_CODEC_ID, [x, y, srid]),
+    returns: returnsNullOnNullInput(POSTGIS_GEOMETRY_CODEC_ID, [x, y, srid]),
     lowering: {
       targetFamily: 'sql',
       template:
@@ -119,7 +119,7 @@ const postgisMakeEnvelope = (
       toExpr(ymax, float8Ref),
       toExpr(srid, int4Ref),
     ],
-    returns: returnsNullWithOperands(POSTGIS_GEOMETRY_CODEC_ID, [xmin, ymin, xmax, ymax, srid]),
+    returns: returnsNullOnNullInput(POSTGIS_GEOMETRY_CODEC_ID, [xmin, ymin, xmax, ymax, srid]),
     lowering: {
       targetFamily: 'sql',
       template: 'ST_MakeEnvelope({{self}}, {{arg0}}, {{arg1}}, {{arg2}}, {{arg3}})',

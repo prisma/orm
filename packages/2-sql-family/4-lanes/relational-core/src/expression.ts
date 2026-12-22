@@ -203,11 +203,11 @@ export function anyNullable(operands: readonly unknown[]): boolean {
 }
 
 /**
- * The `returns` of an operation that is null when an operand is null, as a `STRICT` PostgreSQL function is. Pass the operands as the caller gave them, before `toExpr`.
+ * The `returns` of an operation that is null when an operand is, like a PostgreSQL function declared `RETURNS NULL ON NULL INPUT`, or `STRICT`. Pass the operands as the caller gave them, before `toExpr`.
  *
- * Give such an operation two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`. `nullable` is typed `never` here so that one implementation fits both.
+ * Give such an operation two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`. `nullable` is typed `never` here so that one implementation fits both, so the compiler does not check that both are there: declare them on the operation's type, and never export a function whose return type is inferred from this.
  */
-export function returnsNullWithOperands<CodecId extends string>(
+export function returnsNullOnNullInput<CodecId extends string>(
   codecId: CodecId,
   operands: readonly unknown[],
 ): { readonly codecId: CodecId; readonly nullable: never } {

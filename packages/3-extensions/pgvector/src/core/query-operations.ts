@@ -2,7 +2,7 @@ import type { CodecRef } from '@internal/framework-components/codec';
 import {
   buildOperation,
   codecOf,
-  returnsNullWithOperands,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
@@ -73,7 +73,7 @@ function distance<CT extends CodecTypesBase>(
       return buildOperation({
         method,
         args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-        returns: returnsNullWithOperands('pg/float8@1', [self, other]),
+        returns: returnsNullOnNullInput('pg/float8@1', [self, other]),
         lowering: {
           targetFamily: 'sql',
           template: template(operand('{{self}}'), operand('{{arg0}}')),
@@ -94,7 +94,7 @@ function vectorFunction<CT extends CodecTypesBase, Result extends string>(
       buildOperation({
         method,
         args: [toExpr(self, vectorCodecOf(self))],
-        returns: returnsNullWithOperands(codecId, [self]),
+        returns: returnsNullOnNullInput(codecId, [self]),
         lowering: { targetFamily: 'sql', template: `${sqlFunction}({{self}})` },
       }),
   };
@@ -118,7 +118,7 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
           method: 'l2Normalize',
           args: [toExpr(self, selfCodec)],
           returns: {
-            ...returnsNullWithOperands(VECTOR_CODEC_ID, [self]),
+            ...returnsNullOnNullInput(VECTOR_CODEC_ID, [self]),
             ...ifDefined('codec', selfCodec),
           },
           lowering: { targetFamily: 'sql', template: 'l2_normalize({{self}})' },
@@ -135,7 +135,7 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
             toExpr(start, INT4_REF),
             toExpr(count, INT4_REF),
           ],
-          returns: returnsNullWithOperands(VECTOR_CODEC_ID, [self, start, count]),
+          returns: returnsNullOnNullInput(VECTOR_CODEC_ID, [self, start, count]),
           lowering: { targetFamily: 'sql', template: 'subvector({{self}}, {{arg0}}, {{arg1}})' },
         }),
     },

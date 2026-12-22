@@ -1,7 +1,7 @@
 import {
   buildOperation,
   type CodecTypesBase,
-  returnsNullWithOperands,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import { PG_INT4_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -29,7 +29,7 @@ function textualOperation<Result extends string>(
           toExpr(self, TEXT_REF),
           ...argumentTypes.map((type, index) => toExpr(rest[index], argumentRefs[type])),
         ],
-        returns: returnsNullWithOperands(result, [self, ...rest]),
+        returns: returnsNullOnNullInput(result, [self, ...rest]),
         lowering: { targetFamily: 'sql', template },
       }),
   } as const;

@@ -130,3 +130,37 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     >();
   });
 });
+
+test("a result in the ORM's fns is nullable when an operand is, and a PostGIS distance always is", () => {
+  type Operand<CodecId extends string, N extends boolean> = Expression<{
+    codecId: CodecId;
+    nullable: N;
+  }>;
+  const vectors = null as unknown as OrmFunctionsOf<CT, PgvectorOperations<CT>>;
+  const texts = null as unknown as OrmFunctionsOf<CT, PostgresOperations<CT>>;
+  const geometries = null as unknown as OrmFunctionsOf<CT, PostgisOperations<CT>>;
+  const vector = null as unknown as Operand<'pg/vector@1', false>;
+  const nullableVector = null as unknown as Operand<'pg/vector@1', true>;
+  const text = null as unknown as Operand<'pg/text@1', false>;
+  const nullableText = null as unknown as Operand<'pg/text@1', true>;
+  const geometry = null as unknown as Operand<'pg/geometry@1', false>;
+  const nullableGeometry = null as unknown as Operand<'pg/geometry@1', true>;
+
+  expectTypeOf(vectors.cosineDistance(vector, vector).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(
+    vectors.cosineDistance(nullableVector, vector).returnType.nullable,
+  ).toEqualTypeOf<true>();
+  expectTypeOf(vectors.cosineDistance(vector, null).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(texts.ilike(text, '%a%').returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(texts.ilike(nullableText, '%a%').returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(geometries.area(geometry).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(geometries.area(nullableGeometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(geometries.contains(geometry, geometry).returnType.nullable).toEqualTypeOf<false>();
+  expectTypeOf(geometries.distance(geometry, geometry).returnType.nullable).toEqualTypeOf<true>();
+  expectTypeOf(
+    geometries.distanceSphere(geometry, geometry).returnType.nullable,
+  ).toEqualTypeOf<true>();
+  expectTypeOf(
+    geometries.distanceMeters(geometry, geometry).returnType.nullable,
+  ).toEqualTypeOf<true>();
+});

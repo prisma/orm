@@ -52,6 +52,8 @@ test('a result is nullable when an operand is, and only then', () => {
     expectTypeOf(fns.ilike(f.title, '%a%').returnType.nullable).toEqualTypeOf<false>();
     expectTypeOf(fns.ilike(f.body, '%a%').returnType.nullable).toEqualTypeOf<true>();
     expectTypeOf(fns.ilike(f.title, f.body).returnType.nullable).toEqualTypeOf<true>();
+    const pattern = null as unknown as Expression<{ codecId: 'pg/text@1'; nullable: boolean }>;
+    expectTypeOf(fns.ilike(f.title, pattern).returnType.nullable).toEqualTypeOf<true>();
     return fns.ilike(f.body, '%a%');
   });
 });
@@ -59,11 +61,23 @@ test('a result is nullable when an operand is, and only then', () => {
 test('a full-text result is nullable only for one nullable column', () => {
   const documents = db.public.documents;
   const q = tsquery`${'zeb'}:*`;
+  type OneColumnIndex<N extends boolean> = {
+    readonly type: 'fullText';
+    readonly options: {
+      readonly language: 'english';
+      readonly weightGroups: readonly [readonly ['body']];
+    };
+    readonly columns: { readonly body: Expression<{ codecId: 'pg/text@1'; nullable: N }> };
+  };
+  const requiredIndex = null as unknown as OneColumnIndex<false>;
+  const optionalIndex = null as unknown as OneColumnIndex<true>;
 
   documents.select('id').where((f, fns) => {
     expectTypeOf(fns.fullTextRank(f.title, q).returnType.nullable).toEqualTypeOf<false>();
     expectTypeOf(fns.fullTextRank(f.body, q).returnType.nullable).toEqualTypeOf<true>();
     expectTypeOf(fns.fullTextHeadline(f.body, q).returnType.nullable).toEqualTypeOf<true>();
+    expectTypeOf(fns.fullTextRank(requiredIndex, q).returnType.nullable).toEqualTypeOf<false>();
+    expectTypeOf(fns.fullTextRank(optionalIndex, q).returnType.nullable).toEqualTypeOf<true>();
     expectTypeOf(
       fns.fullTextRank(documents.indexes.documents_search, q).returnType.nullable,
     ).toEqualTypeOf<false>();

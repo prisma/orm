@@ -108,9 +108,11 @@ readonly impl: {
 };
 ```
 
-The implementation passes the same operands to `returnsNullWithOperands(codecId, operands)`, which gives the `returns` of the AST node, so an expression built from the result has the right nullability too. Decoding does not read it: a null cell is always read as `null`.
+The implementation passes the same operands to `returnsNullOnNullInput(codecId, operands)`, which gives the `returns` of the AST node, so an expression built from the result has the right nullability too. Its `nullable` is typed `never`, so that one implementation fits both overloads. The compiler therefore does not check that an operation has both, which is an exception to the first design principle above; a type test of each operation does. Decoding does not read it: a null cell is always read as `null`.
 
 **The overload for operands of any nullability comes last.** The ORM's column methods read an operation's last overload, so they accept every operand the operation does. A result there is typed as if it could be null, even on a required field. This reaches no row type: it only lets a comparison on the result, such as `p.embedding.cosineDistance(v).eq(null)`, take `null`.
+
+**A search index over one required column is typed as never null, even after an outer join.** The index reference reads its column from the table, not from the join, so `fns.fullTextRank(posts.indexes.body_search, q)` is null for a row with no post while its type is `number`. Passing the joined column, `f.posts.body`, gives the right type.
 
 **Why not one generic signature?** `<Self extends VectorArg>(self: Self, …) => Expression<{ …; nullable: NullableOf<Self> }>` gives the right types in the SQL query builder. The ORM maps each operation's signatures, and a mapped generic signature reads its type parameters at their constraints ([ADR 270](ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md)), so `fns` gave a nullable result for a required column, and a column method lost the result's type altogether. Overloads survive that mapping, up to four for each operation.
 
