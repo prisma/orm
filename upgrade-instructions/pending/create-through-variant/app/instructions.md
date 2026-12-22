@@ -69,6 +69,14 @@ await db.orm.public.Project.create({
 
 In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. The compiler reports nothing in plain JavaScript, or where the data is cast or typed `any`, so there compare the row with the variant's required fields in the schema. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
 
+Rows that an earlier release stored with null in such a field are not repaired. They exist only for a variant without its own `@@map`. On PostgreSQL, `required-variant-field-check` in this upgrade finds them and stops the migration until they have a value. It adds no check on SQLite, MySQL and MariaDB, or on a PostgreSQL table that Prisma does not manage (`@@control(external)`), so look for the rows there yourself, once for each required field of each such variant:
+
+```sql
+select * from tasks where type = 'bug' and severity is null;
+```
+
+Show the user the rows, and ask which value each one gets. Until then, they are read with null in a field whose type says it is never null.
+
 ## `create-needs-foreign-key-or-callback`
 
 Where the compiler reports a missing key field, such as `authorId` or an `id` without a default, or a missing relation field, in a `create()` of the SQL ORM client, give the field, or for a foreign key a callback that supplies it:
