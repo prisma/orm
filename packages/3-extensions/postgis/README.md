@@ -216,6 +216,8 @@ const downtownViewport = bboxPolygon([-122.425, 37.775, -122.4, 37.8], 4326);
 For `LineString`, `MultiPoint`, `MultiLineString`, and `MultiPolygon`, build the object literally:
 
 ```typescript
+import type { Geometry } from '@prisma/orm-extension-postgis/geojson';
+
 const route: Geometry = {
   type: 'LineString',
   coordinates: [[-122.4194, 37.7749], [-122.4106, 37.7765]],
