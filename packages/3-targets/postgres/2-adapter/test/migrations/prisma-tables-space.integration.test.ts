@@ -504,7 +504,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     ).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
       why: expect.stringContaining(
-        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Have a role that has it and is a member of the role that runs this command, such as the owner of the database after GRANT <migrating role> TO <owner>, create the schema for that role with CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>, or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>, then run the command again.',
+        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Either have a role that has that privilege run CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>; that role must be a member of <migrating role>, which the owner of the database becomes with GRANT <migrating role> TO <owner>. Or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>. Then run the command again.',
       ),
     });
     expect(await schemas()).toEqual([]);

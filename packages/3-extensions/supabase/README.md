@@ -174,6 +174,22 @@ The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser`
 
 See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
+### Migrating as a custom role, such as the `prisma` role of Supabase's Prisma guide
+
+Run these as `postgres` before the first `prisma db init`:
+
+```sql
+create schema if not exists prisma authorization prisma;  -- Prisma's own records; the role may not create schemas
+alter default privileges for role prisma in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role prisma in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role prisma in schema public grant all on routines to anon, authenticated, service_role;
+```
+
+- Supabase's default grants on `public` cover only tables `postgres` creates; the last three statements give the role's tables the same grants.
+- The role cannot create a foreign key into `auth.users` or a policy that calls `auth.uid()`, and `postgres` cannot grant it that. Such a contract migrates as `postgres`.
+- `asUser` / `asAnon` / `asServiceRole` need a login role that is a member of `anon`, `authenticated` and `service_role`. `postgres` is; the guide's role is not. Give `supabase()` the `postgres` connection string.
+- A role named `prisma` has Prisma's schema first on its default search path (`"$user", public`), so unqualified names in raw SQL resolve there. `alter role prisma set search_path = public, extensions` avoids that.
+
 ### Authoring RLS in TypeScript
 
 The example authors its RLS policies in PSL (`policy_select` / `policy_update` + `@@rls`). The same policies can be authored in TypeScript via the model builder's `.rls([...])` stage; the emitted wire policy names are identical to the PSL form ([TML-2883](https://github.com/prisma/prisma-next/pull/959)). See [ADR 234](../../../docs/architecture%20docs/adrs/ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md) for the content-addressed wire-name scheme and the [Adapters & Targets subsystem doc](../../../docs/architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md) for the RLS surface.

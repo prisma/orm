@@ -219,7 +219,7 @@ alter default privileges for role prisma in schema public grant all on routines 
 
 - **The schema.** Prisma keeps its own records in a schema named `prisma`, which `db init` / `db update` / `db migrate` create first. The guide's role has no CREATE privilege on the database, so without this the first command fails with `MIGRATION.EXECUTION_FAILED` and `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
 - **The grants.** Supabase's default privileges on `public` apply to tables `postgres` creates. Tables `prisma` creates get no grants for `anon` / `authenticated` / `service_role`, so role-bound queries fail with `permission denied for table …`. These statements give that role's future tables the same grants. Run them before `db init`; for tables created earlier, `grant all on all tables in schema public to anon, authenticated, service_role` (and the same for sequences and routines).
-- **No foreign key into `auth.users`.** Creating one needs USAGE on schema `auth` and REFERENCES on `auth.users`, which `postgres` cannot grant: `supabase_auth_admin` owns them and gave `postgres` no grant option. A contract with a `supabase:auth.AuthUser` relation must run the CLI as `postgres`.
+- **Nothing that reaches into `auth`.** A foreign key into `auth.users` needs USAGE on schema `auth` and REFERENCES on `auth.users`, and a policy calling `auth.uid()` needs USAGE on `auth` (`permission denied for schema auth`). `postgres` cannot grant either: `supabase_auth_admin` and `supabase_admin` own them and gave `postgres` no grant option. A contract with a `supabase:auth.AuthUser` relation or an `auth.*` call in a policy must run the CLI as `postgres`.
 - **Run the `supabase()` runtime as `postgres`.** The guide's role is not a member of `anon`, `authenticated` or `service_role`, so `asUser` / `asAnon` / `asServiceRole` fail with `permission denied to set role`. `postgres` is a member of all three and needs no grant, and the `.supabase` admin root needs it anyway. Granting the three roles to `prisma` also works, but gives the CLI's role everything `service_role` may do. So use two connection strings: the CLI's as `prisma` (`--db`, or `db: { connection: … }` in the config), the runtime's `url` as `postgres`.
 - **Session pooler username** for the custom role: `prisma.<project-ref>`.
 
@@ -229,7 +229,7 @@ alter default privileges for role prisma in schema public grant all on routines 
 alter role prisma set search_path = public, extensions;
 ```
 
-`extensions` keeps Supabase's extensions on the path, as on `postgres`'s. A role with another name has no such collision, and needs the statements above with its own name.
+`extensions` is there because Supabase installs extensions in it and, by default, only `postgres` has it on its path. A role with another name needs the statements above with its own name, and, when the project uses an extension Supabase installed in `extensions`, `alter role <name> set search_path = "$user", public, extensions`.
 
 ## Common Pitfalls
 
@@ -268,5 +268,5 @@ alter role prisma set search_path = public, extensions;
 - [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string), or as a role that already has privileges on the tables you read; no grants added.
 - [ ] No per-table grants added for your own `public` tables when the CLI connects as `postgres` — Supabase default privileges cover them; RLS does the protecting.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
-- [ ] A custom CLI role from Supabase's Prisma guide has schema `prisma` and default privileges for the API roles; the runtime connects as `postgres`; a contract with an `auth.users` foreign key runs the CLI as `postgres`.
+- [ ] A custom CLI role from Supabase's Prisma guide has schema `prisma` and default privileges for the API roles; the runtime connects as `postgres`; a contract with an `auth.users` foreign key or `auth.*` calls in policies runs the CLI as `postgres`.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.
