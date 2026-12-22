@@ -14,15 +14,20 @@ import type {
 export type QueryOperationTypes<CT extends CodecTypesBase> = {
   readonly unaccent: {
     readonly self: { readonly traits: readonly ['textual'] };
-    readonly impl: (
-      self:
-        | Expression<{
-            codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
-            nullable: boolean;
-            many?: never;
-          }>
-        | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
-    ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
+    readonly impl: {
+      (
+        self: CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+      ): Expression<{ codecId: 'pg/text@1'; nullable: false }>;
+      (
+        self:
+          | Expression<{
+              codecId: CodecIdsWithTrait<CT, readonly ['textual']>;
+              nullable: boolean;
+              many?: never;
+            }>
+          | CodecExpression<CodecIdsWithTrait<CT, readonly ['textual']>, false, CT>,
+      ): Expression<{ codecId: 'pg/text@1'; nullable: true }>;
+    };
   };
 };
 
