@@ -10,6 +10,7 @@ export const operations = db.sql.public.item.select((f, fns) => ({
   plain: fns.unaccent(f.name),
   edits: fns.fuzzyLevenshtein(f.name, 'word'),
   depth: fns.nlevel(f.path),
+  dimensions: fns.cubeDim(f.point),
   // @ts-expect-error no pack has this operation, so the reads above are not of `any`
   missing: fns.noSuchOperation(f.name),
 }));

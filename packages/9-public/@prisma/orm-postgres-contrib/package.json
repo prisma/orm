@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent, fuzzystrmatch and ltree, for Prisma 8",
+  "description": "Packs for the trusted PostgreSQL contrib modules, such as citext, pg_trgm, unaccent, fuzzystrmatch, ltree and cube, for Prisma 8",
   "keywords": [
     "prisma-orm-extension"
   ],
@@ -19,6 +19,7 @@
   "dependencies": {},
   "devDependencies": {
     "@internal/extension-citext": "workspace:8.0.0-rc.29",
+    "@internal/extension-cube": "workspace:8.0.0-rc.29",
     "@internal/extension-fuzzystrmatch": "workspace:8.0.0-rc.29",
     "@internal/extension-ltree": "workspace:8.0.0-rc.29",
     "@internal/extension-pg_trgm": "workspace:8.0.0-rc.29",
@@ -48,6 +49,12 @@
     "./citext/control": "./dist/citext__control.mjs",
     "./citext/pack": "./dist/citext__pack.mjs",
     "./citext/runtime": "./dist/citext__runtime.mjs",
+    "./cube/codec-types": "./dist/cube__codec-types.mjs",
+    "./cube/column-types": "./dist/cube__column-types.mjs",
+    "./cube/control": "./dist/cube__control.mjs",
+    "./cube/operation-types": "./dist/cube__operation-types.mjs",
+    "./cube/pack": "./dist/cube__pack.mjs",
+    "./cube/runtime": "./dist/cube__runtime.mjs",
     "./fuzzystrmatch/control": "./dist/fuzzystrmatch__control.mjs",
     "./fuzzystrmatch/operation-types": "./dist/fuzzystrmatch__operation-types.mjs",
     "./fuzzystrmatch/pack": "./dist/fuzzystrmatch__pack.mjs",

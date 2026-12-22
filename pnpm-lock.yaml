@@ -6866,6 +6866,9 @@ importers:
       '@internal/extension-citext':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/citext
+      '@internal/extension-cube':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../../3-extensions/cube
       '@internal/extension-fuzzystrmatch':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/fuzzystrmatch

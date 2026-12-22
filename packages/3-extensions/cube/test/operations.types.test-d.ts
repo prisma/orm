@@ -55,6 +55,10 @@ describe('cube types', () => {
       .orderBy([(c) => c.position.distance([0]).asc(), (c) => c.position.cubeUr(1).desc()]);
     db.orm.public.Place.where((c) => {
       expectTypeOf(c.id).not.toHaveProperty('cubeDim');
+      expectTypeOf(c.position).toHaveProperty('in');
+      expectTypeOf(c.position).toHaveProperty('lt');
+      expectTypeOf(c.position).not.toHaveProperty('like');
+      expectTypeOf(c.position).not.toHaveProperty('ilike');
       // @ts-expect-error a cube is numbers, not text
       return c.position.contains('(1, 2)');
     });

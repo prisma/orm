@@ -202,6 +202,18 @@ describe('cube against a database', {
 
     expect({
       equal: await ids(place.where((c) => c.position.eq({ from: [3, 3], to: [2, 2] }))),
+      cornersSwapped: await ids(place.where((c) => c.position.eq({ from: [2, 2], to: [3, 3] }))),
+      in: await ids(
+        place.where((c) =>
+          c.position.in([
+            [1, 1],
+            [4, 5],
+          ]),
+        ),
+      ),
+      greater: await ids(
+        place.where((c) => c.position.gt([1, 1])).where((c, { fns }) => fns.lte(c.id, 3)),
+      ),
       contains: await ids(place.where((c) => c.area.contains([1, 1]))),
       containedIn: await ids(
         place.where((c) => c.position.containedIn({ from: [0, 0], to: [4, 4] })),
@@ -214,6 +226,9 @@ describe('cube against a database', {
         .all(),
     }).toEqual({
       equal: [{ id: 3 }],
+      cornersSwapped: [{ id: 3 }],
+      in: [{ id: 1 }, { id: 2 }],
+      greater: [{ id: 2 }, { id: 3 }],
       contains: [{ id: 1 }],
       containedIn: [{ id: 1 }, { id: 3 }, { id: 4 }],
       overlaps: [{ id: 1 }, { id: 3 }, { id: 4 }],
@@ -270,10 +285,26 @@ describe('cube against a database', {
       const contains = select.where((c) => c.position.contains([1, 1]));
       const nearest = select.orderBy((c) => c.position.distance([0, 0]).asc()).limit(2);
 
+      const containedIn = select.where((c) => c.position.containedIn([1, 1]));
+      const overlaps = select.where((c) => c.position.overlaps([1, 1]));
+      const equal = select.where((c) => c.position.eq([1, 1]));
+      const explained = (query: {
+        prepared: { all(): { plan: Parameters<typeof db.toSql>[0] } };
+      }) => explainedIndexes(db.toSql(query.prepared.all().plan));
+
       expect({
-        contains: await explainedIndexes(db.toSql(contains.prepared.all().plan)),
-        nearest: await explainedIndexes(db.toSql(nearest.prepared.all().plan)),
-      }).toEqual({ contains: [positionIndex], nearest: [positionIndex] });
+        contains: await explained(contains),
+        containedIn: await explained(containedIn),
+        overlaps: await explained(overlaps),
+        equal: await explained(equal),
+        nearest: await explained(nearest),
+      }).toEqual({
+        contains: [positionIndex],
+        containedIn: [positionIndex],
+        overlaps: [positionIndex],
+        equal: [positionIndex],
+        nearest: [positionIndex],
+      });
     });
   });
 });

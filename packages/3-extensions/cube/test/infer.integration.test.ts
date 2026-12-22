@@ -126,4 +126,17 @@ describe('contract infer over a cube column', {
 
     expect(update.value.plan.operations).toEqual([]);
   });
+
+  it('renames the index, without rebuilding it, when the contract names it with name:', async () => {
+    const psl = (await control.inferredPsl()).replace(
+      'map: "Place_position_idx"',
+      'name: "place_position"',
+    );
+    const update = await control.planUpdate(await contractFromPsl(psl));
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+
+    expect(update.value.plan.operations.map((operation) => operation.id)).toEqual([
+      'index.public.Place.Place_position_idx.rename',
+    ]);
+  });
 });

@@ -1,0 +1,94 @@
+/**
+ * The README's queries and its statements about a required cube column added to a table with rows, run against a database.
+ */
+
+import postgres from '@internal/postgres/runtime';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import cube from '../src/exports/runtime';
+import { contract } from './fixtures/contract';
+import { controlClient } from './helpers/control';
+
+describe('the cube README', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+  let db: ReturnType<typeof postgres<typeof contract>>;
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+    await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE EXTENSION cube');
+      await client.query('CREATE TABLE place (id int4 PRIMARY KEY)');
+      await client.query('INSERT INTO place VALUES (1)');
+    });
+    const update = await control.applyUpdate(contract);
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+    db = postgres({ contract, url: database.connectionString, extensions: [cube] });
+  }, timeouts.spinUpPpgDev);
+
+  afterAll(async () => {
+    await db?.close();
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  it('fills a new required column with a point with no dimensions', async () => {
+    const rows = await db.orm.public.Place.select('position', 'area').all();
+    const measured = db.sql.public.place
+      .select((f, fns) => ({
+        distance: fns.distance(f.position, [3, 4]),
+        insideBoxAroundOrigin: fns.containedIn(f.position, { from: [-1, -1], to: [1, 1] }),
+      }))
+      .build();
+
+    expect({ rows, measured: await db.query(measured).toArray() }).toEqual({
+      rows: [{ position: [], area: null }],
+      measured: [{ distance: 5, insideBoxAroundOrigin: true }],
+    });
+  });
+
+  it('runs the nearest, within-a-box and range queries', async () => {
+    await db.orm.public.Place.createAndCount([
+      { id: 2, position: [1, 1], area: { from: [0, 0], to: [2, 2] } },
+      { id: 3, position: [5, 5], area: null },
+    ]);
+
+    const nearest = await db.orm.public.Place.orderBy((p) => p.position.distance([4, 4]).asc())
+      .limit(2)
+      .select('id')
+      .all();
+    const inBox = await db.orm.public.Place.where((p) =>
+      p.position.containedIn({ from: [0.5, 0.5], to: [6, 6] }),
+    )
+      .select('id')
+      .orderBy((p) => p.id.asc())
+      .all();
+    const plan = db.sql.public.place
+      .select('id')
+      .select((f, fns) => ({
+        distance: fns.distance(f.position, [1, 1]),
+        dimensions: fns.cubeDim(f.position),
+        x: fns.cubeLl(f.position, 1),
+      }))
+      .where((f, fns) => fns.eq(f.id, 3))
+      .build();
+
+    expect({ nearest, inBox, rows: await db.query(plan).toArray() }).toEqual({
+      nearest: [{ id: 3 }, { id: 2 }],
+      inBox: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      rows: [{ id: 3, distance: Math.hypot(4, 4), dimensions: 2, x: 5 }],
+    });
+  });
+
+  it('has no like, and no min or max', async () => {
+    await expect(
+      withClient(database.connectionString, (client) =>
+        client.query('SELECT max(position) FROM place'),
+      ),
+    ).rejects.toMatchObject({ code: '42883' });
+  });
+});
