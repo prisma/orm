@@ -67,7 +67,7 @@ describe('one operation name from two packages, on different codecs', () => {
   });
 
   test('leaves every other method of the target on the field', () => {
-    expectTypeOf(post.title.ilike).returns.toEqualTypeOf<
+    expectTypeOf(post.title.ilike('%x%')).toEqualTypeOf<
       CodecField<TwoPackages, 'pg/bool@1', false>
     >();
   });
@@ -88,7 +88,7 @@ declare const oldTools: ModelCallbackTools<IntersectedOperations, 'Post'>;
 describe('a contract.d.ts emitted with & before this change', () => {
   test('keeps its field methods and fns', () => {
     expectTypeOf(oldPost.views.distance).parameters.toEqualTypeOf<[other: number]>();
-    expectTypeOf(oldPost.title.ilike).returns.toEqualTypeOf<
+    expectTypeOf(oldPost.title.ilike('%x%')).toEqualTypeOf<
       CodecField<IntersectedOperations, 'pg/bool@1', false>
     >();
     expectTypeOf(oldTools.fns.distance(oldPost.views, 3)).toEqualTypeOf<Float & Orderable>();
