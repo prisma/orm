@@ -127,16 +127,16 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
   const first = async <Row>(plan: Parameters<typeof db.query<Row>>[0]): Promise<Row | undefined> =>
     (await db.query(plan).toArray())[0];
 
-  it('postgisMakePoint and postgisMakeEnvelope build geometries, and setSrid and transform change their SRID', async () => {
+  it('stMakePoint and stMakeEnvelope build geometries, and stSetSrid and stTransform change their SRID', async () => {
     const row = await first(
       db.sql.public.region
-        .select('point', (_f, fns) => fns.postgisMakePoint(3, 4, 4326))
-        .select('bare', (_f, fns) => fns.postgisMakePoint(3, 4))
+        .select('point', (_f, fns) => fns.stMakePoint(3, 4, 4326))
+        .select('bare', (_f, fns) => fns.stMakePoint(3, 4))
         .select('envelope', (f, fns) =>
-          fns.equals(f.boundary, fns.postgisMakeEnvelope(0, 0, 10, 10, 4326)),
+          fns.stEquals(f.boundary, fns.stMakeEnvelope(0, 0, 10, 10, 4326)),
         )
-        .select('relabelled', (_f, fns) => fns.setSrid(fns.postgisMakePoint(3, 4), 3857))
-        .select('mercator', (_f, fns) => fns.transform(fns.postgisMakePoint(1, 0, 4326), 3857))
+        .select('relabelled', (_f, fns) => fns.stSetSrid(fns.stMakePoint(3, 4), 3857))
+        .select('mercator', (_f, fns) => fns.stTransform(fns.stMakePoint(1, 0, 4326), 3857))
         .where((f, fns) => fns.eq(f.id, 1))
         .build(),
     );
@@ -153,26 +153,26 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     });
   });
 
-  it('area, length and perimeter measure in the units of the SRID', async () => {
+  it('stArea, stLength and stPerimeter measure in the units of the SRID', async () => {
     const row = await first(
       db.sql.public.region
-        .select('area', (f, fns) => fns.area(f.boundary))
-        .select('perimeter', (f, fns) => fns.perimeter(f.boundary))
-        .select('length', (_f, fns) => fns.length(across))
+        .select('area', (f, fns) => fns.stArea(f.boundary))
+        .select('perimeter', (f, fns) => fns.stPerimeter(f.boundary))
+        .select('length', (_f, fns) => fns.stLength(across))
         .where((f, fns) => fns.eq(f.id, 1))
         .build(),
     );
     expect(row).toEqual({ area: 100, perimeter: 40, length: 10 });
   });
 
-  it('distanceMeters and dwithinMeters measure on the spheroid, in metres', async () => {
+  it('stDistanceMeters and stDwithinMeters measure on the spheroid, in metres', async () => {
     const north = point(0, 1, 4326);
     const rows = await db
       .query(
         db.sql.public.place
           .select('name')
-          .select('metres', (f, fns) => fns.distanceMeters(f.location, north))
-          .select('within', (f, fns) => fns.dwithinMeters(f.location, north, 111_000))
+          .select('metres', (f, fns) => fns.stDistanceMeters(f.location, north))
+          .select('within', (f, fns) => fns.stDwithinMeters(f.location, north, 111_000))
           .orderBy((f) => f.id, { direction: 'asc' })
           .build(),
       )
@@ -187,16 +187,16 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
   it('the predicates compare the region with other geometries', async () => {
     const row = await first(
       db.sql.public.region
-        .select('coversCorner', (f, fns) => fns.covers(f.boundary, point(0, 0, 4326)))
-        .select('containsCorner', (f, fns) => fns.contains(f.boundary, point(0, 0, 4326)))
-        .select('coveredBy', (f, fns) => fns.coveredBy(f.boundary, square(-1, -1, 12)))
-        .select('touchesCorner', (f, fns) => fns.touches(f.boundary, point(0, 0, 4326)))
-        .select('touchesInside', (f, fns) => fns.touches(f.boundary, point(5, 5, 4326)))
-        .select('crosses', (f, fns) => fns.crosses(across, f.boundary))
-        .select('overlaps', (f, fns) => fns.overlaps(f.boundary, square(5, 5, 10)))
-        .select('disjoint', (f, fns) => fns.disjoint(f.boundary, point(20, 20, 4326)))
+        .select('coversCorner', (f, fns) => fns.stCovers(f.boundary, point(0, 0, 4326)))
+        .select('containsCorner', (f, fns) => fns.stContains(f.boundary, point(0, 0, 4326)))
+        .select('coveredBy', (f, fns) => fns.stCoveredBy(f.boundary, square(-1, -1, 12)))
+        .select('touchesCorner', (f, fns) => fns.stTouches(f.boundary, point(0, 0, 4326)))
+        .select('touchesInside', (f, fns) => fns.stTouches(f.boundary, point(5, 5, 4326)))
+        .select('crosses', (f, fns) => fns.stCrosses(across, f.boundary))
+        .select('overlaps', (f, fns) => fns.stOverlaps(f.boundary, square(5, 5, 10)))
+        .select('disjoint', (f, fns) => fns.stDisjoint(f.boundary, point(20, 20, 4326)))
         .select('equals', (f, fns) =>
-          fns.equals(
+          fns.stEquals(
             f.boundary,
             polygon(
               [
@@ -226,11 +226,11 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     });
   });
 
-  it('buffer and centroid build geometries from the region', async () => {
+  it('stBuffer and stCentroid build geometries from the region', async () => {
     const row = await first(
       db.sql.public.region
-        .select('centroid', (f, fns) => fns.centroid(f.boundary))
-        .select('bufferedArea', (_f, fns) => fns.area(fns.buffer(point(0, 0, 4326), 1)))
+        .select('centroid', (f, fns) => fns.stCentroid(f.boundary))
+        .select('bufferedArea', (_f, fns) => fns.stArea(fns.stBuffer(point(0, 0, 4326), 1)))
         .where((f, fns) => fns.eq(f.id, 1))
         .build(),
     );
@@ -249,28 +249,30 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
           .orderBy((p) => p.id.asc())
           .all()
       ).map((row) => row.name);
-    expect(await names((all) => all.where((p) => p.location.coveredBy(tenSquare)))).toEqual([
+    expect(await names((all) => all.where((p) => p.location.stCoveredBy(tenSquare)))).toEqual([
       'corner',
       'inside',
     ]);
-    expect(await names((all) => all.where((p) => p.location.touches(tenSquare)))).toEqual([
+    expect(await names((all) => all.where((p) => p.location.stTouches(tenSquare)))).toEqual([
       'corner',
     ]);
     expect(
-      await names((all) => all.where((p) => p.location.dwithinMeters(point(0, 1, 4326), 111_000))),
+      await names((all) =>
+        all.where((p) => p.location.stDwithinMeters(point(0, 1, 4326), 111_000)),
+      ),
     ).toEqual(['corner']);
     expect(
-      await names((all) => all.where((p) => p.location.distance(point(3, 3, 4326)).lt(2))),
+      await names((all) => all.where((p) => p.location.stDistance(point(3, 3, 4326)).lt(2))),
     ).toEqual(['inside']);
   });
 
-  it('postgisExtent, postgisUnion and postgisCollect aggregate geometries in the query builder', async () => {
+  it('stExtent, stUnion and stCollect aggregate geometries in the query builder', async () => {
     const rows = await db
       .query(
         db.sql.public.place
-          .select('extent', (f, fns) => fns.postgisExtent(f.location))
-          .select('united', (f, fns) => fns.postgisUnion(f.location))
-          .select('collected', (f, fns) => fns.postgisCollect(f.location))
+          .select('extent', (f, fns) => fns.stExtent(f.location))
+          .select('united', (f, fns) => fns.stUnion(f.location))
+          .select('collected', (f, fns) => fns.stCollect(f.location))
           .where((f, fns) => fns.eq(f.regionId, 1))
           .build(),
       )
@@ -307,16 +309,16 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     ]);
   });
 
-  it('postgisExtent, postgisUnion and postgisCollect are ORM aggregates and include reducers', async () => {
+  it('stExtent, stUnion and stCollect are ORM aggregates and include reducers', async () => {
     const totals = await db.orm.public.Region.aggregate((aggregate) => ({
-      union: aggregate.postgisUnion('boundary'),
+      union: aggregate.stUnion('boundary'),
     }));
     const regions = await db.orm.public.Region.select('id')
-      .include('places', (places) => places.postgisCollect('location'))
+      .include('places', (places) => places.stCollect('location'))
       .orderBy((r) => r.id.asc())
       .all();
     const extents = await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({
-      extent: aggregate.postgisExtent('location'),
+      extent: aggregate.stExtent('location'),
     }));
 
     expect({ totals: { union: polygonVertices(totals.union) }, regions, extents }).toEqual({
@@ -376,9 +378,9 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     });
   });
 
-  it('postgisExtent over zero rows is null', async () => {
+  it('stExtent over zero rows is null', async () => {
     const none = await db.orm.public.Place.where((p) => p.id.eq(-1)).aggregate((aggregate) => ({
-      extent: aggregate.postgisExtent('location'),
+      extent: aggregate.stExtent('location'),
     }));
     expect(none).toEqual({ extent: null });
   });
@@ -403,15 +405,15 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       .all();
     expect(byBareNumber.map((row) => row.name)).toEqual(['inside', 'corner']);
     const withinMetres = await db.orm.public.Place.where((p) =>
-      p.location.dwithinMeters(point(2, 2, 4326), 400_000),
+      p.location.stDwithinMeters(point(2, 2, 4326), 400_000),
     )
       .using.location_nearest(point(2, 2, 4326))
       .select('name')
       .all();
     const byMetres = await db.orm.public.Place.where((p) =>
-      p.location.dwithinMeters(point(2, 2, 4326), 400_000),
+      p.location.stDwithinMeters(point(2, 2, 4326), 400_000),
     )
-      .orderBy((p) => p.location.distanceMeters(point(2, 2, 4326)).asc())
+      .orderBy((p) => p.location.stDistanceMeters(point(2, 2, 4326)).asc())
       .select('name')
       .all();
     expect({ withinMetres, byMetres }).toEqual({

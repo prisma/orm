@@ -97,8 +97,8 @@ An operation's signature now says when its result is null. No rule applies to ev
 
 | The result is null | Signature | Example |
 | --- | --- | --- |
-| when an operand is null, as for a PostgreSQL function declared `STRICT` | two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true` | `ilike`, `cosineDistance`, `contains` |
-| even when no operand is | one signature with `nullable: true` | PostGIS `distance`, which is null for an empty geometry |
+| when an operand is null, as for a PostgreSQL function declared `STRICT` | two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true` | `ilike`, `cosineDistance`, `stContains` |
+| even when no operand is | one signature with `nullable: true` | PostGIS `stDistance`, which is null for an empty geometry |
 | when a search document of one nullable column is | overloads that tell the documents apart | `fullTextMatches`: a document of several columns wraps each in `coalesce`, so it is never null |
 
 ```ts

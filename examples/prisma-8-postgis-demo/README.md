@@ -189,8 +189,8 @@ const downtownViewport = bboxPolygon([-122.425, 37.775, -122.4, 37.8], 4326);
 Every example lives in `src/queries/` and each file documents its SQL
 shape in a header comment. Five of the six are expressed with the ORM
 collection surface (`db.orm.public.Cafe`, `db.orm.public.Route`, `db.orm.public.Neighborhood`)
-— the PostGIS extension hangs `.contains` / `.within` / `.intersects` /
-`.intersectsBbox` / `.distanceSphere` / `.distance` / `.dwithin` directly
+— the PostGIS extension hangs `.stContains` / `.stWithin` / `.stIntersects` /
+`.stIntersectsBbox` / `.stDistanceSphere` / `.stDistance` / `.stDwithin` directly
 on geometry fields, so spatial predicates compose with the usual
 `.where` / `.limit` / `.orderBy` chain.
 
@@ -260,7 +260,7 @@ const affected = await findRoutesIntersecting(closure);
 ### 6. Bounding box — `findCafesInBbox`
 
 The cheap-and-fast filter for map viewport queries, using the `&&`
-operator (compares 2-D bounding boxes only — the `intersectsBbox`
+operator (compares 2-D bounding boxes only — the `stIntersectsBbox`
 operation in the extension).
 
 ```typescript
@@ -293,8 +293,9 @@ The application's contract declares the PostgreSQL extension
 (`extension postgis {}` in `src/prisma/contract.prisma`, which means schema
 `public`), so `prisma db init` and the migrations create it before the tables
 that use its `geometry` type. The runtime descriptor registers the `pg/geometry@1`
-codec and the geospatial query operations (`distance`, `distanceSphere`,
-`dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`).
+codec and the geospatial query operations (`stDistance`, `stDistanceSphere`,
+`stDwithin`, `stContains`, `stWithin`, `stIntersects`, `stIntersectsBbox` and
+more).
 
 ## Tests
 
