@@ -1,14 +1,24 @@
 import postgres from '@internal/postgres/runtime';
+import type { ExtractCodecTypes } from '@internal/sql-contract/types';
 import { ParamRef } from '@internal/sql-relational-core/ast';
+import type { CodecExpression } from '@internal/sql-relational-core/expression';
 import { describe, expect, it } from 'vitest';
+import type { QueryOperationTypes } from '../src/exports/pack';
 import ltree from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 
 const db = postgres({ contract, extensions: [ltree] });
 const categories = db.orm.public.Category;
 
-type Fns = Parameters<Parameters<typeof db.sql.public.category.where>[0]>[1];
-type Path = Parameters<Fns['nlevel']>[0];
+type CT = ExtractCodecTypes<typeof contract>;
+type Path = CodecExpression<'pg/ltree@1', false, CT>;
+type Fns = {
+  readonly [Name in
+    | 'isAncestorOf'
+    | 'isDescendantOf'
+    | 'matchesLquery'
+    | 'matchesLtxtquery']: QueryOperationTypes<CT>[Name]['impl'];
+};
 
 const predicates = [
   [
