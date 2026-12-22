@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
+    "chapters": {
+      "model": "Chapter",
+      "namespace": "public"
+    },
     "notes": {
       "model": "Note",
       "namespace": "public"
@@ -83,6 +87,54 @@
               },
               "namespaceId": "public",
               "table": "tasks"
+            }
+          },
+          "Chapter": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "storySlug": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "story": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "storySlug"
+                  ],
+                  "targetFields": [
+                    "slug"
+                  ]
+                },
+                "to": {
+                  "model": "Story",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "storySlug": {
+                  "column": "story_slug"
+                }
+              },
+              "namespaceId": "public",
+              "table": "chapters"
             }
           },
           "Chore": {
@@ -177,7 +229,7 @@
                   "column": "feature_assignee_id"
                 },
                 "code": {
-                  "column": "title"
+                  "column": "code"
                 },
                 "priority": {
                   "column": "priority"
@@ -389,6 +441,13 @@
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -407,6 +466,21 @@
                   "model": "Person",
                   "namespace": "public"
                 }
+              },
+              "chapters": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "slug"
+                  ],
+                  "targetFields": [
+                    "storySlug"
+                  ]
+                },
+                "to": {
+                  "model": "Chapter",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -416,6 +490,9 @@
                 },
                 "points": {
                   "column": "points"
+                },
+                "slug": {
+                  "column": "title"
                 }
               },
               "namespaceId": "public",
@@ -661,8 +738,64 @@
       "public": {
         "entries": {
           "table": {
+            "chapters": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "story_slug": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "chapters_story_slug_idx_550310ed"
+                  },
+                  "source": {
+                    "columns": [
+                      "story_slug"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "chapters"
+                  },
+                  "target": {
+                    "columns": [
+                      "title"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "stories"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "story_slug"
+                  ],
+                  "name": "chapters_story_slug_idx_550310ed",
+                  "prefix": "chapters_story_slug_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "features": {
               "columns": {
+                "code": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "feature_assignee_id": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -676,11 +809,6 @@
                 "priority": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
-                  "nullable": false
-                },
-                "title": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
@@ -743,7 +871,7 @@
               "uniques": [
                 {
                   "columns": [
-                    "title"
+                    "code"
                   ]
                 }
               ]
@@ -853,7 +981,7 @@
                   },
                   "target": {
                     "columns": [
-                      "title"
+                      "code"
                     ],
                     "namespaceId": "public",
                     "tableName": "features"
@@ -892,6 +1020,11 @@
                 "points": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "title": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
@@ -951,7 +1084,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "title"
+                  ]
+                }
+              ]
             },
             "tags": {
               "columns": {
@@ -1164,7 +1303,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "56556f78e92853efe11f4f4b9df78aa562a6933c581ee99650a860dc3cf3095e"
+    "storageHash": "92c84adfbdb5ea3421dcac62bdaeac8daa461d480af9f05ce8df103a5a492e47"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

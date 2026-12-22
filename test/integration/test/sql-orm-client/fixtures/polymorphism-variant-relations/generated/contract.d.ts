@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'56556f78e92853efe11f4f4b9df78aa562a6933c581ee99650a860dc3cf3095e'>;
+  StorageHashBase<'92c84adfbdb5ea3421dcac62bdaeac8daa461d480af9f05ce8df103a5a492e47'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -356,6 +356,12 @@ export namespace Models {
     assignee: public_Person | null;
     readonly [RelationKeys]?: 'notes' | 'tags' | 'assignee';
   };
+  export type public_Chapter = {
+    id: FieldOutputTypes['public']['Chapter']['id'];
+    storySlug: FieldOutputTypes['public']['Chapter']['storySlug'];
+    story: public_Story | null;
+    readonly [RelationKeys]?: 'story';
+  };
   export type public_Chore = {
     id: FieldOutputTypes['public']['Task']['id'];
     title: FieldOutputTypes['public']['Task']['title'];
@@ -405,10 +411,12 @@ export namespace Models {
     type: 'story';
     authorId: FieldOutputTypes['public']['Story']['authorId'];
     points: FieldOutputTypes['public']['Story']['points'];
+    slug: FieldOutputTypes['public']['Story']['slug'];
     notes: public_Note[];
     tags: public_Tag[];
     author: public_Person;
-    readonly [RelationKeys]?: 'notes' | 'tags' | 'author';
+    chapters: public_Chapter[];
+    readonly [RelationKeys]?: 'notes' | 'tags' | 'author' | 'chapters';
   };
   export type public_Tag = {
     id: FieldOutputTypes['public']['Tag']['id'];
@@ -437,6 +445,7 @@ export namespace Models {
 export declare const models: {
   public: {
     Bug: Models.public_Bug;
+    Chapter: Models.public_Chapter;
     Chore: Models.public_Chore;
     Feature: Models.public_Feature;
     Note: Models.public_Note;
@@ -468,8 +477,54 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly chapters: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly story_slug: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'chapters_story_slug_idx_550310ed';
+                  readonly prefix: 'chapters_story_slug_idx';
+                  readonly columns: readonly ['story_slug'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'chapters';
+                    readonly columns: readonly ['story_slug'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stories';
+                    readonly columns: readonly ['title'];
+                  };
+                },
+              ];
+            };
             readonly features: {
               columns: {
+                readonly code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly feature_assignee_id: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -488,15 +543,9 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly title: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['title'] }];
+              uniques: readonly [{ readonly columns: readonly ['code'] }];
               indexes: readonly [
                 {
                   readonly name: 'features_feature_assignee_id_idx_12d41ee5';
@@ -633,7 +682,7 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'features';
-                    readonly columns: readonly ['title'];
+                    readonly columns: readonly ['code'];
                   };
                 },
               ];
@@ -658,9 +707,15 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['title'] }];
               indexes: readonly [
                 {
                   readonly name: 'stories_author_id_idx_f3862461';
@@ -859,6 +914,7 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly chapters: { readonly namespace: 'public' & NamespaceId; readonly model: 'Chapter' };
     readonly notes: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
     readonly releases: { readonly namespace: 'public' & NamespaceId; readonly model: 'Release' };
@@ -904,6 +960,40 @@ type ContractBase = Omit<
               };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Chapter: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly storySlug: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly story: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Story';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['storySlug'];
+                  readonly targetFields: readonly ['slug'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'chapters';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly storySlug: { readonly column: 'story_slug' };
+              };
+            };
           };
           readonly Chore: {
             readonly fields: {
@@ -965,7 +1055,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly assigneeId: { readonly column: 'feature_assignee_id' };
-                readonly code: { readonly column: 'title' };
+                readonly code: { readonly column: 'code' };
                 readonly priority: { readonly column: 'priority' };
               };
             };
@@ -1103,6 +1193,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly slug: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: {
               readonly author: {
@@ -1117,6 +1211,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly chapters: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Chapter';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['slug'];
+                  readonly targetFields: readonly ['storySlug'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'stories';
@@ -1124,6 +1229,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly authorId: { readonly column: 'author_id' };
                 readonly points: { readonly column: 'points' };
+                readonly slug: { readonly column: 'title' };
               };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
