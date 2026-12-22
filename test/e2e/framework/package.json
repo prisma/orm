@@ -1,6 +1,6 @@
 {
   "name": "e2e-tests",
-  "version": "8.0.0-rc.29",
+  "version": "8.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,8 +14,8 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "devDependencies": {
-    "@repo/prisma-bin": "workspace:8.0.0-rc.29",
-    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/prisma-bin": "workspace:8.0.1",
+    "@repo/tsconfig": "workspace:8.0.1",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "pg": "catalog:",
@@ -24,16 +24,16 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@prisma/orm-extension-arktype-json": "workspace:8.0.0-rc.29",
-    "@prisma/orm-extension-pgvector": "workspace:8.0.0-rc.29",
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.29",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.29",
-    "@prisma/orm-postgres": "workspace:8.0.0-rc.29",
-    "@prisma/orm-sqlite": "workspace:8.0.0-rc.29",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.29",
-    "@prisma/orm-target-sqlite": "workspace:8.0.0-rc.29",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.29",
-    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@prisma/orm-extension-arktype-json": "workspace:*",
+    "@prisma/orm-extension-pgvector": "workspace:*",
+    "@prisma/orm-family-sql": "workspace:*",
+    "@prisma/orm-framework": "workspace:*",
+    "@prisma/orm-postgres": "workspace:*",
+    "@prisma/orm-sqlite": "workspace:*",
+    "@prisma/orm-target-postgres": "workspace:*",
+    "@prisma/orm-target-sqlite": "workspace:*",
+    "@prisma/orm-toolchain": "workspace:*",
+    "@repo/test-utils": "workspace:8.0.1",
     "arktype": "catalog:"
   }
 }
