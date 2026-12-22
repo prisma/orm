@@ -1002,9 +1002,6 @@ export class CollectionBase<
       State['nsId']
     >,
     Target extends CollectionTarget = RelationTarget<TContract, RelationOwner, RelName, OwnerNs>,
-    RelatedRow = SimplifyDeep<
-      CollectionTargetRow<TContract, Target['model'], Target['namespace'], Target['variantValue']>
-    >,
     Self extends HasRow = never,
   >(
     this: Self,
@@ -1012,7 +1009,20 @@ export class CollectionBase<
   ): Including<
     Self,
     {
-      [K in RelName]: IncludeRelationValue<TContract, RelationOwner, K, RelatedRow, OwnerNs>;
+      [K in RelName]: IncludeRelationValue<
+        TContract,
+        RelationOwner,
+        K,
+        SimplifyDeep<
+          CollectionTargetRow<
+            TContract,
+            Target['model'],
+            Target['namespace'],
+            Target['variantValue']
+          >
+        >,
+        OwnerNs
+      >;
     }
   >;
   include<
