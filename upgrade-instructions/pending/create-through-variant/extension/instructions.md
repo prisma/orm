@@ -63,6 +63,7 @@ await db.orm.public.Project.create({
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+- On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`: the call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Creating the base row and then the variant row with two ORM calls no longer works either. Nothing in the ORM client replaces it in this release, so tell the user which calls are affected, and ask how to write those rows, for example with SQL.
 
 ## `variant-create-needs-required-fields`
 
