@@ -12,5 +12,3 @@ import { LTREE_CODEC_ID } from '../core/constants';
 export function ltree(): ColumnTypeDescriptor<typeof LTREE_CODEC_ID> {
   return { codecId: LTREE_CODEC_ID } as const;
 }
-
-export { ltreeColumn } from '../core/codecs';

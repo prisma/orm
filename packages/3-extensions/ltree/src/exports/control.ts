@@ -28,5 +28,4 @@ const ltreeExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {
   }),
 };
 
-export { ltreeExtensionDescriptor };
 export default ltreeExtensionDescriptor;

@@ -23,7 +23,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
 - User wants to use a custom type from an extension (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`).
-- User needs a column of a database type no Prisma column type covers (`tsvector`, `ltree`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
+- User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
 - User is migrating between authoring sources (PSL ↔ TypeScript builder).
 - User received `CONFIG.CONTRACT_MISSING`, `CONTRACT.VALIDATION_FAILED`, or `CONFIG.MISSING_EXTENSION_PACKS` from `contract emit`.
@@ -370,7 +370,7 @@ The trusted contrib modules that ship with PostgreSQL share one package, `@prism
 | `pg_trgm` | no type; on every text field, `trgmSimilarity`, `trgmWordSimilarity`, `trgmStrictWordSimilarity`, the predicates `trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`, and the distances `trgmDistance`, `trgmWordDistance`, `trgmStrictWordDistance`; GIN and GiST trigram indexes, which also serve `ilike`. See `Using pg_trgm` |
 | `unaccent` | no type; `unaccent` on every text field, used as `fns.ilike(fns.unaccent(p.name), fns.unaccent(pattern))`. PostgreSQL cannot index `unaccent(...)`. `Using unaccent` shows an immutable wrapper `immutable_unaccent`, created by a `rawSql` step in a migration, and a trigram index on it; a query uses that index only when it calls the wrapper (``fns.raw`immutable_unaccent(${p.name})` ``), never with `fns.unaccent` |
 | `fuzzystrmatch` | no type; on every text field, `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzyDifference`, and the codes `fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt`. See `Using fuzzystrmatch` |
-| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field becomes `ltree.Ltree`. See `Using ltree` |
+| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; make the field `@unique`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `ltree.Ltree`. See `Using ltree`, which has the steps, and recipes for children, breadcrumbs and moving a branch |
 
 A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ltreeExtensionDescriptor } from '../src/exports/control';
+import ltreeExtensionDescriptor from '../src/exports/control';
 
 describe('ltree control descriptor', () => {
   it('carries no contract space, so the application declares the database extension', () => {

@@ -79,5 +79,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "404626c2c5bf8783",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./citext/column-types",
+    "export": "citextColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It repeated `citext()`, the column type the same entrypoint exports; see upgrade-instructions/pending/citext-duplicate-exports-removed."
+  },
+  {
+    "path": "./citext/control",
+    "export": "citextExtensionDescriptor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It repeated the default export of the same entrypoint; see upgrade-instructions/pending/citext-duplicate-exports-removed."
   }
 ]
