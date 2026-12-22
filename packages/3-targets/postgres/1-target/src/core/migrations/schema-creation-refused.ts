@@ -16,7 +16,7 @@ export function schemaCreationRefusedWhy(failure: {
   if (failure.sqlState !== INSUFFICIENT_PRIVILEGE || schema === undefined) return undefined;
   const grant = 'GRANT CREATE ON DATABASE <database> TO <migrating role>';
   const fix = failure.skippedOnceSchemaExists
-    ? `Have a role that has it, such as the owner of the database, create the schema for the role that runs this command with CREATE SCHEMA ${schema} AUTHORIZATION <migrating role>, or grant the privilege with ${grant}, then run the command again.`
-    : `Grant it with ${grant}, or run the command as a role that has it, such as the owner of the database.`;
+    ? `Have a role that has it and is a member of the role that runs this command, such as the owner of the database after GRANT <migrating role> TO <owner>, create the schema for that role with CREATE SCHEMA ${schema} AUTHORIZATION <migrating role>, or grant the privilege with ${grant}, then run the command again.`
+    : `Grant it with ${grant}, or run the command as a role that has it, such as the owner of the database, then run the command again.`;
   return `${failure.message}. Creating schema ${schema} needs the CREATE privilege on the database, which the role that runs this command does not have. ${fix}`;
 }

@@ -212,9 +212,11 @@ alter role prisma set search_path = public, extensions;
 ```
 
 - **The schema.** Prisma keeps its own records in a schema named `prisma`, which `prisma db init` / `db update` / `db migrate` create before anything else. The guide's role has no CREATE privilege on the database, so without this line the first command fails with `MIGRATION.EXECUTION_FAILED` and `permission denied for database postgres`. `grant create on database postgres to prisma` also works, but gives the role more.
-- **The search path.** A role's default search path is `"$user", public`, and for a role named `prisma` `"$user"` is Prisma's schema. Unqualified names in raw SQL then resolve there first: `create table notes` lands in `prisma.notes`, and `select ... from config` reads Prisma's own table. Prisma's own statements are unaffected. `extensions` keeps Supabase's extensions on the path, as it is on `postgres`'s.
+- **The search path.** A role's default search path is `"$user", public`, and for a role named `prisma` `"$user"` is Prisma's schema. Unqualified names in raw SQL then resolve there first: `create table notes` lands in `prisma.notes`, and `select ... from config` reads Prisma's own table. Prisma qualifies its own tables and queries, but an extension declared in `namespace unbound` is created in the first schema on the path, so it would land in `prisma` and be refused (see `references/contract.md`). `extensions` keeps Supabase's extensions on the path, as it is on `postgres`'s.
 
 A role with another name needs only the first statement, with its own name after `authorization`.
+
+The guide's role is not a member of `anon`, `authenticated` or `service_role`, so `asUser` / `asAnon` / `asServiceRole` fail with `permission denied to set role`. Give the `supabase()` runtime the project's `postgres` connection string, or grant the role those three roles.
 
 ## Common Pitfalls
 
@@ -228,7 +230,7 @@ A role with another name needs only the first statement, with its own name after
 8. **Unquoted camelCase columns or missing casts in predicates.** Predicates are verbatim SQL: `"userId"` needs quotes; compare uuid to `auth.uid()` with a `::uuid` cast where the column isn't already `uuid`.
 9. **Passing both `jwksUrl` and `jwtSecret`** (or neither) — the `supabase()` promise rejects with `SUPABASE.CONFIG_INVALID`. It's an async factory, so the misconfiguration surfaces as a rejection (`await` / `.catch`), not a synchronous throw.
 10. **Treating an RLS-filtered write as an error.** An `UPDATE` against a row the role can't see affects **0 rows** (no exception); only `withCheck` violations raise.
-11. **Following Supabase's Prisma guide with its custom `prisma` role and nothing else.** The first `db init` fails with `permission denied for database postgres`, and raw SQL with unqualified names reaches Prisma's schema — see *Workflow — A custom `prisma` role*.
+11. **Following Supabase's Prisma guide with its custom `prisma` role and nothing else.** The first `db init` fails with `permission denied for database postgres`, and raw SQL with unqualified names, or an extension in `namespace unbound`, reaches Prisma's schema — see *Workflow — A custom `prisma` role*.
 
 ## What Prisma 8 doesn't do yet
 

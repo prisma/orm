@@ -448,7 +448,8 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         }
 
         const executeResult = await this.runExecuteSteps(driver, operation, position, {
-          skippedOnceDone: runPostchecks && runIdempotency && operation.postcheck.length > 0,
+          skippedWhenPostcheckHolds:
+            runPostchecks && runIdempotency && operation.postcheck.length > 0,
         });
         if (!executeResult.ok) {
           return executeResult;
@@ -713,7 +714,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
     plan: PlanPosition,
-    { skippedOnceDone }: { readonly skippedOnceDone: boolean },
+    { skippedWhenPostcheckHolds }: { readonly skippedWhenPostcheckHolds: boolean },
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     for (const step of operation.execute) {
       try {
@@ -774,7 +775,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                   sql: step.sql,
                   sqlState: error.sqlState,
                   message: error.message,
-                  skippedOnceSchemaExists: skippedOnceDone,
+                  skippedOnceSchemaExists: skippedWhenPostcheckHolds,
                 }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),

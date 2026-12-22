@@ -10,7 +10,7 @@ const refused = {
 describe('the explanation of a refused CREATE SCHEMA', () => {
   it('offers creating the schema for the role when the runner skips the operation once the schema exists', () => {
     expect(schemaCreationRefusedWhy({ ...refused, skippedOnceSchemaExists: true })).toBe(
-      'permission denied for database postgres. Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Have a role that has it, such as the owner of the database, create the schema for the role that runs this command with CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>, or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>, then run the command again.',
+      'permission denied for database postgres. Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Have a role that has it and is a member of the role that runs this command, such as the owner of the database after GRANT <migrating role> TO <owner>, create the schema for that role with CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>, or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>, then run the command again.',
     );
   });
 
@@ -22,7 +22,7 @@ describe('the explanation of a refused CREATE SCHEMA', () => {
         skippedOnceSchemaExists: false,
       }),
     ).toBe(
-      'permission denied for database postgres. Creating schema "billing" needs the CREATE privilege on the database, which the role that runs this command does not have. Grant it with GRANT CREATE ON DATABASE <database> TO <migrating role>, or run the command as a role that has it, such as the owner of the database.',
+      'permission denied for database postgres. Creating schema "billing" needs the CREATE privilege on the database, which the role that runs this command does not have. Grant it with GRANT CREATE ON DATABASE <database> TO <migrating role>, or run the command as a role that has it, such as the owner of the database, then run the command again.',
     );
   });
 
