@@ -4031,6 +4031,7 @@
 ./relational-core/expression: function codecOf(value: unknown): CodecRef | undefined
 ./relational-core/expression: function isExpression(value: unknown): value is Expression<ScopeField>
 ./relational-core/expression: function param<T>(value: T, opts: { codecId: string; }): ParamRef
+./relational-core/expression: function returnsNullOnNullInput<CodecId extends string>(codecId: CodecId, operands: readonly unknown[]): { readonly codecId: CodecId; readonly nullable: never; }
 ./relational-core/expression: function toExpr(value: unknown, codec?: CodecRef): AnyExpression
 ./relational-core/expression: interface AffectedCount extends SqlStatementStats
 ./relational-core/expression: interface AffectedCount, readonly required property [affectedCountResult]: true
@@ -4662,6 +4663,7 @@
 ./relational-core: function param<T>(value: T, opts: { codecId: string; }): ParamRef
 ./relational-core: function planFromAst<Row = unknown>(ast: AnyQueryAst, contract: Contract<SqlStorage>, laneId?: string): SqlQueryPlan<Row>
 ./relational-core: function renderOpaqueSql(sql: OpaqueSql): string
+./relational-core: function returnsNullOnNullInput<CodecId extends string>(codecId: CodecId, operands: readonly unknown[]): { readonly codecId: CodecId; readonly nullable: never; }
 ./relational-core: function toExpr(value: unknown, codec?: CodecRef): AnyExpression
 ./relational-core: interface Adapter, readonly required property profile: AdapterProfile
 ./relational-core: interface Adapter, required method lower(ast: Ast, context: LowererContext<TContract>): TBody

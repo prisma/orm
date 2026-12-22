@@ -26,6 +26,25 @@ type OrmFunction<OT extends QueryOperationTypesBase, K> = K extends keyof OrmFun
   ? OrmFunctionsOf<CT, OT>[K]
   : never;
 
+type NullableOf<Result> = Result extends { readonly returnType: { readonly nullable: infer N } }
+  ? N
+  : never;
+
+/** The nullability of an operation's first and last overload. */
+type FirstAndLast<Impl> = Impl extends {
+  (...args: infer _1): infer First;
+  (...args: infer _2): infer _Second;
+  (...args: infer _3): infer _Third;
+  (...args: infer _4): infer Last;
+}
+  ? [NullableOf<First>, NullableOf<Last>]
+  : never;
+
+/** The operations without a first overload that is never null and a last one that can be. */
+type WithoutBothOverloads<OT extends QueryOperationTypesBase> = {
+  [K in keyof OT]: Equal<FirstAndLast<OT[K]['impl']>, [false, true]> extends true ? never : K;
+}[keyof OT];
+
 type Text = Expression<{ codecId: 'pg/text@1'; nullable: false }>;
 
 type ThreeOverloads = {
@@ -163,4 +182,17 @@ test("a result in the ORM's fns is nullable when an operand is, and a PostGIS di
   expectTypeOf(
     geometries.distanceMeters(geometry, geometry).returnType.nullable,
   ).toEqualTypeOf<true>();
+});
+
+test('every operation has an overload that is never null and one that can be, but for those listed', () => {
+  expectTypeOf<WithoutBothOverloads<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
+  expectTypeOf<WithoutBothOverloads<PostgisOperations<CT>>>().toEqualTypeOf<
+    'distance' | 'distanceSphere' | 'distanceMeters'
+  >();
+  expectTypeOf<
+    Exclude<
+      WithoutBothOverloads<PostgresOperations<CT>>,
+      'add' | 'subtract' | 'multiply' | 'divide'
+    >
+  >().toEqualTypeOf<'websearchToTsquery' | 'toTsquery' | 'plaintoTsquery' | 'phrasetoTsquery'>();
 });
