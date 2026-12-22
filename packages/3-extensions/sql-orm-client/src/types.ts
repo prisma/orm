@@ -468,33 +468,15 @@ type QueryOperationMethod<
   : never;
 
 /**
- * Tests whether an operation's `self` dispatch hint reaches a field with the given codec identity. Codec hints match by identity; trait hints match when every required trait is present in the field codec's trait set.
+ * The operations whose `self` dispatch hint reaches a field of the codec, whose traits are `Traits`. A codec hint matches by identity; a trait hint matches when the codec has every trait it names.
  */
-type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknown>> = Op extends {
-  readonly self: infer Self;
-}
-  ? Self extends { readonly codecId: CodecId }
-    ? true
-    : Self extends { readonly traits: infer RequiredTraits extends readonly string[] }
-      ? CodecId extends keyof CT
-        ? CT[CodecId] extends { readonly traits: infer FieldTraits }
-          ? [RequiredTraits[number]] extends [FieldTraits]
-            ? true
-            : false
-          : false
-        : false
-      : false
-  : false;
-
-type MatchingOperations<
-  OT,
-  CodecId extends string,
-  CT extends Record<string, unknown>,
-> = OT extends unknown
+type MatchingOperations<OT, CodecId extends string, Traits> = OT extends unknown
   ? {
       [Name in keyof OT as string extends Name
         ? never
-        : OpMatchesField<OT[Name], CodecId, CT> extends true
+        : OT[Name] extends {
+              readonly self: { readonly codecId: CodecId } | { readonly traits: readonly Traits[] };
+            }
           ? Name
           : never]: OT[Name];
     }
@@ -518,7 +500,11 @@ type CodecOperations<
   CodecId extends string,
   Nullable extends boolean,
 > = CodecOperationsOf<
-  MatchingOperations<ExtractQueryOperationTypes<TContract>, CodecId, ExtractCodecTypes<TContract>>,
+  MatchingOperations<
+    ExtractQueryOperationTypes<TContract>,
+    CodecId,
+    CodecTraits<TContract, CodecId>
+  >,
   TContract,
   Nullable
 >;
