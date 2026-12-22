@@ -1,5 +1,7 @@
 /**
  * An application that exports a contract written with `defineContract`, a row read through an emitted contract, or a value taken from an open set of values (ADR 341), and builds with `declaration: true` needs TypeScript to name every type the contract's inferred type mentions. TypeScript names a type only through a module specifier that works from the application, such as an entrypoint the file imports that re-exports the type. Under pnpm's isolated layout the platform packages a facade names as peers are reached from the facade through `.pnpm/…` paths, so a type only they export cannot be named (TS2742), although the application lists them. Each source here imports only facade and extension entrypoints, as an outside application does, and is compiled inside a project that installed the packed packages the way ADR 329 says an application lists them.
+ *
+ * An emit without errors can still lose a pack's query operations. So each file in `readers/` calls an operation of each pack through the declaration emitted for the source it is named after. An extension with operations adds itself to `sources/extension-packs.ts` and `readers/extension-packs.ts`.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -29,7 +31,6 @@ const sources = readdirSync(sourcesDir)
   .filter((name) => name.endsWith('.ts'))
   .sort();
 
-/** Each reads the emitted declaration of the source it is named after, and uses what the source's packs contribute. An emit can succeed and still lose a pack's operations. */
 const readers = readdirSync(readersDir)
   .filter((name) => name.endsWith('.ts'))
   .sort();
@@ -179,7 +180,12 @@ function emitDeclaration(
 
 function readerErrors(applicationSourcesDir: string, reader: string): readonly string[] {
   const fileName = join(applicationSourcesDir, 'readers', reader);
-  const program = ts.createProgram([fileName], applicationOptions);
+  const program = ts.createProgram([fileName], {
+    ...applicationOptions,
+    declaration: false,
+    emitDeclarationOnly: false,
+    noEmit: true,
+  });
   return messagesOf(ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName)));
 }
 
@@ -224,6 +230,7 @@ describe('declaration emit of an exported contract, of rows read through one, or
     expect(sources).toEqual([
       'citext.ts',
       'decimal-rows.ts',
+      'extension-packs.ts',
       'index-type-mariadb.ts',
       'index-type-mysql.ts',
       'index-type-postgres.ts',
@@ -300,8 +307,8 @@ describe('declaration emit of an exported contract, of rows read through one, or
     expect(emitDeclaration(applicationSourcesDir, source).errors).toEqual([]);
   });
 
-  it('has a reader for the contract that composes several packs with operations', () => {
-    expect(readers).toEqual(['mixed.ts']);
+  it('has a reader for each contract that composes several packs with operations', () => {
+    expect(readers).toEqual(['extension-packs.ts', 'mixed.ts']);
   });
 
   it.each(readers)("reads each pack's operations back from the declaration of %s", (reader) => {

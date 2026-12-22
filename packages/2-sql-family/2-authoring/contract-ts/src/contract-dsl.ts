@@ -524,16 +524,6 @@ export class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFie
     >(new ScalarFieldBuilder(withGeneratorCall(this.state, 'onUpdate', call)));
   }
 
-  /**
-   * @deprecated Write `.default(now())` or `.default(autoincrement())`, or `` .default(sql`...`) `` for any other SQL. Removed in 8.0.0.
-   */
-  defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>> {
-    return blindCast<
-      ScalarFieldBuilder<WithColumnDefault<State>>,
-      'object spread does not narrow the generic State conditional; runtime shape is correct'
-    >(new ScalarFieldBuilder(withColumnDefault(this.state, { kind: 'function', expression })));
-  }
-
   id<const Name extends string | undefined = undefined>(
     options?: NamedConstraintSpec<Name>,
   ): ScalarFieldBuilder<
@@ -712,14 +702,6 @@ export class EnumScalarFieldBuilder<
         withColumnDefault(this.build(), { kind: 'literal', value }),
         this.#handle,
       ),
-    );
-  }
-
-  override defaultSql(_expression: never): never {
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      'defaultSql is not available on an enum field; use .default(members.X) instead',
-      { meta: { reason: 'defaultSql-on-enum-field' } },
     );
   }
 }

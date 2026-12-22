@@ -1,7 +1,10 @@
 import citext from '@internal/extension-citext/runtime';
 import type { ResultType } from '@internal/framework-components/runtime';
 import postgres from '@internal/postgres/runtime';
+import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
+import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
+import type { QueryOperationTypes } from '../src/exports/pack';
 import pgTrgm from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
 import { varcharContract } from './fixtures/varchar-contract';
@@ -79,5 +82,10 @@ describe('pg_trgm operation types', () => {
       .select((f, fns) => ({ score: fns.trgmSimilarity(f.name, f.code) }))
       .build();
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{ score: number }>();
+  });
+
+  test('each entry is a query operation, and the contract accepts the record of them', () => {
+    expectTypeOf<QueryOperationTypes<CodecTypesBase>>().toExtend<QueryOperationTypesBase>();
+    expectTypeOf<QueryOperationTypes<CodecTypesBase>>().toExtend<Record<string, unknown>>();
   });
 });
