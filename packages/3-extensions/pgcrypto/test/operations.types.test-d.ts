@@ -73,6 +73,15 @@ describe('pgcrypto operation types', () => {
     }));
   });
 
+  test('a hash or an encrypted value compares for equality only', () => {
+    accounts.where((a) => {
+      expectTypeOf(a.email.pgcryptoDigest('sha256')).toHaveProperty('eq');
+      expectTypeOf(a.email.pgcryptoDigest('sha256')).not.toHaveProperty('lt');
+      expectTypeOf(a.email.pgcryptoDigest('sha256')).not.toHaveProperty('like');
+      return a.id.eq(1);
+    });
+  });
+
   test('update takes an operation in both query surfaces', () => {
     db.sql.public.account.update((f, fns) => ({
       passwordHash: fns.pgcryptoCrypt('password', fns.pgcryptoGenSalt('bf')),

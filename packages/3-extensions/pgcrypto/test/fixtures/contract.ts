@@ -22,7 +22,7 @@ export const accountContract = (options: Options) =>
         Account: model('Account', {
           fields: {
             id: field.column(type.Int()).id(),
-            email: field.column(type.String()),
+            email: field.column(type.String()).unique(),
             passwordHash: field.column(type.String()).optional(),
             note: field.column(type.String()).optional(),
             secret: field.column(type.Bytes()).optional(),

@@ -6866,6 +6866,9 @@ importers:
       '@internal/extension-pg_trgm':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/pg_trgm
+      '@internal/extension-pgcrypto':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../../3-extensions/pgcrypto
       '@internal/extension-unaccent':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../3-extensions/unaccent

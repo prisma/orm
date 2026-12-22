@@ -43,6 +43,14 @@ export async function controlClient(
         migrationsDir,
         answerQuestions: async () => [],
       }),
+    applyUpdate: (contract: Contract) =>
+      client.dbUpdate({
+        invocation,
+        contract: serializer.serializeContract(contract),
+        mode: 'apply',
+        migrationsDir,
+        answerQuestions: async () => [],
+      }),
     verify: (contract: Contract) =>
       client.dbVerify({
         contract: serializer.deserializeContract(serializer.serializeContract(contract)),

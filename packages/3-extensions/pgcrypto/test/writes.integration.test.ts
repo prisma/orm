@@ -29,11 +29,37 @@ describe('pgcrypto where a value is written', {
       [password],
     );
 
-  const logIn = (email: string, password: string) =>
-    db.orm.public.Account.where({ email })
+  const setPassword = async (id: number, password: string) => {
+    await db.orm.public.Account.where({ id }).updateAndCount((_, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+    }));
+  };
+
+  const logIn = async (email: string, password: string) => {
+    const account = await db.orm.public.Account.where({ email })
       .where((a, { fns }) => fns.eq(a.passwordHash, fns.pgcryptoCrypt(password, a.passwordHash)))
       .select('id')
       .first();
+    return account;
+  };
+
+  const createAccount = async (id: number, email: string, password: string) => {
+    const [row] = await db.query(
+      db.raw.sql`SELECT crypt(${password}, gen_salt('bf', 12)) AS "passwordHash"`
+        .returnsRow({ passwordHash: 'pg/text@1' })
+        .build(),
+    );
+    await db.orm.public.Account.create({ id, email, passwordHash: row?.passwordHash ?? null });
+  };
+
+  const insertAccount = async (id: number, email: string, password: string) => {
+    await db.execute(
+      db.raw.sql`INSERT INTO "public"."account" ("id", "email", "passwordHash")
+        VALUES (${id}, ${email}, crypt(${password}, gen_salt('bf', 12)))`
+        .affectedCount()
+        .build(),
+    );
+  };
 
   beforeAll(async () => {
     database = await createDevDatabase();
@@ -58,15 +84,15 @@ describe('pgcrypto where a value is written', {
   }, timeouts.spinUpPpgDev);
 
   it('hashes a password in an update of the SQL query builder', async () => {
+    const id = 1;
     const password = 'correct horse';
-    await db.execute(
-      db.sql.public.account
-        .update((_, fns) => ({
-          passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf')),
-        }))
-        .where((f, fns) => fns.eq(f.id, 1))
-        .build(),
-    );
+    const plan = db.sql.public.account
+      .update((_, fns) => ({
+        passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+      }))
+      .where((f, fns) => fns.eq(f.id, id))
+      .build();
+    await db.execute(plan);
 
     expect(await hashes(password)).toEqual([
       { id: 1, matches: true },
@@ -127,39 +153,19 @@ describe('pgcrypto where a value is written', {
   });
 
   it('creates a row with a hash computed by a query first', async () => {
-    const password = 'correct horse';
-    const [row] = await db
-      .query(
-        db.raw.sql`SELECT crypt(${password}, gen_salt('bf')) AS "passwordHash"`
-          .returnsRow({ passwordHash: 'pg/text@1' })
-          .build(),
-      )
-      .toArray();
-    await db.orm.public.Account.create({
-      id: 3,
-      email: 'cy@example.com',
-      passwordHash: row?.passwordHash ?? null,
-    });
+    await createAccount(3, 'cy@example.com', 'correct horse');
 
-    expect(await logIn('cy@example.com', password)).toEqual({ id: 3 });
+    expect(await logIn('cy@example.com', 'correct horse')).toEqual({ id: 3 });
   });
 
   it('inserts a row and hashes its password in one raw statement', async () => {
-    const password = 'correct horse';
-    await db.execute(
-      db.raw.sql`INSERT INTO "public"."account" ("id", "email", "passwordHash")
-        VALUES (${3}, ${'cy@example.com'}, crypt(${password}, gen_salt('bf')))`
-        .affectedCount()
-        .build(),
-    );
+    await insertAccount(3, 'cy@example.com', 'correct horse');
 
-    expect(await logIn('cy@example.com', password)).toEqual({ id: 3 });
+    expect(await logIn('cy@example.com', 'correct horse')).toEqual({ id: 3 });
   });
 
   it('finds the row for a right password only', async () => {
-    await db.orm.public.Account.where({ id: 1 }).updateAndCount((_, { fns }) => ({
-      passwordHash: fns.pgcryptoCrypt('correct horse', fns.pgcryptoGenSalt('bf')),
-    }));
+    await setPassword(1, 'correct horse');
 
     expect({
       right: await logIn('ada@example.com', 'correct horse'),
@@ -168,6 +174,21 @@ describe('pgcrypto where a value is written', {
       noHash: await logIn('bo@example.com', 'correct horse'),
       unknown: await logIn('nobody@example.com', 'correct horse'),
     }).toEqual({ right: { id: 1 }, wrong: null, empty: null, noHash: null, unknown: null });
+  });
+
+  it('reads only the first 72 bytes of a password with bf', async () => {
+    await setPassword(1, 'a'.repeat(72));
+
+    expect(await logIn('ada@example.com', `${'a'.repeat(72)}and more`)).toEqual({ id: 1 });
+  });
+
+  it('gives different bytes each time it encrypts the same text', async () => {
+    await db.orm.public.Account.where((a) => a.id.gt(0)).updateAll((_, { fns }) => ({
+      secret: fns.pgcryptoPgpSymEncrypt('meet at noon', 'phrase'),
+    }));
+    const [first, second] = await db.orm.public.Account.select('secret').all();
+
+    expect(first?.secret).not.toEqual(second?.secret);
   });
 
   // The types refuse these calls (see operations.types.test-d.ts). This pins what happens without them.

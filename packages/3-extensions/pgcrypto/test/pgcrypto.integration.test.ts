@@ -240,6 +240,55 @@ describe('pgcrypto against a database', {
     });
   });
 
+  it('gives null for a null argument of each function', async () => {
+    const plan = db.sql.public.account
+      .select((f, fns) => ({
+        digest: fns.pgcryptoDigest('abc', f.passwordHash),
+        hmac: fns.pgcryptoHmac('abc', f.passwordHash, 'sha256'),
+        salt: fns.pgcryptoGenSalt(f.passwordHash),
+        encrypted: fns.pgcryptoPgpSymEncrypt('abc', f.passwordHash),
+        decrypted: fns.pgcryptoPgpSymDecrypt(
+          fns.pgcryptoPgpSymEncrypt('abc', 'phrase'),
+          f.passwordHash,
+        ),
+      }))
+      .where((f, fns) => fns.eq(f.id, 3))
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([
+      { digest: null, hmac: null, salt: null, encrypted: null, decrypted: null },
+    ]);
+  });
+
+  it.each([
+    [
+      'an empty algorithm name',
+      `SELECT digest('abc'::text, '')`,
+      'Cannot use "": No such hash algorithm',
+    ],
+    ['an empty salt type', `SELECT gen_salt('')`, 'gen_salt: Unknown salt algorithm'],
+    [
+      'an empty message',
+      `SELECT pgp_sym_decrypt(''::bytea, 'phrase')`,
+      'Wrong key or corrupt data',
+    ],
+    ['no random bytes', 'SELECT gen_random_bytes(0)', 'Length not in range'],
+  ])('PostgreSQL refuses %s', async (_, statement, message) => {
+    await expect(postgresRows(statement)).rejects.toThrow(message);
+  });
+
+  it('fails the query on an empty passphrase', async () => {
+    const plan = db.sql.public.account
+      .select((_, fns) => ({ secret: fns.pgcryptoPgpSymEncrypt('value', '') }))
+      .limit(1)
+      .build();
+
+    expect(await failureOf(db.query(plan).toArray())).toMatchObject({
+      name: 'SqlQueryError',
+      message: 'Illegal argument to function',
+    });
+  });
+
   it('gives as many random bytes as asked, different each time', async () => {
     const plan = db.sql.public.account
       .select((_, fns) => ({ bytes: fns.pgcryptoGenRandomBytes(16) }))

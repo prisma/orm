@@ -116,18 +116,6 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   [
-    'pgcrypto',
-    new Set([
-      'pgcryptoCrypt',
-      'pgcryptoDigest',
-      'pgcryptoGenRandomBytes',
-      'pgcryptoGenSalt',
-      'pgcryptoHmac',
-      'pgcryptoPgpSymDecrypt',
-      'pgcryptoPgpSymEncrypt',
-    ]),
-  ],
-  [
     'pg_trgm',
     new Set([
       'trgmDistance',
@@ -141,6 +129,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'trgmWordSimilarity',
     ]),
   ],
+  ['pgcrypto', new Set()],
   ['pgvector', new Set(['cosineDistance', 'cosineSimilarity'])],
   [
     'postgis',

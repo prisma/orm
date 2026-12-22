@@ -1,0 +1,265 @@
+# @internal/extension-pgcrypto
+
+PostgreSQL `pgcrypto` extension pack for Prisma 8. Published as the `/pgcrypto` entrypoints of `@prisma/orm-postgres-contrib`.
+
+## Overview
+
+`pgcrypto` is a contrib module that ships with PostgreSQL. It hashes and encrypts inside the database: `crypt` with `gen_salt` hashes passwords, `digest` and `hmac` compute checksums, and `pgp_sym_encrypt` with `pgp_sym_decrypt` encrypts a value with a passphrase.
+
+The pack adds no type and no index. It adds query operations.
+
+## Responsibilities
+
+- **Operations**: seven query operations. Five take a text field, one takes a `Bytes` field, and two take no field and are only in `fns`.
+- **Extension**: the package declares no PostgreSQL extension. Your contract declares `pgcrypto`.
+- **No type, no codec, no index and no capability.**
+
+## Security
+
+Read this before you use the operations.
+
+- **The database server sees your plain text.** Passwords, keys and data travel between your application and pgcrypto in clear text. Connect locally or over SSL, and trust the database's system and database administrators. If you cannot, hash or encrypt in your application instead. See [pgcrypto's security limitations](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-NOTES-SEC-LIMITS).
+- **Passwords and keys can end up in logs.** Prisma sends them as query parameters. PostgreSQL writes parameter values to its log when it logs statements (`log_statement`, `log_min_duration_statement`), in full unless [`log_parameter_max_length`](https://www.postgresql.org/docs/current/runtime-config-logging.html#GUC-LOG-PARAMETER-MAX-LENGTH) says otherwise. Middleware that logs parameters and monitoring tools that capture them keep them too.
+- **`digest` and `hmac` are not for passwords.** They are fast, so a stolen hash can be guessed fast. Use `crypt` with `gen_salt`, which are slow on purpose and salted.
+
+## Declare the extension
+
+Your contract declares the extension:
+
+```prisma
+extension pgcrypto {}
+```
+
+`prisma db init`, `prisma db update` and `prisma db migrate` create it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
+
+pgcrypto adds no type, so without the declaration no table fails to create. A query that uses an operation fails when it runs, with an error such as `function gen_salt(unknown) does not exist`.
+
+<!-- shared setup -->
+On Azure Database for PostgreSQL, add `pgcrypto` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
+
+Choose where the extension goes:
+
+- `extension pgcrypto {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension pgcrypto {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find pgcrypto's functions, and you get the error above although the extension is installed; declare the extension at the top level instead.
+- `namespace unbound { extension pgcrypto {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+<!-- /shared setup -->
+
+The examples below use this model:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension pgcrypto {}
+
+model Account {
+  id           Int     @id
+  email        String  @unique
+  passwordHash String?
+  note         String?
+  secret       Bytes?
+
+  @@map("account")
+}
+```
+
+`passwordHash` is optional on purpose. A required text column added to a table with rows is filled with `''`, and a password check on such a row fails the whole query with `invalid salt`.
+
+In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgcrypto from '@prisma/orm-postgres-contrib/pgcrypto/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pgcrypto },
+    entities: [extension('pgcrypto')],
+  },
+  ({ field, model, type }) => ({
+    // models
+  }),
+);
+```
+
+<!-- shared setup -->
+To choose the schema, write `extension('pgcrypto', { namespace: 'extensions' })`, or `extension('pgcrypto', { namespace: unbound })` with `unbound` imported from the same module.
+<!-- /shared setup -->
+
+<!-- shared setup -->
+## Configuration
+
+Add the pack to `extensions` in `prisma.config.ts`:
+
+```typescript
+import { definePrismaConfig } from 'prisma/config';
+import pgcrypto from '@prisma/orm-postgres-contrib/pgcrypto/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgcrypto],
+  }),
+});
+```
+
+At runtime, pass `@prisma/orm-postgres-contrib/pgcrypto/runtime` in the client's `extensions`:
+
+```typescript
+import postgres from '@prisma/orm-postgres/runtime';
+import pgcrypto from '@prisma/orm-postgres-contrib/pgcrypto/runtime';
+
+const db = postgres({ contract, url, extensions: [pgcrypto] });
+```
+
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
+<!-- /shared setup -->
+
+## Operations
+
+| Operation | SQL | Returns |
+| --- | --- | --- |
+| `pgcryptoCrypt(password, salt)` | `crypt(password, salt)` | the password hash, a `string` |
+| `pgcryptoGenSalt(type, iterationCount?)` | `gen_salt(type, iterationCount)` | a new random salt for `pgcryptoCrypt`, a `string`; only in `fns` |
+| `pgcryptoDigest(data, algorithm)` | `digest(data, algorithm)` | a hash of the text, a `Uint8Array`; `algorithm` is a name such as `'sha256'` or `'sha512'` |
+| `pgcryptoHmac(data, key, algorithm)` | `hmac(data, key, algorithm)` | a keyed hash of the text, a `Uint8Array` |
+| `pgcryptoPgpSymEncrypt(data, passphrase, options?)` | `pgp_sym_encrypt(data, passphrase, options)` | the text as an encrypted PGP message, a `Uint8Array` |
+| `pgcryptoPgpSymDecrypt(message, passphrase, options?)` | `pgp_sym_decrypt(message, passphrase, options)` | the text of a PGP message, a `string` |
+| `pgcryptoGenRandomBytes(count)` | `gen_random_bytes(count)` | from 1 to 1024 random bytes, a `Uint8Array`; only in `fns` |
+
+`pgcryptoCrypt`, `pgcryptoDigest`, `pgcryptoHmac` and `pgcryptoPgpSymEncrypt` are also methods of every text field (`String`, `varchar`, `char`, `citext` and any other field whose codec has the `textual` trait), and `pgcryptoPgpSymDecrypt` is a method of every `Bytes` field. A method takes the field as the first argument. So `a.passwordHash.pgcryptoCrypt(x)` hashes the stored hash with `x` as the salt, which is not a password check: use `fns.pgcryptoCrypt(password, a.passwordHash)`.
+
+- An argument that is `undefined` throws before the query runs.
+- A `Uint8Array` result has `eq` and the other equality methods, and no ordering or `like`.
+- A value PostgreSQL refuses fails the whole query: an unknown algorithm, a salt that is empty, an empty passphrase (`Illegal argument to function`), a wrong passphrase or a damaged message (`Wrong key or corrupt data`).
+
+In the ORM client, the operations are in `where` and `orderBy`. To select a computed value, such as a decrypted text, use the SQL query builder.
+
+## Passwords
+
+### Storing a password
+
+`update` takes an operation, in the ORM client:
+
+```typescript
+await db.orm.public.Account.where({ id }).updateAndCount((_, { fns }) => ({
+  passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+}));
+```
+
+and in the SQL query builder:
+
+```typescript
+const plan = db.sql.public.account
+  .update((_, fns) => ({
+    passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12)),
+  }))
+  .where((f, fns) => fns.eq(f.id, id))
+  .build();
+await db.execute(plan);
+```
+
+`create`, `createAll`, `insert` and `upsert` take values only, not operations. TypeScript refuses an operation there. **Do not silence that error**: the query would succeed and store a description of the operation instead of a hash.
+
+To create a row with a hash, compute the hash with a query first, which keeps everything `create` does, such as defaults and relations:
+
+```typescript
+const [row] = await db.query(
+  db.raw.sql`SELECT crypt(${password}, gen_salt('bf', 12)) AS "passwordHash"`
+    .returnsRow({ passwordHash: 'pg/text@1' })
+    .build(),
+);
+await db.orm.public.Account.create({ id, email, passwordHash: row?.passwordHash ?? null });
+```
+
+or insert the row in one raw statement, which fills only the columns it names and the database's own defaults:
+
+```typescript
+await db.execute(
+  db.raw.sql`INSERT INTO "public"."account" ("id", "email", "passwordHash")
+    VALUES (${id}, ${email}, crypt(${password}, gen_salt('bf', 12)))`
+    .affectedCount()
+    .build(),
+);
+```
+
+A `varchar` column does not take the `text` result of `pgcryptoCrypt` as it is. Wrap it: ``fns.raw`${fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12))}`.returns('sql/varchar@1')``. A `bf` hash is 60 characters.
+
+### Checking a password
+
+Hash the given password with the stored hash as the salt, and compare the result with the stored hash:
+
+```typescript
+const account = await db.orm.public.Account.where({ email })
+  .where((a, { fns }) => fns.eq(a.passwordHash, fns.pgcryptoCrypt(password, a.passwordHash)))
+  .select('id')
+  .first();
+```
+
+`account` is `null` for a wrong password, an unknown email and a row without a hash.
+
+### Choosing an algorithm for `gen_salt`
+
+Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password.
+
+The count of `'bf'` goes from 4 to 31 and is 6 when you leave it out. Each step up roughly doubles the time of a hash, on your database server, for every password you store or check. Time it there and pick a count: pgcrypto's documentation calls more than 100 hashes a second probably too fast, and fewer than 4 a second too slow to use. The `12` in the examples is a starting point.
+
+The others: `'des'` and `'md5'` cannot be made slower, `'des'` and `'xdes'` read only the first 8 characters, and `'sha256crypt'` and `'sha512crypt'`, from PostgreSQL 18, take a password of any length but have a default count that is too low. See [pgcrypto's password hashing functions](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PASSWORD-HASHING-FUNCS).
+
+## Encrypting a value
+
+Encrypt in an update:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+  secret: fns.pgcryptoPgpSymEncrypt(a.note, 'phrase'),
+  note: null,
+}));
+```
+
+and decrypt in a query of the SQL query builder:
+
+```typescript
+const read = db.sql.public.account
+  .select('id', 'note')
+  .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, 'phrase') }))
+  .where((f, fns) => fns.eq(f.id, 1))
+  .build();
+```
+
+`'phrase'` stands for a key your application keeps outside the database.
+
+- Encrypting the same text twice gives different bytes, so you cannot search an encrypted column by encrypting the value again. A filter that decrypts it reads every row.
+- One row encrypted with another passphrase fails the whole query.
+- The default cipher is AES-128. Pass `'cipher-algo=aes256'` as `options` for AES-256. See [the PGP options](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PGP-ENC-FUNCS).
+
+## Prisma 7 projects
+
+A Prisma 7 schema that lists the extension (`extensions = [pgcrypto]`) reads as `namespace unbound { extension pgcrypto {} }`: the extension is wherever the search path finds it, as Prisma 7 created it. With `extensions = [pgcrypto(schema: "extensions")]` it reads as the extension in that schema. Compose the pack in `prisma.config.ts` as above to use the operations. Prisma 7 had no pgcrypto operations, so queries that used them through raw SQL can move to the `pgcrypto*` operations.
+
+## What this package does not cover
+
+- **The `bytea` forms of `digest`, `hmac` and PGP encryption** (`pgp_sym_encrypt_bytea`, `pgp_sym_decrypt_bytea`). The operations take text.
+- **Public-key PGP** (`pgp_pub_encrypt`, `pgp_pub_decrypt`, `pgp_key_id`), raw encryption (`encrypt`, `decrypt` and their `_iv` forms), `armor` and `dearmor`. Use raw SQL.
+- **`gen_random_uuid`**, which PostgreSQL has without pgcrypto.
+
+## Capabilities
+
+The pack declares no capabilities. Its operations are available wherever the client composes it.
+
+## References
+
+- [pgcrypto in the PostgreSQL documentation](https://www.postgresql.org/docs/current/pgcrypto.html)
+- [ADR 312 — A Postgres extension is a contract entity](../../../docs/architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)
+- [ADR 313 — Postgres extension packs are published by tier](../../../docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md)

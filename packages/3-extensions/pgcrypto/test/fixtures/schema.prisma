@@ -9,7 +9,7 @@ extension pgcrypto {}
 
 model Account {
   id           Int     @id
-  email        String
+  email        String  @unique
   passwordHash String?
   note         String?
   secret       Bytes?
