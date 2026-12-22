@@ -1,4 +1,4 @@
-import { all, Collection, orderByField } from '@internal/sql-orm-client';
+import { all, Collection, optionalFilters, orderByField } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { getPolyTestContext } from './helpers';
 import { timeouts, withCollectionRuntime } from './integration-helpers';
@@ -379,7 +379,7 @@ describe('integration/polymorphism-variant-own-fields', () => {
 
   describe('more surfaces on a field of the variant', () => {
     it(
-      'first with an object filter, having, and a group after a limit',
+      'first with an object filter, optionalFilters, having, and a group after a limit',
       async () => {
         await withTasks(async (runtime) => {
           const bugs = tasksOf(runtime).variant('bug');
@@ -387,6 +387,14 @@ describe('integration/polymorphism-variant-own-fields', () => {
           expect({
             bugFirst: await bugs.select('id').first({ severity: 'low' }),
             featureFirst: await features.select('id').first({ priority: 1 }),
+            bugOptional: await bugs
+              .with(optionalFilters({ severity: 'low', title: undefined }))
+              .select('id')
+              .all(),
+            featureOptional: await features
+              .with(optionalFilters({ priority: 3, title: 'Export' }))
+              .select('id')
+              .all(),
             bugHaving: await bugs
               .groupBy('severity')
               .having((h) => h.count().gt(1))
@@ -404,6 +412,8 @@ describe('integration/polymorphism-variant-own-fields', () => {
           }).toEqual({
             bugFirst: { id: 2 },
             featureFirst: { id: 4 },
+            bugOptional: [{ id: 2 }],
+            featureOptional: [{ id: 5 }],
             bugHaving: [{ severity: 'high', count: 2 }],
             featureHaving: [{ priority: 3, count: 2 }],
             featurePaged: [
