@@ -8,10 +8,11 @@
  *
  * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/sqlite/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261201T1200_create_prisma_tables/migration.ts --config prisma-tables.config.ts`.
  */
-import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
 const APPLICATION_SPACE = 'app';
+const UPGRADE_INSTRUCTIONS =
+  'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 
 type TableName = 'prisma_signatures' | 'prisma_config' | 'prisma_ledger';
 type ReleaseCandidateTableName = '_prisma_marker' | '_prisma_ledger';
@@ -157,7 +158,7 @@ const holdsPrismaSignatures = `(
 ) = 4`;
 
 const projectTableRename = (table: string): string =>
-  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with ALTER TABLE "${table}" RENAME TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with ALTER TABLE "${table}" RENAME TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${UPGRADE_INSTRUCTIONS} say, then upgrade and run the command again.`;
 
 function nullability(column: ExpectedColumn): string {
   return column.notNull ? 'NOT NULL' : 'nullable';
