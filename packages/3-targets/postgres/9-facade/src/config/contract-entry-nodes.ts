@@ -19,7 +19,7 @@ function callSource(callee: string, args: readonly string[]): string {
   return `${callee}(\n${args.map((arg) => `  ${arg}`).join(',\n')},\n)`;
 }
 
-/** A Prisma 7 schema's entry: `prisma7Schema` with the path and the capabilities it requires, by default those `init` writes into a new project. */
+/** A Prisma 7 schema's entry: `prisma7Schema` with the path and the capabilities it requires. */
 export class Prisma7SchemaContractEntry extends TsExpression {
   readonly #required: RequiredCapabilitiesList;
 
