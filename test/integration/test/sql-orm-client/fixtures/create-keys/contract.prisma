@@ -124,19 +124,6 @@ model Deploy {
   @@base(Event, "deploy")
 }
 
-model Rollback {
-  reason String?
-
-  @@base(Event, "rollback")
-}
-
-model Audit {
-  auditor String
-
-  @@base(Event, "audit")
-  @@map("audits")
-}
-
 model TaskComment {
   id     Int    @id @default(autoincrement())
   body   String

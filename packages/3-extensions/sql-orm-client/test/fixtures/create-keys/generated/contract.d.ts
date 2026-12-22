@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6'>;
+  StorageHashBase<'5a4d5e138e61d13c01314d162bfe7c8faf981b84298835efbadbccfa325b76e2'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -294,12 +294,7 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
-      readonly Event: {
-        readonly type: {
-          readonly output: 'audit' | 'deploy' | 'rollback';
-          readonly input: 'audit' | 'deploy' | 'rollback';
-        };
-      };
+      readonly Event: { readonly type: { readonly output: 'deploy'; readonly input: 'deploy' } };
       readonly Ledger: { readonly kind: { readonly output: 'invoice'; readonly input: 'invoice' } };
       readonly Page: { readonly kind: { readonly output: 'article'; readonly input: 'article' } };
       readonly Task: {
@@ -329,12 +324,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
-    readonly events: {
-      readonly type: {
-        readonly output: 'audit' | 'deploy' | 'rollback';
-        readonly input: 'audit' | 'deploy' | 'rollback';
-      };
-    };
+    readonly events: { readonly type: { readonly output: 'deploy'; readonly input: 'deploy' } };
     readonly ledgers: { readonly kind: { readonly output: 'invoice'; readonly input: 'invoice' } };
     readonly pages: { readonly kind: { readonly output: 'article'; readonly input: 'article' } };
     readonly tasks: {
@@ -384,15 +374,6 @@ export namespace Models {
     person: public_Person;
     project: public_Project;
     readonly [RelationKeys]?: 'person' | 'project';
-  };
-  export type public_Audit = {
-    id: FieldOutputTypes['public']['Event']['id'];
-    projectId: FieldOutputTypes['public']['Event']['projectId'];
-    type: 'audit';
-    auditor: FieldOutputTypes['public']['Audit']['auditor'];
-    eventType: public_EventType;
-    project: public_Project;
-    readonly [RelationKeys]?: 'eventType' | 'project';
   };
   export type public_Badge = {
     id: FieldOutputTypes['public']['Badge']['id'];
@@ -484,7 +465,7 @@ export namespace Models {
   export type public_Event = {
     id: FieldOutputTypes['public']['Event']['id'];
     projectId: FieldOutputTypes['public']['Event']['projectId'];
-    type: 'audit' | 'deploy' | 'rollback';
+    type: 'deploy';
     eventType: public_EventType;
     project: public_Project;
     readonly [RelationKeys]?: 'eventType' | 'project';
@@ -656,15 +637,6 @@ export namespace Models {
     tasks: public_AnyTask[];
     readonly [RelationKeys]?: 'assignments' | 'events' | 'tasks';
   };
-  export type public_Rollback = {
-    id: FieldOutputTypes['public']['Event']['id'];
-    projectId: FieldOutputTypes['public']['Event']['projectId'];
-    type: 'rollback';
-    reason: FieldOutputTypes['public']['Rollback']['reason'];
-    eventType: public_EventType;
-    project: public_Project;
-    readonly [RelationKeys]?: 'eventType' | 'project';
-  };
   export type public_Share = {
     accountNumber: FieldOutputTypes['public']['Share']['accountNumber'];
     folderNumber: FieldOutputTypes['public']['Share']['folderNumber'];
@@ -747,7 +719,7 @@ export namespace Models {
     watcher: public_Person;
     readonly [RelationKeys]?: 'assignee' | 'project' | 'watcher';
   };
-  export type public_AnyEvent = public_Audit | public_Deploy | public_Rollback;
+  export type public_AnyEvent = public_Deploy;
   export type public_AnyLedger = public_Invoice;
   export type public_AnyPage = public_Article;
   export type public_AnyTask = public_Bug | public_Feature | public_Incident | public_Milestone;
@@ -758,7 +730,6 @@ export declare const models: {
     Account: Models.public_Account;
     Article: Models.public_Article;
     Assignment: Models.public_Assignment;
-    Audit: Models.public_Audit;
     Badge: Models.public_Badge;
     Bug: Models.public_Bug;
     Category: Models.public_Category;
@@ -779,7 +750,6 @@ export declare const models: {
     Posting: Models.public_Posting;
     Profile: Models.public_Profile;
     Project: Models.public_Project;
-    Rollback: Models.public_Rollback;
     Share: Models.public_Share;
     Sheet: Models.public_Sheet;
     Slot: Models.public_Slot;
@@ -959,39 +929,6 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'projects';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly audits: {
-              columns: {
-                readonly auditor: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'audits';
-                    readonly columns: readonly ['id'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'events';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1502,12 +1439,6 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly reason: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly target: {
@@ -3022,7 +2953,7 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly 'Event.type': {
               readonly kind: 'valueSet';
-              readonly values: readonly ['audit', 'deploy', 'rollback'];
+              readonly values: readonly ['deploy'];
             };
             readonly 'Ledger.kind': {
               readonly kind: 'valueSet';
@@ -3208,21 +3139,6 @@ type ContractBase = Omit<
                 readonly role: { readonly column: 'role' };
               };
             };
-          };
-          readonly Audit: {
-            readonly fields: {
-              readonly auditor: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly table: 'audits';
-              readonly namespaceId: 'public';
-              readonly fields: { readonly auditor: { readonly column: 'auditor' } };
-            };
-            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
           };
           readonly Badge: {
             readonly fields: {
@@ -3692,17 +3608,9 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
-              readonly audit: {
-                readonly namespace: 'public' & NamespaceId;
-                readonly model: 'Audit';
-              };
               readonly deploy: {
                 readonly namespace: 'public' & NamespaceId;
                 readonly model: 'Deploy';
-              };
-              readonly rollback: {
-                readonly namespace: 'public' & NamespaceId;
-                readonly model: 'Rollback';
               };
             };
           };
@@ -4440,21 +4348,6 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
               };
             };
-          };
-          readonly Rollback: {
-            readonly fields: {
-              readonly reason: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly table: 'events';
-              readonly namespaceId: 'public';
-              readonly fields: { readonly reason: { readonly column: 'reason' } };
-            };
-            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
           };
           readonly Share: {
             readonly fields: {

@@ -286,31 +286,6 @@
               "table": "assignments"
             }
           },
-          "Audit": {
-            "base": {
-              "model": "Event",
-              "namespace": "public"
-            },
-            "fields": {
-              "auditor": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "fields": {
-                "auditor": {
-                  "column": "auditor"
-                }
-              },
-              "namespaceId": "public",
-              "table": "audits"
-            }
-          },
           "Badge": {
             "fields": {
               "id": {
@@ -1019,16 +994,8 @@
               "table": "events"
             },
             "variants": {
-              "audit": {
-                "model": "Audit",
-                "namespace": "public"
-              },
               "deploy": {
                 "model": "Deploy",
-                "namespace": "public"
-              },
-              "rollback": {
-                "model": "Rollback",
                 "namespace": "public"
               }
             }
@@ -2200,31 +2167,6 @@
               "table": "projects"
             }
           },
-          "Rollback": {
-            "base": {
-              "model": "Event",
-              "namespace": "public"
-            },
-            "fields": {
-              "reason": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "fields": {
-                "reason": {
-                  "column": "reason"
-                }
-              },
-              "namespaceId": "public",
-              "table": "events"
-            }
-          },
           "Share": {
             "fields": {
               "accountNumber": {
@@ -3156,49 +3098,6 @@
               },
               "uniques": []
             },
-            "audits": {
-              "columns": {
-                "auditor": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false
-                },
-                "id": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "primaryKey": true
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "audits"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "events"
-                  }
-                }
-              ],
-              "indexes": [],
-              "primaryKey": {
-                "columns": [
-                  "id"
-                ]
-              },
-              "uniques": []
-            },
             "badges": {
               "columns": {
                 "id": {
@@ -3831,8 +3730,8 @@
                   "prefix": "events_target_required"
                 },
                 {
-                  "expression": "\"type\" IN ('audit', 'deploy', 'rollback')",
-                  "name": "events_type_check_88201673",
+                  "expression": "\"type\" IN ('deploy')",
+                  "name": "events_type_check_7c3e3b98",
                   "prefix": "events_type_check"
                 }
               ],
@@ -3850,11 +3749,6 @@
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
-                },
-                "reason": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
                 },
                 "target": {
                   "codecId": "pg/text@1",
@@ -5875,9 +5769,7 @@
             "Event.type": {
               "kind": "valueSet",
               "values": [
-                "audit",
-                "deploy",
-                "rollback"
+                "deploy"
               ]
             },
             "Ledger.kind": {
@@ -5907,7 +5799,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6"
+    "storageHash": "5a4d5e138e61d13c01314d162bfe7c8faf981b84298835efbadbccfa325b76e2"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
