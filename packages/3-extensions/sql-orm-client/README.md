@@ -548,7 +548,7 @@ A field the variant declares required must be given, unless it has a default or 
 
 ## Updating rows of a variant
 
-After `variant(...)`, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
+After `variant(...)`, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations. `optionalFilters` takes the base model's fields only; for a variant's own field, use `with((q) => value !== undefined && q.where({ priority: value }))`.
 
 ```ts
 await db.orm.public.Task.variant('feature')
@@ -558,7 +558,7 @@ await db.orm.public.Task.variant('feature')
 
 `Feature` is stored in its own table, `features`, joined to `tasks` by the key, so this update writes both tables, in one transaction. It finds the rows first, locked with `FOR UPDATE OF tasks` where the contract has `db.forUpdate`. `updateAll` and `updateAndCount` keep the filter on the `UPDATE` of `tasks`; `updateFirst` updates the row it locked, by its key. `features` is written for the rows that `UPDATE` changed, or for the locked rows when only `features` changes. `updateFirst` after `distinct` or `distinctOn`, which cannot carry the lock, finds its row again by its key with the filter, locked, before either write. On a contract without `db.forUpdate`, `updateFirst`, and an update that writes only `features`, do not check the filter again after they find the rows.
 
-A row of such a variant is one row in two tables, so an update that sets a field or a foreign key of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. An `updateFirst` whose callbacks only write related rows applies none, because it does not write the row. A value that reads a field of the other table, such as `priority: f.id`, is refused with `ORM.OPERATION_UNSUPPORTED`, because each table is written by its own statement.
+A row of such a variant is one row in two tables, so an update that sets a field or a foreign key of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. An `updateFirst` whose callbacks only write related rows applies none, because it does not write the row. The exception is `r.disconnect(criteria)` and `r.deleteFirst()` on a relation the record holds the key for: each clears the key in a statement of its own, after the rest of the update, and only when it finds a matching row. That statement applies the update defaults of the table that holds the key and not of the other one, so after such a call with no field or other foreign key in the same `updateFirst`, only the key's table has a new `updatedAt`. A value that reads a field of the other table, such as `priority: f.id`, is refused with `ORM.OPERATION_UNSUPPORTED`, because each table is written by its own statement.
 
 ## Nested writes
 

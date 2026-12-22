@@ -689,8 +689,7 @@ type RawColumn = {
   readonly many: false;
   codecId: string;
   nullable: boolean;
-  // A string default is treated as a SQL expression (`defaultSql`); any other
-  // literal is a value default (`default`).
+  // A string default is a SQL expression; any other literal is a value default.
   default?: string | ColumnDefaultLiteralInputValue;
 };
 

@@ -195,7 +195,7 @@ The cost stays low because `include` adds one small property to its receiver ins
 
 A conditional makes TypeScript compare the two branch types. It caches the comparison per pair of types, so the cost grows with the number of distinct collection types that appear in conditionals, not with the number of conditionals.
 
-The variant's own fields in the argument types of the methods that take fields, and `variant` reading the row from its `this` parameter, were measured on 2026-12-22, with TypeScript 5.9.3, against the built packages. On `examples/prisma-8-demo`, which has no polymorphic model: 1,224,384 instantiations before, 1,253,440 after (+2.4%). On eleven chains after `variant()` over the integration tests' polymorphism contract: the chains' own cost, over an empty program of 16,555, is 20,008 instantiations before and 26,124 after, about 1,819 and 2,375 each (+31%); the whole program is 36,563 before and 42,679 after.
+The variant's own fields in the argument types of the methods that take fields, and `variant` reading the row from its `this` parameter, were measured on 2026-12-22, with TypeScript 5.9.3, against the built packages. On `examples/prisma-8-demo`, which has no polymorphic model: 1,224,384 instantiations before, 1,246,258 after (+1.8%). On eleven chains after `variant()` over the integration tests' polymorphism contract: the chains' own cost, over an empty program of about 16,555, is 20,008 instantiations before and 25,535 after, about 1,819 and 2,321 each (+28%); the whole program is 36,563 before and 42,091 after.
 
 ## Consequences
 

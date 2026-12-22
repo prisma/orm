@@ -364,18 +364,24 @@ function buildAggregateInput(
       : [];
 
   const where = buildStateWhere(contract, state);
-  const hiddenOrders = hasEntries(state.distinct)
-    ? projectExpressionOrders(root, state.orderBy)
+  const aboveDistinct = hasEntries(state.distinct)
+    ? ordersAboveDistinct(root, state.orderBy)
     : undefined;
   const { source, where: effectiveWhere } = buildDedupedTableSource(
     contract,
     state,
     where,
-    [...projection, ...(hiddenOrders?.projection ?? [])],
+    [...projection, ...(aboveDistinct?.hidden ?? [])],
     variantJoins,
   );
 
-  let inner = SelectAst.from(source).withProjection(projection);
+  let inner = SelectAst.from(source).withProjection(
+    aboveDistinct === undefined
+      ? projection
+      : projection.map((item) =>
+          ProjectionItem.of(item.alias, root.column(item.alias), item.codec),
+        ),
+  );
   // Only the pass-through case needs joins applied here; the wrap already folded them in.
   if (!hasEntries(state.distinct) && variantJoins.length > 0) {
     inner = inner.withJoins(variantJoins);
@@ -387,7 +393,7 @@ function buildAggregateInput(
   if (hasEntries(state.distinctOn)) {
     inner = inner.withDistinctOn(state.distinctOn);
   }
-  const orderBy = hiddenOrders?.orderBy ?? state.orderBy;
+  const orderBy = aboveDistinct?.orderBy ?? state.orderBy;
   if (hasEntries(orderBy)) {
     inner = inner.withOrderBy(orderBy);
   }
@@ -402,22 +408,22 @@ function buildAggregateInput(
 }
 
 /**
- * The dedup wrap exposes only its projection, so an order over an expression (a relation order, a count, an operation result) cannot be evaluated above it. Each such order is projected inside the wrap as a hidden `__order_N` column and the outer order reads that column.
+ * The dedup wrap exposes only its projection, under the root alias, so an order above it reads a projected column: a column by its `columnKey`, and an expression (a relation order, a count, an operation result), which cannot be evaluated there, by a hidden `__order_N` column projected inside the wrap.
  */
-function projectExpressionOrders(
+function ordersAboveDistinct(
   root: AliasedTable,
   orderBy: readonly OrderByItem[] | undefined,
-): { readonly projection: ProjectionItem[]; readonly orderBy: OrderByItem[] } {
-  const projection: ProjectionItem[] = [];
+): { readonly hidden: ProjectionItem[]; readonly orderBy: OrderByItem[] } {
+  const hidden: ProjectionItem[] = [];
   const outerOrderBy = (orderBy ?? []).map((item, index) => {
     if (item.expr.kind === 'column-ref') {
-      return item;
+      return item.withExpr(root.column(columnKey(root, item.expr)));
     }
     const alias = `__order_${index}`;
-    projection.push(ProjectionItem.of(alias, item.expr));
+    hidden.push(ProjectionItem.of(alias, item.expr));
     return item.withExpr(root.column(alias));
   });
-  return { projection, orderBy: outerOrderBy };
+  return { hidden, orderBy: outerOrderBy };
 }
 
 export {
