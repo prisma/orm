@@ -27,7 +27,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()(?![\s\S]*(?<![\w$])(?:capabilityMixins|requiredCapabilities)(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: postgres-adapter-capabilities-removed
     summary: |
       `postgresAdapterCapabilities` is no longer exported from `@prisma/orm-target-postgres/adapter/adapter`. It was an empty list, since the PostgreSQL adapter declares no capabilities. Delete the import and every use. The capabilities of each PostgreSQL version are in `postgresCapabilitiesByVersion` from `@prisma/orm-target-postgres/target/server-version`.
@@ -106,6 +106,7 @@ Give each `prisma7Schema` call the list as its second argument, and import the l
 
 ```ts
 import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -123,6 +124,7 @@ import {
   postgresDriver,
   prisma7Schema,
 } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -137,7 +139,7 @@ A call with an empty second argument, `prisma7Schema(path, {})`, or whose path i
 
 ## `postgres-built-source-lists-capabilities`
 
-This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
+`detection` finds every such config that does not pass `requiredCapabilities`, including one that already passes `capabilityMixins`: read its schema to see whether it has a `capabilities` block. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
 
 - For `prismaContract`, add `capabilityMixins` to its options, imported from `@prisma/orm-postgres/config`, so the schema's `capabilities` block can include `+postgres18` and `+postgresDriver`. If the schema has no block, add the block from `postgres-schema-lists-capabilities` to it, or add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options instead, not both.
 - For `prisma7Contract`, add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, imported from `@prisma/orm-postgres/config`. Or replace the source with `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`.

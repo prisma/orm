@@ -16,7 +16,7 @@ changes:
         - 'Silence this warning with --no-advance-ref'
   - id: contract-infer-lists-capabilities
     summary: |
-      `prisma contract infer` on PostgreSQL now writes a `capabilities` block into the schema it infers, as `prisma orm init` does: the list for the database's own version and the driver's list, such as `+postgres17` and `+postgresDriver`. The next `prisma contract emit` no longer warns `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. When `prisma.config.ts` lists `requiredCapabilities` beside the contract path, infer writes no block, as before. No action is needed.
+      `prisma contract infer` on PostgreSQL now writes a `capabilities` block into the schema it infers, as `prisma orm init` does: the list for the database's own version and the driver's list, such as `+postgres17` and `+postgresDriver`. The next `prisma contract emit` accepts it. When `prisma.config.ts` lists `requiredCapabilities` beside the contract path, infer writes no block, as before. No action is needed.
 ---
 
 ## `error-links-name-the-entry`

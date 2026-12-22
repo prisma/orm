@@ -51,6 +51,12 @@ export const contract = defineContract(
 
 `[...postgres18, ...postgresDriver]` is the list the contract required before by default. Writing the list does not change what the contract requires. This release does add keys to the PostgreSQL lists, though, so the contract's profile hash changes once, and each database is signed again, as `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order` say. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
 
+The PostgreSQL configs of the extension's example and test projects need the list too. `detection` does not find these:
+
+- **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: if neither the schema nor the config entry lists capabilities, add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
+- **`prisma7Schema(path)`:** pass `{ requiredCapabilities: [...postgres18, ...postgresDriver] }` as its second argument, with both lists from `@prisma/orm-postgres/config`. Without it, the call is a type error and is refused.
+- **A source the config builds itself** with `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`: add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, unless the schema has a `capabilities` block. A schema whose block includes `+postgres18` needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract` instead. Nothing refuses such a source without the list: it emits a contract that requires no capabilities.
+
 ## `missing-capability-list-default-removed`
 
 A target's config that passed `missingRequiredCapabilities: { kind: 'default', requiredCapabilities, onDefaulted }` to `prismaContract` passes a refusal instead, with the block the author adds, as the MySQL, MariaDB, SQLite and PostgreSQL configs do. A config that passed `{ kind: 'refuse', message }` deletes `kind`:

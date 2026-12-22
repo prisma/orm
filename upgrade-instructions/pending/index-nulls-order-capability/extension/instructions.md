@@ -25,7 +25,7 @@ For each contract an extension emits, including the contract space it ships, and
 1. Run `prisma contract emit`. These contracts now list `db.indexNullsOrder` and have a new profile hash:
    - a contract built from `postgres15` to `postgres18`, or from the matching mixins in a `capabilities` block;
    - a contract built from one of those lists with keys filtered out, such as `postgres18.filter((key) => key !== 'db.distinctOn')`;
-   - a PostgreSQL contract that listed no capabilities, once you have added the list as `postgres-define-contract-lists-capabilities` says.
+   - a PostgreSQL contract that listed no capabilities, once you have added the list. Add it before you emit: see `postgres-define-contract-lists-capabilities`, which also covers Prisma schemas and sources a config builds itself. A source the config builds itself is not refused without the list, and emits an empty one.
 
    A contract whose keys are written out one by one does not change. Add `db.indexNullsOrder` to it only when one of its indexes places nulls, then run `prisma contract emit` again and follow steps 2 to 4. If the project installs another extension with its own contract, such as Supabase, steps 2 to 4 still apply, because that extension's contract changes.
 2. Commit what `prisma contract emit` writes. That is the contract, the migration snapshot of the current contract if it rewrote one, and, in a project that installs another extension with its own contract (such as Supabase), that extension's current contract in the project's snapshot store, which `prisma contract emit` replaces because the installed extension's contract changed in the same way.
