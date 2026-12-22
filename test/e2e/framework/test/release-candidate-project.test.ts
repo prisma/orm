@@ -1,5 +1,5 @@
 /**
- * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project type-checks once a copy of it has been upgraded: rewritten by the upgrade scripts, and given the list of capabilities it requires as the `postgres-requires-capability-list` instructions say, which a project of the release candidate's could leave out. Without the list, emit refuses its contract source with what to add, except a source the config builds itself, which emits a contract that requires nothing until that gap is closed. With the list, the source emits, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with advice to follow the upgrade instructions, and the format version and contract hash upgrade scripts, run in that order on a copy, rewrite it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
+ * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project type-checks once a copy of it has been upgraded: rewritten by the upgrade scripts, and given the list of capabilities it requires as the `postgres-requires-capability-list` instructions say, which a project of the release candidate's could leave out. Without the list, emit refuses its contract source with what to add. With the list, the source emits, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with advice to follow the upgrade instructions, and the format version and contract hash upgrade scripts, run in that order on a copy, rewrite it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
  *
  * Each copy first goes through the upgrade scripts of the releases since the fixtures' tag, listed in `UPGRADE_SCRIPTS` and found by name whether pending or published; a release whose upgrade changes what the fixtures import adds its script there. The scripts run first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
@@ -79,6 +79,9 @@ const capabilitiesBlock = 'capabilities {\n  +postgres18\n  +postgresDriver\n}';
 
 const blockMissing = `State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\n${capabilitiesBlock}`;
 
+const builtSourceListMissing =
+  "State the capabilities your contract requires in a capabilities block in your schema, or in requiredCapabilities in the options of prismaContract('./src/contract.prisma'). The schema has no block, and the options have no list.";
+
 const listMissing =
   "State the capabilities your contract requires in requiredCapabilities in defineContract. The list is missing. Write this in defineContract, with its import:\n\nrequiredCapabilities: [...postgres18, ...postgresDriver]\n\nimport { postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';";
 
@@ -128,7 +131,7 @@ const projects = {
   readySource: {
     dir: join(FIXTURES, 'ready-source'),
     contractJson: 'src/contract.json',
-    refusal: undefined,
+    refusal: builtSourceListMissing,
     listCapabilities: async (scratch: string) => {
       await addCapabilitiesBlock(scratch);
       await replaceOnce(
@@ -278,27 +281,21 @@ describe('a project as the last release candidate left it', {
     },
   );
 
-  it.each(
-    Object.entries(projects).flatMap(([name, project]): (readonly [string, Project, string])[] =>
-      project.refusal === undefined ? [] : [[name, project, project.refusal]],
-    ),
-  )(
+  it.each(Object.entries(projects))(
     '%s: emit refuses the source that lists no capabilities, with what to add',
-    async (_, project, refusal) => {
+    async (_, project) => {
       const scratch = await upgradedCopyOf(project, { listed: false });
 
-      await expect(emitIn(scratch)).rejects.toThrow(refusal);
+      await expect(emitIn(scratch)).rejects.toThrow(project.refusal);
     },
   );
 
-  it('ready source: the source it builds itself, listing no capabilities, still emits a contract that requires nothing', async () => {
+  it('readySource: emit refuses a block that includes a supplied mixin the source was not given, and says to pass capabilityMixins', async () => {
     const scratch = await upgradedCopyOf(projects.readySource, { listed: false });
+    await addCapabilitiesBlock(scratch);
 
-    await emitIn(scratch);
-
-    expect(await readJson(join(scratch, projects.readySource.contractJson))).toHaveProperty(
-      'requiredCapabilities',
-      [],
+    await expect(emitIn(scratch)).rejects.toThrow(
+      'pass it `capabilityMixins` from the `/config` of your database package',
     );
   });
 

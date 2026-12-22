@@ -44,7 +44,7 @@ export interface PrismaContractOptions {
   readonly requiredCapabilities?: RequiredCapabilities;
   /** The named lists of capability keys a `capabilities` block can include, as `+<name>`. A target's config supplies its own. */
   readonly capabilityMixins?: readonly CapabilityMixin[];
-  /** What the target does when the schema has no `capabilities` block and the author lists none: a refusal that shows the block to add. Kept apart from `requiredCapabilities`, which is the author's. */
+  /** The target's own refusal of a schema with no `capabilities` block when the author lists none, which shows the block to add. Without it, the refusal says where to write the list. */
   readonly missingRequiredCapabilities?: MissingRequiredCapabilities;
 }
 
@@ -110,6 +110,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
           capabilities: input.symbolTable.capabilities,
           documents: input.documents,
           sources: input.sources,
+          binder: input.binder,
           listed: options.requiredCapabilities,
           missing: options.missingRequiredCapabilities,
           schemaPath,

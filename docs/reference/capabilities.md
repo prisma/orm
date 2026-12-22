@@ -102,13 +102,13 @@ capabilities {
 - A block with no keys, a second block, a block inside a `namespace`, and a block with a name are refused. The refusal of an empty block says what to write: a key such as `db.returning`, or `+<name>` with the names of the lists this database supplies. An inclusion of a name that is not one of them, such as `+postgres71`, is refused with the names that are.
 - A block with an error that leaves its list partial (an inclusion that cannot be found, a key that is not two names joined by one dot, or no keys at all) does not give the contract a list. The rest of the schema is still read and its errors reported, but the checks that need the list, such as whether `@@check` may be used, are skipped, and the block is reported with `PSL_CAPABILITIES_UNKNOWN` until it is fixed.
 - `prisma contract print` writes the contract's list as a `capabilities` block, every key written out, after the `// use prisma-8` line. A project that keeps its list in the config deletes it there when it switches to the printed file; the command's next step says so.
-- The PostgreSQL `defineConfig` supplies the mixins to the source it builds. A source the config builds itself gets them only by passing them: `prismaContract(path, { capabilityMixins, … })`, with `capabilityMixins` from `@prisma/orm-postgres/config`. Without them, `+postgres18` is a mixin that cannot be found, and a block that writes its keys still works.
+- The PostgreSQL `defineConfig` supplies the mixins to the source it builds. A source the config builds itself gets them only by passing them: `prismaContract(path, { capabilityMixins, … })`, with `capabilityMixins` from `@prisma/orm-postgres/config`. Without them, `+postgres18` is a mixin that cannot be found, and `PSL_CAPABILITIES_UNKNOWN`, reported at the block, says to pass `capabilityMixins`. A block that writes its keys still works.
 
 A schema that has a block and whose config entry also has a list is refused with `CONTRACT.ARGUMENT_INVALID`, even when the two lists are equal; delete the `requiredCapabilities` line beside the contract path to keep the block. The rest of the schema is still read with the block's keys, so its other errors show too.
 
-In `defineContract`, the config's contract entry and `prisma7Schema`, the list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which condition failed. So in these places, and in a `capabilities` block, a contract must require at least one capability. A source built with `prismaContract` takes any list, including `requiredCapabilities: []`, which emits a contract that requires nothing.
+In `defineContract`, the config's contract entry and `prisma7Schema`, the list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which condition failed. So in these places, and in a `capabilities` block, a contract must require at least one capability. A source the config builds itself, with `prismaContract` or `prisma7Contract`, may be given an explicit empty list, `requiredCapabilities: []`, which emits a contract that requires nothing. So does the SQL family's own `defineContract`, from `@prisma/orm-family-sql/contract-ts/contract-builder`, when it is given no list. A later release may warn about either.
 
-A contract that leaves the list out is refused with `CONTRACT.ARGUMENT_INVALID`, which shows what to write. `defineContract` and `prisma7Schema` without it are a type error, and are refused when they run, with the line to write and its import. A Prisma schema with no `capabilities` block, given as a bare `.prisma` path or as a config entry with no list, is refused when its contract is loaded, with the block to add.
+A contract that leaves the list out is refused with `CONTRACT.ARGUMENT_INVALID`, which shows what to write. `defineContract` and `prisma7Schema` without it are a type error, and are refused when they run, with the line to write and its import. A Prisma schema with no `capabilities` block, given as a bare `.prisma` path or as a config entry with no list, is refused when its contract is loaded, with the block to add. A source the config builds itself is refused too: `prismaContract` given no `requiredCapabilities`, for a schema with no block, when the contract is loaded, and `prisma7Contract` given none when it is called, where it is also a type error.
 
 To leave a capability out, filter it out or write the keys yourself:
 
@@ -119,7 +119,11 @@ requiredCapabilities: [
 ]
 ```
 
-A contract source the config builds itself is not refused yet: a Prisma schema source given no `requiredCapabilities`, such as `prismaContract(...)`, whose schema has no `capabilities` block, emits a contract that lists no capabilities, whether the config uses the PostgreSQL `defineConfig` or the core `defineConfig`, where the config names the target, adapter and driver explicitly. This is a known gap, to be refused before 8.0 is cut.
+The refusal of a source built with `prismaContract` says where the list can be written:
+
+```text
+State the capabilities your contract requires in a capabilities block in your schema, or in requiredCapabilities in the options of prismaContract('./prisma/contract.prisma'). The schema has no block, and the options have no list. The database package's `/config`, such as `@prisma/orm-postgres/config`, exports the lists to use. To include them in a block as `+<name>`, pass its `capabilityMixins` to prismaContract.
+```
 
 A contract that lists no capabilities has these effects:
 
@@ -211,7 +215,7 @@ Where the list is written, and what happens when it is missing:
 - A Prisma schema lists it in its `capabilities` block, as on PostgreSQL, with this package's mixins: `+mysql8_4` and `+mysqlDriver`, `+mariadb10_11` and `+mariadbDriver`, or `+sqlite3_39` (`+sqlite3_38` for a SQLite library older than 3.39) and `+sqliteDriver`.
 - A Prisma schema may instead list it in the config's contract entry, until Prisma 9.0: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. An empty list there is refused when the config loads, and a `.ts` path with `requiredCapabilities` beside it is refused. Listing it in both places is refused, as on PostgreSQL.
 - A Prisma schema's entry may leave the list out, and the path may be given bare. The config then loads, and loading the contract source refuses a schema with no `capabilities` block, with `CONTRACT.ARGUMENT_INVALID` and the block to add (shown below). `prisma contract emit` and the editor report it at the start of the first schema file, in sorted path order.
-- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it, or writes a `capabilities` block in the schema; it passes `capabilityMixins` from the package's `/config` for the block to include the mixins. A source given neither is not refused yet: it emits a contract that requires nothing (`[]`), so each feature that needs a capability is refused when it is used. This is the same known gap as on PostgreSQL, to be refused before 8.0 is cut.
+- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it, or writes a `capabilities` block in the schema; it passes `capabilityMixins` from the package's `/config` for the block to include the mixins. A source given neither is refused when the contract is loaded, and an explicit `requiredCapabilities: []` is accepted, as on PostgreSQL.
 
 `prisma7Schema` is PostgreSQL's only; these targets have no Prisma 7 schema source.
 

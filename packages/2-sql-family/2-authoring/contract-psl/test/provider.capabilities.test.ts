@@ -109,8 +109,33 @@ const refusal: MissingRequiredCapabilities = {
 };
 
 describe('prismaContract capabilities', () => {
-  it('writes no capabilities when given none and no rule', () => {
-    expect(requiredCapabilities(noBlock)).toEqual([]);
+  it('refuses a schema with no block when the source is given no list and no rule, saying where to list them', () => {
+    expect(diagnostics(noBlock)).toEqual([
+      {
+        code: 'CONTRACT.ARGUMENT_INVALID',
+        message:
+          "State the capabilities your contract requires in a capabilities block in your schema, or in requiredCapabilities in the options of prismaContract('./schema.prisma'). The schema has no block, and the options have no list. The database package's `/config`, such as `@prisma/orm-postgres/config`, exports the lists to use. To include them in a block as `+<name>`, pass its `capabilityMixins` to prismaContract.",
+        sourceId: './schema.prisma',
+        span: {
+          start: { offset: 0, line: 1, column: 1 },
+          end: { offset: 0, line: 1, column: 1 },
+        },
+      },
+    ]);
+  });
+
+  it('accepts an explicit empty list, which says that the contract requires nothing', () => {
+    expect(requiredCapabilities(noBlock, { requiredCapabilities: [] })).toEqual([]);
+  });
+
+  it("shows the schema's other errors beside the refusal, but none that needs the list", () => {
+    const schema =
+      '// use prisma-8\nmodel Order {\n  id Int @id\n  count Int @default("many")\n  @@check(expression: sql`id > 0`, name: "order_id_positive")\n}\n';
+
+    expect(diagnostics(schema).map(({ code }) => code)).toEqual([
+      'CONTRACT.ARGUMENT_INVALID',
+      'PSL_VALUE_TYPE_INCOMPATIBLE',
+    ]);
   });
 
   it('writes the capabilities the config lists, and none of the stack, sorted', () => {
@@ -192,6 +217,26 @@ describe('prismaContract capabilities', () => {
           end: { offset: 46, line: 4, column: 2 },
         },
       },
+    ]);
+  });
+
+  it('says to pass capabilityMixins when a source given none has a block that includes a mixin it cannot find', () => {
+    expect(diagnostics(usualBlock).map(({ message }) => message)).toEqual([
+      'The capabilities block has errors, so the capabilities this contract requires are not known. Fix them; until then, the checks that need the list are skipped. prismaContract was given no capabilityMixins, so it cannot find +postgres17 or +postgresDriver. To include the lists Prisma supplies, pass it `capabilityMixins` from the `/config` of your database package, such as `@prisma/orm-postgres/config`.',
+    ]);
+  });
+
+  it.each([
+    [
+      'the block includes a mixin the schema declares',
+      'capabilities mixin Mine {\n  db.returning\n}\ncapabilities {\n  +Mine\n  checkConstraint\n}\n',
+    ],
+    ['the block includes nothing', 'capabilities {\n}\n'],
+  ])('does not mention capabilityMixins when %s', (_, block) => {
+    const messages = diagnostics(`// use prisma-8\n${block}`).map(({ message }) => message);
+
+    expect(messages).toEqual([
+      'The capabilities block has errors, so the capabilities this contract requires are not known. Fix them; until then, the checks that need the list are skipped.',
     ]);
   });
 

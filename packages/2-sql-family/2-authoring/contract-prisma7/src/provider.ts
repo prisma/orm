@@ -5,6 +5,7 @@ import { validateContractDomain } from '@internal/contract/validate-domain';
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   validateModelStorageReferences,
@@ -24,8 +25,8 @@ export interface Prisma7ContractOptions {
   readonly binding: Prisma7TargetBinding;
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
-  /** The capabilities the contract requires, as its author lists them. No component adds to them. */
-  readonly requiredCapabilities?: RequiredCapabilities;
+  /** The capabilities the contract requires, as its author lists them, since a Prisma 7 schema has no `capabilities` block. No component adds to them. */
+  readonly requiredCapabilities: RequiredCapabilities;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -97,6 +98,9 @@ export function prisma7Contract(
   schemaPath: string,
   options: Prisma7ContractOptions,
 ): ContractConfig {
+  const requiredCapabilities =
+    options.requiredCapabilities ??
+    requiredCapabilitiesFor(undefined, `in the options of prisma7Contract('${schemaPath}')`);
   const parserOptions = { grammar: 'prisma-7' } as const;
   const config: ContractConfig = {
     source: {
@@ -185,7 +189,7 @@ export function prisma7Contract(
             composedExtensions: context.composedExtensions,
             composedExtensionContracts: context.composedExtensionContracts,
             defaultNamespaceId: context.defaultNamespaceId,
-            requiredCapabilities: options.requiredCapabilities ?? [],
+            requiredCapabilities,
           });
           if (!interpreted.ok) return interpreted;
           contract = applySqlSpecifierControlPolicy(

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import { prisma7Contract } from '../src/provider';
+import { type Prisma7ContractOptions, prisma7Contract } from '../src/provider';
 import { postgresSourceContext } from './support';
 
 const scratchRoot = join(import.meta.dirname, '..', '.vitest', 'scratch');
@@ -26,11 +26,11 @@ function schemaFile(): string {
   return schemaPath;
 }
 
-async function capabilitiesWith(capabilities?: readonly string[]) {
+async function capabilitiesWith(requiredCapabilities: readonly string[]) {
   const schemaPath = schemaFile();
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
-    ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
+    requiredCapabilities,
   }).source.load(postgresSourceContext([schemaPath]));
   if (!result.ok) throw new Error(result.failure.summary);
   return result.value.requiredCapabilities;
@@ -38,9 +38,28 @@ async function capabilitiesWith(capabilities?: readonly string[]) {
 
 describe('prisma7Contract capabilities', () => {
   it('builds the contract with the capabilities it is given, and none of the stack', async () => {
-    expect({
-      without: await capabilitiesWith(),
-      given: await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions']),
-    }).toEqual({ without: [], given: ['conn.interactiveTransactions', 'db.mergeReturning'] });
+    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual([
+      'conn.interactiveTransactions',
+      'db.mergeReturning',
+    ]);
+  });
+
+  it('accepts an explicit empty list, which says that the contract requires nothing', async () => {
+    expect(await capabilitiesWith([])).toEqual([]);
+  });
+
+  it('refuses a source given no list, naming where to write it', () => {
+    const withoutList: Omit<Prisma7ContractOptions, 'requiredCapabilities'> = {
+      binding: prisma7PostgresBinding,
+    };
+
+    // @ts-expect-error The list is required.
+    expect(() => prisma7Contract('prisma/schema.prisma', withoutList)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.ARGUMENT_INVALID',
+        message:
+          "State the capabilities your contract requires in requiredCapabilities in the options of prisma7Contract('prisma/schema.prisma'). The list is missing.",
+      }),
+    );
   });
 });

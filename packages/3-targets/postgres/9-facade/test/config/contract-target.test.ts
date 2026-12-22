@@ -69,6 +69,7 @@ describe('a Prisma schema source read for another target', () => {
         contract: prismaContract(schemaPath, {
           target: { ...postgresPackRef, id: 'mysql', targetId: 'mysql' },
           createNamespace: postgresCreateNamespace,
+          requiredCapabilities: ['db.returning'],
           enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
         }),
       });

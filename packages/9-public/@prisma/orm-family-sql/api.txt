@@ -1206,8 +1206,8 @@
 ./contract-prisma7/provider: interface Prisma7ContractOptions
 ./contract-prisma7/provider: interface Prisma7ContractOptions, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract-prisma7/provider: interface Prisma7ContractOptions, readonly optional property output?: string
-./contract-prisma7/provider: interface Prisma7ContractOptions, readonly optional property requiredCapabilities?: RequiredCapabilities
 ./contract-prisma7/provider: interface Prisma7ContractOptions, readonly required property binding: Prisma7TargetBinding
+./contract-prisma7/provider: interface Prisma7ContractOptions, readonly required property requiredCapabilities: RequiredCapabilities
 ./contract-prisma7/provider: interface Prisma7ExtensionPack
 ./contract-prisma7/provider: interface Prisma7ExtensionPack, readonly required property id: string
 ./contract-prisma7/provider: interface Prisma7ExtensionPack, readonly required property importName: string

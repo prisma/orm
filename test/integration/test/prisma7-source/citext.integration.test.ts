@@ -9,6 +9,10 @@ import postgresDriver from '@internal/driver-postgres/control';
 import citext from '@internal/extension-citext/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import {
+  postgres18,
+  postgresDriver as postgresDriverCapabilities,
+} from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import postgres from '@internal/target-postgres/control';
@@ -38,7 +42,10 @@ function loadWithCitext(path: string) {
     driver: postgresDriver,
     extensions: [citext],
   });
-  return prisma7Contract(path, { binding: prisma7PostgresBinding }).source.load({
+  return prisma7Contract(path, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriverCapabilities],
+  }).source.load({
     composedExtensions: stack.extensions.map((extension) => extension.id),
     defaultNamespaceId: stack.target.defaultNamespaceId,
     composedExtensionContracts: stack.extensionContracts,
