@@ -481,6 +481,33 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
+  it('stops and creates nothing when the role may not create schemas in the database, and applies once the role has the privilege the failure names', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('set role prisma_migrator');
+    let refused: Awaited<ReturnType<typeof apply>>;
+    try {
+      refused = await apply();
+    } finally {
+      await driver.query('reset role');
+    }
+
+    expect(
+      refused.ok ? refused.value : { code: refused.failure.code, why: refused.failure.why },
+    ).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining(
+        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Grant it with GRANT CREATE ON DATABASE <database> TO <migrating role>,',
+      ),
+    });
+    expect(await schemas()).toEqual([]);
+
+    const granted = await applyAsMigrator();
+
+    expect(granted.ok ? granted.value.outcome : granted.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
+  });
+
   it("stops, saying what it needs, when the role owns the release candidate's schema but not a table in it", {
     timeout: testTimeout,
   }, async () => {

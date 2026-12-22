@@ -54,7 +54,7 @@ Your contract declares the PostgreSQL extension (`extension pg_trgm {}`); no pac
 Choose where the extension goes:
 
 - `extension pg_trgm {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find the extension's types, functions and operators, and you get the errors each module's section lists for a missing extension, although it is installed; declare the extension at the top level instead.
+- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise PostgreSQL does not find the extension's types, functions and operators, and you get the errors each module's section lists for a missing extension, although it is installed; declare the extension at the top level instead.
 - `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
 In a TypeScript contract, write `extension('pg_trgm')` for the first, `extension('pg_trgm', { namespace: 'extensions' })` for the second, or `extension('pg_trgm', { namespace: unbound })` with `unbound` imported from `@prisma/orm-postgres/contract-builder`.

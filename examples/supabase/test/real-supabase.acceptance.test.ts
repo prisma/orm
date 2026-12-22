@@ -98,6 +98,15 @@ async function runDbInit(connectionString: string, migrationsDir: string): Promi
   }
 }
 
+/** Supabase no longer grants its API roles access to new tables in `public`. */
+async function grantProfileAccess(connectionString: string): Promise<void> {
+  await withClient(connectionString, async (pg) => {
+    await pg.query('GRANT SELECT, UPDATE ON public.profile TO authenticated');
+    await pg.query('GRANT SELECT ON public.profile TO anon');
+    await pg.query('GRANT SELECT, INSERT, UPDATE, DELETE ON public.profile TO service_role');
+  });
+}
+
 describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRET'])(
   'RLS — role-bound Supabase runtime acceptance (real Supabase)',
   () => {
@@ -119,9 +128,7 @@ describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRE
       'asUser returns only owner row; asAnon returns all (public-read policy); asServiceRole returns all; set_config invisible to middleware',
       async () => {
         await runDbInit(connectionString, migrationsDir);
-        // No manual grants: tables dbInit creates in public inherit the
-        // platform roles' access via Supabase's default privileges; RLS is
-        // what scopes the rows.
+        await grantProfileAccess(connectionString);
 
         const userAId = crypto.randomUUID();
         const userBId = crypto.randomUUID();
@@ -204,9 +211,7 @@ describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRE
       'asServiceRole ORM create succeeds; asUser ORM update scoped to own row; update against other row affects 0; withCheck rejects reassignment to another owner',
       async () => {
         await runDbInit(connectionString, migrationsDir);
-        // No manual grants: tables dbInit creates in public inherit the
-        // platform roles' access via Supabase's default privileges; RLS is
-        // what scopes the rows.
+        await grantProfileAccess(connectionString);
 
         const userAId = crypto.randomUUID();
         const userBId = crypto.randomUUID();
@@ -317,6 +322,7 @@ describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRE
         }
 
         await runDbInit(connectionString, migrationsDir);
+        await grantProfileAccess(connectionString);
 
         // A real user, created by the real auth server. Stock local config
         // auto-confirms email signups and returns a session directly.
