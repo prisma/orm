@@ -58,7 +58,7 @@ db.Bug.deleteAll();         // compile error: a variant is not a filter
 db.Bug.where(all()).deleteAll();  // deletes every bug
 ```
 
-On MySQL and MariaDB, `db.Feature.create(...)` throws `ORM.CAPABILITY_MISSING`: a create or upsert of a variant with its own table needs `db.returning`, which they do not have. There, insert both rows with the SQL query builder in one transaction.
+On MySQL and MariaDB, `db.Feature.create(...)` throws `ORM.CAPABILITY_MISSING`: a create or upsert of a variant with its own table needs `db.returning`, which they do not have. To create a new feature there, insert both rows with the SQL query builder in one transaction. That does not replace an upsert, because the inserts fail when the feature exists.
 
 ## Context
 
