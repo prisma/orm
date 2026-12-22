@@ -1,5 +1,6 @@
 import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import pgvectorPack from '../src/exports/pack';
 import pgvectorRuntime from '../src/exports/runtime';
@@ -456,5 +457,47 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
         },
       }),
     );
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    cosineDistance: 2,
+    cosineSimilarity: 2,
+    l2Distance: 2,
+    negativeInnerProduct: 2,
+    innerProduct: 2,
+    l1Distance: 2,
+    vectorDims: 1,
+    vectorNorm: 1,
+    l2Normalize: 1,
+    subvector: 3,
+    binaryQuantize: 1,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/vector@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/vector@1' } }),
+  });
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(pgvectorRuntime.queryOperations?.() ?? {}).sort()).toEqual(
+      Object.keys(operandCounts).sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    const impl = pgvectorRuntime.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    const resultNullable = (nullableIndex: number) =>
+      Reflect.apply(
+        impl,
+        undefined,
+        Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+      ).returnType.nullable;
+
+    expect({
+      noneNullable: resultNullable(-1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 });
