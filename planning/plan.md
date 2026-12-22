@@ -90,7 +90,7 @@ Everything here is additive, so nothing here can block a breaking change.
 | 1b | ✅ 7/7 | Nested transactions | Must | Serhii | Done 2026-11-20. |  |
 | 2 | ✅ 10/13 | Nested writes on relations: `update`, `delete`, `upsert`, `set`, `connectOrCreate` | Must | Serhii | Done for GA. Three slices continue after GA: nested `upsert`, read-back reuse, and returning the matched rows. prisma/orm#31368 (deprecated `update()` and `delete()` aliases) is approved and not merged. |  |
 | 3 | ✅ 1/1 | Design the replacement for `omit` | Must (design only) | Will | Design done (Will, 2026-10-07) |  |
-| 4 | ✅ 6/13 | Expressions in updates (what `increment` and `decrement` did in Prisma 7) | Must (started) | Serhii | Done for GA. Slice 3 (prisma/orm#31404) is in review; slices 7, 8 and 10 to 13 continue after GA. |  |
+| 4 | ✅ 6/13 | Expressions in updates (what `increment` and `decrement` did in Prisma 7) | Must (started) | Serhii | Done for GA. Slice 3 (prisma/orm#31404) goes into 8.0.1, because it is breaking (agreed with Will, 2026-12-22); it merges last of the pending fixes. Slices 7, 8 and 10 to 13 continue after GA. |  |
 | 5 | ✅ 1/1 | A query that fails when nothing matches (what `firstOrThrow` did in Prisma 7) | Must | Serhii | Done 2026-10-08. |  |
 | 6 | ⏳ | JSON filters and list filters | Later | Serhii | Its PR has been stalled since July. |  |
 | 7 | ✅ 5/5 | Middleware sees a tree of activities | Must | Will | Done 2026-10-20. |  |
