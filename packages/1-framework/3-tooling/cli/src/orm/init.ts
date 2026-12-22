@@ -551,7 +551,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             else wanted.set('prisma', cliLine);
           }
         }
-        const writes = writeDependencyLines(ctx.cwd, wanted, new Set(['prisma']));
+        const writes = reportingRefusal(() =>
+          writeDependencyLines(ctx.cwd, wanted, new Set(['prisma'])),
+        );
         if (writes.changed) {
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
