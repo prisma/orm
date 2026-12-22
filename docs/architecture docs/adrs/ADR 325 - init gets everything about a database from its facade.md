@@ -49,7 +49,7 @@ export default {
 
 Four further decisions follow from that one, each explained in its own section:
 
-1. **The facade is installed before anything is written**, because the files come from it.
+1. **The facade is installed before the project's files are written**, because they come from it. One file can come first: `pnpm-workspace.yaml`, under pnpm 11 and later, because the install needs the setting in it.
 2. **Any package can be named.** `--target` takes a package name: `prisma orm init --target prisma-orm-acmedb`.
 3. **The CLI keeps a short list of facades Prisma vouches for.** The list gives a package a short name such as `postgres`, and holds the few facts `init` needs before the package is installed. It holds no template.
 4. **A package that is not in the list must carry the keyword `prisma-orm-extension`** in its `package.json`, and `init` checks that before installing it.
@@ -155,12 +155,13 @@ Being listed also means: the keyword is not checked, because Prisma chose the pa
 
 ## The facade is installed first
 
-The files come from the facade, so it has to be present before `init` can write anything. `init` therefore installs in two steps, the **first install** before the files are written and the **second install** after.
+The files come from the facade, so it has to be present before `init` can write them. `init` therefore installs in two steps, the **first install** before the files are written and the **second install** after.
 
 ```text
 check the flags
   → resolve the facade
   → for an unlisted package, check the keyword
+  → under pnpm 11 and later, set in pnpm-workspace.yaml that esbuild's build script is skipped
   → first install: the facade, dotenv, and for a listed package its drivers
   → install the required peers the installed facade declares
   → load the contribution
@@ -181,6 +182,7 @@ check the flags
 - **Versions the project chose.** A driver the project already declares is left to the second install, so a refusal after the first install changes no version the project chose.
 - **Other required peers.** After the first install, `init` reads the required peer dependencies from the installed facade's `package.json`, and from each `@prisma/orm-*` package named there, and installs them: the platform packages, and others such as `temporal-polyfill`. Yarn installs no peer dependencies, so without this an application made by `init` under Yarn cannot load ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
 - **A failed install stops `init`.** Prisma 8 does not second-guess a package manager ([ADR 323](ADR%20323%20-%20Prisma%208%20is%20not%20a%20package%20manager%20and%20does%20not%20second-guess%20one.md)), so `init` does not retry or work around it.
+- **A setting the install needs.** pnpm 11 and later fail an install that reaches a build script the project has neither allowed nor skipped, and `prisma` brings esbuild, which has one. So `init` records that the script is skipped ([ADR 352](ADR%20352%20-%20init%20writes%20the%20package%20manager%20settings%20its%20packages%20need.md)). It does so before the first install, because a project that already depends on `prisma` would fail that one too. It is the only file `init` writes before the facade is installed.
 - **`--skip-install`.** `init` installs nothing, so the facade must already be there. If it is not, `init` stops before changing anything.
 
 ## Projects coming from Prisma 6 and Prisma 7
@@ -188,7 +190,7 @@ check the flags
 A project that already has a Prisma schema states its database there, as a `provider`. `init` reads it and finds the facade through the list. Only listed packages take part: a provider with no entry is refused, with advice to start a fresh project with `--target`.
 
 - **A provider that Prisma 7 does not support**, such as `mongodb`, marks a Prisma 6 project. `init` changes nothing and prints how to set Prisma 8 up beside it.
-- **A Prisma 7 schema can stay as the contract source**, so that Prisma 8 can be adopted on a database Prisma 7 still migrates. `init` asks about it when it finds one, and `--from-prisma7-schema` asks for it outright. A facade supports it by exporting a function named `prisma7Schema` from its `configModule`, beside `defineConfig`; the function turns the path of a Prisma 7 schema into a contract source. The CLI writes the config around a call of that function, or the call the contribution's `contractEntry` gives, and the contribution must give the matching quick reference in `prisma7QuickReference`, and `init` refuses a package that exports the function without it. With a facade that has no `prisma7Schema`, `init` sets up a fresh project instead in an interactive run, and stops without writing anything when `--from-prisma7-schema` was given.
+- **A Prisma 7 schema can stay as the contract source**, so that Prisma 8 can be adopted on a database Prisma 7 still migrates. `init` asks about it when it finds one, and `--from-prisma7-schema` asks for it outright. A facade supports it by exporting a function named `prisma7Schema` from its `configModule`, beside `defineConfig`; the function turns the path of a Prisma 7 schema into a contract source. The CLI writes the config around a call of that function, or the call the contribution's `contractEntry` gives, and the contribution must give the matching quick reference in `prisma7QuickReference`, and `init` refuses a package that exports the function without it. With a facade that has no `prisma7Schema`, `init` sets up a fresh project instead in an interactive run, and stops without writing the project's files when `--from-prisma7-schema` was given.
 - **An unlisted package cannot keep a Prisma 7 schema.** `--from-prisma7-schema` with `--target` naming an unlisted package is refused before anything is installed. Without `--from-prisma7-schema`, `--target` naming an unlisted package sets up a fresh project and leaves the Prisma 7 schema alone.
 
 ## Consequences
@@ -199,8 +201,8 @@ A project that already has a Prisma schema states its database there, as a `prov
 - A facade that does not list the keyword cannot be set up with `init`. It still works with a `prisma.config.ts` written by hand. The keyword places no rule on a package's name, and `init` needs no list of database names to refuse.
 - `init` cannot read the keywords of every package before installing it. It asks one registry with no credentials, so it cannot read a package on a registry that needs credentials, one that only a scope's registry setting reaches, or any package behind a proxy that Node's `fetch` does not use. The user installs such a package first, and `init` reads it from disk.
 - The name of a private package typed to `init` is sent to the public registry when `npm_config_registry` is not set.
-- A refusal after the first install leaves no file written by `init`, but the install may have changed `package.json` and the lockfile. The error names what the install added and how to remove it.
-- A failed first install also leaves no file written by `init`. The package manager may already have changed the dependency files, so the user checks them before trying again.
+- A refusal after the first install leaves none of the project's files written, but the install may have changed `package.json` and the lockfile. The error names what the install added and how to remove it. Under pnpm 11 and later the setting in `pnpm-workspace.yaml` stays, and a note on the error says so. A run stopped by a signal, such as Ctrl-C during an install, can end without that note.
+- A failed first install also leaves none of the project's files written, apart from that setting. The package manager may already have changed the dependency files, so the user checks them before trying again.
 - A failed second install comes after the files are written, so the project's files are in place, but the remaining packages are missing and the contract has not been emitted.
 - The minimum server version has one source, the facade's code. The CLI keeps no copy of it.
 - The `--json` result reports the facade's name as `package`. Its `target` is the short name for a listed package and the package name for an unlisted one.

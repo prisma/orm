@@ -24,6 +24,7 @@ import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
 import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -74,6 +75,7 @@ function harness(packageManager?: PackageManagerId) {
       importFromProject: (cwd, specifier) =>
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : loadTargetConfig(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
       releaseVersions: RELEASE_VERSIONS,
     }),

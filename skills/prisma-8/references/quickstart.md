@@ -209,7 +209,8 @@ The flags `init` accepts (run `prisma orm init --help` for the source of truth):
 - `prisma-8.md` — a human quick-reference.
 - `.env.example` (and `.env` if `--write-env`).
 - Updates `package.json` (deps + a `contract:emit` script) and `tsconfig.json` (required compiler options).
-- Installs deps and runs `prisma contract emit` once. If the install or the emit fails, init fails at exit `2` with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED`; the scaffold is still on disk, the error's `meta` names what init changed, and its next action is the step to re-run.
+- Under pnpm 11 and later, sets `allowBuilds.esbuild` to `false` in `pnpm-workspace.yaml` (the workspace root's, or the project's own, created if missing), because pnpm otherwise fails the install on esbuild's build script, a script a package runs when it is installed. Keep that line; commit the file.
+- Installs deps and runs `prisma contract emit` once. If the install or the emit fails, init fails at exit `2` with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED`; the error's `meta.filesWritten` lists the files on disk, and its next actions are the steps to run. When the first install fails, the scaffold is not written yet, and the last step is to run `init` again.
 
 After init succeeds, the path converges on *Your first arc — connect, write, read* above. `init` has already seeded a starter contract with `User` and `Post` models (with a relation between them) and run `contract emit` once; the only remaining prerequisites are setting `DATABASE_URL` and initialising the database. Two commands:
 
@@ -242,7 +243,7 @@ pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.pri
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
 - Tables Prisma 8 couldn't categorise (e.g. legacy linking tables you could express as relations).
-- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(length: 1536)`).
+- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(1536)`).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
 
@@ -276,7 +277,7 @@ A reference table — not a script to recite at the user. Commands surface in th
 ## Decision — PSL vs TypeScript authoring
 
 - **PSL** (`contract.prisma`) — the default. Concise, declarative, familiar to anyone who has used Prisma. Recommended for most projects.
-- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), when you reuse contract fragments across files, or when an extension requires constructs PSL doesn't yet express (e.g. pgvector's parameterised storage-type registration). Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
+- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), or when you reuse contract fragments across files. Extension types such as `pgvector.Vector(1536)` work in both. Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
 
 Switch authoring later by re-running `prisma orm init` in the same directory. The init flow detects the existing scaffold and prompts to reinit (non-interactive runs grant the consent with `--confirm <directory name>`). Existing contract content is *not* automatically translated — you'll re-author by hand in the target language.
 

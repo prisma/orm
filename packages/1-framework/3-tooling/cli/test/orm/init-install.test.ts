@@ -12,6 +12,7 @@ import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { MONGODB, PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -26,6 +27,7 @@ const commands: MountedTree = {
     emitScaffoldedContract: emit,
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    locateBuildScriptSetting: noBuildScriptSetting,
     lookUpRegistryPeers: noRegistryPeersLookup,
     releaseVersions,
   }),
@@ -101,6 +103,7 @@ describe('a refusal while init reads the project', () => {
           emitScaffoldedContract: emit,
           importFromProject,
           lookUpRegistryKeywords: noRegistryLookup,
+          locateBuildScriptSetting: noBuildScriptSetting,
           lookUpRegistryPeers: async () => undefined,
           releaseVersions: RELEASE_VERSIONS,
         }),
@@ -1248,7 +1251,7 @@ describe('init installs', () => {
         });
 
         expect(JSON.stringify(run.presented?.presentation.next)).toContain(
-          '\\"dotenv@^16.0.0\\", pg@~8.22.1 (and',
+          '\\"dotenv@^16.0.0\\", \\"pg@~8.22.1\\" (and',
         );
       },
       timeouts.coldTransformImport,

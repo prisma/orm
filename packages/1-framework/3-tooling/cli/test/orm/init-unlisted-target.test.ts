@@ -20,6 +20,7 @@ import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -89,6 +90,7 @@ function harness(
       emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
       importFromProject: loadModule,
       lookUpRegistryKeywords,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
       releaseVersions: RELEASE_VERSIONS,
     }),

@@ -11,6 +11,7 @@ import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -22,6 +23,7 @@ const commands: MountedTree = {
     emitScaffoldedContract: emit,
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    locateBuildScriptSetting: noBuildScriptSetting,
     lookUpRegistryPeers: noRegistryPeersLookup,
     releaseVersions: RELEASE_VERSIONS,
   }),
