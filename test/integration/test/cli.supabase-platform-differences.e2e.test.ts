@@ -129,6 +129,29 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'db sign signs both spaces of a database that has no signature',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const { succeed } = await setUpProject(connectionString);
+          await succeed('db', 'init');
+          const signed = await signedHashes(connectionString);
+          await withClient(connectionString, (client) =>
+            client.query("DELETE FROM prisma.signatures WHERE space IN ('app', 'supabase')"),
+          );
+          expect(await signedHashes(connectionString)).toEqual({});
+
+          await succeed('db', 'sign');
+
+          expect(await signedHashes(connectionString)).toEqual({
+            app: signed['app'],
+            supabase: supabaseHeadHash(),
+          });
+        });
+      },
+      TIMEOUT,
+    );
+
+    it(
       'contract emit replaces the stored copy that an earlier version of the extension wrote, and db verify and db sign then pass',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {

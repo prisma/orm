@@ -832,7 +832,7 @@ For the full graph topology: `pnpm prisma migration graph` (also supports `--leg
 
 ## `@@control` and DDL scope
 
-Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` only warns). Declare `@@control(managed|tolerated|external|observed)` in your schema; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
+Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
 
 ## Telemetry
 

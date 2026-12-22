@@ -6,6 +6,13 @@ changes:
       glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '@prisma/orm-extension-supabase/pack(?![\w/-])'
+  - id: undeclared-policies-on-observed-tables
+    summary: "On PostgreSQL, `db verify` without `--strict` no longer warns about a row-level security policy that the contract does not declare on an `observed` table. Pass `--strict` to list it."
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '@@control\(\s*observed\s*\)'
+        - '\b(?:control|defaultControlPolicy)\s*:\s*[''"`]observed[''"`]'
 ---
 
 ## `supabase-tables-observed`
@@ -23,3 +30,15 @@ It changes `"defaultControlPolicy"` from `"external"` to `"observed"` in `migrat
 Then run `prisma db verify`. It passes when nothing else differs. A warning needs action only when the application queries the table or column it names, because that query can fail.
 
 Both commands still fail when the role `anon`, `authenticated` or `service_role` is missing, and when one of your own foreign keys into a Supabase table, or the table it points to, is missing. If a script relies on `db verify` failing when another Supabase table or column is missing, make it read `db verify --json` instead. The entry of `result.spaces` with `"spaceId": "supabase"` has a `warnings` list, and the `path` of each warning names the object, such as `["database", "storage", "iceberg_tables"]`.
+
+## `undeclared-policies-on-observed-tables`
+
+This applies to PostgreSQL tables whose control policy is `observed`, from `@@control(observed)`, `control: 'observed'` or `defaultControlPolicy: 'observed'`. When the database has a row-level security policy on such a table that the contract does not declare, `db verify` used to list it as a warning. It now lists it only with `--strict`, as it already did for undeclared columns and indexes. The exit code does not change: it was a warning before and still is with `--strict`.
+
+Nothing has to change unless you rely on that warning to notice new policies, which can change who reads or writes the rows. In that case, run:
+
+```bash
+prisma db verify --strict
+```
+
+`--strict` also reports other undeclared objects. On `managed` tables those fail the check.
