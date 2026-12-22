@@ -774,6 +774,37 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     });
   });
 
+  test('nothing is written for a variant under a parent that onConflict skips', async () => {
+    await run(async (db, runtime) => {
+      await runtime.query('insert into teams (id) values (1)');
+      await runtime.query('insert into members (id, team_id) values (1, 1)');
+      await db.Team.where({ id: 1 }).updateFirst({
+        members: (members) =>
+          members.create(
+            [
+              {
+                id: 1,
+                audits: (a) =>
+                  a.create({ title: 'Under a skipped member', notes: (n) => n.create({ id: 1 }) }),
+              },
+              {
+                id: 2,
+                audits: (a) =>
+                  a.create({ title: 'Under a new member', notes: (n) => n.create({ id: 2 }) }),
+              },
+            ],
+            { onConflict: 'skip' },
+          ),
+      });
+      expect(
+        await runtime.query(
+          "select t.title, a.member_id as member from tasks t left join audits a on a.id = t.id where t.type = 'audit' order by t.id",
+        ),
+      ).toEqual([{ title: 'Under a new member', member: 2 }]);
+      expect(await runtime.query('select id from notes')).toEqual([{ id: 2 }]);
+    });
+  });
+
   describe('a required foreign key of the variant', () => {
     const errand = { title: 'Post office' };
     const story = { title: 'Sign up', slug: 'sign-up', points: 2 };
