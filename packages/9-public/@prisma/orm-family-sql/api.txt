@@ -2880,6 +2880,7 @@
 ./family/ir: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
 ./family/ir: class SqlContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family/ir: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
+./family/ir: class SqlContractSerializerBase, required method deserializeContractAndCheckStorage<T extends TContract = TContract>(json: unknown): T
 ./family/ir: class SqlContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyCommonSqlSchema(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]

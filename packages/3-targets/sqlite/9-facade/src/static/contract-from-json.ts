@@ -26,7 +26,7 @@ const validator = `${sqliteTarget.targetId}@${version}`;
  */
 export function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract {
   return validateContractOnce(json, validator, (input) =>
-    serializer.deserializeContract<TContract>(input),
+    serializer.deserializeContractAndCheckStorage<TContract>(input),
   );
 }
 
@@ -34,7 +34,7 @@ export function validateSqliteContract<TContract extends Contract<SqlStorage>>(
   contract: TContract,
 ): TContract {
   return validateContractOnce(contract, validator, () =>
-    serializer.deserializeContract<TContract>(
+    serializer.deserializeContractAndCheckStorage<TContract>(
       isContractBuiltInMemory(contract) ? serializer.serializeContract(contract) : contract,
     ),
   );

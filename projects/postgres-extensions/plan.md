@@ -25,9 +25,12 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib sl
 ## Rules for every slice
 
 - **Validation:** the test files the slice adds or touches, typecheck and lint for the packages it touches, `pnpm lint:deps`. One `pnpm build` through the heavy-command lock when exports are final, to regenerate the committed `api.txt`; CI's `api-lists` artifact covers the case where that is not enough. No whole suites, no builds in a loop. Database proof lives in the package's own tests, because tests under `test/integration/` run only in the merge queue.
-- **The implementer owns its pull request until it merges** (Will, 2026-12-22): it watches checks with the drive skill's `wait-for-pr.sh`, fixes failures, answers and resolves every review thread (main requires all conversations resolved before a pull request joins the merge queue, and CodeRabbit opens new ones on each push), and reports when merged. Before pushing anything except a merge of main, it converts the pull request to draft and asks the coordinator, so no unreviewed commit merges; it leaves Will's threads for him, and restarts the watcher whenever it stops (at most two hours). A change in `packages/3-extensions/` needs an upgrade-instructions declaration under `upgrade-instructions/pending/<name>/` (`changes: []` when nothing changes for users), or `lint:publishability` fails. The coordinator writes the description and opens the pull request, and asks Will for review.
-- **`EXPLAIN` tests** turn sequential scans off in the test's transaction, so a small table still shows the index.
+- **The implementer owns its pull request until it merges** (Will, 2026-12-22): it watches checks with the drive skill's `wait-for-pr.sh`, fixes failures, answers and resolves every review thread (main requires all conversations resolved before a pull request joins the merge queue, and CodeRabbit opens new ones on each push), and reports when merged. Before pushing anything except a merge of main, it converts the pull request to draft and asks the coordinator, so no unreviewed commit merges; it leaves Will's threads for him, and restarts the watcher whenever it stops (at most two hours). `wait-for-pr.sh` exits when a pull request enters the merge queue (GitHub then reports auto-merge as off), so the owner keeps watching the queue until it merges. A pull request that changes a published `api.txt` needs an `## API changes` section in its description naming each changed export, or the "API changes named" check fails. A change in `packages/3-extensions/` needs an upgrade-instructions declaration under `upgrade-instructions/pending/<name>/` (`changes: []` when nothing changes for users), or `lint:publishability` fails. The coordinator writes the description and opens the pull request, and asks Will for review.
+- **Operation types are a named object type** that the pack's `/pack` entry exports, with no `SqlQueryOperationTypes` wrapper, no private aliases over `CodecExpression` or `Expression`, and never an interface (which silently drops the operations). Otherwise TypeScript writes every signature out in full, and an exported contract that composes several packs exceeds the compiler's limit (TS7056). A declaration-emit source composes all the packs and reads an operation of each back.
+- **Infix operations parenthesize** each operand and the whole expression, `(({{self}}) <-> ({{arg0}}))`, with a database test that passes a raw expression as each operand. Without it, a raw operand such as `body || ' x'` regroups and returns the wrong type (found on #31543).
+- **`EXPLAIN` tests** turn sequential scans off with `SET LOCAL` inside the test's transaction, so the setting doesn't leak to later queries,, so a small table still shows the index.
 - **Each contrib slice** (S5 to S10) meets the same checklist as S5: an entrypoint group of `@prisma/orm-postgres-contrib` with `shells.ts`, the facade's `package.json`, `publish-surface/test/shells.test.ts`, `architecture.config.json`, `ourExtensionOperationNames` and `api.txt`; the names from `wip/drive/postgres-extensions/names.md`; spec criteria 1 to 6, 9 and 10 as they apply; a README, plus its section in the `@prisma/orm-postgres-contrib` README and its line in the `prisma-8` skill.
+- **The published README is what users read.** An application has only the published package's README in `node_modules`, so each published package carries the user content of its module README, kept equal by a test (as `contrib-readmes.test.ts` does for the contrib package), and examples use published names and today's config. The `prisma-8` skill stays short and points to the installed README's section. A skill change gets an agent-guidance trial (a fresh agent doing realistic tasks with only the skill and the installed READMEs) before its pull request; the first one, on 2026-12-22, is in `wip/drive/postgres-extensions/skill-trial.md`.
 - **Local PostGIS** runs with `docker run` (podman); `docker compose` does not work on this machine.
 - **PGlite** in `@prisma/dev@0.27.0` bundles every contrib module the slices need, and `isn` and `seg`; only PostGIS needs a container.
 
@@ -44,7 +47,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib sl
   - Tests pin today's behaviour of a `map:` form and of `contract infer` on such an index, so the follow-up (GA plan row 32) can see the change.
   - The README section on indexes, with the notes the spec lists; the `db verify` docs line on expression indexes; ADR 313's last consequence corrected; notes on ADR 105 and ADR 116.
 - **Validation:** the pgvector package's tests it adds or touches, `pnpm typecheck` and `pnpm lint` in the package, `pnpm lint:deps`.
-- **Status:** Merged in #31542. The assumption holds (no change outside pgvector, apart from a docs-only CLI README sentence).
+- **Status:** merged in #31542; the assumption holds (no change outside pgvector, apart from a docs-only CLI README sentence).
 - **Notes:** the riskiest assumption of the spec. If the planner, the differ or the verifier rejects the form, stop and report: the index parts come back to Will.
 
 ### S2. pgvector distances, functions and nearest
@@ -60,7 +63,8 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib sl
 - **Depends on:** nothing.
 - **Acceptance criteria:** the shared `test-packages` CI job runs on `postgis/postgis:15-3.5` and runs the package's integration tests, which fail rather than skip when the database is missing in CI (spec criterion 8); the existing seven operations, the codec and `contract infer` of the existing forms are tested against it.
 - **Validation:** the package's touched tests locally against `docker compose` PostGIS, typecheck, lint; CI for the job itself.
-- **Notes:** the only CI change in the project; the spec records it. Built: commits 232f21714c and c74558ca6b.
+- **Status:** merged in #31531.
+- **Notes:** the only CI change in the project; the spec records it.
 
 ### S4. PostGIS functions, metres and nearest
 
@@ -78,8 +82,9 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib sl
 ### S6. unaccent and fuzzystrmatch
 
 - **Outcome:** accent-insensitive and fuzzy matching on text fields.
+- **Status:** Merged in #31551.
 - **Depends on:** S5.
-- **Acceptance criteria:** `unaccent` used as `fns.ilike(fns.unaccent(p.name), pattern)` in the ORM and the SQL query builder, tested; the `fuzzy*` operations; the README raw SQL for an `unaccent` index.
+- **Acceptance criteria:** `unaccent` used as `fns.ilike(fns.unaccent(p.name), pattern)` in the ORM and the SQL query builder, tested; the `fuzzy*` operations; the `unaccent` index: the wrapper function created with raw SQL (a `rawSql` step in a planned migration, or by hand before `db init`), and the trigram index over it declared in the contract.
 
 ### S7. ltree
 
@@ -135,9 +140,11 @@ Will, 2026-12-21: hold the listings, docs pages and issue replies. He will test 
 
 ## Close-out
 
-Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, geometry subtypes, `geometry[]` lists, PostGIS nearest in metres, earthdistance, operation results typed never-null on nullable columns (a pattern across the target and every package), and whether PSL and TypeScript write different storage JSON for the same index (`options` left out versus `{}`)) moved to Linear or the GA plan; this folder deleted.
+Manual QA across the packages; replies on the `prisma/orm` issues the spec lists, as each package ships; the follow-up list (one name on several codecs, operator classes per column, operator classes in introspection, `geography`, `halfvec` and `sparsevec`, 3D geometry, geometry subtypes, `geometry[]` lists, PostGIS nearest in metres, earthdistance, operation results typed never-null on nullable columns (now a required GA item, stream 6 row 36, owned by the nullable-op-results session, which will ask our open pull requests to adopt its pattern; no README warnings meanwhile), the Prisma 7 `ops:` refusal message, which tells users to remove `ops:` although a trigram index then fails to create (SQL family), a shared type for text operands so packages don't copy it (SQL family), a way for a contract to declare a function, or for a pack to render an operation as the user's wrapper, so the `unaccent` index needs no raw SQL; the same named type for the Postgres target's own operations, which are now the largest part of an emitted contract; the Postgres renderer grouping an operation's operands itself, so no package has to (the target's own full-text `@@` template has the ungrouped form today); a select alias that matches a column name taking the column's type in the SQL query builder (found by S6; SQL family), the `spatial_ref_sys` replan (GA plan stream 6 row 33, owned by the GA coordinator), and whether PSL and TypeScript write different storage JSON for the same index (`options` left out versus `{}`)) moved to Linear or the GA plan; this folder deleted.
 
 ## Revisions
+
+- 2026-12-22: Will decided to ship the expression form for operator classes in 8.0 and add a structured operator class on index columns (like `sort()`) later in 8.x (GA plan stream 6 row 31). Moving an index from one form to the other rebuilds it once, because the hash in its name changes. The READMEs already call the expression form the current one.
 
 - 2026-12-21: first version.
 - 2026-12-21: the Prisma 7 map gets no entries for the new packages: it only maps Prisma 7 native types to packages (S5's implementer). `geometry[]` columns added to follow-up (S3). S2 and S4 started, stacked on S1 and S3.

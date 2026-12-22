@@ -1166,6 +1166,18 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'pg_trgm',
           subpaths: ['control', 'operation-types', 'pack', 'runtime'],
         },
+        {
+          dir: 'packages/3-extensions/unaccent',
+          name: '@internal/extension-unaccent',
+          entry: 'unaccent',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
+        {
+          dir: 'packages/3-extensions/fuzzystrmatch',
+          name: '@internal/extension-fuzzystrmatch',
+          entry: 'fuzzystrmatch',
+          subpaths: ['control', 'operation-types', 'pack', 'runtime'],
+        },
       ],
     },
   ],

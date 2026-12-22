@@ -279,8 +279,8 @@ ${team}
 model Actor {
   id        Int    @id
   kind      String
-  team      Team?  @relation("Bot", fields: [contactId], references: [id])
-  contactId Int?
+  team      Team   @relation("Bot", fields: [contactId], references: [id])
+  contactId Int
 
   @@discriminator(kind)
   @@map("actor")
