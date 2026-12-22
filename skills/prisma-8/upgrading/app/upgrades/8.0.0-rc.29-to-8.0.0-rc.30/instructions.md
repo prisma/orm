@@ -273,6 +273,13 @@ changes:
       matches:
         - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
         - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: own-table-create-shared-column-name
+    summary: |
+      In the SQL ORM client, `create()` and `createAll()` after `variant(value)`, on a variant stored in its own table, write each field to its own table when a field of the variant and a field of its base model map to the same column name. They used to write one of the two values, the one given last, to both tables, so either table can hold the wrong value. A nested `r.variant(value).create()` did the same. Rows written before the upgrade are not repaired and need checking.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
   - id: upsert-conflict-on-is-a-list
     summary: |
       In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
@@ -1150,6 +1157,49 @@ The MongoDB ORM is unchanged.
 
 Find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection with `limit()`, `offset()`, `cursor()`, `distinct()` or `distinctOn()`, and remove those calls from the chain before the write: they never changed what it wrote. As above, follow each call's collection back to where it was made, since the paging call may be in another file. Keep `where()`, `orderBy()`, `select()` and `include()`.
 
+## `own-table-create-shared-column-name`
+
+This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, stored in a table of its own, and one of that model's fields has the same column name as a field of its base model. A field's column name is the name in its `@map(...)`, or the field's name without one. In this schema, `Task.title` and `Feature.label` are both stored in a column named `title`, one in `tasks` and one in `features`:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Feature {
+  label String @map("title")
+  @@base(Task, "feature")
+  @@map("features")
+}
+```
+
+Creating a feature used to store one value in both columns: the one whose field came last in the data, or the only one given. This applied to `create()` and `createAll()` after `variant('feature')`, and to a nested `r.variant('feature').create(...)`. So the wrong value can be in either table:
+
+| Data given, in this order | Stored in both columns | Wrong field |
+| --- | --- | --- |
+| `title: 'Dark mode', label: 'ui'` | `'ui'` | `title` |
+| `label: 'ui', title: 'Dark mode'` | `'Dark mode'` | `label` |
+| `title: 'Dark mode'` alone, which is possible when `label` is optional or has a default | `'Dark mode'` | `label`, which should be null or its default |
+
+Each field is now stored in its own table. No code has to change.
+
+The upgrade does not repair rows written before it. For each such pair of columns, list the rows where the two are equal, joining the tables on the base table's primary key:
+
+```sql
+select t.id, t.title as title, f.title as label
+from tasks t
+join features f on f.id = t.id
+where t.type = 'feature' and t.title = f.title;
+```
+
+When both columns are nullable, compare them with `is not distinct from` instead of `=`, so that rows where both are null are listed too.
+
+A row in the result is only a candidate: the two fields may have been given the same value on purpose. In a damaged row the value is right for one of the two fields and wrong for the other, and the database does not say which. A row that was damaged and later updated is not listed. The lost value is not in the database, so do not change these rows yourself. Show the user the list with both fields, and ask which field each value belongs to and where the other value can come from, such as a backup, a log or another system.
+
 ## `upsert-conflict-on-is-a-list`
 
 In every file matched by `detection`, find each `conflictOn` given to an `upsert()` of the SQL ORM client, whether written inline, in shorthand (`upsert({ create, update, conflictOn })`) or held in a variable, and rewrite the object as the list of its keys, in the same order, dropping the values:
@@ -1188,7 +1238,7 @@ The variants of a polymorphic model share its key, so the conflict values of an 
 
 - **Without `where()` or `whereUnique()`**, the upsert runs, then a `SELECT` in the same transaction checks that its row is a row of the variant, and the rejection rolls the upsert back.
 - **With `where()` or `whereUnique()`**, the read before the upsert that finds the row its conflict values match rejects, before anything is written. A row of the variant outside the filter is refused with `ORM.ARGUMENT_INVALID` (`problem: 'existing-row-outside-filter'`), as `creates-honor-where` describes.
-- **`upsert()` on a variant stored in its own table** is refused with `ORM.OPERATION_UNSUPPORTED`, as before.
+- **`upsert()` on a variant stored in its own table**, which was refused with `ORM.OPERATION_UNSUPPORTED`, now works and writes both tables. It refuses another variant's key in the same way, and needs `db.returning`: without it, it is refused with `ORM.CAPABILITY_MISSING`.
 
 Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant` (with a filter, the filtered collection's refusals apply, without `meta.variant`):
 

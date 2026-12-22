@@ -15,7 +15,8 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | Step 0 | Merged (#31105, #31117, #31118) |
 | 1 | Merged (#31520) |
 | 2 | Merged (#31552) |
-| 2b, 4, 3 | Not started (after step 0) |
+| 2b | Merged (#31553) |
+| 4, 3 | Not started (after step 0) |
 | 3a | Merged (#31516) |
 | 5 | Merged (#31521) |
 | 6 | Merged (#31541) |
@@ -63,6 +64,7 @@ Will approves each slice pull request when its four checks hold on the latest co
 - **Acceptance criteria:** spec 12's own-table half through `variant()`.
 - **Validation:** PGlite integration tests for update, create, the refusal, and rollback when the variant write fails; statement-graph unit tests.
 - **Notes:** today `upsertGraph` in `collection-graphs.ts` is one `INSERT … ON CONFLICT` on one table. The new graph upserts the base row, refuses a key another variant holds, then upserts the variant row. State the concurrency behaviour in the pull request (two concurrent upserts of the same new key; an upsert racing a create of another variant) and test what can be tested.
+- **As built:** four statements in one transaction: the base row's upsert, which locks the row and returns its key; the check that the row is of the variant, which reads the base table alone; the variant row's upsert under that key; and a read of the row from both tables. With `where()`, the read of the row the conflict values match comes first, and the filter is checked after both tables are written. It needs `db.returning`, as `create()` on such a variant does. Without `where()`, a base row whose variant row is missing gets one from the `create` values; with `where()`, that row is outside the collection and the upsert is refused. Create values are split between the two tables by field, which also fixes `create()` and `createAll()`: they wrote one value to both tables when a variant's own table had a column name its base also used.
 
 ### 3a. `variant-collection-classes` — a custom collection class for a variant model is refused
 

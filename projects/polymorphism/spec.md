@@ -148,7 +148,7 @@ Each has upgrade instructions and a release-note entry.
 | Renaming a shared-column variant field planned a new column | Asks | Answer, or write the migration by hand |
 | Four contract shapes accepted; `defineContract` ignored polymorphism keys | Refused at emit | Change the schema as the diagnostic says |
 
-The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, and base rows whose discriminator names an own-table variant with no variant row, with what to do about each.
+The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, base rows whose discriminator names an own-table variant with no variant row, and rows of an own-table variant where a base field and a variant field map to the same column name, where an earlier `create()`, `createAll()` or nested `r.variant(value).create()` wrote one of the two values, the one given last, to both tables, with what to do about each. For the last kind a query can only find rows where the two columns are equal; it cannot prove that they are wrong.
 
 ## Non-goals
 
