@@ -12309,7 +12309,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -12319,7 +12319,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12329,7 +12329,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12339,7 +12339,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12349,7 +12349,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12359,7 +12359,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12369,7 +12369,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12379,7 +12379,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12389,7 +12389,7 @@
     "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12399,7 +12399,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12409,7 +12409,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12419,7 +12419,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12429,7 +12429,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12439,7 +12439,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12449,7 +12449,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo",
@@ -12459,7 +12459,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12469,7 +12469,7 @@
     "message": "Type 'Promise<ClientRuntime>' is not assignable to type 'Promise<Runtime>'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12479,7 +12479,7 @@
     "message": "Type 'Promise<Runtime> | undefined' is not assignable to type 'Promise<Runtime>'. Type 'undefined' is not assignable to type 'Promise<Runtime>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "Follows from the error above it in the same file: the cached `db.connect()` promise is typed `Promise<Runtime>`, which a client's `ClientRuntime` no longer fills, so the narrowing that removed `undefined` is lost; the app now types it `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "Follows from the error above it in the same file: the cached `db.connect()` promise is typed `Promise<Runtime>`, which a client's `ClientRuntime` no longer fills, so the narrowing that removed `undefined` is lost; the app now types it `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12489,7 +12489,7 @@
     "message": "Property 'close' does not exist on type 'ClientRuntime'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-postgis-demo",
@@ -12499,7 +12499,7 @@
     "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/runtime-returns-queryable)."
   },
   {
     "app": "prisma-8-demo-mariadb",

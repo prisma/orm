@@ -16,9 +16,9 @@ import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/removed-renamed-type-names/app/scripts/rename-removed-type-names.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/scripts/removed-renamed-type-names/rename-removed-type-names.ts',
   extension:
-    'upgrade-instructions/pending/removed-renamed-type-names/extension/scripts/rename-removed-type-names.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/scripts/removed-renamed-type-names/rename-removed-type-names.ts',
 } as const;
 
 const KEPT = [

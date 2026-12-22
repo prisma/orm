@@ -2526,7 +2526,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family/control",
@@ -2535,7 +2535,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./control",
@@ -2544,7 +2544,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ba2f4a77c9784772",
-    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/control-api-migrate-signature."
   },
   {
     "path": "./runtime",
@@ -2571,6 +2571,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "bcfb3a896b323f0f",
-    "reason": "Its `orm` property reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. See upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "Its `orm` property reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   }
 ]

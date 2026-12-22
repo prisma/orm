@@ -3651,7 +3651,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family/control",
@@ -3660,7 +3660,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./control",
@@ -3669,7 +3669,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ac490dfccce2d4b9",
-    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/control-api-migrate-signature."
   },
   {
     "path": "./contract-builder",
@@ -3687,7 +3687,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "56b7c87b03868e0a",
-    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities. `runtime()` and `connect()` return the client's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/transaction-needs-driver-capabilities. `runtime()` and `connect()` return the client's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./runtime",
@@ -3696,7 +3696,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "0c27241289c1a55e",
-    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/transaction-needs-driver-capabilities."
   },
   {
     "path": "./runtime",
@@ -3750,7 +3750,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `BudgetsOptions` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `BudgetsOptions` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3759,7 +3759,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `LintsOptions` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `LintsOptions` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3768,7 +3768,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `budgets` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `budgets` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3777,7 +3777,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `lints` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `lints` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./runtime",
@@ -3786,7 +3786,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "5e4959203118d7a2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./runtime",
@@ -3795,7 +3795,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "c6a6e58d022526da",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./runtime",
@@ -3804,7 +3804,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "0e49ebe01a387c99",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./runtime",
@@ -3813,7 +3813,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "67873102585bd53a",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./runtime",
@@ -3822,7 +3822,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ce47ec376e6efba8",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
   },
   {
     "path": "./static",
@@ -3831,7 +3831,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "8c27fe98e3b8f1d4",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./orm-client",

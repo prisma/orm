@@ -2958,7 +2958,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family",
@@ -2967,7 +2967,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family/control",
@@ -2976,7 +2976,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family/control",
@@ -2985,7 +2985,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./runtime",
@@ -3003,7 +3003,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "f9a7eb37450e1e11",
-    "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family",
@@ -3012,7 +3012,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "881a9400d21ceb57",
-    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family/control",
@@ -3021,7 +3021,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "881a9400d21ceb57",
-    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family",
@@ -3030,7 +3030,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family",
@@ -3039,7 +3039,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family",
@@ -3120,7 +3120,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family/migration",
@@ -3129,7 +3129,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family",
@@ -3138,7 +3138,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./family/migration",
@@ -3147,7 +3147,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "287baec6872e58b7",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. It also reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined` and gains `with()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./contract-psl",
@@ -3228,7 +3228,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "6e18a0fbfa98704d",
-    "reason": "Its `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. A list is refused as a filter, and `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, not the object filter type; name `MongoWhereFilter` instead. See upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "Its `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. A list is refused as a filter, and `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, not the object filter type; name `MongoWhereFilter` instead. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   },
   {
     "path": "./orm",
@@ -3237,6 +3237,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "a3cc72834e3d4756",
-    "reason": "Each of its collections is a `MongoCollection`, so it reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. See upgrade-instructions/pending/mongo-undefined-filters."
+    "reason": "Each of its collections is a `MongoCollection`, so it reaches `MongoCollection`, whose `where` refuses a filter value that may be `undefined`, where it used to leave the field out: write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`, which this release adds, or pass `null` to match documents with no value. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/mongo-undefined-filters."
   }
 ]

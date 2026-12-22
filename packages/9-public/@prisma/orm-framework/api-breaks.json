@@ -12750,7 +12750,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "62c8e13dee7cc750",
-    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/pending/format-version-0-refused."
+    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/format-version-0-refused."
   },
   {
     "path": "./contract/stored-format",
@@ -12759,6 +12759,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "3006dac955e99c7b",
-    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/pending/format-version-0-refused."
+    "reason": "8.0 reads only format version 1 of a stored contract: format version 0, the contract a release candidate wrote with `schemaVersion` and no `formatVersion`, is no longer read; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/format-version-0-refused."
   }
 ]

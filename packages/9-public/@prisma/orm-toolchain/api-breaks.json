@@ -6000,7 +6000,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "3793982a9034c56f",
-    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature. The options of `migrate` (`MigrateOptions`) also gain the optional `emittedContractHash`, as `DbUpdateOptions` has, so the advice of `MIGRATION.NO_INVARIANT_PATH` knows whether the target must be emitted before `migration new` (prisma/orm#31525)."
+    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/control-api-migrate-signature. The options of `migrate` (`MigrateOptions`) also gain the optional `emittedContractHash`, as `DbUpdateOptions` has, so the advice of `MIGRATION.NO_INVARIANT_PATH` knows whether the target must be emitted before `migration new` (prisma/orm#31525)."
   },
   {
     "path": "./cli/control-api",
@@ -6009,7 +6009,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "1206e63c3add6bba",
-    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature. Its db sign result also names the leftover signatures it removed: signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes. The options of `migrate` (`MigrateOptions`) also gain the optional `emittedContractHash`, as `DbUpdateOptions` has, so the advice of `MIGRATION.NO_INVARIANT_PATH` knows whether the target must be emitted before `migration new` (prisma/orm#31525)."
+    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/control-api-migrate-signature. Its db sign result also names the leftover signatures it removed: signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes. The options of `migrate` (`MigrateOptions`) also gain the optional `emittedContractHash`, as `DbUpdateOptions` has, so the advice of `MIGRATION.NO_INVARIANT_PATH` knows whether the target must be emitted before `migration new` (prisma/orm#31525)."
   },
   {
     "path": "./cli",

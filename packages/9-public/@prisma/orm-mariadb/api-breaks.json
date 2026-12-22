@@ -3318,7 +3318,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./family/control",
@@ -3327,7 +3327,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/missing-tables-runner-failure."
   },
   {
     "path": "./control",
@@ -3336,7 +3336,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "15662c5df26d30d1",
-    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/control-api-migrate-signature."
   },
   {
     "path": "./runtime",
@@ -3345,7 +3345,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "0fef90f16a9bd425",
-    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MariaDB contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MariaDB contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/transaction-needs-driver-capabilities."
   },
   {
     "path": "./runtime",
@@ -3354,7 +3354,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "2815be719f6578ba",
-    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MariaDB contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MariaDB contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/transaction-needs-driver-capabilities."
   },
   {
     "path": "./runtime",
@@ -3408,7 +3408,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `BudgetsOptions` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `BudgetsOptions` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3417,7 +3417,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `LintsOptions` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `LintsOptions` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3426,7 +3426,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `budgets` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `budgets` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./family-runtime",
@@ -3435,7 +3435,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `lints` is no longer exported; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "Removed with the `lints()` and `budgets()` middleware, with no replacement: `lints` is no longer exported; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./orm-client",

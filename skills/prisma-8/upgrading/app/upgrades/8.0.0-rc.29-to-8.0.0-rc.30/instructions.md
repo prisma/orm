@@ -1,0 +1,1393 @@
+---
+from: "8.0.0-rc.29"
+to: "8.0.0-rc.30"
+changes:
+  - id: engine-pin-moves-to-0-12-5
+    summary: |
+      The toolchain now requires `@prisma/cli-engine@0.12.5` (up from 0.12.2 in the last release, or 0.12.3 or 0.12.4 in a development build). A project that depends on `@prisma/cli-engine` itself and uses it with the ORM toolchain must move to `0.12.5`; a pin no package uses with the toolchain can stay, as listed below.
+    detection:
+      glob: "**/{package.json,pnpm-workspace.yaml}"
+      matches:
+        - '@prisma/cli-engine(?:@[^''"\s:]*)?[''"]?\s*:(?!\s*[''"]?0\.12\.5[''"]?\s*(?:[,}\r\n#]|$))'
+  - id: format-version-0-refused
+    summary: |
+      A `migration.json` or a ref file without `"formatVersion"`, as a release candidate wrote it, is refused with `MIGRATION.FORMAT_VERSION_MISSING`, and a `contract.json` or snapshot with `"schemaVersion"` in its place with `CONTRACT.FORMAT_VERSION_MISSING`. Release candidates up to `8.0.0-rc.29` read such a file. Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` to `8.0.0-rc.26` guide, which adds the version to each file and changes no hash.
+    detection:
+      glob: "**/*.json"
+      matches:
+        - '"schemaVersion"\s*:\s*"1"[\s\S]*"targetFamily"\s*:|"targetFamily"\s*:[\s\S]*"schemaVersion"\s*:\s*"1"'
+        - '(?<![\s\S])(?![\s\S]*"formatVersion"\s*:)[\s\S]*"migrationHash"\s*:'
+        - '(?<![\s\S])(?![\s\S]*"formatVersion"\s*:)(?=[\s\S]*"hash"\s*:)[\s\S]*"invariants"\s*:'
+  - id: capability-lists-gain-outer-joins
+    summary: |
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+    detection:
+      glob: "**/contract.json"
+      matches:
+        - '"db\.(?:lateral|defaultInInsert)"'
+  - id: postgres-lists-gain-index-nulls-order
+    summary: |
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+    detection:
+      glob: "**/contract.json"
+      matches:
+        - '"target":\s*"postgres"'
+  - id: transaction-needs-driver-capabilities
+    summary: |
+      On MySQL, MariaDB and SQLite, `transaction()` now needs the contract to require `conn.interactiveTransactions`, as it already did on PostgreSQL. A contract whose list includes the database's capabilities but not the driver's, such as `capabilities { +sqlite3_38 }`, now gets a type error on `transaction()` and, when called, `ORM.CAPABILITY_MISSING`. Add the driver's list: `+mysqlDriver`, `+mariadbDriver` or `+sqliteDriver` in the `capabilities` block, or `...mysqlDriver`, `...mariadbDriver` or `...sqliteDriver` in `requiredCapabilities`.
+    detection:
+      glob: "**/*.{prisma,psl,ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - 'capabilities[ \t]*\{[^}]*\+(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
+        - '(?:\.\.\.|requiredCapabilities[ \t]*:\s*)(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
+  - id: transaction-needs-a-contract-type-that-requires-it
+    summary: |
+      On MySQL, MariaDB and SQLite, as on PostgreSQL, `transaction()` is now a type error for a client whose contract type does not name `conn.interactiveTransactions`, even when its `contract.json` requires it. A contract typed wide, such as `Contract<SqlStorage>`, a type built from it, a contract made by a test helper, or `contractFromJson` given a broad type argument, names no capability. Type it with the emitted `Contract` type from `contract.d.ts`, or, for a contract built by hand, intersect its type with one whose `requiredCapabilities` lists the keys the contract requires, `conn.interactiveTransactions` among them.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '(?:Contract<SqlStorage>|(?<![\w$])SqlContract(?![\w$])|[cC]ontractFromJson<(?!Contract>)|(?<![\w$])createContract(?![\w$]))'
+  - id: outer-joins-need-capabilities
+    summary: |
+      `outerFullJoin()` now requires the contract to require `db.fullJoin`, and `outerRightJoin()` requires `db.rightJoin`. MySQL and MariaDB have no `FULL JOIN`, so `outerFullJoin()` is a type error there. SQLite added both joins in 3.39: the new list `sqlite3_39` (mixin `+sqlite3_39`) has both keys, and `sqlite3_38` has neither. Without the key, the method is a type error and, when called, `ORM.CAPABILITY_MISSING`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.outer(?:Full|Right)Join\('
+  - id: index-nulls-needs-capability
+    summary: |
+      A nulls placement on an index column, `nulls: First` or `nulls: Last` in `sort(...)` in `@@index`, now requires the contract to require `db.indexNullsOrder`, and `prisma contract emit` refuses a schema that places nulls without it. Only the PostgreSQL lists have the key: MySQL, MariaDB and SQLite keep no nulls placement in an index.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - 'sort\([^)]*\bnulls\s*:\s*(?:First|Last)'
+  - id: declare-extension-for-pack
+    summary: |
+      pgvector (`@prisma/orm-extension-pgvector`), PostGIS (`@prisma/orm-extension-postgis`) and citext (`@prisma/orm-postgres-contrib/citext`) no longer declare or create their PostgreSQL extension. The application's contract declares it, in the schema the application chooses. Without the declaration, the first migration that creates a column of the extension's type fails with `type "vector" does not exist` and rolls back.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs}"
+      matches: "@prisma/orm-extension-(pgvector|postgis)/control|@prisma/orm-postgres-contrib/citext/control"
+  - id: extension-in-prisma-schema
+    summary: |
+      An extension declared in the unbound namespace, or listed in a Prisma 7 schema with no `schema:`, now fails `db verify`, `db sign` and `db migrate` when it is installed in Prisma's own schema `prisma` (or `prisma_contract`). Declare it in a named namespace, such as `public`, and move it there.
+  - id: prisma7-listed-extension-unbound
+    summary: |
+      A Prisma 7 schema read with `prisma7Schema(...)` declares each extension in its datasource `extensions` list in the application's contract: in the namespace of its `schema:` argument, or in the unbound namespace when it has none, where it used to be `public`. `vector`, `postgis` and `citext` are included, and no longer need their pack composed. The contract's storage hash changes.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs}"
+      matches: "prisma7Schema\\("
+  - id: removed-renamed-type-names
+    summary: |
+      The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. The script rewrites each to its replacement; the contract does not change.
+    detection:
+      glob: "**/*.{prisma,psl}"
+      matches:
+        - '(?<![\s\S])(?![\s\S]*(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{)[\s\S]*?(?:^|\n)[ \t]*(?!(?:model|type|enum|view|types|datasource|generator)(?![\w$]))[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String)(?![\w$.])'
+        - '(?<![\s\S])(?![\s\S]*(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{)[\s\S]*?(?:^|\n)[ \t]*types[ \t]*\{[^}]*?(?<![\w$.])[A-Za-z_]\w*[ \t]*=[ \t]*(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String)(?![\w$.])'
+    script: ./scripts/removed-renamed-type-names/rename-removed-type-names.ts
+  - id: removed-renamed-type-helpers
+    summary: |
+      In a TypeScript contract, `type.SmallInt()`, `type.BigIntNumber()`, `type.Numeric(...)`, `type.UnboundedInt()`, `type.Real()`, `type.VarChar(...)`, `type.VarBit(...)` and `type.sql.String(...)` are removed. The script rewrites each call to the helper of the replacement name, such as `type.Int2()` and `type.sql.Varchar(n)`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])[A-Za-z_$][\w$]*\s*\.\s*(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|sql\s*\.\s*String)\s*\('
+        - '(?:\[\s*[''"`](?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit)[''"`]\s*\]|sql[''"`]?\s*\]?\s*(?:\.\s*String|\[\s*[''"`]String[''"`]\s*\]))\s*\('
+    script: ./scripts/removed-renamed-type-names/rename-removed-type-names.ts
+  - id: remove-default-sql
+    summary: |
+      `.defaultSql('...')` on the TypeScript contract builder is removed; a call to it no longer compiles. Write `.default(now())`, `.default(autoincrement())` or `` .default(sql`...`) `` instead.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?:\.\s*defaultSql|\[\s*[''"`]defaultSql[''"`]\s*\])\s*(?:\?\.\s*)?\('
+  - id: required-check-name-reserved
+    summary: |
+      A check name ending in `_required` that has the shape `<table>_<column>_required` is now reserved for the check above, on every SQL database. `prisma contract emit` refuses an `@@check` (or `check()`) whose `name:` has that shape with `CONTRACT.CHECK_NAME_RESERVED`. Rename it.
+    detection:
+      glob: "**/*.{prisma,ts,mts}"
+      matches:
+        - '(?:@@check|\bcheck)\s*\([\s\S]{0,400}?name:\s*["''][^"'']*_required["'']'
+  - id: polymorphic-shapes-refused-at-emit
+    summary: |
+      `prisma contract emit` now refuses polymorphic SQL schemas it used to accept and could not honour: a variant field that restates a base field differently (`PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`), or that a variant with `@@map` restates exactly but uses in a constraint, index or relation (`PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`), or that a variant sharing its base's table stores in the column of a base field, or a variant with `@@map` stores in the column of the base's key under another name (`PSL_DUPLICATE_STORED_NAME`); one column that two variants sharing the base's table give different types (`PSL_VARIANT_COLUMN_TYPE_CONFLICT`); a variant with its own table whose base has no primary key (`PSL_VARIANT_TABLE_NEEDS_BASE_KEY`); and `@default(autoincrement())` on a field of a variant that shares its base's table (`PSL_VARIANT_SHARED_AUTOINCREMENT`). A field restated exactly as the base declares it is accepted, and the contract now lists it once, on the base.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\('
+  - id: sql-model-refuses-polymorphism-keys
+    summary: |
+      The SQL TypeScript contract builder's `model()` throws `CONTRACT.VALIDATION_FAILED` when it is given `discriminator`, `variants` or `base`. It never supported them: it ignored them and gave each variant a table of its own. Declare polymorphism in a PSL schema.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:'
+  - id: required-variant-field-check
+    summary: |
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: variant-storage-move-check
+    summary: |
+      On every SQL database, a plan that adds `@@map` to a variant that shares its base model's table, or removes it from a variant with a table of its own, now starts with a check that the base table holds no row of that variant. The plan does not move the variant's rows; earlier releases planned an empty table (or dropped the variant's table) and lost their values. `prisma migration plan` prints `MIGRATION.VARIANT_ROWS_NOT_MOVED` for it, and `prisma db migrate` or `prisma db update` stops at the check, before changing anything, while such rows exist. The plan no longer asks `--delete` about the columns or table only that variant used.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: variant-shared-column-field-cleared
+    summary: |
+      On PostgreSQL, when a variant's field is renamed or removed while another variant's field keeps the same column of the base table (`Bug.note` and `Chore.note` both stored in `note`), the plan now clears the column in that variant's rows and asks first, with `--delete Bug.note`. Earlier releases asked nothing and left the old values where nothing read them.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: undefined-in-filter-objects
+    summary: |
+      In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)\s*(?:\?\.)?\('
+        - '\[[''"](?:where|first|firstOrThrow|whereUnique|cursor|orderBy|connect|disconnect|some|every|none|count)[''"]\]'
+        - '\[\s*[A-Za-z_$][\w$.]*\s*\]\s*(?:\?\.)?\('
+  - id: with-result-must-be-an-object
+    summary: |
+      In the SQL ORM client, the function given to `with()` must return an object, such as a collection or a promise, or `undefined`, `null`, `false` or `''`, which leave the collection unchanged. Other results are a compile error and throw `ORM.ARGUMENT_INVALID`. A function that returns `any` gives the collection's type, where it gave `any`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.with\s*(?:\?\.)?\('
+        - '\[[''"]with[''"]\]'
+        - '\[\s*[A-Za-z_$][\w$.]*\s*\]\s*(?:\?\.)?\('
+  - id: undefined-in-comparisons
+    summary: |
+      In the SQL ORM client, a comparison given `undefined` throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-comparison-value'`): on a field (`eq`, `gt`, `in` and the others), in `fns`, in `having`, an operation an extension registers such as `ilike`, and an `undefined` item of an `in` or `notIn` list. It used to compare with `NULL` or with nothing.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:eq|neq|ne|gt|gte|lt|lte|like|ilike|in|notIn)\s*(?:\?\.)?\('
+        - '\.having\s*(?:\?\.)?\('
+  - id: callback-returns-a-condition
+    summary: |
+      In the SQL ORM client, a callback given to `where`, `first`, `firstOrThrow`, `having`, a relation filter or a nested write's `where` must return a condition, and `and`, `or` and `not` take only conditions. Anything else, such as `undefined` from `(a) => status && a.status.eq(status)`, throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-condition'`); it used to add no condition.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:where|first|firstOrThrow|having|some|every|none|count)\s*(?:\?\.)?\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>'
+        - '\b(?:and|or|not)\s*\('
+  - id: undefined-in-contributed-methods
+    summary: |
+      A method called through `using` throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-argument'`) when an argument is passed as `undefined`, such as pgvector's `using.<field>_nearest(vector, maxDistance)` with `maxDistance` undefined and PostgreSQL's full-text `using.<index>(query)` with `query` undefined. Leaving an optional argument out still works.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.using\s*(?:\?\.|\.)'
+  - id: shorthand-where-needs-equality
+    summary: |
+      Shorthand `where({ field: value })` accepts only `null` for a value-object field, or for a field whose codec cannot compare for equality, such as a Postgres `json` column; a value there no longer compiles, as it already threw `ORM.FILTER_UNSUPPORTED` when run.
+  - id: cursor-needs-order-by
+    summary: |
+      `cursor()` on an ORM collection with no `orderBy()` throws `ORM.ARGUMENT_INVALID`; the cursor used to be dropped, so the page started at the first row.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\.cursor\('
+  - id: write-with-an-empty-filter-is-refused
+    summary: |
+      In the SQL ORM client, `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` throw `ORM.WHERE_MISSING` before anything is sent when the collection's filter has no condition, such as after `where({})`, a filter object built from data that came out empty, or `variant(...)` alone. They used to change every row. To change every row on purpose, write `where(all())`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst)\s*(?:\?\.)?\('
+        - '\[[''"](?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst)[''"]\]'
+  - id: variant-is-not-a-filter
+    summary: |
+      In the SQL ORM client, `variant(...)` no longer marks the collection as filtered in the types, so `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` straight after it are a compile error. Write `variant(...).where(...)`, or `variant(...).where(all())` for every row of the variant.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
+  - id: nested-missing-where-code
+    summary: |
+      A nested `updateFirst` or `deleteFirst` on a to-many relation without a `where` that filters throws `ORM.WHERE_MISSING`, where it threw `ORM.ARGUMENT_INVALID` with `problem: 'missing-where'`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - 'missing-where'
+  - id: creates-honor-where
+    summary: |
+      In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys (per row on an MTI variant), and for an upsert one or two before the write and one after.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: creates-refuse-paging
+    summary: |
+      In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection with a limit, an offset, a cursor, `distinct()` or `distinctOn()` are refused with `ORM.ARGUMENT_INVALID`; they ignored them before. An order is still accepted.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: upsert-conflict-on-is-a-list
+    summary: |
+      In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b'
+  - id: conflict-on-names-one-conflict-target
+    summary: |
+      In the SQL ORM client, `conflictOn` in `upsert()`, `createAll()`, `createAndCount()` and a nested `create()` must name exactly the fields of one conflict target the contract declares, in any order: the primary key, a unique constraint, or a unique index over plain columns with no `where` condition. Part of a compound key, a field that is not unique, two keys at once, a field named twice, an empty list, or a column only an undeclared, partial or expression index covers is refused at run time with `ORM.ARGUMENT_INVALID`, which names the model's targets. Where the client's contract type names the model's keys, as the emitted `Contract` from `contract.d.ts` does, all but a field named twice are type errors too; where it does not, such as a client typed `Contract<SqlStorage>`, any field names compile and only the run-time check refuses them.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bconflictOn\b'
+  - id: variant-upsert-refuses-other-variant-row
+    summary: |
+      In the SQL ORM client, `upsert()` on a collection narrowed with `variant(value)` to a variant stored in the base table rejects with the new code `ORM.VARIANT_KEY_CONFLICT` when its conflict values are held by a row of another variant, and leaves that row unchanged; it used to update that row and return it. Without `where()` or `whereUnique()`, it checks its row with a `SELECT` after the upsert, in a transaction, and is refused before it writes on a contract that does not require `conn.interactiveTransactions` (`ORM.CAPABILITY_MISSING`), on a queryable that cannot open a transaction (`ORM.OPERATION_UNSUPPORTED`, `reason: 'no-transaction'`), and, without `db.returning`, when a conflict value is null (`reason: 'null-conflict-value'`).
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.upsert\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"]upsert[''"]\]'
+  - id: variant-collection-class-refused
+    summary: |
+      In the SQL ORM client, a custom collection class can no longer be registered for a variant model, a model declared with `@@base`. `postgres({ contract, url, collections: { Bug: BugCollection } })` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Move methods that use only base fields to a class for the base model, and turn methods that use the variant's own fields into fragments made with `db.orm.public.Bug.fragment(...)`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])collections\s*:'
+  - id: cross-space-relation-not-followed
+    summary: |
+      A contract built with the TypeScript builder and used without emitting now types a relation into another contract space, such as `rel.belongsTo(AuthUser, …)` with `AuthUser` from `@prisma/orm-extension-supabase/contract`, as `never`, as the emitted `contract.d.ts` already did. So `include`, a relation filter in `where` and a nested write through that relation no longer compile. At run time such calls failed, or, when the application has its own model with the same namespace and name, read that model's table and returned wrong rows. They now fail with `ORM.RELATION_OTHER_SPACE`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '@prisma/orm-extension-supabase/contract'
+  - id: sqlite-char-read-as-stored
+    summary: |
+      On SQLite, a `sql.Char(n)` field, or a field of an alias stored as one (`sql.UuidString`, `sql.Ulid`, `sql.Nanoid`, `sql.Cuid2`, `sql.Ksuid`), is now read with the trailing spaces it was written with, in a row and through `include()`; it used to be read without them. PostgreSQL is unchanged.
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\bsql\.(?:Char|UuidString|Ulid|Nanoid|Cuid2|Ksuid)\b'
+  - id: mongo-undefined-filter-value-is-refused
+    summary: |
+      The MongoDB ORM's `where` refuses a filter value that is `undefined`, with `ORM.ARGUMENT_INVALID`, where it used to leave the field out or, in a filter expression, send it as `null`. It refuses a key of an embedded document and an item of a list too, and `where({ field })` with a value that may be `undefined` no longer compiles. Write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`; to match documents that have no value, pass `null`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.where\s*(?:\?\.)?\('
+        - '\[[''"]where[''"]\]'
+        - 'MongoFieldFilter\.'
+        - 'Parameters<typeof [^>]*\.where>'
+  - id: mongo-write-with-an-empty-filter-is-refused
+    summary: |
+      The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition, such as after `where({})`, a filter object that came out empty, or `variant(...)` alone, which used to count. To change every document on purpose, write `where(all())`, with `all` from `@prisma/orm-mongo/orm`; it does not satisfy `updateFirst`, `deleteFirst` or `upsert`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst|upsert)[''"]\]'
+        - 'requires a \.where\(\) filter'
+  - id: mongo-prepared-parameter-undefined
+    summary: |
+      Running a MongoDB prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` with `meta.problem: 'undefined-param-value'`, where it was sent as `null`. The parameter's name moved from `details.name` to `meta.name`, also when it is missing.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - 'PREPARE_MISSING_PARAM'
+        - '\.prepare\s*\('
+  - id: builder-field-reads-refuse-unknown-columns
+    summary: |
+      In a `sql()` builder callback, reading a column the field argument does not have, as `f.missing` or `f.users.missing`, throws `ORM.COLUMN_UNKNOWN` at the read, and reading a column more than one joined table has, as `f.id`, throws `ORM.COLUMN_AMBIGUOUS`; both used to read as `undefined`.
+  - id: raw-returns-refuses-unregistered-codec
+    summary: |
+      A raw single-value projection whose `.returns(...)` names a codec id the client does not register, such as a misspelt `'pg/timestamptz@1'`, throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the query is built; the column used to come back undecoded.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\.returns\('
+  - id: client-runtime-is-queryable
+    summary: |
+      On the PostgreSQL, MySQL, MariaDB and SQLite clients, `db.runtime()` and `db.connect(...)` now return the runtime as a `ClientRuntime` (from `@prisma/orm-family-sql/runtime`, also re-exported by each database package's `/family-runtime`): it has `query`, `execute` and `connection()`, and no `close()`, `prepare()` or `telemetry()`. The client owns its runtime, so `db.close()` closes it; `db.runtime().close()` used to close the driver while the client still looked open. The restriction is in the type only: the object is still the client's runtime, so JavaScript code or a cast can still call `close()`, `prepare()` and `telemetry()` on it, but `db.close()` and `db.prepare()` are the supported ways. A PostgreSQL serverless connection's `db.runtime()` changes the same way.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:runtime\s*\(\s*\)|connect\s*\([^)]*\))'
+  - id: undefined-prepared-parameter
+    summary: |
+      Running a SQL prepared statement with a declared parameter set to `undefined` throws `RUNTIME.PREPARE_MISSING_PARAM` (`meta.problem: 'undefined-param-value'`; the parameter's name moved from `details.name` to `meta.name`, also when it is missing), for statements from the ORM client and from the query builder alike. Such a parameter used to be sent as `NULL`, so a prepared insert or update with an optional value used to store `NULL`; pass `null` for that.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.prepare\s*(?:\?\.)?\('
+  - id: explicit-pool-binding-is-checked
+    summary: |
+      `binding: { kind: 'pgPool', pool }` and `binding: { kind: 'pgClient', client }` are refused with `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool` or `client` is not a `pg.Client`, as the `pg` option already was; it used to fail later inside the driver.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      matches:
+        - "['\"`]pg(?:Pool|Client)['\"`]"
+        - '\bbinding\s*:'
+  - id: lints-and-budgets-middleware-removed
+    summary: |
+      `lints()`, `budgets()`, `LintsOptions` and `BudgetsOptions` are removed, with no replacement.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\b(?:lints|budgets|LintsOptions|BudgetsOptions)\b[^;]*\bfrom\s+[''"]@prisma/orm-(?:family-sql/runtime|(?:postgres|sqlite|mysql|mariadb)/family-runtime)[''"]'
+  - id: lint-and-budget-error-codes-removed
+    summary: |
+      The `lints()` and `budgets()` error codes `LINT.SELECT_STAR`, `LINT.NO_LIMIT`, `LINT.DELETE_WITHOUT_WHERE`, `LINT.UPDATE_WITHOUT_WHERE`, `LINT.READ_ONLY_MUTATION`, `BUDGET.ROWS_EXCEEDED` and `BUDGET.TIME_EXCEEDED` are no longer raised or logged.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\b(?:LINT|BUDGET)\.[A-Z_]+\b'
+  - id: select-all-intent-removed
+    summary: |
+      `SelectAst` no longer has `selectAllIntent` or `withSelectAllIntent()`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\b(?:withS|s)electAllIntent\b'
+  - id: supabase-admin-root-login-role
+    summary: |
+      `db.asServiceRole().supabase` from `@prisma/orm-extension-supabase/runtime` now runs its queries as the role in the client's connection string, not as `service_role`. On a Supabase project that role is `postgres`, which can read the `auth` tables, so admin reads of `auth.*` work with no grants. Grants to `service_role` on `auth` tables, added only for these reads, are no longer needed.
+    detection:
+      glob: "**/*.{sql,ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - 'auth\.[^;]*\b[Tt][Oo]\s+service_role'
+        - '\.supabase\b'
+  - id: dry-run-and-status-take-no-from
+    summary: |
+      `prisma db migrate --dry-run` and `prisma migration status` no longer take `--from`. Both read the database they are given and start where it is, as `db migrate` itself does. A command that passes `--from` to either fails with `CLI.COMMAND_MOVED`, naming the command to run instead.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs,md}"
+      matches: "(migration status|db migrate)[^\\n;&|`]*--from\\b"
+  - id: status-origin-given-unknown-removed
+    summary: |
+      In `prisma migration status --json`, `spaces[].origin` is never `given` or `unknown`, and `spaces[].state` is always present.
+  - id: missing-driver-is-driver-required
+    summary: |
+      `prisma migration status`, `prisma migration log` and `prisma db migrate --dry-run` refuse a config that sets a connection and no `driver` with `CONFIG.DRIVER_REQUIRED`, as `db migrate` does. They used to give `CONFIG.DB_CONNECTION_REQUIRED` with an empty `missingFlags`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs,md}"
+      matches: "DB_CONNECTION_REQUIRED[\\s\\S]{0,300}missingFlags|missingFlags[\\s\\S]{0,300}DB_CONNECTION_REQUIRED"
+  - id: ref-set-promotion-keeps-both-refs-invariants
+    summary: |
+      `prisma migration ref set <a> <b>`, when `<b>` names another ref, now writes the invariants of both refs into `<a>`, not only `<a>`'s own. Its `--json` result gains `addedInvariants`. A script that edits a ref's `invariants` (the data changes a deploy to the ref must run, by their `invariantId`) in the JSON should use `prisma migration ref invariant add` and `delete` instead.
+    detection:
+      glob: "**/*.{sh,yml,yaml,json,ts,mts,js,mjs}"
+      matches: "migration ref set|refs/[^\"'\\s]+\\.json"
+  - id: no-invariant-path-payload
+    summary: |
+      `MIGRATION.NO_INVARIANT_PATH` now has the same payload from `prisma db migrate`, `prisma db migrate --dry-run` and `prisma migration status --to <ref>`: `spaceId`, `fromHash`, `targetHash`, `required`, `missing`, `providedBy`, `structuralPath`, and `ref` when a ref was named. `missing` lists only the data changes no path provides; it used to list every data change missing from the path `db migrate` takes. `required` lists only the data changes the database's contract signature does not record; `db migrate` used to list every one the ref requires. `spaceId` is always present; `db migrate` used to leave it out for the application space. The dry run used to give only `spaceId` and `missing`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
+      matches: "NO_INVARIANT_PATH"
+  - id: status-data-changes-pending
+    summary: |
+      `prisma migration status --to <ref>` marks pending the migrations `db migrate --to <ref>` would run. These include data-only migrations that provide data changes the ref requires and the database's contract signature does not record, even one the ledger records as applied. A database at the ref's contract whose signature lacks such a data change is now `pending`, not `Up to date` (`state: "pending"`, not `"up-to-date"`). The headline counts those migrations (`N pending, providing data changes <names>`), and the `MIGRATION.MISSING_INVARIANTS` diagnostic's next action is `db migrate --to <ref>`.
+    detection:
+      glob: "**/*.{json,yml,yaml,sh,ts,mts,cts,js,mjs}"
+      matches: "MISSING_INVARIANTS|[\"']up-to-date[\"']|migration status[^\\n;&|`]*--to\\b"
+  - id: planner-warnings-have-own-codes
+    summary: |
+      The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`. The codes name the situation, not the object: an operation the policy leaves out is `MIGRATION.POLICY_VIOLATION`, and a change the planner cannot make is `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, whatever it touches. A first `migration plan` with nothing to create now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, in place of a `nothingToCreate` conflict.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
+      matches:
+        - 'MIGRATION\.PLANNER_WARNING\b'
+        - '\b(?:typeMismatch|nullabilityConflict|indexIncompatible|rlsPolicyIncompatible|foreignKeyConflict|missingButNonAdditive|unsupportedOperation|controlPolicySuppressedCall|tableNameCaseChanged|statementRefused|documentsNotRewritten|requiredFieldNotFilled|fieldFillRefused|fieldRemovalRefused|typeChangeRefused|policy-violation|nothingToCreate)\b'
+  - id: init-warnings-have-own-codes
+    summary: |
+      Each warning and note `prisma orm init` reports now has a code of its own, such as `CLI.INIT_ENV_FILE_KEPT`, `CLI.INIT_PNPM_CATALOG_OVERRIDE` or `CLI.INIT_TSCONFIG_UPDATED`, in place of the shared `CLI.INIT_WARNING` and `CLI.INIT_NOTE`, which are gone. A warning about a situation init also reports as an error carries that error's code: `CLI.INIT_PROBE_FAILED`, `CLI.INIT_PRISMA7_CONFIG_COLLISION` or `CLI.INIT_PRISMA7_CONFIG_UNREADABLE`. Code that picks init's warnings or notes out of the `diagnostics` of its `--json` envelope by the shared codes must pick them by severity, or by the new codes it cares about.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
+      matches:
+        - 'CLI\.INIT_(?:WARNING|NOTE)\b'
+  - id: ledger-read-failed-code
+    summary: |
+      A read of the ledger of applied migrations (`prisma.ledger` on PostgreSQL, `prisma_ledger` elsewhere) that fails with an error of the database or its driver, such as a refused grant or a failed query, now fails with its own code, `CONTRACT.LEDGER_READ_FAILED`, and the summary "Could not read the ledger of applied migrations". It failed with `CONTRACT.SIGNATURE_READ_FAILED` before. Three kinds of error pass through unchanged and keep their code: a Prisma error with a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`; a driver error whose code begins `DRIVER.`; and an internal error Prisma raises when its own code is wrong (`InvariantError`). Any other failure, including an ordinary `TypeError` or a plain driver error with a code such as `ECONNRESET`, gets the new code. Its `meta.spaceId` is left out for a read of every space's ledger, where it was `"*"`.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
+      matches:
+        - 'CONTRACT\.SIGNATURE_READ_FAILED'
+  - id: control-api-migrate-signature
+    summary: |
+      The control API's `migrate` result (`MigrateSuccess`, from `@prisma/orm-toolchain/cli/control-api`) names the application space's signature after the run `signature: { storageHash }`, as its own `perSpace[].signature` and the `--json` result of `db migrate` do. It was `signatureHash`. Code that reads it must read `signature.storageHash`.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"
+      matches:
+        - '\bsignatureHash\b'
+  - id: error-links-name-the-entry
+    summary: |
+      An error's `docsUrl` that Prisma ORM's own code sets now names the error's entry on the error reference page directly, as `https://www.prisma.io/docs/orm/reference/error-reference#<CODE>`. It was `https://www.prisma.io/docs/orm/reference/error-reference/<CODE>`, which the docs site redirects to the same entry. `docsUrlFor(code)` from `@prisma/orm-framework/utils/structured-error` returns the new form. A link the CLI adds to a diagnostic that carries none keeps the old form. Code or tests that compare a `docsUrl` with the old form must accept the new one.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,snap,sh,bash,yml,yaml}"
+      matches:
+        - 'docs/orm/reference/error-reference/[A-Z]'
+  - id: ci-notice-wording
+    summary: |
+      The one-line notice `MIGRATION.REF_NOT_ADVANCED_IN_CI` now ends `Silence this notice with --no-advance-ref.`; it said `Silence this warning`. Its code and severity (`info`) are unchanged. A script that matches the old text matches the code instead.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,snap,sh,bash,yml,yaml}"
+      matches:
+        - 'Silence this warning with --no-advance-ref'
+  - id: contract-infer-lists-capabilities
+    summary: |
+      `prisma contract infer` on PostgreSQL now writes a `capabilities` block into the schema it infers, as `prisma orm init` does: the list for the database's own version and the driver's list, such as `+postgres17` and `+postgresDriver`. The next `prisma contract emit` no longer warns `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. When `prisma.config.ts` lists `requiredCapabilities` beside the contract path, infer writes no block, as before. No action is needed.
+---
+
+# 8.0.0-rc.29 → 8.0.0-rc.30 — User upgrade instructions
+
+# Order of the steps
+
+Every project does the steps marked "all". Skip any other step whose condition the project does not meet, and any entry whose `detection` finds nothing.
+
+1. **Before you upgrade, with the release you are on now** (all): bring every database to `8.0.0-rc.29`, with no pending migration ("Before you upgrade").
+2. **Bump and install** (all): fix the `@prisma/cli-engine` pins (`engine-pin-moves-to-0-12-5`), move every `@prisma/orm-*` package, `prisma` and every extension together, and install once.
+3. **Stored files**, only if a file lacks its format version (`format-version-0-refused`). Do this before any other `prisma` command.
+4. **Change the contract source**, without emitting yet: "The contract source". All the changes there go into one emit.
+5. **Emit once** (all), then **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
+6. **Application code**, then type-check and test: "ORM client, SQL", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
+7. **Scripts, CI and code that reads command output**: "Command output and errors".
+8. **Deploy**, then sign each database once: "Deploy and sign every database". The other sections do not repeat it.
+
+Which databases need what:
+
+| Project | Migration | `db sign` after the deploy |
+| --- | --- | --- |
+| PostgreSQL | Only if the storage hash changes, as "Emit and plan" says | Yes, unless the emit changed no `profileHash` and no extension has a contract of its own |
+| MySQL, MariaDB | As above | As above |
+| SQLite | As above | Only if you changed the capability list |
+| MongoDB | None | No |
+
+# Before you upgrade
+
+Do both with `8.0.0-rc.29` installed:
+
+- **Deploy `8.0.0-rc.29` to every database,** as its guide's "Deploy and sign every database" says, if that is not done. A database that skipped it can hold hashes that no migration on disk names any more, and `db migrate` then refuses it with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+- **Apply every pending migration,** the application's and every extension's. This matters most for a project that uses `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis` or `@prisma/orm-postgres-contrib/citext`: this release removes those packages' own migrations.
+
+If you cannot reach a database, ask the user to confirm both for it.
+
+# Install
+
+## `engine-pin-moves-to-0-12-5`
+
+What the detection finds: every declaration of `@prisma/cli-engine` in any `package.json` or `pnpm-workspace.yaml`, in YAML or JSON form: a dependency line, an `overrides` or `resolutions` entry, a catalog entry, or a pnpm `"<package>>@prisma/cli-engine"` key, including one in a workspace-root `package.json` that lists no `@prisma/orm-*` package. It skips a plain `0.12.5`, the version the toolchain peers. It also matches an exact pin in npm's object form, `{ ".": "0.12.5" }`, which needs no change. Not every match needs a change: judge each one by the lists below.
+
+Leave these as they are:
+
+- A pin that is exactly `0.12.5`, including npm's object form `{ ".": "0.12.5" }`.
+- npm's nested override under a package that is not an `@prisma/orm-*` package and does not depend on one, such as `"some-package": { "@prisma/cli-engine": "0.11.0" }`. It applies only below that package.
+- pnpm's `"some-package>@prisma/cli-engine"` when `some-package` is not an `@prisma/orm-*` package, even if it depends on one. It applies only to that package's own dependency on the engine.
+- A pin in a `package.json` that lists no `@prisma/orm-*` package, such as a workspace root, when no package of the workspace takes the engine from it together with the ORM toolchain.
+
+Change every other `@prisma/cli-engine` version, such as `0.12.4`, `0.12.3`, `0.12.2`, `0.10.4`, `0.11.0`, `^0.12.2` or `^0.12.5`, to exactly `0.12.5`, then reinstall. The toolchain peers that exact version, so a range that allows any other version, newer ones included, can install an engine it refuses.
+
+- **A dependency line** in a `package.json` that lists an `@prisma/orm-*` package.
+- **A top-level `overrides` or `resolutions` entry,** such as npm's `"@prisma/cli-engine": "0.11.0"` or `"@prisma/cli-engine": { ".": "0.11.0" }`, or Yarn's `"**/@prisma/cli-engine"`. It pins the engine for every package of the workspace, so change it even in a root `package.json` that lists no `@prisma/orm-*` package. In npm's object form, change the value of `"."`. npm refuses an override of a package that the same `package.json` also depends on directly unless both are written the same, so write such a direct dependency the same as the override.
+- **npm's nested override under an `@prisma/orm-*` package, or under a package that depends on one,** such as `"@prisma/orm-toolchain": { "@prisma/cli-engine": "0.11.0" }`. It applies to every copy of the engine below that package.
+- **pnpm's `"<package>>@prisma/cli-engine"` when `<package>` is an `@prisma/orm-*` package,** such as `"@prisma/orm-toolchain>@prisma/cli-engine"`. It applies to that package's own dependency on the engine.
+- **A `pnpm-workspace.yaml` pin,** when a package that takes the engine from it lists an `@prisma/orm-*` package. The detection matches every `pnpm-workspace.yaml` that declares the engine, whatever its packages are.
+- **An override nested more than one level down,** such as npm's `"a": { "b": { "@prisma/cli-engine": "0.11.0" } }`, by the rule for the package it is scoped under.
+- **A workspace-root pin that an ORM package uses.** For example, a root `package.json` lists `"devDependencies": { "@prisma/cli-engine": "0.11.0" }`, and `apps/web` lists `@prisma/orm-postgres` and takes the engine from the root: change the root pin to `0.12.5`.
+
+Projects assembled by the `prisma` CLI resolve the engine automatically.
+
+# Stored files
+
+## `format-version-0-refused`
+
+Find out with `detection` whether any file lacks its version. `8.0.0-rc.26` added `formatVersion` to every file Prisma stores, and its upgrade guide shipped a script that adds it to existing files. The release candidates up to `8.0.0-rc.29` still read files without it, so a project could skip that script. This release does not: a command that reads such a file stops and names it, with `MIGRATION.FORMAT_VERSION_MISSING` for a `migration.json` or a ref file, and with `CONTRACT.FORMAT_VERSION_MISSING` for a `contract.json` or a snapshot under `migrations/snapshots/` that still has `"schemaVersion": "1"`.
+
+If it finds a file, run that guide's script once for each Prisma project folder, giving it the folder in place of `.`, the working directory. `<skill>` is the folder of the `prisma-8` skill you read this guide from:
+
+```sh
+node <skill>/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts .
+```
+
+It puts `"formatVersion": 1` in each file that lacks it, in place of `"schemaVersion": "1"` in a contract. From a ref file it also removes any field a ref does not have, and lists each one. No hash changes. A contract that has never had that guide's `contract-hash-inputs` step also needs it: follow that guide for what to do before and after it. Running the script on files that already have the version changes nothing.
+
+# The contract source
+
+Make every change this section calls for, then emit once in "Emit and plan".
+
+## Capability lists
+
+A contract requires capabilities by naming lists: the database version's, such as `+postgres17`, and the driver's, such as `+postgresDriver`. They stand in the schema's `capabilities` block, in `requiredCapabilities` of `defineContract` or `prisma7Schema(...)`, or in the config's `contract: { path, requiredCapabilities }` entry. This release adds keys to the version lists, and more features check for a key.
+
+## `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order`
+
+| List | New keys |
+| --- | --- |
+| `postgres15` to `postgres18`, and a PostgreSQL contract that lists no capabilities | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
+| `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
+
+You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the `db sign` in "Deploy and sign every database". An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
+
+A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
+
+`detection` also matches the snapshots under `migrations/snapshots/`. They are the history of past migrations: leave them as they are, apart from what `prisma contract emit` rewrites itself.
+
+## `transaction-needs-driver-capabilities`
+
+In every file matched by `detection`, check each capability list of a MySQL, MariaDB or SQLite contract on its own; a file can hold several lists, or import the driver's list for another one. Leave a list that already includes the driver's list or `conn.interactiveTransactions`. To every other list, add the driver's list beside the database's list:
+
+- In a Prisma schema's `capabilities` block, add `+mysqlDriver` after `+mysql8_4`, `+mariadbDriver` after `+mariadb10_11`, or `+sqliteDriver` after `+sqlite3_38` or `+sqlite3_39`.
+- In `requiredCapabilities`, in `defineContract` or in the config's `contract: { path, requiredCapabilities }` entry, add `...mysqlDriver`, `...mariadbDriver` or `...sqliteDriver`, and add that name to the file's import from the same module as the database's list (`@prisma/orm-mysql/contract-builder` or `@prisma/orm-mysql/config`, and the same for MariaDB and SQLite).
+
+Writes through a filter and `upsert()` on a variant need the same key (`creates-honor-where`, `variant-upsert-refuses-other-variant-row`).
+
+A list that writes its keys out without a version list, such as a `capabilities` block of `db.` keys alone, is not matched by `detection`. If it lacks `conn.interactiveTransactions`, the type-check in `transaction-needs-a-contract-type-that-requires-it` and the run-time refusal report it; add the key or the driver's list there too.
+
+Code that never calls `transaction()` is not affected; the driver's list is still what `prisma orm init` writes.
+
+## `transaction-needs-a-contract-type-that-requires-it`
+
+After the emit, type-check the project, including its tests, and fix every error whose message names `` `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions` ``. The files `detection` matches are only a hint: the contract's type is often written in one file, such as a helper that builds the client, and `transaction()` called in another, so follow each error to where the contract is typed:
+
+- If the contract comes from an emitted `contract.json`, give `contractFromJson` the emitted type: `contractFromJson<Contract>(contractJson)`, with `import type { Contract } from './contract.d.js'`, as `prisma orm init` writes it (the path of the emitted `contract.d.ts`). Its list names `conn.interactiveTransactions` once the source lists the driver's capabilities (see `transaction-needs-driver-capabilities`).
+- If the contract is built by hand or by a helper, and its `requiredCapabilities` includes `'conn.interactiveTransactions'`, intersect its type with one that names the keys it requires:
+
+  ```ts
+  import type { SqlStorage } from '@prisma/orm-family-sql/contract/types';
+  import type { Contract } from '@prisma/orm-sqlite/contract-builder';
+  import type { InteractiveTransactionsCapability } from '@prisma/orm-sqlite/runtime';
+
+  type TransactionalContract = Contract<SqlStorage> & {
+    readonly requiredCapabilities: readonly (InteractiveTransactionsCapability | 'db.returning')[];
+  };
+  ```
+
+  List in the union every key the contract requires, as in `'db.returning'` here: a list typed with `conn.interactiveTransactions` alone would refuse the contract's other keys.
+
+  `InteractiveTransactionsCapability` is exported from `@prisma/orm-postgres/runtime`, `@prisma/orm-mysql/runtime`, `@prisma/orm-mariadb/runtime` and `@prisma/orm-sqlite/runtime`; use the one for the database the client is for, and import `Contract` from that database's `/contract-builder` entry. Type the contract value as `TransactionalContract`, or pass it as the type argument where the contract is read, such as `contractFromJson<TransactionalContract>(json)`.
+
+Leave a contract that does not require `conn.interactiveTransactions` as it is: its `transaction()` call is refused at run time too, and needs the change above instead.
+
+## `outer-joins-need-capabilities`
+
+Search for these calls now, and change the capability list where one of the first four cases needs it. After the emit, type-check the project, including its tests and its migrations, and find each `outerFullJoin()` or `outerRightJoin()` that is now an error. The error names the key the contract lacks.
+
+- **PostgreSQL.** If the contract's `contract.json` lacks the key, its keys are written out one by one: add `db.fullJoin` or `db.rightJoin` to its `capabilities` block or its `requiredCapabilities`.
+- **MySQL and MariaDB, `outerRightJoin()`.** The same: a list written out one by one lacks `db.rightJoin`; add it.
+- **MySQL and MariaDB, `outerFullJoin()`.** These databases have no `FULL JOIN`, and the query failed before when it was built. Rewrite it as a left join together with the rows of the other table that match nothing, for example with two queries, or as one statement through the raw lane, ``db.raw.sql`...` ``, with a `LEFT JOIN` and a `UNION ALL`. Do not add `db.fullJoin` to the contract: signing refuses a key no version of the database provides.
+- **SQLite.** Find the SQLite version of every process that opens the database with `SELECT sqlite_version()`. Every Node.js 24 release bundles a SQLite newer than 3.39. If every one is 3.39 or newer, replace `+sqlite3_38` with `+sqlite3_39` in the `capabilities` block, or `...sqlite3_38` with `...sqlite3_39` in `requiredCapabilities` (and `sqlite3_38` with `sqlite3_39` in its import from `@prisma/orm-sqlite/contract-builder` or `@prisma/orm-sqlite/config`). If any is older than 3.39, it cannot run these joins: rewrite the query as for `outerFullJoin()` on MySQL, or, for `outerRightJoin()`, as an `outerLeftJoin()` with the two tables swapped.
+- **A contract typed too widely.** If the contract's `contract.json` already lists the key, the client's contract type does not name its keys. A contract typed wide, such as `Contract<SqlStorage>`, a type built from it, a contract made by a test helper, or `contractFromJson` given a broad type argument, names no capability. Give `contractFromJson` the emitted type: `contractFromJson<Contract>(contractJson)`, with `import type { Contract } from './contract.d.js'`, the path of the emitted `contract.d.ts`. For a contract built by hand, intersect its type with one whose `requiredCapabilities` lists every key the contract requires, `db.fullJoin` or `db.rightJoin` among them.
+- **A data transform in an existing migration.** A `migration.ts` builds its queries over the snapshot of its end contract, which an earlier release wrote without these keys, so the call is a type error there. If the migration's end contract is the current contract, `prisma contract emit` has already rewritten that snapshot with the keys, and the error is gone after the emit. Otherwise the migration is history: `db migrate` reads its `ops.json`, which already holds the SQL the transform built, so it applies unchanged, also to a new database. Do not edit the snapshot and do not run the `migration.ts` again. Mark the call so the project type-checks, with a comment saying why: `// @ts-expect-error the end contract of this applied migration predates db.fullJoin; its SQL is in ops.json` (or `db.rightJoin`). Running the marked `migration.ts` would now fail with `ORM.CAPABILITY_MISSING`, which does not matter, because `db migrate` applies the migration's `ops.json` and never runs the file.
+
+## `index-nulls-needs-capability`
+
+`detection` finds each Prisma schema with a `sort(...)` that places nulls. At the emit, a schema whose contract lists its capabilities and lacks the key is refused at each such `sort(...)` with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, whose message names the field and `db.indexNullsOrder`:
+
+- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and nothing needs to change.
+- **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`.
+- **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
+
+## PostgreSQL extensions
+
+## `declare-extension-for-pack`
+
+The pgvector, PostGIS and citext packages bring their types, codecs and query operations. They no longer declare the PostgreSQL extension, and they no longer write a folder under `migrations/`. Your contract declares the extension.
+
+Add the declaration for each of these packages your `prisma.config.ts` composes. The packages used to declare the extension in the unbound namespace, which accepts it in any schema on the connection's search path. Declare it the same way to keep today's behaviour; this also fits databases that keep it in different schemas, such as `public` locally and `extensions` on Supabase:
+
+| Package | Declaration in the Prisma schema |
+| --- | --- |
+| `@prisma/orm-extension-pgvector` | `namespace unbound { extension vector {} }` |
+| `@prisma/orm-extension-postgis` | `namespace unbound { extension postgis {} }` |
+| `@prisma/orm-postgres-contrib/citext` | `namespace unbound { extension citext {} }` |
+
+In a TypeScript contract, list `extension('vector', { namespace: unbound })` in `entities`, with `extension` and `unbound` from `@prisma/orm-postgres/contract-builder`.
+
+With `namespace unbound`, PostgreSQL creates the extension on a new database in the first schema on the search path. If your database role is named `prisma`, that is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema, as below.
+
+The other placements are for a project that wants every database to have the extension in one schema, and moves it there where it is elsewhere (see `extension-in-prisma-schema` for the move):
+
+| Declaration | Where |
+| --- | --- |
+| `extension vector {}` (TypeScript: `extension('vector')`) | schema `public` |
+| `namespace extensions { extension vector {} }` (TypeScript: `extension('vector', { namespace: 'extensions' })`) | schema `extensions` |
+
+A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of the extension's type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. To see where the extension is today, run `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;`.
+
+An extension package from another publisher that still declares a PostgreSQL extension stops every command with `CONTRACT.PACK_CONTRIBUTION_INVALID`, which names the package and the extension. Move to a version of the package made for this release, and add the declaration its message or README gives.
+
+The declaration changes the storage hash. So in "Emit and plan", in this order:
+
+1. **Emit.** `prisma contract emit` removes the package's old folder, `migrations/pgvector/`, `migrations/postgis/` or `migrations/citext/`. Commit the deletion. Keep `migrations/snapshots/`: the package's old contract there is how Prisma recognises the package's old signature row in a database as one it may remove.
+2. **If the project already has migrations, add the extension to the first one that creates a column of its type,** so that a new database has the extension before the column. In that migration's `migration.ts`, put `this.createExtension({ extension: 'vector' })` before the operation that uses the type, then run `node <migration directory>/migration.ts` and commit the `ops.json` and `migration.json` it writes:
+
+   ```ts
+   override get operations() {
+     return [
+       this.createExtension({ extension: 'vector' }),
+       // the operations that were here before
+     ];
+   }
+   ```
+
+   If your contract declares the extension in a named schema, add `schema: '<name>'`. For any schema but `public`, also put `this.createSchema({ schema: '<name>' })` before it, unless the migration already creates that schema earlier: PostgreSQL does not create the schema for an extension.
+
+   Without this step, a new database, such as one for CI, a preview or a new developer, stops with `type "vector" does not exist`: the package's own migration used to create the extension first. A database that already ran the migration does not run it again; `prisma migration status` just stops marking it as applied there. If the old `migration.ts` no longer runs, leave it as it is, tell the user, and create the extension by hand on each new database before its first `db migrate`.
+3. **Plan** the upgrade's migration, which declares the extension. On a database that already has it, the operation is skipped, and applying the migration removes the package's old signature row.
+
+If `db migrate` rolls back because the extension is in another schema than the declaration says, follow `extension-in-prisma-schema` with that schema.
+
+## `extension-in-prisma-schema`
+
+On a database whose connecting role is named `prisma`, an extension created with no schema named lands in Prisma's own schema `prisma`. Prisma now refuses that: `db verify`, `db sign` and `db migrate` fail with `extension "vector" is installed in schema "prisma", which is reserved for Prisma's own tables`, and `db migrate` rolls back.
+
+1. Declare the extension outside `namespace unbound`, for example `extension vector {}` for schema `public`. Prisma never moves an extension declared in `namespace unbound`.
+2. Emit with the other changes.
+3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`, in one of two ways:
+   - `prisma db update`, which reads the database and plans `ALTER EXTENSION "vector" SET SCHEMA "public"`; or
+   - `prisma migration plan`, then add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` to the planned migration's `operations`, run the migration file with `node`, and run `prisma db migrate`.
+
+PostgreSQL cannot relocate PostGIS, so do not plan a move for it. It can only be reinstalled: `DROP EXTENSION postgis CASCADE` drops every column of its types, with their data, before `CREATE EXTENSION postgis WITH SCHEMA public` can run. Save those tables' data first, for example with `pg_dump`, and restore it after the extension is recreated.
+
+## `prisma7-listed-extension-unbound`
+
+The contract now declares each listed extension, so its storage hash changes at the emit. Then sign each database, or plan and migrate, as you do after every Prisma 7 migration.
+
+- A listed extension with no `schema:` is in the unbound namespace: it passes in any schema on the connection's search path, such as Supabase's `extensions`. On a new database whose connecting role is named `prisma`, it would land in Prisma's schema and roll back; give it a `schema:`, such as `extensions = [pg_trgm(schema: "public")]`.
+- `extensions = [vector]`, `[postgis]` or `[citext]` no longer needs the package in `prisma.config.ts`. Keep the package for columns of its type, such as `@db.Citext`.
+
+## Names and defaults
+
+## `removed-renamed-type-names` and `removed-renamed-type-helpers`
+
+The names renamed during the release candidates, which since then warned with `PSL_DEPRECATED_SCALAR_NAME`, are removed. Each replacement gives the same codec, so rewriting a name does not change the contract.
+
+| Target | Old name | Write instead |
+| --- | --- | --- |
+| PostgreSQL | `SmallInt` | `Int2` |
+| PostgreSQL | `BigIntNumber` | `Int8Number` |
+| PostgreSQL | `Numeric(p, s)` | `NumericString(p, s)` |
+| PostgreSQL | `UnboundedInt` | `NumericBigInt` |
+| PostgreSQL | `Real` | `Float4` |
+| PostgreSQL | `VarChar(n)` | `Varchar(n)` |
+| PostgreSQL | `VarBit(n)` | `Varbit(n)` |
+| SQLite | `BigIntNumber` | `IntegerNumber` |
+| MongoDB | `Int64` | `Int64BigInt` |
+| PostgreSQL, SQLite, MySQL and MariaDB | `sql.String(n)` | `sql.Varchar(n)` |
+
+The convenience calls give the same types too, such as `Int(storage: int2)` for `Int2` and `BigInt(as: number)` for `Int8Number` or SQLite's `IntegerNumber`; either form is correct.
+
+Run the script from the project's root:
+
+```sh
+node <path to this guide>/scripts/removed-renamed-type-names/rename-removed-type-names.ts
+```
+
+What it rewrites:
+
+- It finds each `prisma.config.*` and reads which target it imports. It rewrites the schemas that config reads, as a path or a contract entry's `path`, and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry.
+- It rewrites the `.prisma` copies of the schema in the `migrations` folder beside the config, so they match the schema. No `prisma` command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check.
+- It rewrites nothing else. Any other `.prisma` or `.psl` file that writes an old name, such as a test fixture no config reads, has no known target, so the script prints its path and the names, and leaves it for the last step.
+
+What it leaves alone:
+
+- A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
+- Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
+- A field typed with a name the schema declares itself, as a model, composite type, enum or `types {}` alias. The schema is every file its config's contract reads that starts with `// use prisma-8`, as the contract source reads them, including files in a `build` or `dist` folder and files you did not ask the script to rewrite; a copy in a migrations folder counts only its own declarations. The script prints a line for each name it keeps.
+- The base of a `types {}` alias only when a model, composite type or enum has that name. An alias base never names another alias, so `Measurement = Real` beside `Real = Int4` still becomes `Measurement = Float4`, and `Real = Real` becomes `Real = Float4`.
+- A name whose replacement would name a declaration of the schema in that place, such as a field written `Real` in a schema that declares its own `Float4`. The script prints its line.
+- In a schema, comments, strings and backtick literals.
+- In a TypeScript or JavaScript contract, anything but a call on the builder's `type` helpers, written `type.SmallInt()` or `type['SmallInt']()`. The script follows `type` from the `contract-builder` import, from the parameter of the function `defineContract` receives, whether written in place or declared by name in the same file, and through bindings such as `const { type } = helpers`. It does not follow a binding anything assigns to, a function from another module, or a helpers object passed around, and it leaves every call in a `defineContract` function that writes a member of its helpers, of their `type` or of a name read from either, or passes one of them to an `Object` or `Reflect` method; it prints the line of each such call. It does not see a change made inside another function the helpers are passed to: in a contract that passes its helpers, or their `type`, to a function of its own, review the calls the script rewrote. Those calls stay for the last step.
+
+What it needs: the project's `@prisma/orm-framework`, whose PSL parser it reads schemas with, and its `typescript` package, for contracts. Run it from the project's root after installing dependencies. It loads each package only when the files it is given need it, so a run over schemas alone works without `typescript`.
+
+It checks what it needs and works out every rewrite before it writes any file, so a missing package or a PSL parser it does not expect changes nothing: it says which and stops. A write that fails part way through, such as on a full disk or a read-only file, can leave the files written before it rewritten, and the file it was writing truncated. So run the script from a clean working tree, and restore the tree with your version control before running it again.
+
+The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. The emitted contract is the same as before.
+
+Last step, once every other contract source change is made: run `prisma contract emit` and the project's TypeScript check, and rewrite by hand, by the table, each old name they report: a schema's with `PSL_UNRESOLVED_REFERENCE`, a TypeScript contract's as a missing property of `type`. The script rewrites a call or name only where it can tell what it names, and leaves any other, with one exception: in a contract whose helpers are changed inside another function they are passed to, it cannot tell, so review that contract's rewritten calls. These checks only see the contracts a config reads and the code the TypeScript check covers: review by hand each file the script reported, and any PSL written inside a string.
+
+## `remove-default-sql`
+
+Rewrite every `.defaultSql('<expression>')` call by its expression:
+
+| Call | Replacement | Import |
+| --- | --- | --- |
+| `.defaultSql('now()')` | `.default(now())` | `now` |
+| `.defaultSql('autoincrement()')` | `.default(autoincrement())` | `autoincrement` |
+| `.defaultSql('<anything else>')` | `` .default(sql`<anything else>`) `` | `sql` |
+
+The first two rows are required, also when the expression has spaces around it: `.default()` refuses `` sql`now()` `` and `` sql`autoincrement()` `` with `CONTRACT.DEFAULT_INVALID`. `.default()` also refuses an expression holding `;`, `--`, `/*`, `$$` or the word `SELECT` (`CONTRACT.DEFAULT_INVALID`, reason `unsafe-sql`), which `.defaultSql()` stored without checking. Prisma's migrations never applied a default holding one of those either. The `sql` tag also refuses a NUL character, or text still over 65536 bytes once normalized (`CONTRACT.SQL_EXPRESSION_INVALID`); migrations had no such size limit, so create a default that long outside the contract. When a refused expression is only a quoted string constant, such as `'a;b'`, write a literal default instead. On a text column, write the string the SQL literal stands for: the text between the quotes, read by the database's own rules (each doubled quote `''` is one quote; in MySQL and MariaDB a backslash escape such as `\n` is the character it names), so `'a;b'` becomes `.default('a;b')` and `'it''s;'` becomes `.default("it's;")`. On a JSON column, write the JSON value itself, so `'{"note":"a;b"}'` becomes `.default({ note: 'a;b' })`: the string would compile too, but would store a JSON string. On any other column, write a value the field's type accepts. Create any other refused default outside the contract.
+
+Import `sql`, `now` and `autoincrement` from the contract builder entry the file already imports from (the one that gives `defineContract`, or `field` and `model`), such as `@prisma/orm-postgres/contract-builder` or `@prisma/orm-sqlite/contract-builder`. In the `defineContract(..., ({ field, model }) => ...)` form, `field` and `model` come from the callback, but these three must still be imported.
+
+When the argument is not a string literal, for example a helper that takes `expression: string` and calls `.defaultSql(expression)`, change the helper to take what `.default()` takes, typed `SqlExpression | ColumnDefault` (both types come from the same `contract-builder` entry, with `import type`), and pass it to `.default()`; then rewrite each caller's string with the table above, so a caller passing `'now()'` passes `now()`. A caller whose string becomes a literal default passes `{ kind: 'literal', value: 'a;b' }`, with `value` chosen by the column's type as above.
+
+Copy the expression's value, not its source string: first undo the string's own escaping, so `.defaultSql('it\'s')` gives `it's`. Then, inside the `sql` tag and in this order, write each backslash as `\\` (first, so the backslashes the next steps add are not doubled), each backtick as `` \` ``, and each `${` as `\${`. The tag reads `\\` as one backslash, so `E'a\\b'` is written `` sql`E'a\\\\b'` ``.
+
+A `sql` value stores its canonical text, while `.defaultSql()` stored the string as written, so `contract.json` changes when you replaced a quoted constant with a literal default, when `now()` or `autoincrement()` had spaces around it, and otherwise only when the expression has leading whitespace shared by every non-blank line (including a one-line expression that starts with a space), blank lines or a line break at its start or end, a line holding only whitespace, or a CR or CRLF line break. If it changes, its storage hash changes, and "Emit and plan" says what to do. Defaults are compared with whitespace outside quotes ignored, so the database's default changes only when the removed whitespace was inside a quoted string.
+
+## `required-check-name-reserved`
+
+For every file matched by `detection`, find an `@@check` or `check()` whose `name:` is `<table>_<column>_required` for a column of that model's table. Give it another name that does not end in `_required`, such as `<table>_<column>_present`. The rename changes the check's name, so the next `db update` or `migration plan` renames or replaces it in the database.
+
+## Polymorphic models
+
+These two entries apply only to a schema with `@@base`, or to a TypeScript contract that tried to declare a polymorphic model.
+
+## `polymorphic-shapes-refused-at-emit`
+
+Run `prisma contract emit` once every other contract source change is made. For each diagnostic it reports, change the schema as follows; the diagnostic points at the field or attribute.
+
+- **`PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`.** A variant model (one with `@@base`) declares a field its base model already has, with another type, optionality, list shape, `@map` or default, or a relation field its base has. Remove the field from the variant; it inherits the base's. If the variant needs a different value, give its field another name. For a variant with `@@map`, removing the field means its table no longer has a column for it; see below.
+- **`PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD`.** A variant with `@@map` restates a field exactly, so it inherits it and its table has no column for it, but its `@id`, `@unique`, `@@unique`, `@@index` or a relation uses that field. Declare the constraint, index or relation on the base model, or use a field of the variant's own. Then remove the restated field, as below. The base's key is an exception for constraints and indexes: the variant's table holds it, so they may use it, as in `@@index([priority, id])`. A relation of the variant may not. The same code is reported at a relation of another model that references a field a variant restates exactly, with or without `@@map`, such as `bug Bug @relation(fields: [bugId], references: [id])` where `Bug` restates `id`. Point that relation at the base model's field instead, here `Task.id`.
+- **`PSL_DUPLICATE_STORED_NAME`.** A field of a variant without `@@map` is stored, through `@map`, in the column of a base field. Give the variant's field its own column with `@map`, or remove it and use the base field. A new column starts empty, and the next plan asks nothing about it: the values stay in the base field's column. To have them in the new column too, copy them in the variant's rows in the same migration, in a data transform after the step that adds the column. Or a field of a variant with `@@map` is stored in the column of the base's key under another name, as in `key Int @id @map("id")` where the base has `id Int @id`. Remove the field, and in your code use the base's key field, which the variant inherits: `id` instead of `key`. The variant's table keeps the column. Its earlier contract had no foreign key to the base's table, and no primary key if the field had no `@id`, so the next `migration plan` or `db update` adds them. The database refuses that while the variant's table holds a row whose key is not in the base's table, or, for the primary key, is null or repeated; correct or delete those rows first.
+- **`PSL_VARIANT_COLUMN_TYPE_CONFLICT`.** Two variants without `@@map` store fields of different types in one column. Give one of the fields its own column with `@map`, or give both the same type. A column the database already has keeps the type of one of them; check its values before you change which field reads them. When a field moves to a column of its own, the next plan on PostgreSQL asks before it clears the old column in that variant's rows, naming the field, such as `--delete Chore.note`; `variant-shared-column-field-cleared` in this guide says how to answer, or how to keep the values.
+- **`PSL_VARIANT_TABLE_NEEDS_BASE_KEY`.** A variant with `@@map` has a base model without `@id` or `@@id`. Give the base model a primary key, or remove `@@map` from the variant so it shares the base's table. The table the variant had has no link to the base's rows, so write a migration for its data before you change this.
+- **`PSL_VARIANT_SHARED_AUTOINCREMENT`.** A field of a variant without `@@map` uses `@default(autoincrement())`. Such a contract could not be applied to a database. Move the field to the base model, or give the variant its own table with `@@map`.
+
+Emit again until no diagnostic is left, then plan as "Emit and plan" says. The migration snapshots your earlier migrations wrote may still record one of these shapes: they are history, and the migration tools read them as they are, so planning from them works. Only the application's own `contract.json` must pass these checks, when the application loads it.
+
+A field a variant restated exactly as the base declares it needs no change in the schema: the contract and `contract.d.ts` now list it once, on the base. For a variant with `@@map`, though, an earlier release gave such a field a column of its own in the variant's table, and wrote the variant's values there. This release reads the field from the base's table, so the next `migration plan` or `db update` asks before it drops that column, naming the field, such as `--delete Feature.title`. The same happens when you remove a differing field from a variant with `@@map`. If your application relies on the values in the variant's column, copy them into the base's column in the same migration that drops it: run `migration plan --delete Feature.title`, then in the `migration.ts` it writes, add a step before the drop that updates the base's table from the variant's table, joining them on the base's key, and run the file to emit it again. The copy changes rows, so it goes in a data transform, as the Prisma 8 migrations guide says under "Data changes go in a data transform". On SQLite, write it as `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there the copy is a `rawSql` step, with the user's choice of raw SQL recorded beside it. On PostgreSQL the SQL query builder cannot express an update from a joined table yet ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)), so stop and ask the user how to proceed; if they knowingly choose raw SQL, keep it in a `this.dataTransform` whose `check` finds the rows not yet copied, and record that choice beside it. A separate migration for the copy does not work: its end snapshot is the new contract, which has no column for the field, so no later plan would drop the column. `db update` cannot add the copy; use `migration plan` for this change.
+
+## `sql-model-refuses-polymorphism-keys`
+
+Find each `model()` call of the SQL TypeScript contract builder (imported from the `contract-builder` entry of `@prisma/orm-postgres` or another SQL database package) that passes `discriminator`, `variants` or `base`. Those keys never had an effect. Remove them, and if the models should be polymorphic, declare them in a PSL schema with `@@discriminator` and `@@base`.
+
+# Emit and plan
+
+1. Run `prisma contract emit` in each Prisma project folder, and correct the source until it reports no error.
+2. Compare `storageHash` in each `contract.json` with the committed one (`git diff`). If it did not change, there is no migration to plan: commit, and go on to the application code. These changes alter it:
+   - a declared PostgreSQL extension (`declare-extension-for-pack`, `prisma7-listed-extension-unbound`);
+   - a required field of a variant that shares its base's table, on PostgreSQL (`required-variant-field-check`);
+   - a field that a variant with `@@map` restated, and every shape you changed for `polymorphic-shapes-refused-at-emit`;
+   - a renamed check (`required-check-name-reserved`), some rewritten defaults (`remove-default-sql`), and a unique index you now declare for `conflict-on-names-one-conflict-target`.
+3. If the project uses pgvector, PostGIS or citext and already has migrations, add the extension to the first migration that needs it (step 2 of `declare-extension-for-pack`).
+4. If the storage hash changed and the project keeps migrations, plan one migration for all of it. First read the entries below: they add `--backfill` or `--delete` to this command.
+
+   ```sh
+   prisma migration plan --name upgrade-to-rc30
+   ```
+
+   If it fails with `MIGRATION.PLAN_ORIGIN_UNKNOWN`, add `--from` with the directory name of the last migration. Fill in the planned `migration.ts` where an entry below says so, and run it with the `node` command `migration plan` printed. Where deploys go to a ref, move it with `prisma migration ref set <ref> <directory name of the new migration>`.
+5. If it changed and the project keeps no migrations, there is nothing to plan: the deploy's `prisma db update` makes the change.
+6. Commit everything the emit, the plan and the edited migrations wrote, including deleted folders and snapshots under `migrations/snapshots/`.
+
+## Variants of polymorphic models
+
+Skip this section if the schema has no `@@base`.
+
+## `required-variant-field-check`
+
+Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (the base has no `@@control(external)`, and the project sets no other default control policy), such as:
+
+```prisma
+model Bug {
+  severity String
+  @@base(Task, "bug")
+}
+```
+
+The emit adds a check per such column, named `<table>_<column>_required_<hash>`, and the migration adds it to the table. The database refuses it while a row of the variant holds NULL in the column. So before you plan, look for such rows in every database, with the base table, the discriminator column, the variant's value and the field's column filled in:
+
+```sql
+SELECT * FROM "task" WHERE "type" = 'bug' AND "severity" IS NULL;
+```
+
+Rows of other variants that map the same column as optional are not checked and keep their NULLs.
+
+- **No database has such rows.** Plan without `--backfill`.
+- **A database has them, or you cannot look.** Ask the user which value they should get, and fill them in the migration: add `--backfill Bug.severity` to the `migration plan` command. The planned `migration.ts` has a `this.fillVariantColumn({ ..., variants: { discriminatorColumn: 'type', values: ['bug'] }, value: placeholder('Bug.severity:value') })` call, which already limits the fill to the variant's rows. Replace `placeholder('Bug.severity:value')` with the value and run the file with `node`.
+- **The project keeps no migrations.** Fill the rows with SQL before `prisma db update`: `UPDATE "task" SET "severity" = 'low' WHERE "type" = 'bug' AND "severity" IS NULL;`. Keep the `"type"` condition: without it, the rows of other variants are filled too.
+
+If such rows turn up only at the deploy, `db migrate` or `db update` stops with `MIGRATION.PRECHECK_FAILED` before it changes anything, and its advice gives the commands to plan the migration again. Follow it in full.
+
+## `variant-storage-move-check`
+
+This matters now only if you added or removed `@@map` for `polymorphic-shapes-refused-at-emit`; otherwise it is for a later change. It affects what a plan does when a variant gains or loses a table of its own. When the schema adds `@@map` to a variant that shares its base model's table, or removes it from a variant that has one, and the database holds rows of that variant:
+
+1. Plan the change with `prisma migration plan` (a project that uses `prisma db update` plans it the same way; its `db` ref is where the plan starts). The plan starts with an operation the planner writes, `requireNoVariantRows.<table>.<value>`, whose check is described as `Variant "<Variant>" moves ...`.
+2. In the planned `migration.ts`, copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as the Prisma 8 migrations guide says under "Data changes go in a data transform". On SQLite, write it as `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there the copy is a `rawSql` step, with the user's choice of raw SQL recorded beside it. On PostgreSQL the SQL query builder cannot express the copy yet ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488), [prisma/orm#30489](https://github.com/prisma/orm/issues/30489)), so stop and ask the user how to proceed; if they knowingly choose raw SQL, keep it in a `this.dataTransform` whose `check` finds the variant's rows not yet copied, and record that choice beside it. When the variant gains a table of its own and another variant still stores one of its columns in the base table, the copy on SQLite and MySQL also sets that column to NULL in the variant's rows; on PostgreSQL the planned migration already clears it, in a `clearVariantColumn` step that the copy must run before. Order the copy after the steps that create the new storage, and move the steps that drop the old columns or table, and any check added over the new columns, after it.
+3. Delete the operation that holds the check (`requireNoVariantRows.<table>.<value>`), run `node` on `migration.ts` to write `ops.json` again, and apply it with `prisma db migrate`.
+
+A database with no rows of the variant applies the plan as it is.
+
+## `variant-shared-column-field-cleared`
+
+When `prisma migration plan` or `prisma db update` asks about such a field (`CLI.CONSENT_REQUIRED` naming `Bug.note`), answer it:
+
+- `--delete Bug.note` clears the old values from the bug rows, and leaves the other variant's values in the column.
+- To keep the values under the new field, write the change as a hand-written migration instead, as the question's advice says: copy the bug rows' values from the shared column into the new field's column in that migration.
+
+# ORM client, SQL
+
+These entries apply to the ORM client of PostgreSQL, MySQL, MariaDB and SQLite. Type-check first: the compiler reports most of the calls to change. Then search for the ones it cannot see, as each entry says. `all`, `and`, `or`, `not` and `optionalFilters` are exported from the database package's `/orm-client` entry, such as `@prisma/orm-postgres/orm-client`.
+
+## `undefined-in-filter-objects`
+
+In every file matched by `detection`, look at the calls of the SQL ORM client. `detection` also matches calls of the query builders, which are unchanged, and of the MongoDB ORM, which "ORM client, MongoDB" covers.
+
+**Compile first.** The compiler reports each field whose value may be `undefined` in `where`, `first`, `firstOrThrow`, their `prepared` forms, `cursor`, the relation filters (`some`, `every`, `none`, `count`) and the `where` of a nested write. For each, decide what was meant, and do not choose `with` because it compiles:
+
+- **The value is required.** Check it before the query and stop when it is missing. In `where({ tenantId, id }).deleteAll()` with an `id` that may be `undefined`, leaving the filter out deletes everything the tenant has.
+- **The filter is optional.** Put the condition inside `with`, which leaves the collection unchanged when its function returns `undefined`, `null`, `false` or `''`:
+
+  ```ts
+  // Before
+  db.orm.public.Article.where({ tenantId, status, stock });
+
+  // After
+  db.orm.public.Article.where({ tenantId })
+    .with((q) => status !== undefined && q.where({ status }))
+    .with((q) => stock !== undefined && q.where({ stock }));
+  ```
+
+  For filters that are all equalities, `.with(optionalFilters({ status, stock }))` does the same: it skips each value that is `undefined`. Name the fields; never give it a request object, and never a required filter.
+
+  `with` applies or skips a whole condition. For a relation filter, put the whole `where` that holds it inside `with`. A nested write's `where` has no `with`: choose in JavaScript. `status !== undefined ? posts.where({ status }).deleteAll() : posts.deleteAll()` keeps what the old code did, which is to write every related row when there is no value; `: []` in its place writes none. A nested `updateFirst` or `deleteFirst` on a to-many relation needs a filter, so only `: []` compiles there.
+- **Rows that have no value are meant.** Pass `null`.
+
+**Then look for the cases the compiler does not see.** They fail when the call runs. Follow each filter that is not written as an object literal back to where it is built:
+
+- an object whose type has optional properties, such as `where(input)` with `input: { status?: string }`;
+- a variable annotated as `ShorthandWhereFilter<…>`, and `flag ? filter : {}`;
+- plain JavaScript, and values typed `any`.
+- a call through a computed method name, such as `rows[method]({ status })`.
+
+Build such a filter without the missing keys, or write each condition with `with`.
+
+**Arguments that are `undefined`.** `first(filter)` and `firstOrThrow(filter)` with a `filter` that is `undefined` used to read the first row and are refused; `first()` and `first(undefined, configure)` still read it. In TypeScript, `first(filter, configure)` with a `filter` that may be `undefined` does not compile: check the filter first, or pass `undefined` itself when every row is meant. `some(undefined)`, `none(undefined)` and `count(undefined)` used to mean any related row, and `disconnect(undefined)` used to unlink every related row; they are refused. Leave the argument out where that was meant.
+
+**`whereUnique`** used to leave out an `undefined` field next to a complete key, and refuses it now. Remove the field.
+
+**`cursor`** used to return the first page when every field was `undefined`. Write `.with((q) => lastId !== undefined && q.cursor({ id: lastId }))`, after an `orderBy()`, for the page that has no cursor. `cursor({})` still changes nothing.
+
+Other code that stops compiling:
+
+- A relation filter's object takes the related model's fields, so a misspelled field or a value of the wrong type is an error. It failed when the call ran. `cursor` takes the model's value types in the same way, so a value typed `unknown` needs a type.
+- `collection.prepared[method]()` with a method name that may be `all` or `first`: call each method by its name.
+- `Parameters<…['first']>[0]` and `Parameters<…['firstOrThrow']>[0]` are no longer the filter type: write `ShorthandWhereFilter<Contract, Namespace, Model>` for an object filter.
+- A list passed where one filter object goes, such as `where([{ … }, { … }])` for Prisma 7's `OR`, is an error. Use `or(…)` in a callback.
+- Nested-write mutators (the argument of a relation's callback in `create` and `updateFirst`) with different type arguments are not assignable to each other. Type a helper's parameter with the mutator's own type arguments.
+
+A promise, a `Map`, a `Set` or a `Date` passed as a filter used to add no condition, and is refused when the call runs. Await a filter that an async function builds.
+
+**Writing every row.** To change every row of a table on purpose, write `where(all())` before the write, with `all` from the ORM client: `db.orm.public.Session.where(all()).deleteAll()`. Code that got past the compile error another way, such as `where({}).deleteAll()`, is refused when it runs (see `write-with-an-empty-filter-is-refused`). Write `where(all())` in its place.
+
+For the MongoDB ORM, which refuses an `undefined` filter value too, see "ORM client, MongoDB".
+
+## `with-result-must-be-an-object`
+
+In each `with()` call the compiler reports:
+
+- **The function may return `0`, or `false` next to `undefined` or `null`.** Write the test as `value !== undefined && …`, or `value === true && …` for an optional flag.
+- **The function returns nothing.** Add the `return`.
+- **The function returns `unknown`, or a value that is not an object**, such as a string. Call the function directly: `read(posts)` in place of `posts.with(read)`.
+- **The function returns `any`.** `with` used to give `any` and now gives the collection's own type. Where the result was used as something else, as in `const rows: number[] = posts.with((q) => read(q))`, call the function directly or give it a return type.
+- **A generic wrapper around `with`**, such as `<R>(fn: (posts: PostCollection) => R) => posts.with(fn)`: write `<R extends object>`.
+
+A conditional that ends in the collection itself, `with((posts) => (search ? posts.where(…) : posts))`, stays correct.
+
+## `undefined-in-comparisons`
+
+The compiler already refuses a comparison value whose type includes `undefined`, so this change finds the values the types do not show: an optional property, a value typed `any`, and plain JavaScript. In each matched file, look at comparisons in SQL ORM callbacks whose value may be missing at run time, and decide what was meant:
+
+- **The value is required.** Check it before the query and stop when it is missing.
+- **The filter is optional.** Put the whole `where` inside `with`:
+
+  ```ts
+  // Before
+  db.orm.public.Article.where((a) => a.createdAt.gte(input.since));
+
+  // After
+  const { since } = input;
+  db.orm.public.Article.with((q) => since !== undefined && q.where((a) => a.createdAt.gte(since)));
+  ```
+
+- **Rows that have no value are meant.** Pass `null` to `eq` or `neq`.
+
+In an `in` or `notIn` list, remove `undefined` items before the call. `having` has no `with` inside it: call `having` only when there is a value. `detection` also matches the query builders, which are unchanged, and the MongoDB ORM, which "ORM client, MongoDB" covers.
+
+## `callback-returns-a-condition`
+
+Find callbacks that can return something other than a condition, most often `value && row.field.eq(value)`, and a ternary whose other branch is `undefined`, `true` or `{}`. Move the test out of the callback:
+
+```ts
+// Before
+db.orm.public.Article.where((a) => status && a.status.eq(status));
+
+// After
+db.orm.public.Article.with((q) => status !== undefined && q.where((a) => a.status.eq(status)));
+```
+
+For `first` and `firstOrThrow`, check the value before the query: without a condition they return any row. For an optional part of `and` or `or`, spread it in: `and(a.tenantId.eq(t), ...(status !== undefined ? [a.status.eq(status)] : []))`. In a nested write, call `where` only when there is a value.
+
+## `undefined-in-contributed-methods`
+
+Pass `maxDistance` to a `_nearest` method only when there is one:
+
+```ts
+// Before
+q.using.embedding_nearest(vector, maxDistance);
+
+// After, when maxDistance may be undefined
+maxDistance === undefined
+  ? q.using.embedding_nearest(vector)
+  : q.using.embedding_nearest(vector, maxDistance);
+```
+
+The same holds for every method called through `using`: leave an optional argument out instead of passing `undefined`. For a full-text search whose query may be missing, check it before the call, or write `.with((q) => query !== undefined && q.using.<index>(query))`, which matches every row when there is no query.
+
+## `shorthand-where-needs-equality`
+
+A value-object field is a field whose type is a value object: an object defined entirely by its members' values, with no identity of its own, such as an `address` with `street`, `city` and `zip`, stored in one column. In `where({ field: value })` a value no longer compiles for a value-object field, or for a field whose codec cannot compare values for equality, such as a Postgres `Json` field stored as `json`. Such a call already threw `ORM.FILTER_UNSUPPORTED` when it ran. `null` is still accepted, as an `IS NULL` test.
+
+To filter a JSON field by equality, declare it `Json(storage: jsonb)`. The ORM client has no filter on one member of a value object; write the condition as raw SQL in a `where` callback, as here on Postgres, where the value object is stored as `jsonb`:
+
+```ts
+db.orm.public.User.where((u, { fns }) => fns.raw`${u.address}->>'city' = ${'Berlin'}`.returns('pg/bool@1'));
+```
+
+## `cursor-needs-order-by`
+
+`cursor({ … })` throws `ORM.ARGUMENT_INVALID` when the collection has no `orderBy()`. Its types already required an order, so this reaches only code that went around them. Call `orderBy()` on the columns the cursor values belong to before `cursor()`:
+
+```ts
+db.orm.public.Post.orderBy((p) => p.createdAt.desc()).cursor({ createdAt: last.createdAt }).limit(20);
+```
+
+## `write-with-an-empty-filter-is-refused`
+
+In every file matched by `detection`, look at the writes of the SQL ORM client. `detection` also matches the MongoDB ORM, which "ORM client, MongoDB" covers, and the query builders, whose `update()` and `delete()` are not these methods.
+
+For each write, follow its collection back to the `where` calls that filter it. The write is now refused when none of them adds a condition:
+
+- **`where({})`, or a filter object built at run time that can be empty**, such as one assembled from a request's query string. Decide what an empty filter should do. If it should change nothing, stop before the write when the filter is empty. If it should change every row, write `where(all())`, with `all` from the ORM client, in place of the empty filter.
+- **A `where` callback that returns `and(...conditions)` of a list that can be empty.** The same choice applies.
+- **`variant(...)` with no `where`**, such as `db.orm.public.Task.variant('bug').deleteAll()`, which is now a compile error too (see `variant-is-not-a-filter`); in plain JavaScript or past a cast it is refused when it runs. A variant names a kind of row and is not a filter. To change every row of the variant, write `.variant('bug').where(all()).deleteAll()`.
+- **A call that got past the compile error with a cast**, such as `(db.orm.public.Session as any).deleteAll()`. Write `where(all())` and remove the cast.
+
+Do not add `where(all())` only to make the error go away: check first that the code is meant to change every row.
+
+`where({ tenantId }).where({})` still runs, because the first `where` adds a condition.
+
+**Nested writes.** In a relation callback of `create` or `updateFirst`, `posts.updateAll(data)` and `posts.deleteAll()` without a `where` still change every row related to the record. After a `where` with no conditions, such as `posts.where(filter).deleteAll()` with an empty `filter`, they are refused. Where every related row was meant, leave the `where` out: `Object.keys(filter).length > 0 ? posts.where(filter).deleteAll() : posts.deleteAll()`.
+
+## `variant-is-not-a-filter`
+
+The compiler reports a write whose collection is filtered only by `variant(...)`, such as `db.orm.public.Task.variant('bug').deleteAll()`, with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. A variant names a kind of row; it is not a filter. Such a write used to change every row of the variant, and is now refused when it runs too (see `write-with-an-empty-filter-is-refused`). Decide what was meant: add the `where` that names the rows, or write `.variant('bug').where(all())` when every row of the variant is meant. A function typed to take `Filtered<…>` no longer accepts a collection after `variant(...)` alone, for the same reason. `where(...).variant(...)` keeps the filter, and writes after it compile as before. A nested write's `variant(...)` in a relation callback is unchanged: `tasks.variant('bug').deleteAll()` there still changes every related row of the variant.
+
+## `nested-missing-where-code`
+
+Where code catches the error of a nested `updateFirst` or `deleteFirst` on a to-many relation that has no `where`, test `error.code === 'ORM.WHERE_MISSING'` in place of `error.code === 'ORM.ARGUMENT_INVALID'` with `error.meta.problem === 'missing-where'`. The error's `meta` is now `{ model, method, relation }`, where it was `{ kind, relation, problem }`.
+
+## `creates-honor-where`
+
+In every file matched by `detection`, find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection filtered with `where()` or `whereUnique()`, whether in one chain or through a variable or a query fragment that adds the filter. For each:
+
+- **Check that the values it writes are inside the filter.** The filter does not fill in values: `db.orm.public.Project.where({ tenantId: 7 }).create({ name: 'Roadmap' })` does not set `tenantId`. Give every value the filter fixes, such as `create({ name: 'Roadmap', tenantId: 7 })`. A call that wrote rows outside the filter before now throws and writes nothing.
+- **If the call is meant to write outside the filter,** call it on the collection without the filter, such as `db.orm.public.Project.create(...)`.
+- **`upsert()` finds its row by the conflict values in `create`, not by the filter.** The filter used to be ignored. Now the call refuses an existing row outside it (`problem: 'existing-row-outside-filter'`) and rolls back a row it wrote outside it. Where the filter was meant to pick the row, as in `where({ email }).upsert({ create, update })`, put the value in `create` and name its field in `conflictOn`: `upsert({ create: { ...create, email }, update, conflictOn: ['email'] })`.
+- **The table needs a primary key, or a unique constraint whose columns are all NOT NULL,** so the rows can be read back; a filtered write to a table with neither is refused with `ORM.ROW_IDENTITY_MISSING`. Write through the unfiltered collection instead.
+- **The contract needs `conn.interactiveTransactions`.** A filtered write runs in an interactive transaction, so on a contract that does not require the capability it is refused with `ORM.CAPABILITY_MISSING`. Add the driver's list to the contract's capabilities, as `transaction-needs-driver-capabilities` says.
+- **On a contract without `db.returning`, as on MySQL and MariaDB,** a filtered `createAndCount()` of several rows whose keys the database generates is refused with `ORM.OPERATION_UNSUPPORTED`: give each row its key, or `create()` each row.
+
+`detection` matches every file that calls one of these methods, MongoDB ORM calls included, because the filter is often added in another file: a scoped collection returned by a helper, held in a variable, or shaped by a fragment. For each call of the SQL ORM client, follow the collection it is called on back to where it was made, and check whether a `where()` or `whereUnique()` was applied on the way. Run the tests that cover these calls afterwards.
+
+The MongoDB ORM is unchanged.
+
+## `creates-refuse-paging`
+
+Find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection with `limit()`, `offset()`, `cursor()`, `distinct()` or `distinctOn()`, and remove those calls from the chain before the write: they never changed what it wrote. As above, follow each call's collection back to where it was made, since the paging call may be in another file. Keep `where()`, `orderBy()`, `select()` and `include()`.
+
+## `upsert-conflict-on-is-a-list`
+
+In every file matched by `detection`, find each `conflictOn` given to an `upsert()` of the SQL ORM client, whether written inline, in shorthand (`upsert({ create, update, conflictOn })`) or held in a variable, and rewrite the object as the list of its keys, in the same order, dropping the values:
+
+- `conflictOn: { email: 'a@example.com' }` becomes `conflictOn: ['email']`.
+- `conflictOn: { email }` becomes `conflictOn: ['email']`.
+- `conflictOn: { tenantId: t, userId: u }` becomes `conflictOn: ['tenantId', 'userId']`.
+- An object built elsewhere, such as a criterion also passed to `whereUnique()`, becomes the list of its field names where `upsert()` is called; keep the object for `whereUnique()`, which still takes one.
+
+`detection` cannot see every case, so also run the type-check in `conflict-on-names-one-conflict-target`: it reports each `conflictOn` that is still an object in the code it checks, and that section's manual search covers the code it does not check.
+
+The row is still found by the `create` values of those fields, so make sure `create` gives each of them. If a value in the old object differed from the one in `create`, the call already used the `create` value; the object's value was never read.
+
+Leave the MongoDB ORM's `where(…).upsert(…)` as it is: it has no `conflictOn`.
+
+## `conflict-on-names-one-conflict-target`
+
+Type-check the project, including its tests, and fix each `conflictOn` the compiler now refuses. The type-check reports a JavaScript file only when the project includes it and either its `tsconfig.json` sets `checkJs` or the file starts with `// @ts-check`, and never one marked `// @ts-nocheck`; it also misses a call under `// @ts-ignore` or `// @ts-expect-error` and any file marked `// @ts-nocheck`. Search every JavaScript file not checked that way, and every such suppressed line or file, for `conflictOn`, and check it against the cases below by hand:
+
+- **An object, such as `conflictOn: { email }` given to `upsert()`.** Rewrite it as the list of its keys, `conflictOn: ['email']`, as `upsert-conflict-on-is-a-list` describes.
+- **A list held in a variable typed `string[]`.** The compiler cannot tell which fields it holds. Write the list inline in the call, or declare it with `as const`, such as `const emailKey = ['email'] as const`.
+- **An empty list, `conflictOn: []`.** It is refused now. Leave `conflictOn` out instead: `upsert()` then resolves conflicts on the primary key, and `createAll()` and `createAndCount()` with `onConflict: 'skip'` skip on any unique key.
+- **Part of a compound key.** Name all its fields.
+- **Fields that are unique in the database but not declared unique in the contract**, such as a unique index created by hand. Declare the index in the contract as the database has it. This changes the contract source, so do it before "Emit and plan", or go back there:
+  1. In a Prisma schema, write `@@index([a, b], unique: true, map: "<the index's name in the database>")`. In a TypeScript contract, add `constraints.index([cols.a, cols.b], { unique: true, map: '<name of the index in the database>' })` to the model's `.sql(({ cols, constraints }) => ({ indexes: [...] }))`. List the fields in the index's column order. Do not also declare the fields unique (`@unique` or `@@unique`, or `.unique()` or `constraints.unique(...)`), which would add a second unique structure.
+  2. After the emit, run `prisma db verify --schema-only` against each database that already has the index. It compares the index by its name, its uniqueness, its column order, its access method and its options; if it reports the index as different, change the declaration until it matches. It also reports the upgrade's other storage changes, which the migration makes later.
+  3. The planned migration creates the index on a new database. On a database that has exactly this index, `prisma db migrate` finds it in place and skips the operation.
+- **A partial or expression unique index.** It cannot be named in `conflictOn`, because the database needs its condition or expression to match it. Name another key, or write the statement with the raw lane.
+- **Fields that are not unique.** The database cannot resolve a conflict on them. Name a key, or leave `conflictOn` out.
+
+If the compiler reports nothing but the call is refused with `ORM.ARGUMENT_INVALID` when it runs, the contract's type is too wide to name its keys, such as a contract typed `Contract<SqlStorage>`, or the list names a field twice: fix the list from the keys the message names.
+
+## `variant-upsert-refuses-other-variant-row`
+
+The variants of a polymorphic model share its key, so the conflict values of an `upsert()` on a collection narrowed with `variant(value)` can be held by a row of another variant. The call used to update that row and return it. It now rejects with `ORM.VARIANT_KEY_CONFLICT`, and the row is left unchanged. The error's `meta` has `method` (`'upsert()'`), `model`, and `variant`, the variant's discriminator value.
+
+- **Without `where()` or `whereUnique()`**, the upsert runs, then a `SELECT` in the same transaction checks that its row is a row of the variant, and the rejection rolls the upsert back.
+- **With `where()` or `whereUnique()`**, the read before the upsert that finds the row its conflict values match rejects, before anything is written. A row of the variant outside the filter is refused with `ORM.ARGUMENT_INVALID` (`problem: 'existing-row-outside-filter'`), as `creates-honor-where` describes.
+- **`upsert()` on a variant stored in its own table** is refused with `ORM.OPERATION_UNSUPPORTED`, as before.
+
+Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant` (with a filter, the filtered collection's refusals apply, without `meta.variant`):
+
+- with `ORM.CAPABILITY_MISSING` on a contract that does not require `conn.interactiveTransactions`; add the driver's list, as `transaction-needs-driver-capabilities` says.
+- with `ORM.OPERATION_UNSUPPORTED` (`reason: 'null-conflict-value'`) on a contract without `db.returning`, when a conflict value is null: the row cannot be read back by a null. Give the conflict column a value.
+
+`detection` matches every file that calls `.upsert(` or reads `['upsert']`, MongoDB ORM calls included. It is that broad because the collection is often narrowed in another file. In each file it matches, find each `upsert()` of the SQL ORM client called on a collection narrowed with `variant(value)`, whether in one chain or through a variable, following the collection back to where it was made. For each such call, decide what it should do when a row of another variant holds its conflict values:
+
+- **Fail.** Leave the call as it is. The error has `code` `ORM.VARIANT_KEY_CONFLICT` and `meta.variant`.
+- **Update that row, as the call did before.** Keep the `upsert()`. When it rejects with that error, apply the same update through the model's collection without `variant()`, keeping every `where()` condition of the original call and adding one on the conflict values, such as `db.orm.public.Task.where({ tenantId }).where({ id: 1 }).updateFirst({ title: 'Dishes' })` for a call made with `where({ tenantId })`. Dropping the call's conditions could update a row the call was not allowed to reach, such as another tenant's. The update returns a row of the base model, or `null` when no row matches.
+
+The MongoDB ORM is unchanged.
+
+## `variant-collection-class-refused`
+
+In every file matched by `detection`, find each `collections` option passed to a SQL client (`postgres()`, `postgresServerless()`, `mysql()`, `mariadb()`, `sqlite()`, `supabase()`) or to `orm()`. For each key, check in the contract source whether the model is a variant: its `model` block in `schema.prisma` has `@@base(Base, "value")`. Skip keys whose model has no `@@base`.
+
+For each key that names a variant:
+
+1. Remove the key from `collections`.
+2. Find the code that calls the class's methods on the variant's collection, such as `db.orm.public.Bug.critical()`, and sort the methods by the fields they use.
+3. A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, `class TaskCollection extends Collection<Contract, 'Task'>`, registered as `collections: { Task: TaskCollection }`. A class's methods are gone after `variant(value)`, so call the method before it, as for a class method `titled(...)` of your own: `db.orm.public.Task.titled('Crash').variant('bug')`.
+4. A method that uses a field only the variant declares, such as `severity` on `Bug`, does not compile on the base model's class. Turn it into a fragment made from the variant's collection, and apply it with `with`:
+
+   ```ts
+   const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }));
+   await db.orm.public.Bug.with(critical).all();
+   ```
+
+   A method that takes arguments becomes a function that returns a fragment: `const bySeverity = (severity: string) => db.orm.public.Bug.fragment((bugs) => bugs.where({ severity }))`.
+
+Run the tests that cover these calls afterwards.
+
+## `cross-space-relation-not-followed`
+
+For every file matched by `detection`, and the files that query the models it defines:
+
+1. Find each `include`, relation filter in `where` and nested write that goes through a relation whose target is a model of another contract space, such as Supabase's `AuthUser`.
+2. Remove it. Use the relation's foreign key field, such as `userId`, by value instead.
+
+## `sqlite-char-read-as-stored`
+
+SQLite does not pad a `CHAR` value to its length, so a value written as `'a '` is stored as `'a '`. The SQLite codec of `sql.Char(n)` used to strip trailing spaces when it read the value, in a row and through `include()`, so the ORM returned `'a'`. A filter on the value read then did not find the row, because the database compares the stored `'a '`. The codec now returns the value as stored.
+
+This matters only on SQLite, and only for a field whose stored values end in spaces. That is a `sql.Char(n)` field, or a field of an alias stored as `sql.Char(n)`: `sql.UuidString`, `sql.Ulid`, `sql.Nanoid`, `sql.Cuid2` and `sql.Ksuid`. The identifiers the client generates for those aliases never end in spaces, so only a value written by hand can. PostgreSQL pads a `char(n)` value to its length and its codec still reads it without the padding.
+
+`detection` matches each file that declares such a field: a Prisma schema with `sql.Char(n)` or one of the aliases, such as `sql.Ulid`, or a TypeScript contract with `type.sql.Char(n)` or `type.sql.Ulid()`. For each such field on a SQLite contract, find the code that reads it and decide:
+
+- **Keep the value as stored.** Change nothing. Comparisons in your code now see the trailing spaces, as the database does.
+- **Keep the old value.** Remove the trailing spaces where you read it. `trimEnd()` would also remove tabs and newlines, and a regular expression such as `/ +$/` takes time quadratic in the number of spaces on some values, so count them:
+
+  ```ts
+  function withoutTrailingSpaces(value: string): string {
+    let end = value.length;
+    while (end > 0 && value[end - 1] === ' ') end -= 1;
+    return value.slice(0, end);
+  }
+  ```
+
+  Filter with the value as stored, not the trimmed one, or the filter does not find the row.
+
+# ORM client, MongoDB
+
+## `mongo-undefined-filter-value-is-refused`
+
+In every file matched by `detection`, look at the `where` calls of the MongoDB ORM (`db.orm.<root>`, from `@prisma/orm-mongo`). `detection` also matches the SQL ORM client and the query builders, which other sections cover.
+
+For each value in a `where` object, and each value in a filter expression such as `MongoFieldFilter.eq('status', status)`, decide what it means when it is `undefined`:
+
+- **The value is required**, such as a tenant or an id. Check it before the query, and stop when it is missing. Do not use `with` for it: `.where({ tenantId }).with((q) => id !== undefined && q.where({ id })).deleteAll()` deletes everything the tenant has when `id` is missing.
+- **The filter is optional**, such as a value from a query string. Move it into `with`: `.where({ tenantId, status })` becomes `.where({ tenantId }).with((q) => status !== undefined && q.where({ status }))`. `with` leaves the collection unchanged when its function returns `undefined`, `null`, `false` or `''`. Write `value !== undefined && …` for identifiers, numbers and booleans, which keeps `0`, `false` and `''` as values to filter by; `value && …` is right only for text and dates where a blank means no filter, and does not compile for a number or an optional boolean. A filter expression goes the same way: `.with((q) => since && q.where(MongoFieldFilter.gte('createdAt', since)))`.
+- **Documents that have no value are meant.** Pass `null`, which matches a `null` or missing field: `where({ authorId: authorId ?? null })`.
+
+The compiler reports a value that may be `undefined` in a `where` object with a message that starts "this value may be undefined". A value that may be `undefined` passed to `MongoFieldFilter`, such as `MongoFieldFilter.eq('status', status)`, is a compile error too. The compiler does not see an object typed with optional properties, a value inside an embedded document (its fields are typed `unknown`), a cast, a value wrapped in `MongoParamRef`, or plain JavaScript; those throw `ORM.ARGUMENT_INVALID` with `meta.problem: 'undefined-filter-value'` or `'undefined-comparison-value'` when the call runs, and `meta.field` names the path. Search for `where(` given a variable.
+
+An `undefined` item of a list, such as `where({ tags: [tag, other] })` or `MongoFieldFilter.in('status', statuses)` with an `undefined` in `statuses`, is refused too: remove such items before the call, as in `statuses.filter((s) => s !== undefined)`.
+
+A type written as `Parameters<typeof collection.where>[0]` now names `MongoFilterExpr` or a hint, because `where` checks an object against the argument it is given, so it does not name the object filter type. Name the filter type instead: `MongoWhereFilter<Contract, 'Model'>` from `@prisma/orm-mongo/orm` for the object form, or `MongoFilterExpr` from `@prisma/orm-mongo/query-ast/execution`, or pass the object to `where` directly.
+
+`where` given `undefined`, `null`, a number, a string, an array or a promise is refused with `ORM.ARGUMENT_INVALID`. A number or a promise used to add no condition; `undefined` and `null` threw a `TypeError`, and a string or an array filtered on fields named `0`, `1`, …
+
+## `mongo-write-with-an-empty-filter-is-refused`
+
+For each write of the MongoDB ORM matched by `detection`, follow its collection back to the `where` calls that filter it. The write is now refused when none of them adds a condition:
+
+- **`where({})`, or a filter object built at run time that can be empty.** Decide what an empty filter should do. If it should change nothing, stop before the write. If it should change every document, write `where(all())` in place of the empty filter, with `import { all } from '@prisma/orm-mongo/orm'`. This works for `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` only. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document: the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so `where(all())` would change any document, and `upsert` finds its document by the filter. Give them one, or the code was relying on whichever document came first.
+- **`variant(...)` with no `where`**, such as `db.orm.tasks.variant('bug').deleteAll()`. A variant names a kind of document and is not a filter. To change every document of the variant, write `.variant('bug').where(all()).deleteAll()`. `.variant('bug').upsert(...)` needs a `where` that names the document.
+
+Do not add `where(all())` only to make the error go away: check first that the code is meant to change every document. `where({ tenantId }).where({})` still runs, because the first `where` adds a condition.
+
+Code that matched the old message, `<method>() requires a .where() filter`, matches `error.code === 'ORM.WHERE_MISSING'` instead. The message is now `Cannot <method> <Model>: its filter has no condition`, or `Cannot <method> <Model>: where(all()) names no document` for `updateFirst`, `deleteFirst` and `upsert` after `where(all())`, and `meta` is `{ model, method }`.
+
+## `mongo-prepared-parameter-undefined`
+
+Where a MongoDB prepared statement runs with a parameter that may be `undefined`, decide what it means. For a value to write, pass `null` to store no value. In a filter, `null` is a value, not "no filter": it matches a `null` or missing field. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value. Code that reads `error.details.name` from `RUNTIME.PREPARE_MISSING_PARAM` reads `error.meta.name`.
+
+# SQL query builder
+
+## `builder-field-reads-refuse-unknown-columns`
+
+In a callback of the `sql()` query builder, such as `select('x', (f) => …)` or `where((f, fns) => …)`, the field argument `f` now throws when the code reads a column it does not have:
+
+- `f.<column>` that no table in the query has throws `ORM.COLUMN_UNKNOWN`. Its message names the column and the tables in the query. Correct the column name.
+- `f.<table>.<column>` that the table does not have throws `ORM.COLUMN_UNKNOWN` naming the table. Correct the column name, or read it from the table that has it.
+- `f.<column>` that more than one joined table has throws `ORM.COLUMN_AMBIGUOUS`. Its `fix` lists the reads to choose from; write `f.<table>.<column>`, as `f.users.id`, or `f['user-profiles'].id` for a table name that is not a JavaScript identifier.
+
+Code that tested a column's presence on `f` needs a change:
+
+- `f.x !== undefined` and `f.x ?? …` now throw instead of giving `undefined`. Test the name against the table's columns in the contract instead, as `Object.hasOwn(contract.storage.namespaces['public'].entries.table.users.columns, name)`.
+- `name in f` and `Object.hasOwn(f, name)` do not work either: they are false even for a column the table has.
+- Awaiting `f`, `JSON.stringify(f)` and test matchers such as `expect(f)` do not throw.
+
+## `raw-returns-refuses-unregistered-codec`
+
+`fns.raw`…`.returns(<codec id>)` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. Only a single-value projection is checked: a list projection, `.returns({ codecId, many: { … } })`, is not checked when the query is built. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
+
+# Clients, runtimes and middleware
+
+## `client-runtime-is-queryable`
+
+Type-check the project, including its tests, and fix each error that this change causes:
+
+- **`db.runtime().close()`, or `close()` on the runtime `await db.connect(...)` returned.** Call `db.close()` on the client instead. Where a helper returns the runtime so its caller can close it later, return the client's `close` with it, such as `{ runtime, close: () => db.close() }`.
+- **`runtime.prepare(declaration, callback)` on the client's runtime.** Call `db.prepare(declaration, callback)`. It takes the same arguments, and its statement runs on `db.runtime()`, a connection or a transaction as before.
+- **`db.runtime().telemetry()`.** It is gone from the client's runtime. To see what each statement did, write a middleware (see the runtime reference of the `prisma-8` skill).
+- **A variable, parameter or return type written `Runtime` that holds `db.runtime()` or what `db.connect(...)` returns.** Write `ClientRuntime`, imported from the same module as `Runtime`, such as `import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime'`. Keep `Runtime` only for a runtime the code itself creates and closes.
+
+Code that passes `db.runtime()` to a prepared statement's `query` or `execute`, to `withTransaction`, to `startActivityOn` or to `orm({ runtime })`, or that calls `db.runtime().connection()`, needs no change.
+
+## `undefined-prepared-parameter`
+
+Find where a prepared statement runs (`ps.query(target, params)` and its other run methods) with a parameter that may be `undefined`.
+
+- **A value to write**, in a prepared insert or update. It used to be sent as `NULL`. Pass `null` to keep storing no value:
+
+  ```ts
+  // Before
+  await insertUser.execute(db.runtime(), { email, bio });
+
+  // After
+  await insertUser.execute(db.runtime(), { email, bio: bio ?? null });
+  ```
+
+- **A value in a filter.** Pass a value. `null` is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.
+
+## `explicit-pool-binding-is-checked`
+
+`postgres({ binding: { kind: 'pgPool', pool } })` and `supabase({ binding: { kind: 'pgPool', pool } })` throw `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool`, and `binding: { kind: 'pgClient', client }` when `client` is not a `pg.Client`. The check is the one the `pg` option already used:
+
+- A pool must have the members `totalCount`, `idleCount` and `waitingCount`; a client must have `escapeIdentifier` and `escapeLiteral`.
+- A client passed as `pool`, or a pool passed as `client`, is refused. To switch, change both the kind and the property, as `{ kind: 'pgClient', client }`.
+- A test that passes a plain object as a pool needs a real `pg.Pool`, or a fake with those members.
+
+## `lints-and-budgets-middleware-removed`
+
+Remove these names from imports, each `lints(…)` and `budgets(…)` call, and each use of a value one of those calls returned, such as an entry in a `middleware` array. Remove a `middleware` option left empty, helpers that only built these middleware, and comments or README text that mention them or their settings.
+
+## `lint-and-budget-error-codes-removed`
+
+Remove code that handles these codes, and code whose only purpose is to trigger them. Keep a query that used to trigger one, and keep handling of a code your own middleware raises.
+
+## `select-all-intent-removed`
+
+Remove `selectAllIntent` keys, reads and `.withSelectAllIntent(…)` calls.
+
+## `supabase-admin-root-login-role`
+
+No code change is required. Queries through `db.asServiceRole().supabase` (its `sql`, `orm`, `query` and `execute`) now run as the role the client logs in as, without switching to `service_role`. The rest of the `asServiceRole()` client still runs as `service_role`.
+
+For every file matched by `detection` that uses `.supabase` from `asServiceRole()`, the login-role note below applies. For every file matched by `detection` that grants `service_role` privileges on an `auth` table only so that `.supabase` could read it, tell the user the grant is no longer needed, and leave it in place unless they ask to remove it.
+
+If the application's database connection (its `DATABASE_URL`, or the `pg.Pool` it passes to `supabase()`) logs in as a role other than `postgres`, for example a role created for Prisma, `.supabase` reads of `auth.*` now run with that role's privileges. Supabase gives a new role none on `auth`, so unless that role was given privileges on the tables it reads, they now fail with `permission denied for table …`. Most `auth` and `storage` tables also have row-level security enabled, so a role without `BYPASSRLS` can now get fewer rows, with no error. Before, `.supabase` ran as `service_role`, which bypasses row-level security; `postgres` does too. Tell the user that `.supabase` reads `auth.*` with the project's `postgres` connection string.
+
+# Command output and errors
+
+For scripts, CI steps, and code that calls `prisma` or the control client.
+
+## `dry-run-and-status-take-no-from`
+
+A dry run answers "what will `db migrate` do on this database?", and `db migrate` always starts where the database is. With `--from`, the preview started from a contract the database might not be at, and with none of the data changes the database has had, so it could refuse a deploy that would succeed.
+
+For each `db migrate --dry-run` or `migration status` that passes `--from`:
+
+1. Remove `--from` and its value.
+2. Make sure the command reaches the database you want to preview, with `--db <url>` or the config's `db.connection`. To preview a deploy, use a connection to that environment's database; a role that may read Prisma's own tables (on PostgreSQL, the schema `prisma`) and nothing else is enough, since the dry run writes nothing, takes none of the locks the run takes, and reads no application data. Run such a job only where the pull request's code is trusted, not on pull requests from forks, since code in the pull request can use the credential.
+3. Keep `--to`. To preview the deploy of a ref, run `prisma db migrate --dry-run --to <ref> --db <url>`.
+
+A preview without any database has no replacement: nothing offline knows which contract a database is at or which data changes it has had. In a pull request check that cannot reach production, leave the preview out; the deploy itself refuses before it applies any migration, for every reason the dry run gives except a database a Prisma 8 release candidate left behind. Replace a step that checked which migrations a new database would run (`migration status --from @empty`) with a look at `prisma migration graph`.
+
+## `status-origin-given-unknown-removed`
+
+Code that reads `migration status --json` and handles `origin: "given"` or `origin: "unknown"`, or a missing `state`, can drop those branches.
+
+## `missing-driver-is-driver-required`
+
+Code or scripts that handle `CONFIG.DB_CONNECTION_REQUIRED` with an empty `missingFlags` from `migration status`, `migration log` or `db migrate --dry-run`, to detect a config with a connection and no driver, handle `CONFIG.DRIVER_REQUIRED` instead. `CONFIG.DB_CONNECTION_REQUIRED` from these commands now always means no connection was given, and its `missingFlags` names `--db`.
+
+## `ref-set-promotion-keeps-both-refs-invariants`
+
+`prisma migration ref set production staging` gives `production` staging's contract and every invariant either ref requires. It used to keep only `production`'s invariants, so a deploy to `production` could skip a data change staging required. `production` keeps its own policies, and a hash or migration as the second argument keeps the ref's invariants as they were.
+
+1. Find scripts and CI steps that promote one ref to another with `migration ref set <ref> <other-ref>`. Usually nothing needs to change: the target now also requires the other ref's data changes, which is what a promotion should carry. A script that reads the `--json` result with a schema that rejects unknown fields must accept the new `addedInvariants` array.
+2. Find scripts that add or remove an id in a ref file's `invariants` by editing the JSON. Replace each with `prisma migration ref invariant add <ref> <id>...` or `prisma migration ref invariant delete <ref> <id>...`. `add` refuses an id no migration provides. If you just wrote the `dataTransform`, find its migration (`grep -rl '<id>' migrations/app/*/migration.ts`) and run it first: `node migrations/app/<dir>/migration.ts`, which writes the id into that migration's `migration.json`.
+
+Every command that writes a ref now writes its invariants sorted, so the next write of a ref file may reorder them. The order has no meaning; commit the reordered file.
+
+## `no-invariant-path-payload`
+
+A ref names the contract a database must reach, and the data changes it must have had on the way. A data change is a `dataTransform` a migration runs, named by its `invariantId`. When no migration path from the database's contract to the ref's contract provides all of them, `db migrate`, its dry run and `migration status --to <ref>` now refuse with the same error. Only the last command of its fix differs. From `db migrate`, it is the `db migrate` that was run; from `migration status`, it is `db migrate --to <ref>`. The fix is to add one migration that provides the data changes. It no longer suggests changing the ref.
+
+For code that reads the error's `meta`:
+
+1. Read `missing` as the data changes no path provides. It no longer lists a data change that some path provides. Code that treated every entry in `missing` as unreachable needs no change. To get the data changes missing from the path `db migrate` takes, compute `required` minus the `invariants` of the edges in `structuralPath`.
+2. Read `required` as the data changes the database's contract signature does not record. `db migrate` used to put every data change the ref lists there. For the full list, read the ref file's `invariants`.
+3. Expect `spaceId` on every `NO_INVARIANT_PATH`, `app` for the application space. Code that took a missing `spaceId` to mean the application space should read the value instead.
+4. Read `providedBy` (`[{ invariantId, migrations }]`) for the data changes a new migration must provide, each with the directory names of the migrations that provide it elsewhere. When `missing` is empty, `providedBy` names the data changes missing from the path `db migrate` takes.
+5. The dry run's error now has the same fields as the run's. `meta.spaceId` and `meta.missing` are still there.
+
+## `status-data-changes-pending`
+
+Scripts that treat `Up to date` in `migration status` output as "nothing to deploy" keep working. For a database that still needs a data change, status no longer prints `Up to date`. Its pending count now matches what `db migrate --to <ref>` and its dry run would run. To act on it, run the command the status prints, `prisma db migrate --to <ref>`.
+
+Code that reads `migration status --json` sees the same change. Where it used to see `spaces[].state: "up-to-date"` and no `pending` migrations, it now sees `state: "pending"`, and the data-only migrations are marked `status: "pending"`. A data-only migration the ledger records as applied can be `pending` again: `db migrate` runs it again when the ref requires a data change it provides and the database's contract signature does not record that data change. The `MIGRATION.MISSING_INVARIANTS` diagnostic names the data changes.
+
+## `planner-warnings-have-own-codes`
+
+For every file matched by `detection`, find code that reads the planner's warnings or conflicts from the `--json` envelope of `db init`, `db update` or `migration plan`, or from the control client.
+
+- Code that picks warnings by `code === 'MIGRATION.PLANNER_WARNING'`: to take every warning, select the diagnostics whose `severity` is `"warn"`; to react to one, compare the code with its own, for example `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`.
+- Code that reads a warning's `meta.kind`: read its `code` instead. `meta` keeps `refusedOperationClass`, `refusedStatement` and `leaveOut`.
+- Code that compares the `kind` of a conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts`, or of a planner result's `conflicts` or `warnings`, with a name: compare it with the code instead. Where the table gives two codes for a name, the conflict's fields tell them apart: a conflict that carries `refusedOperationClass` is `MIGRATION.POLICY_VIOLATION`.
+
+| Name before | Code now |
+| --- | --- |
+| `typeMismatch`, `nullabilityConflict`, `indexIncompatible`, `rlsPolicyIncompatible`, `foreignKeyConflict`, `missingButNonAdditive` | `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass`; otherwise `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, except that `nullabilityConflict` with `meta.valueObjectField` is `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
+| `unsupportedOperation` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED`; `MIGRATION.CONTRACT_SPACE_VIOLATION` for a name reserved for Prisma's own storage; `MIGRATION.POLICY_VIOLATION` when the policy leaves out `additive` or the conflict carries `refusedOperationClass` |
+| `policy-violation` (MongoDB) | `MIGRATION.POLICY_VIOLATION`; `MIGRATION.CHANGE_CANNOT_BE_PLANNED` for a collection option MongoDB cannot change |
+| `fieldFillRefused`, `fieldRemovalRefused`, `typeChangeRefused` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED` |
+| `controlPolicySuppressedCall` | `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY` |
+| `tableNameCaseChanged` | `MIGRATION.TABLE_NAME_CASE_CHANGED` |
+| `statementRefused` | `MIGRATION.STATEMENT_REFUSED`; `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass` |
+| `documentsNotRewritten` | `MIGRATION.DOCUMENTS_NOT_REWRITTEN` |
+| `requiredFieldNotFilled` | `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
+
+`migration plan` with no earlier contract and nothing to create used to fail with `MIGRATION.PLANNING_FAILED`, whose message was `Migration planning failed`, whose `why` was `This contract describes nothing migration plan can create, so there is no first migration to plan.`, whose `fix` was the advice to run `prisma migration new`, and whose `meta.conflicts` held one conflict of kind `nothingToCreate`. It now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, at the same exit code: its message is that sentence, its `why` is the advice to run `prisma migration new`, and it has no `fix` and no `meta.conflicts`. Code that looked for that conflict compares the error's `code` instead, and code that read the advice from `fix` reads `why`.
+
+The detection also matches these names where they mean something else; change only the comparisons described above.
+
+```ts
+// before
+const warnings = envelope.diagnostics.filter((d) => d.code === 'MIGRATION.PLANNER_WARNING');
+const suppressed = warnings.filter((d) => d.meta?.kind === 'controlPolicySuppressedCall');
+// after
+const warnings = envelope.diagnostics.filter((d) => d.severity === 'warn');
+const suppressed = warnings.filter((d) => d.code === 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY');
+```
+
+## `init-warnings-have-own-codes`
+
+For every file matched by `detection`, find code that reads `CLI.INIT_WARNING` or `CLI.INIT_NOTE` from the `diagnostics` of `prisma orm init --json`.
+
+- To take every warning, as before, select the diagnostics whose `severity` is `"warn"`; to take every note, those whose `severity` is `"info"`.
+- To react to one warning, compare with its own code. The [error reference](https://www.prisma.io/docs/orm/reference/error-reference) lists each one; they all begin `CLI.INIT_`. For example, `.env` left untouched is `CLI.INIT_ENV_FILE_KEPT`, a pnpm catalog that pins a package init installs is `CLI.INIT_PNPM_CATALOG_OVERRIDE`, a probe that could not tell the server version is `CLI.INIT_PROBE_FAILED` with `severity` `"warn"`, and the note that init merged `tsconfig.json` is `CLI.INIT_TSCONFIG_UPDATED`.
+
+```ts
+// before
+const warnings = envelope.diagnostics.filter((d) => d.code === 'CLI.INIT_WARNING');
+// after
+const warnings = envelope.diagnostics.filter((d) => d.severity === 'warn');
+```
+
+## `ledger-read-failed-code`
+
+For every file matched by `detection`:
+
+1. Find code that handles `CONTRACT.SIGNATURE_READ_FAILED` from a command or call that reads the ledger: `prisma migration status`, `prisma migration log`, `prisma db migrate`, `prisma db verify`, or the control client's `readLedger`, `migrate` or `dbVerify`. (`db verify` reads the ledger of Prisma's own contract space when it checks where that space is.)
+2. Make it also handle `CONTRACT.LEDGER_READ_FAILED`, which these now raise when the read of the ledger fails.
+3. Keep the `CONTRACT.SIGNATURE_READ_FAILED` case: a read of the contract signature still raises it.
+4. Leave handlers for these three as they are; they pass through unchanged and keep their code:
+   - a Prisma error with a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`;
+   - a driver error whose code begins `DRIVER.`;
+   - an internal error Prisma raises when its own code is wrong (`InvariantError`).
+
+   Any other failure, including an ordinary `TypeError` or a plain driver error with a code such as `ECONNRESET`, gets the new code.
+
+For example, a script that reads the `--json` envelope of `prisma migration status`:
+
+```ts
+// before
+if (envelope.error?.code === 'CONTRACT.SIGNATURE_READ_FAILED') {
+  reportUnreadable(envelope.error);
+}
+// after
+if (
+  envelope.error?.code === 'CONTRACT.SIGNATURE_READ_FAILED' ||
+  envelope.error?.code === 'CONTRACT.LEDGER_READ_FAILED'
+) {
+  reportUnreadable(envelope.error);
+}
+```
+
+Where the code compares `meta.spaceId` with `"*"` for this error, test that `meta.spaceId` is absent instead.
+
+## `control-api-migrate-signature`
+
+For every file matched by `detection` that reads the value a successful `migrate` call of the control client returns (`ControlClient.migrate`, whose success is `MigrateSuccess`), replace the field `signatureHash` with `signature.storageHash`:
+
+- a property read, `result.signatureHash`, becomes `result.signature.storageHash`;
+- a destructuring, `const { signatureHash } = result`, becomes `const { signature: { storageHash: signatureHash } } = result`;
+- an object written in the shape of a `MigrateSuccess`, such as a test double, writes `signature: { storageHash: <hash> }` in place of `signatureHash: <hash>`.
+
+Leave every other `signatureHash` as it is: the name is common, and this change renames only the field of the `migrate` result. The `--json` result of `prisma db migrate` already wrote `signature: { storageHash }` and does not change.
+
+## `error-links-name-the-entry`
+
+Where your code or tests compare an error's `docsUrl` with `https://www.prisma.io/docs/orm/reference/error-reference/<CODE>`, compare it with `https://www.prisma.io/docs/orm/reference/error-reference#<CODE>` for links Prisma ORM sets itself, or match only the code. Both forms open the same entry.
+
+## `ci-notice-wording`
+
+Where a script matches the text of the `MIGRATION.REF_NOT_ADVANCED_IN_CI` notice, match the code `MIGRATION.REF_NOT_ADVANCED_IN_CI` instead.
+
+## `contract-infer-lists-capabilities`
+
+No change for an existing project.
+
+# Deploy and sign every database
+
+The new capability keys change what a database's contract signature records (its `profile_hash`), so `prisma db verify` fails with "The database is signed for other capabilities" until the database is signed again. The table in "Order of the steps" says which projects need this. The others deploy as usual and skip this section. You usually cannot reach production: tell the user what to run.
+
+In the deploy of the release that upgrades Prisma, in this order:
+
+```sh
+prisma db migrate
+prisma db sign --no-advance-ref
+```
+
+- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails with `CONTRACT.SCHEMA_VERIFICATION_FAILED`, or, where the schema happens to match, signs the database past a migration that then never runs.
+- **Sign even when `db migrate` ran.** `db migrate` records the new keys only for a contract it applies a migration to. One `db sign` covers the application, every extension and every entry in this guide. Where there is nothing left to sign, it changes nothing.
+- Add `--force` to `db sign` where the database's change policy permits only migrations (usually production). It overrides only that refusal; the schema is still checked. Ask the user before running it against production yourself.
+- If the deploy names a ref, such as `prisma db migrate --to production`, sign for the same one: `prisma db sign production --no-advance-ref`.
+- Run both from a checkout of the deployed commit. `--no-advance-ref` keeps the checkout unchanged.
+- **A new, empty database** needs only `db migrate`. The `db sign` after it does no harm, so one script can serve both.
+- **A database you change with `prisma db update`** needs only that command: it makes the storage changes and signs for the new keys.
+- **A database another tool migrates,** such as Prisma 7, needs only the `db sign`, once that tool's migrations have run.
+- Until a database is signed, running clients log one `CONTRACT.SIGNATURE_MISMATCH` warning each; queries still run.
+
+Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes; then remove the `db sign` line.
