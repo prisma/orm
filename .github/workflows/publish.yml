@@ -134,6 +134,8 @@ jobs:
           # decide whether this push is a release bump (publish `next`) or a
           # routine commit (publish `dev`). A multi-commit push can place
           # `before` arbitrarily far back, so fetch the full history.
+          # The script also numbers development builds from the git tags, which
+          # come with it.
           fetch-depth: 0
 
       - name: Setup mise

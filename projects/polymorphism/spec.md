@@ -112,6 +112,7 @@ The SQL contract builder (`buildSqlContractFromDefinition`, where shared-table v
 
 - two variants that map one column with different types (codec or type parameters);
 - a variant field whose name is a base field's name, or whose column is a base field's column, unless it restates the base field exactly; an exact restatement is accepted and emitted once, on the base, as MongoDB PSL already does;
+- on a variant with its own table, a field of another name in the column of the base's key, whatever its type: the variant inherits the key, and its table gets that column to join on;
 - a variant with its own table whose base has no primary key;
 - `@default(autoincrement())` on a field of a variant that shares the base table.
 
@@ -147,7 +148,7 @@ Each has upgrade instructions and a release-note entry.
 | Renaming a shared-column variant field planned a new column | Asks | Answer, or write the migration by hand |
 | Four contract shapes accepted; `defineContract` ignored polymorphism keys | Refused at emit | Change the schema as the diagnostic says |
 
-The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, and base rows whose discriminator names an own-table variant with no variant row, with what to do about each.
+The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, base rows whose discriminator names an own-table variant with no variant row, and rows of an own-table variant where a base field and a variant field map to the same column name, where an earlier `create()`, `createAll()` or nested `r.variant(value).create()` wrote one of the two values, the one given last, to both tables, with what to do about each. For the last kind a query can only find rows where the two columns are equal; it cannot prove that they are wrong.
 
 ## Non-goals
 

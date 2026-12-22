@@ -4,6 +4,7 @@ import type { Collection } from './collection';
 import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
 import type {
   CollectionContext,
+  CollectionFieldsRow,
   CollectionTypeState,
   DefaultCollectionTypeState,
   DefaultModelRow,
@@ -44,7 +45,8 @@ export type IncludedRelationsForRow<
   ModelName extends string,
   Row,
   NsId extends string = never,
-> = Omit<Row, keyof DefaultModelRow<TContract, ModelName, NsId>>;
+  VariantValue extends string | undefined = undefined,
+> = Omit<Row, keyof CollectionFieldsRow<TContract, ModelName, VariantValue, NsId>>;
 
 export type IncludeRefinementTerminals =
   | 'all'
@@ -154,7 +156,7 @@ export type WhereInput<
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
-  | ShorthandWhereFilter<TContract, NsId, ModelName>;
+  | ShorthandWhereFilter<TContract, NsId, ModelName, VariantValue>;
 
 export interface IncludeRefinementEvaluation {
   readonly nestedState: import('./types').CollectionState;

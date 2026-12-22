@@ -23,7 +23,19 @@ describe('pgvector operations', () => {
   it('descriptor provides query operations whose impls build AST with lowering', () => {
     const operations = pgvectorDescriptor.queryOperations!();
     expect(operations).toBeDefined();
-    expect(Object.keys(operations).sort()).toEqual(['cosineDistance', 'cosineSimilarity']);
+    expect(Object.keys(operations).sort()).toEqual([
+      'binaryQuantize',
+      'cosineDistance',
+      'cosineSimilarity',
+      'innerProduct',
+      'l1Distance',
+      'l2Distance',
+      'l2Normalize',
+      'negativeInnerProduct',
+      'subvector',
+      'vectorDims',
+      'vectorNorm',
+    ]);
 
     const vectorCodec: CodecRef = { codecId: 'pg/vector@1', typeParams: { length: 2 } };
     const cosineDistanceOp = operations['cosineDistance'];
@@ -36,7 +48,7 @@ describe('pgvector operations', () => {
     expect(distAst).toBeInstanceOf(OperationExpr);
     expect(distAst.lowering).toEqual({
       targetFamily: 'sql',
-      template: '{{self}} <=> {{arg0}}',
+      template: '(({{self}}) <=> ({{arg0}}))',
     });
 
     const cosineSimilarityOp = operations['cosineSimilarity'];
@@ -49,7 +61,7 @@ describe('pgvector operations', () => {
     expect(simAst).toBeInstanceOf(OperationExpr);
     expect(simAst.lowering).toEqual({
       targetFamily: 'sql',
-      template: '1 - ({{self}} <=> {{arg0}})',
+      template: '(1 - (({{self}}) <=> ({{arg0}})))',
     });
   });
 

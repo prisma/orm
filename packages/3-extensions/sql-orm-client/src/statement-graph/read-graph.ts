@@ -107,5 +107,5 @@ function rowsKind(state: CollectionState): Record<string, unknown> {
 }
 
 function scalarKind(scalar: IncludeScalar<unknown>): Record<string, unknown> {
-  return { kind: 'scalar', fn: scalar.fn, column: scalar.column };
+  return { kind: 'scalar', fn: scalar.fn, column: scalar.column?.column };
 }

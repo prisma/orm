@@ -2,7 +2,6 @@ import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { ColumnRef, PreparedParamRef } from '@internal/sql-relational-core/ast';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { expect, expectTypeOf, it, vi } from 'vitest';
-import * as mapping from '../src/collection-runtime';
 import { createCollectionFor } from './collection-fixtures';
 
 function parameter<Id extends string, Nullable extends boolean>(
@@ -22,9 +21,8 @@ function rows(values: Record<string, unknown>[]) {
   );
 }
 
-it('captures grouped mapping and aliases once and returns fresh complete arrays', async () => {
+it('captures the grouped aliases once and returns fresh complete arrays', async () => {
   const { collection, runtime } = createCollectionFor('Post');
-  const mapper = vi.spyOn(mapping, 'createStorageRowMapper');
   const selector = vi.fn((agg: Parameters<Parameters<typeof collection.aggregate>[0]>[0]) => ({
     total: agg.count(),
     user_id: agg.sum('views'),
@@ -36,7 +34,6 @@ it('captures grouped mapping and aliases once and returns fresh complete arrays'
     Promise<Array<{ userId: number; total: number; user_id: number | null }>>
   >();
   expect(runtime.executions).toEqual([]);
-  expect(mapper).toHaveBeenCalledOnce();
   const [a, b] = await Promise.all([
     description.consume(rows([{ user_id: 2, total: 3 }])),
     description.consume(rows([{ user_id: 4, total: 5 }])),
@@ -48,13 +45,11 @@ it('captures grouped mapping and aliases once and returns fresh complete arrays'
   expect(again).not.toBe(a);
   expect(again[0]).not.toBe(a[0]);
   expect(await description.consume(rows([]))).toEqual([]);
-  expect(mapper).toHaveBeenCalledOnce();
   expect(selector).toHaveBeenCalledOnce();
   expect(configure).toHaveBeenCalledOnce();
   runtime.setNextResults([[{ user_id: 2, total: 3 }]]);
   expect(await grouped.aggregate(selector, configure)).toEqual(a);
   expect(runtime.executions[0]?.plan).toEqual(description.plan);
-  mapper.mockRestore();
 });
 
 it('constructs null-safe HAVING comparisons immediately and retains prepared pagination in its own stage', () => {

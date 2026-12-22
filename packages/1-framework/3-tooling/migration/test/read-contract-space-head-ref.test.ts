@@ -86,11 +86,10 @@ describe('readContractSpaceHeadRef', () => {
       });
     });
 
-    it('reads a head ref a release candidate wrote with no format version', async () => {
+    it('refuses a head ref a release candidate wrote with no format version', async () => {
       await writeHead({ hash: 'a'.repeat(64), invariants: [] });
-      expect(await readContractSpaceHeadRef(migrationsDir, 'cipherstash')).toEqual({
-        hash: 'a'.repeat(64),
-        invariants: [],
+      await expect(readContractSpaceHeadRef(migrationsDir, 'cipherstash')).rejects.toMatchObject({
+        code: 'MIGRATION.FORMAT_VERSION_MISSING',
       });
     });
 

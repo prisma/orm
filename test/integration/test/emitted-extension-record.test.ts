@@ -80,6 +80,14 @@ describe('the record an emitted contract keeps of an extension', () => {
       id: 'pgvector',
       kind: 'extension',
       targetId: 'postgres',
+      types: {
+        aggregateDescriptors: ['avg', 'sum'].map((operation) => ({
+          operation,
+          input: { kind: 'codec', codecId: 'pg/vector@1' },
+          output: { kind: 'self' },
+          nullable: true,
+        })),
+      },
       version: pgvector.version,
     });
     expect(emitted.contractDts).not.toContain('readonly package:');

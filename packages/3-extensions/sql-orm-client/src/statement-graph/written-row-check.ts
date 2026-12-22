@@ -84,6 +84,30 @@ export interface CheckedVariant {
   readonly modelName: string;
 }
 
+function upsertOn(variant: CheckedVariant, modelName: string): string {
+  return `\`upsert()\` on variant "${variant.modelName}" of model "${modelName}"`;
+}
+
+/** The error when an `upsert()` on a variant stored in its own table runs on a contract that does not require `db.returning`. */
+export function returningMissing(variant: CheckedVariant, modelName: string): Error {
+  return ormError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(
+      upsertOn(variant, modelName),
+      ['db.returning'],
+      "The variant is stored in its own table, and its row there is written under the key the base table's upsert returns.",
+    ),
+    {
+      meta: {
+        capability: 'returning',
+        method: 'upsert()',
+        model: modelName,
+        variant: variant.value,
+      },
+    },
+  );
+}
+
 /** The refusals of the check that the row an `upsert()` on `variant` wrote is a row of that variant. */
 export function variantRefusals(
   variant: CheckedVariant,
@@ -114,7 +138,7 @@ export function variantRefusals(
       ormError(
         'ORM.CAPABILITY_MISSING',
         capabilityUnavailableMessage(
-          `\`upsert()\` on variant "${variant.modelName}" of model "${modelName}"`,
+          upsertOn(variant, modelName),
           ['conn.interactiveTransactions'],
           'It upserts the row, then reads it back as a row of the variant in the same transaction, and rolls the upsert back when a row of another variant holds its conflict values.',
         ),

@@ -10,12 +10,13 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { type Expression, isExpression } from '@internal/sql-relational-core/expression';
 import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
-import { columnOfCallerField, getModelFieldColumns, modelOf } from './collection-contract';
+import { callerColumn } from './collection-column-mapping';
+import { addressedModel, modelOf } from './collection-contract';
+import type { CollectionTables } from './collection-tables';
 import { hasTrait } from './column-codec';
 import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
-import type { AliasedTable } from './table-scope';
 import type { Condition, ShorthandWhereFilter } from './types';
 import { assertConditionPart, assertFilter, type FilterPlace } from './undefined-values';
 import { paramRefForStorageColumn } from './where-binding';
@@ -127,36 +128,50 @@ export function shorthandToWhereExpr<
   namespaceId: NsId,
   modelName: ModelName,
   filters: ShorthandWhereFilter<TContract, NsId, ModelName>,
-  table: AliasedTable,
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
   method: FilterPlace['method'] = 'where',
+  variantValue?: string,
 ): AnyExpression | undefined {
   assertFilter(filters, { model: modelName, method });
   const contract = context.contract;
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
+  const [addressedNamespaceId, addressed] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
 
   const exprs: AnyExpression[] = [];
   for (const [fieldName, value] of Object.entries(filters)) {
-    const columnName = columnOfCallerField(
+    const { table, column } = callerColumn(
       contract,
       namespaceId,
-      fieldColumns,
       modelName,
+      tables,
+      variantValue,
       fieldName,
     );
-    const left = table.column(columnName);
+    const left = table.column(column);
 
     if (value === null) {
       exprs.push(NullCheckExpr.isNull(left));
       continue;
     }
 
-    assertFieldHasEqualityTrait(context, namespaceId, modelName, fieldName);
+    assertFieldHasEqualityTrait(
+      context,
+      [
+        [namespaceId, modelName],
+        [addressedNamespaceId, addressed],
+      ],
+      fieldName,
+    );
     exprs.push(
       predicateComparison(
         'eq',
         left,
         predicateExpression(value) ??
-          paramRefForStorageColumn(contract, table.storage, columnName, value),
+          paramRefForStorageColumn(contract, table.storage, column, value),
       ),
     );
   }
@@ -170,12 +185,14 @@ export function shorthandToWhereExpr<
 
 function assertFieldHasEqualityTrait(
   context: ExecutionContext,
-  namespaceId: string,
-  modelName: string,
+  models: readonly (readonly [namespaceId: string, modelName: string])[],
   fieldName: string,
 ): void {
-  const fieldType = modelOf(context.contract, namespaceId, modelName)?.fields?.[fieldName]?.type;
+  const fieldType = models
+    .map(([namespaceId, modelName]) => modelOf(context.contract, namespaceId, modelName)?.fields)
+    .find((fields) => fields !== undefined && Object.hasOwn(fields, fieldName))?.[fieldName]?.type;
   const codecId = fieldType?.kind === 'scalar' ? fieldType.codecId : undefined;
+  const modelName = models.at(-1)?.[1];
   if (codecId === undefined || !hasTrait(context, codecId, 'equality')) {
     throw ormError(
       'ORM.FILTER_UNSUPPORTED',
