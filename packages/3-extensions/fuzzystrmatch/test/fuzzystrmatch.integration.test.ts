@@ -16,7 +16,10 @@ const people = [
   { id: 4, name: 'Johnson', nickname: 'Jon' },
 ];
 
-describe('fuzzystrmatch against a database', { concurrent: false }, () => {
+describe('fuzzystrmatch against a database', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let db: ReturnType<typeof postgres<typeof contract>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
@@ -105,6 +108,77 @@ describe('fuzzystrmatch against a database', { concurrent: false }, () => {
       name: 'SqlQueryError',
       message: expect.stringContaining('maximum length of 255 characters'),
     });
+  });
+
+  it('compares the field with a longer text cut to 255 characters, where the plain call fails', async () => {
+    const long = { id: 5, name: 'S'.repeat(300), nickname: null };
+    await db.orm.public.Person.createAndCount([long]);
+    try {
+      const plain = await db.orm.public.Person.where((p) => p.name.fuzzyLevenshtein('Smith').lte(1))
+        .all()
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      const cut = await db.orm.public.Person.where((p, { fns }) =>
+        fns.lte(
+          fns.fuzzyLevenshtein(fns.raw`left(${p.name}, 255)`.returns('pg/text@1'), 'Smith'),
+          1,
+        ),
+      )
+        .select('id')
+        .orderBy((p) => p.id.asc())
+        .all();
+
+      expect({ plain, cut }).toEqual({
+        plain: expect.objectContaining({
+          message: expect.stringContaining('maximum length of 255 characters'),
+        }),
+        cut: [{ id: 1 }, { id: 2 }],
+      });
+    } finally {
+      await withClient(database.connectionString, (client) =>
+        client.query('DELETE FROM person WHERE id = 5'),
+      );
+    }
+  });
+
+  it('matches more spellings when it also compares the alternative Double Metaphone codes', async () => {
+    const ids = (query: ReturnType<typeof db.orm.public.Person.where>) =>
+      query
+        .select('id')
+        .orderBy((p) => p.id.asc())
+        .all();
+    const term = 'Smith';
+
+    expect({
+      primary: await ids(
+        db.orm.public.Person.where((p, { fns }) =>
+          fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphone(term)),
+        ),
+      ),
+      alternatives: await ids(
+        db.orm.public.Person.where((p, { fns }) =>
+          fns.or(
+            fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphone(term)),
+            fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphoneAlt(term)),
+            fns.eq(fns.fuzzyDmetaphoneAlt(p.name), fns.fuzzyDmetaphone(term)),
+          ),
+        ),
+      ),
+    }).toEqual({
+      primary: [{ id: 1 }, { id: 2 }],
+      alternatives: [{ id: 1 }, { id: 2 }, { id: 3 }],
+    });
+  });
+
+  it('finds texts one edit apart that a trigram predicate misses', async () => {
+    const { rows } = await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+      return client.query("SELECT levenshtein('Kat', 'Cat') AS distance, 'Kat' % 'Cat' AS similar");
+    });
+
+    expect(rows).toEqual([{ distance: 1, similar: false }]);
   });
 
   it('filters and orders with the operations in the ORM', async () => {

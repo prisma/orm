@@ -30,7 +30,10 @@ function indexNames(node: unknown): readonly string[] {
 const titleIndex = expect.stringMatching(/^post_title_trgm_[0-9a-f]{8}$/);
 const bodyIndex = expect.stringMatching(/^post_body_trgm_[0-9a-f]{8}$/);
 
-describe('pg_trgm against a database', { concurrent: false }, () => {
+describe('pg_trgm against a database', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Database;
   let db: ReturnType<typeof postgres<typeof contract>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
@@ -136,6 +139,44 @@ describe('pg_trgm against a database', { concurrent: false }, () => {
       wordSimilar: [{ id: 1 }, { id: 3 }],
       strictWordSimilar: [{ id: 1 }, { id: 3 }],
     });
+  });
+
+  it('keeps the grouping of raw SQL given as either operand, and of a result used inside raw SQL', async () => {
+    const plan = db.sql.public.post
+      .select('id')
+      .select((f, fns) => {
+        const field = fns.raw`${f.title} || ' guide'`.returns('pg/text@1');
+        const text = fns.raw`'post' || 'gres'`.returns('pg/text@1');
+        return {
+          similar: fns.trgmSimilar(field, text),
+          wordSimilar: fns.trgmWordSimilar(field, text),
+          strictWordSimilar: fns.trgmStrictWordSimilar(field, text),
+          distance: fns.trgmDistance(field, text),
+          wordDistance: fns.trgmWordDistance(field, text),
+          strictWordDistance: fns.trgmStrictWordDistance(field, text),
+          similarText: fns.raw`${fns.trgmSimilar(f.title, 'postgres')}::text`.returns('pg/text@1'),
+          doubled: fns.raw`${fns.trgmDistance(f.title, 'postgres')} * 2`.returns('pg/float8@1'),
+        };
+      })
+      .orderBy('id')
+      .build();
+    const rows = await db.runtime().query(plan).toArray();
+    const expected = await withClient(database.connectionString, (client) =>
+      client.query(
+        `SELECT id,
+           (title || ' guide') % 'postgres' AS similar,
+           'postgres' <% (title || ' guide') AS "wordSimilar",
+           'postgres' <<% (title || ' guide') AS "strictWordSimilar",
+           (title || ' guide') <-> 'postgres' AS distance,
+           'postgres' <<-> (title || ' guide') AS "wordDistance",
+           'postgres' <<<-> (title || ' guide') AS "strictWordDistance",
+           (title % 'postgres')::text AS "similarText",
+           (title <-> 'postgres') * 2 AS doubled
+         FROM post ORDER BY id`,
+      ),
+    );
+
+    expect(rows).toEqual(expected.rows);
   });
 
   it('orders by distance in the ORM, nearest first, through fns', async () => {

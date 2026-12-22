@@ -14,7 +14,6 @@ import {
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { CliInvocation } from '../../utils/printed-command';
 import type { StatementText } from '../statements/statement-text';
-import { structuralPathOf } from './no-invariant-path';
 import type { MigrationPlanArguments } from './plan-arguments';
 
 /** The error `db init` or `db update` reports when the aggregate planner fails. */
@@ -76,8 +75,7 @@ export function mapPlannerError(
   }
   return errorExtensionNoInvariantPath({
     ...unplannable,
-    required: headRef.invariants,
-    missing: error.missingInvariants,
-    structuralPath: structuralPathOf(space.graph(), unplannable.fromHash, unplannable.targetHash),
+    required: error.required,
+    unsatisfied: error.unsatisfied,
   });
 }

@@ -35,11 +35,17 @@ import {
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  lackedInvariants,
   signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
-import { isGraphNode } from '@internal/migration-tools/migration-graph';
+import type { MigrationToolsError } from '@internal/migration-tools/errors';
+import {
+  isGraphNode,
+  type UnsatisfiedInvariants,
+  unsatisfiedInvariants,
+} from '@internal/migration-tools/migration-graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -58,12 +64,18 @@ import {
 } from '../../utils/cli-errors';
 import {
   errorExtensionNeverPlanned,
+  errorExtensionNoInvariantPath,
   errorExtensionPathUnreachable,
 } from '../../utils/extension-path-failure';
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  dbMigrateRerun,
+  dbMigrateTo,
+} from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
@@ -92,7 +104,7 @@ import {
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
-import { noInvariantPathError } from './no-invariant-path';
+import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
   type DatabasePosition,
@@ -143,6 +155,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /** See {@link MigrateOptions.target}. */
   readonly target?: MigrateTarget;
+  /** See {@link MigrateOptions.emittedContractHash}. */
+  readonly emittedContractHash?: string;
   /** See {@link MigrateOptions.permitPolicyChange}. */
   readonly permitPolicyChange?: boolean;
   /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
@@ -332,24 +346,17 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       );
     }
     if (outcome.kind === 'unsatisfiable') {
-      // Surface the canonical MIGRATION.NO_INVARIANT_PATH envelope
-      // (the error rendering pipeline maps it to meta.code +
-      // meta.required + meta.missing + meta.structuralPath that the
-      // cli-journeys invariant suite asserts on).
-      // Greenfield runs (no signature yet) use the canonical empty-hash
-      // sentinel so the structural path stays attached to the
-      // `MIGRATION.NO_INVARIANT_PATH` error envelope. Using an empty
-      // string here would leave the structural lookup with a hash that
-      // is never a graph node, producing an empty `structuralPath` and
-      // a less actionable diagnostic.
-      throw noInvariantPathError({
-        graph: outcome.targetSpace.graph(),
-        fromHash: outcome.liveHash,
-        targetHash: outcome.targetHash,
-        required: outcome.targetInvariants,
-        missing: outcome.missing,
-        ...(outcome.refName !== undefined ? { refName: outcome.refName } : {}),
-      });
+      return notOk(
+        unsatisfiableSpaceFailure(outcome, {
+          appSpace: appSpaceOf(
+            aggregate,
+            options.emittedContractHash === undefined
+              ? undefined
+              : { hash: options.emittedContractHash },
+          ),
+          invocation: options.invocation,
+        }),
+      );
     }
 
     movingPlans.set(space.spaceId, outcome.plan);
@@ -737,8 +744,10 @@ export type SpacePathOutcome =
       readonly spaceId: string;
       readonly isAppSpace: boolean;
       readonly targetHash: string;
-      readonly missing: readonly string[];
-      readonly targetInvariants: readonly string[];
+      /** The invariants the target requires that the database does not record. */
+      readonly required: readonly string[];
+      /** The pathfinder's account of why no route provides them. */
+      readonly unsatisfied: UnsatisfiedInvariants;
       readonly targetSpace: AggregateContractSpace;
       readonly liveHash: string;
       readonly refName: string | undefined;
@@ -823,13 +832,19 @@ export function planSpacePath({
     // never-planned failure, like an app space with no authored graph.
     if (!isAppSpace && allStorageElementsExternal(space.contract())) {
       if (headRef.invariants.length > 0) {
+        const required = lackedInvariants(headRef.invariants, liveSignature);
         return {
           kind: 'unsatisfiable',
           spaceId: space.spaceId,
           isAppSpace,
           targetHash,
-          missing: [...headRef.invariants].sort(),
-          targetInvariants: headRef.invariants,
+          required,
+          unsatisfied: unsatisfiedInvariants(
+            graph,
+            liveHash ?? EMPTY_CONTRACT_HASH,
+            targetHash,
+            new Set(required),
+          ),
           targetSpace: space,
           liveHash: liveHash ?? EMPTY_CONTRACT_HASH,
           refName: undefined,
@@ -875,6 +890,43 @@ export function planSpacePath({
   });
 }
 
+/**
+ * `MIGRATION.NO_INVARIANT_PATH` for a space no route of whose migrations provides the invariants
+ * its target requires. The run and its dry run report the same error: the app space's advice adds a
+ * migration and runs the user's `db migrate` again; an extension's migrations come with the
+ * extension.
+ */
+export function unsatisfiableSpaceFailure(
+  outcome: Extract<SpacePathOutcome, { readonly kind: 'unsatisfiable' }>,
+  run: { readonly appSpace: PlanSpace; readonly invocation: CliInvocation },
+): MigrationToolsError {
+  const input = {
+    spaceId: outcome.spaceId,
+    fromHash: outcome.liveHash,
+    targetHash: outcome.targetHash,
+    required: outcome.required,
+    unsatisfied: outcome.unsatisfied,
+  };
+  if (!outcome.isAppSpace) {
+    return errorExtensionNoInvariantPath({
+      ...input,
+      command: 'db migrate',
+      invocation: run.invocation,
+    });
+  }
+  return errorAppSpaceNoInvariantPath({
+    ...input,
+    graph: outcome.targetSpace.graph(),
+    refName: outcome.refName,
+    emittedHash: run.appSpace.emittedHash,
+    apply:
+      run.invocation.rerunArgs === undefined && outcome.refName !== undefined
+        ? dbMigrateTo(run.invocation, outcome.refName)
+        : dbMigrateRerun(run.invocation),
+    invocation: run.invocation,
+  });
+}
+
 /** A space's path from the outcome of resolving its recorded path. */
 export function spacePathOfRecordedPath(
   walked: ResolveRecordedPathOutcome,
@@ -899,8 +951,8 @@ export function spacePathOfRecordedPath(
       spaceId,
       isAppSpace,
       targetHash,
-      missing: walked.missing,
-      targetInvariants,
+      required: lackedInvariants(targetInvariants, liveSignature),
+      unsatisfied: walked,
       targetSpace,
       liveHash: liveSignature?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,

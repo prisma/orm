@@ -121,9 +121,9 @@ describe('checkRunPolicies', () => {
       }),
     );
 
-    expect(recovery).not.toContain('migration plan');
+    expect(recovery).not.toContain('{bin} migration plan');
     expect(recovery).toBe(
-      `The database is at \`production\`, but no migration on disk provides the invariants "indexed", "seeded" it requires and the database does not record, and a plan from a contract to itself is empty. Write a migration from that contract to itself with \`{bin} migration new --from ${TARGET}\`; then add to its migration.ts a \`dataTransform\` for each of the invariants "indexed", "seeded", with that invariant as its \`invariantId\`; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --to production --permit-policy-change\`.`,
+      `The database is at \`production\`, but its contract signature does not record data changes "indexed" and "seeded", which \`production\` requires. No migration from \`production\` to itself provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. Write a migration from \`production\` to itself that provides "indexed" and "seeded". Run \`{bin} migration new --from ${TARGET} --name indexed_seeded\`. In the new migration.ts, add one \`dataTransform\` for each of "indexed" and "seeded", with that name as its \`invariantId\`. Run that migration.ts with \`node <migration directory>/migration.ts\`. Then run \`{bin} db migrate --to production --permit-policy-change\`.`,
     );
   });
 
@@ -140,11 +140,11 @@ describe('checkRunPolicies', () => {
     );
 
     expect(recovery).toBe(
-      `The database is at \`staging\`, but no migration on disk provides the invariant "seeded" it requires and the database does not record, and a plan from a contract to itself is empty. Change your contract source so it describes \`staging\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${ORIGIN}\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts a \`dataTransform\` with \`invariantId\` "seeded"; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --to staging\`.`,
+      `The database is at \`staging\`, but its contract signature does not record data changes "seeded", which \`staging\` requires. No migration from \`staging\` to itself provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. Write a migration from \`staging\` to itself that provides "seeded". \`migration new\` writes a migration that ends at the emitted contract, which is not \`staging\`, so make \`staging\` the emitted contract first. Change your contract source so it describes \`staging\`. Run \`{bin} contract emit\`. Run \`{bin} migration new --from ${ORIGIN} --name seeded\`. Change your contract source back. Run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` use the emitted contract. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "seeded". Run that migration.ts with \`node <migration directory>/migration.ts\`. Then run \`{bin} db migrate --to staging\`.`,
     );
   });
 
-  it('says in words what migration is needed when no migration ends at the contract the database is at', () => {
+  it('says in words what migration is needed, and why no command writes it, when no migration starts or ends at the contract the database is at', () => {
     const recovery = recoveryOf(
       check({
         command: 'db update',
@@ -157,9 +157,9 @@ describe('checkRunPolicies', () => {
     );
 
     expect(recovery).toContain(
-      'Write a migration from that contract to itself; then add to its migration.ts a `dataTransform` with `invariantId` "seeded";',
+      'Write a migration from `staging` to itself that provides "seeded". `migration new` cannot start at `staging`, because no migration starts or ends there, so write this one by hand. In its migration.ts, add a `dataTransform` with `invariantId` "seeded".',
     );
-    expect(recovery).not.toContain('migration new');
+    expect(recovery).not.toContain('{bin} migration new');
   });
 
   it('advises db migrate when the database is at the ref contract but lacks an invariant a migration on disk provides', () => {

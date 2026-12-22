@@ -15,3 +15,12 @@ export function contractHashAtSignature(
 ): string {
   return signature?.storageHash ?? EMPTY_CONTRACT_HASH;
 }
+
+/** The invariants of `required` the signature does not record, sorted. */
+export function lackedInvariants(
+  required: readonly string[],
+  signature: { readonly invariants: readonly string[] } | null | undefined,
+): readonly string[] {
+  const recorded = new Set(signature?.invariants ?? []);
+  return required.filter((id) => !recorded.has(id)).sort();
+}

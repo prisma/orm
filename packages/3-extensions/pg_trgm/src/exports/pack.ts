@@ -1,2 +1,2 @@
 export { pgTrgmPackMeta as default } from '../core/descriptor-meta';
-export type { QueryOperationTypesForCodecs } from '../types/operation-types';
+export type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';

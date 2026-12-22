@@ -4,7 +4,7 @@ PostgreSQL `unaccent` extension pack for Prisma 8. Published as the `/unaccent` 
 
 ## Overview
 
-`unaccent` is a contrib module that ships with PostgreSQL. Its `unaccent` function removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Compared with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`.
+`unaccent` is a contrib module that ships with PostgreSQL. Its `unaccent` function removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Combined with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`.
 
 The pack adds no type. It adds one query operation on every text field.
 
@@ -25,8 +25,9 @@ extension unaccent {}
 
 `prisma db init`, `prisma db update` and `prisma db migrate` create it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
 
-unaccent adds no type and no index, so without the declaration every migration succeeds. A query that uses the operation then fails when it runs, with `function unaccent(text) does not exist`.
+unaccent adds no type, so without the declaration no table fails to create. A query that uses the operation fails when it runs, with `function unaccent(text) does not exist`, and the index under "Indexes" cannot be created.
 
+<!-- shared setup -->
 On Azure Database for PostgreSQL, add `unaccent` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
 
 Choose where the extension goes:
@@ -34,6 +35,7 @@ Choose where the extension goes:
 - `extension unaccent {}` puts it in schema `public`, which is on the default search path.
 - `namespace extensions { extension unaccent {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find the `unaccent` function, and you get the error above although the extension is installed; declare the extension at the top level instead.
 - `namespace unbound { extension unaccent {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+<!-- /shared setup -->
 
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operation is not typed:
 
@@ -58,8 +60,11 @@ export const contract = defineContract(
 );
 ```
 
+<!-- shared setup -->
 To choose the schema, write `extension('unaccent', { namespace: 'extensions' })`, or `extension('unaccent', { namespace: unbound })` with `unbound` imported from the same module.
+<!-- /shared setup -->
 
+<!-- shared setup -->
 ## Configuration
 
 Add the pack to `extensions` in `prisma.config.ts`:
@@ -87,6 +92,7 @@ const db = postgres({ contract, url, extensions: [unaccent] });
 ```
 
 So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
+<!-- /shared setup -->
 
 ## Operations
 
@@ -95,8 +101,6 @@ So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in 
 | `unaccent()` | `unaccent(field)` | the text without accents, as `text` |
 
 It applies to every text field: `String` fields, `varchar` and `char` columns, `citext` columns, and any other field whose codec has the `textual` trait. Through `fns`, it also takes a string: `fns.unaccent('%José%')`.
-
-The operation's name is the module's name, which serves as its prefix: a package that applies an operation to every text field names it after the module.
 
 To search without regard to accents or case, compare with `ilike` through `fns`:
 
@@ -136,7 +140,7 @@ The result is `text`, also on a `citext` field: PostgreSQL casts `citext` to `te
 
 PostgreSQL refuses `unaccent(...)` in an index, with `functions in index expression must be marked IMMUTABLE`. `unaccent` is only `STABLE`, because its result depends on the dictionary it finds through the search path and on that dictionary's rules file. So a query with `unaccent` reads every row of the table.
 
-To index accent-insensitive search, wrap `unaccent` in a function you declare immutable, and index the wrapper with a trigram operator class from pg_trgm, which serves `ilike`. A contract cannot declare a function, so create the wrapper with raw SQL:
+To index accent-insensitive search, wrap `unaccent` in a function you declare immutable, and index the wrapper with a trigram operator class from pg_trgm, which serves `ilike`. A contract cannot declare a function, so the wrapper is raw SQL:
 
 ```sql
 CREATE FUNCTION immutable_unaccent(text) RETURNS text
@@ -144,11 +148,63 @@ CREATE FUNCTION immutable_unaccent(text) RETURNS text
   RETURN unaccent('unaccent'::regdictionary, $1)
 ```
 
-PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so the extension must exist first, with its schema on the search path. Before it exists, `CREATE FUNCTION` fails with `text search dictionary "unaccent" does not exist`. Every database needs the function before the index, so create it in the step that suits how the database gets its schema:
+PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so the extension must exist first, with its schema on the search path. Before it exists, `CREATE FUNCTION` fails with `text search dictionary "unaccent" does not exist`.
 
-- **`db init` on a new database:** run `CREATE EXTENSION IF NOT EXISTS unaccent` and then the `CREATE FUNCTION` above by hand, then run `db init`. It accepts the extension that is already installed.
-- **`db update` on a database that already has the extension:** create the function by hand, then run `db update`.
-- **`migration plan` and `db migrate`:** the planned migration creates the extensions, the table and the index in one go. In its `migration.ts`, define this `rawSql` operation and put `createImmutableUnaccent` in the `operations` list, after the operation that creates the `unaccent` extension and before the one that creates the index. Its precheck and postcheck test whether the function exists. `rawSql` comes from `@prisma/orm-postgres/migration`, on the import line the migration already has.
+Declare the index in the contract, on the wrapper, with pg_trgm declared too. The pg_trgm pack need not be in `extensions`: the index uses only pg_trgm's operator class, which the declaration installs.
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension unaccent {}
+extension pg_trgm {}
+
+model Person {
+  id       Int     @id
+  name     String
+  nickname String?
+
+  @@index(expression: sql`immutable_unaccent("name") gin_trgm_ops`, type: "gin", name: "person_name_unaccent")
+  @@map("person")
+}
+```
+
+In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`. With `type:`, the builder also requires `options`; `{}` means none:
+
+```typescript
+indexes: [
+  constraints.index({
+    expression: sql`immutable_unaccent("name") gin_trgm_ops`,
+    type: 'gin',
+    options: {},
+    name: 'person_name_unaccent',
+  }),
+],
+```
+
+The index serves a query that calls the wrapper, not `unaccent`, so call the wrapper through `fns.raw`. A query with `fns.unaccent(p.name)` still works, but reads every row:
+
+```typescript
+db.orm.public.Person.select('id').where((p, { fns }) =>
+  fns.ilike(fns.raw`immutable_unaccent(${p.name})`.returns('pg/text@1'), fns.unaccent('%jose%')),
+);
+```
+
+### Creating the wrapper on each database
+
+Every database needs the wrapper before the index is created.
+
+**With `migration plan` and `db migrate`**, the wrapper goes into a migration, so every database the migrations build gets it: a teammate's, CI's and a preview's. This is the way to do it unless the database is yours alone.
+
+1. Add the index to the contract and run `prisma migration plan`.
+2. In the new migration's `migration.ts`, define the `rawSql` operation below, and add `rawSql` to the file's import from `@prisma/orm-postgres/migration`.
+3. Put `createImmutableUnaccent` in the `operations` list before the `this.createIndex(...)` call for `person_name_unaccent`. When the same migration also creates the `unaccent` extension, put it after that operation. Its precheck and postcheck test whether the function exists, so it does nothing on a database that already has it.
+4. Run `node <migration dir>/migration.ts`, with the directory `migration plan` printed. This writes the step into the migration's `ops.json`, which `db migrate` reads. Without it, `db migrate` runs the operations from before your edit and fails at the index.
+5. Run `prisma db migrate`.
 
 ```typescript
 const createImmutableUnaccent = rawSql({
@@ -179,54 +235,13 @@ const createImmutableUnaccent = rawSql({
 });
 ```
 
-Declare the index in the contract, on the wrapper, with pg_trgm declared too:
+**With `db init` or `db update`**, on a database only you use, create the extension and the wrapper by hand first, with `psql` or any SQL client, then run the command. Create the extension in the schema your contract declares it in: `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public` for a top-level `extension unaccent {}`, or `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA extensions` for `namespace extensions { ... }`, after `CREATE SCHEMA IF NOT EXISTS extensions`, because a new database does not have that schema. Then run the `CREATE FUNCTION` above. `db init` accepts the extension that is already installed. Nothing in the repository records these statements, so every other database built this way needs them too: put them in the script that sets up your local and CI databases.
 
-```prisma
-// use prisma-8
+### What to know about this form
 
-capabilities {
-  +postgres18
-  +postgresDriver
-}
-
-extension unaccent {}
-extension pg_trgm {}
-
-model Person {
-  id       Int     @id
-  name     String
-  nickname String?
-
-  @@index(expression: sql`immutable_unaccent("name") gin_trgm_ops`, type: "gin", name: "person_name_unaccent")
-  @@map("person")
-}
-```
-
-In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`:
-
-```typescript
-indexes: [
-  constraints.index({
-    expression: sql`immutable_unaccent("name") gin_trgm_ops`,
-    type: 'gin',
-    options: {},
-    name: 'person_name_unaccent',
-  }),
-],
-```
-
-The index serves a query that calls the wrapper, not `unaccent`. Call it through `fns.raw`:
-
-```typescript
-db.orm.public.Person.select('id').where((p, { fns }) =>
-  fns.ilike(fns.raw`immutable_unaccent(${p.name})`.returns('pg/text@1'), fns.unaccent('%jose%')),
-);
-```
-
-What to know about this form:
-
-- **Create the wrapper first.** Without it, `db init`, `db update` or `db migrate` fails at the index with `function immutable_unaccent(text) does not exist`, and the apply rolls back.
+- **The wrapper comes first.** Without it, `db init`, `db update` or `db migrate` fails at the index with `function immutable_unaccent(text) does not exist`, and the apply rolls back.
 - **Declare the index in the contract.** An index you create by hand is not in the contract, so the next `db update` drops it.
+- **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_unaccent_1a2b3c4d`, which changes when the index changes.
 - **`db verify` checks an expression index by its name only.** It does not check the wrapper function.

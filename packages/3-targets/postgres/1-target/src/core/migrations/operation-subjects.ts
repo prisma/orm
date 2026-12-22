@@ -8,6 +8,7 @@ import {
   storageNameOfOperation,
   UnfilledValue,
   unknownCallNames,
+  type VariantColumnClear,
 } from '@internal/family-sql/control';
 import type {
   MigrationDataLossKind,
@@ -23,6 +24,7 @@ import { resolveNamespaceIdForDdlSchema } from './control-policy';
 import {
   AddColumnWithTemporaryDefaultCall,
   AlterColumnTypeCall,
+  ClearVariantColumnCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -44,6 +46,8 @@ interface Locator {
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
   /** The row deletions the planner made for variants, each with its variant as the origin names it. */
   readonly variantRows?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+  /** The calls that clear a variant's values from a column other fields share, each with the field and how to keep its values. */
+  readonly clearedFields?: ReadonlyMap<OpFactoryCall, VariantColumnClear>;
 }
 
 /**
@@ -115,6 +119,12 @@ function knownTarget(locator: Locator, call: OpFactoryCall): SubjectStorage | un
       ...ifDefined('enumValue', enumValue),
     };
   }
+  if (call instanceof ClearVariantColumnCall) {
+    return {
+      ...target(locator, call.schemaName, call.tableName, call.columnName),
+      ...ifDefined('field', locator.clearedFields?.get(call)?.field),
+    };
+  }
   if (call instanceof RawSqlCall) return rawSqlTarget(locator, call);
   const fieldEvent = locator.fieldEvents.get(call);
   return fieldEvent === undefined ? undefined : fieldEventStorage(fieldEvent);
@@ -172,7 +182,13 @@ export function postgresCallSubjects(
       label: call.label,
       dataLoss:
         lossTarget !== undefined
-          ? [{ ...lossTarget, loss }]
+          ? [
+              {
+                ...lossTarget,
+                loss,
+                ...ifDefined('keepDataAdvice', locator.clearedFields?.get(call)?.keepDataAdvice),
+              },
+            ]
           : unknownName !== undefined
             ? [{ storageName: unknownName, table: undefined, loss }]
             : [],

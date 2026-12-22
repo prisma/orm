@@ -16,6 +16,7 @@ import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgr
 import { basename, dirname, relative } from 'pathe';
 import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
+import type { UnsatisfiedInvariants } from './migration-graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
@@ -492,44 +493,141 @@ export interface NoInvariantPathStructuralEdge {
   readonly invariants: readonly string[];
 }
 
-/** The extension space a `NO_INVARIANT_PATH` is about, and the advice for it, which only the caller can write. */
-export interface NoInvariantPathExtensionSpace {
-  readonly spaceId: string;
-  readonly why: string;
-  readonly fix: string;
-  readonly nextActions: readonly NextAction[];
+/** The migrations that provide one invariant, by directory name. */
+export interface NoInvariantPathProvider {
+  readonly invariantId: string;
+  readonly migrations: readonly string[];
 }
 
-export function errorNoInvariantPath(args: {
+/**
+ * Why no route from `fromHash` to `targetHash` provides the invariants a target requires. `missing`
+ * holds the ids no route provides; it is empty when each id is on some route but no one route
+ * provides them all. `providedBy` names the migrations that provide each required id the
+ * structural path does not, which a migration added on every route must provide.
+ */
+export interface NoInvariantPath {
+  readonly spaceId: string;
   readonly refName?: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record, sorted. */
   readonly required: readonly string[];
   readonly missing: readonly string[];
+  readonly providedBy: readonly NoInvariantPathProvider[];
+  /** The route `db migrate` takes when invariants are ignored. */
   readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  readonly extensionSpace?: NoInvariantPathExtensionSpace;
-}): MigrationToolsError {
-  const { refName, required, missing, structuralPath, extensionSpace } = args;
-  const refClause = refName ? `Ref "${refName}"` : 'Target';
-  const missingList = missing.map((id) => JSON.stringify(id)).join(', ');
-  const requiredList = required.map((id) => JSON.stringify(id)).join(', ');
+}
+
+/** One space whose migrations reach `targetHash` from `fromHash`, but by no route that provides every one of `required`. */
+export interface NoInvariantPathInput {
+  readonly spaceId: string;
+  readonly fromHash: string;
+  readonly targetHash: string;
+  /** The invariants the target requires that the database does not record. */
+  readonly required: readonly string[];
+  readonly refName?: string | undefined;
+  /** The pathfinder's account of why no route provides them. */
+  readonly unsatisfied: UnsatisfiedInvariants;
+}
+
+/** The payload of `MIGRATION.NO_INVARIANT_PATH`, from the pathfinder's unsatisfiable outcome. */
+export function noInvariantPathOf(input: NoInvariantPathInput): NoInvariantPath {
+  const { unsatisfied } = input;
+  return {
+    spaceId: input.spaceId,
+    ...ifDefined('refName', input.refName),
+    fromHash: input.fromHash,
+    targetHash: input.targetHash,
+    required: [...new Set(input.required)].sort(),
+    missing: unsatisfied.missing,
+    providedBy: unsatisfied.providedBy.map(({ invariantId, edges }) => ({
+      invariantId,
+      migrations: [...new Set(edges.map((edge) => edge.dirName))].sort(),
+    })),
+    structuralPath: unsatisfied.structuralPath.map(
+      ({ dirName, migrationHash, from, to, invariants }) => ({
+        dirName,
+        migrationHash,
+        from,
+        to,
+        invariants,
+      }),
+    ),
+  };
+}
+
+function providersText(path: NoInvariantPath): string {
+  const atTarget = path.fromHash === path.targetHash;
+  const missing = new Set(path.missing);
+  return path.providedBy
+    .map(({ invariantId, migrations }) => {
+      const id = JSON.stringify(invariantId);
+      if (migrations.length === 0) return `No migration provides ${id}.`;
+      const one = migrations.length === 1;
+      const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
+      if (!missing.has(invariantId)) {
+        const also = path.missing.length > 0 ? 'also ' : '';
+        return `The path \`db migrate\` takes is ${also}missing ${id}. ${who}, on ${one ? 'another path' : 'other paths'}.`;
+      }
+      if (atTarget) {
+        return `${who}, but ${one ? 'it does not' : 'none of them does'} start and end at that contract.`;
+      }
+      return `${who}, but ${one ? 'it is not' : 'none of them is'} on any such path.`;
+    })
+    .join(' ');
+}
+
+function noInvariantPathWhy(path: NoInvariantPath): string {
+  const subject = path.refName === undefined ? 'The target' : `Ref \`${path.refName}\``;
+  const destination =
+    path.refName === undefined
+      ? `the target "${path.targetHash}"`
+      : `\`${path.refName}\` ("${path.targetHash}")`;
+  const requires = `${subject} requires data changes the database's contract signature does not record: ${quotedList(path.required)}.`;
+  const from = `the database's contract ("${path.fromHash}")`;
+  if (path.missing.length === 0) {
+    return `${requires} Each one is on some path from ${from} to ${destination}, but no single path has them all. ${providersText(path)}`;
+  }
+  const missing = quotedList(path.missing);
+  const route =
+    path.fromHash === path.targetHash
+      ? `The database is already at ${destination}. Only a migration from that contract to itself can provide ${missing} now, and none does.`
+      : `No path from ${from} to ${destination} provides ${missing}.`;
+  return `${requires} ${route} ${providersText(path)}`;
+}
+
+/**
+ * No route to the target provides the invariants it requires. The caller writes the advice: the CLI
+ * knows its commands, and an extension space's migrations come with the extension, so its caller
+ * writes the why as well.
+ */
+export function errorNoInvariantPath(
+  path: NoInvariantPath,
+  advice: {
+    readonly fix: string;
+    readonly nextActions?: readonly NextAction[];
+    /** An extension space, whose migrations come with the extension, so its caller writes the why. */
+    readonly extension?: { readonly why: string };
+  },
+): MigrationToolsError {
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    extensionSpace === undefined
-      ? 'No path covers the required invariants'
-      : `No path covers the required invariants of extension space "${extensionSpace.spaceId}"`,
+    advice.extension === undefined
+      ? `No migration path to ${path.refName === undefined ? 'the target' : `\`${path.refName}\``} provides every data change it requires`
+      : `The migrations of extension space "${path.spaceId}" have no path that provides every data change the extension requires`,
     {
-      why:
-        extensionSpace?.why ??
-        `${refClause} requires invariants the reachable path doesn't cover. required=[${requiredList}], missing=[${missingList}].`,
-      fix:
-        extensionSpace?.fix ??
-        'Add a migration on the path that runs `dataTransform({ invariantId: "<id>", … })` for each missing invariant, or retarget the ref to a hash whose path already provides them.',
-      ...ifDefined('nextActions', extensionSpace?.nextActions),
+      why: advice.extension?.why ?? noInvariantPathWhy(path),
+      fix: advice.fix,
+      ...ifDefined('nextActions', advice.nextActions),
       meta: {
-        ...ifDefined('spaceId', extensionSpace?.spaceId),
-        required,
-        missing,
-        structuralPath,
-        ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
+        spaceId: path.spaceId,
+        fromHash: path.fromHash,
+        targetHash: path.targetHash,
+        required: path.required,
+        missing: path.missing,
+        providedBy: path.providedBy,
+        structuralPath: path.structuralPath,
+        ...ifDefined('ref', path.refName === undefined ? undefined : { name: path.refName }),
       },
     },
   );

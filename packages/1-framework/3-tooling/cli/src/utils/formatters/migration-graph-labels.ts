@@ -44,6 +44,8 @@ const DB_LABEL_NAME = 'db';
 
 export interface MigrationEdgeAnnotation {
   readonly status?: 'applied' | 'pending';
+  /** A pending migration the ledger records as applied, which `db migrate` runs again for a data change the database's signature does not record. */
+  readonly runsAgain?: boolean;
   readonly operationCount?: number;
   readonly invariants?: readonly string[];
   /**
@@ -202,7 +204,12 @@ function formatEdgeAnnotationSuffix(
   if (status !== undefined) {
     const glyphs = overlayStatusGlyphs(opts.glyphMode ?? 'unicode');
     const glyph = status === 'applied' ? glyphs.applied : glyphs.pending;
-    const label = status === 'applied' ? 'applied' : 'pending';
+    const label =
+      status === 'applied'
+        ? 'applied'
+        : annotation.runsAgain === true
+          ? 'pending, runs again'
+          : 'pending';
     if (!opts.colorize) {
       segments.push(`${glyph} ${label}`);
     } else {

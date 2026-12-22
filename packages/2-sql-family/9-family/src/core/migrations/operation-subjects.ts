@@ -1,6 +1,7 @@
 import { type ContractWithDomain, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   EnumValueCoordinate,
+  FieldCoordinate,
   MigrationAccessChange,
   MigrationDataLoss,
   MigrationDataLossKind,
@@ -17,6 +18,7 @@ import { exactName, isSqlModelStorage, type ModelTable, modelsStoring } from './
 import { joinedList, modelsText } from './plan-text';
 import type { TableRenameByHand, WorkingSchemaOrigins } from './statement-planning';
 import type { StorageRenames } from './storage-renames';
+import { isMovedVariant } from './variant-storage-moves';
 
 /**
  * What an operation is about, as the plan names it after its rename statements: a table, or a
@@ -38,6 +40,8 @@ export interface SubjectStorage {
   readonly valueObjectField?: ValueObjectFieldCoordinate;
   /** The variant the operation is about, when it deletes the rows of one variant. */
   readonly model?: ModelCoordinate;
+  /** The field the operation is about, when it clears one variant's values from a column other fields share. */
+  readonly field?: FieldCoordinate;
 }
 
 /** What a codec hook's call is about: the column of the field event it was returned for. */
@@ -111,6 +115,8 @@ interface SubjectContext {
   readonly byHand: TableRenameByHand;
   /** The variants of the origin the destination no longer has and no rename names: their columns are asked about as the variant. */
   readonly removedVariants: readonly ModelCoordinate[];
+  /** The variants of the origin that gain or lose a table of their own. The plan stops unless they have no rows, so it loses none of their values. */
+  readonly movedVariants: readonly ModelCoordinate[];
 }
 
 function isRemovedVariant(model: ModelCoordinate, context: SubjectContext): boolean {
@@ -125,6 +131,7 @@ function subjectOf(target: SubjectStorage, context: SubjectContext): MigrationSu
     return { kind: 'valueObjectField', ...target.valueObjectField };
   }
   if (target.model !== undefined) return { kind: 'model', ...target.model };
+  if (target.field !== undefined) return { kind: 'field', ...target.field };
   const storage: MigrationSubject = { kind: 'storage', name: target.storageName };
   const { fromContract } = context;
   if (target.table === undefined || fromContract === null) return storage;
@@ -132,13 +139,17 @@ function subjectOf(target: SubjectStorage, context: SubjectContext): MigrationSu
     namespaceId: target.table.namespaceId,
     table: target.table.table,
   });
-  const models = modelsStoring(fromContract, origin, exactName);
+  const rank = (model: { readonly coordinate: ModelCoordinate; readonly isRoot: boolean }) =>
+    model.isRoot ? 0 : isMovedVariant(context.movedVariants, model.coordinate) ? 2 : 1;
+  const models = [...modelsStoring(fromContract, origin, exactName)].sort(
+    (a, b) => rank(a) - rank(b),
+  );
   if (target.table.column === undefined) {
-    const model = models.find(({ isRoot }) => isRoot) ?? models[0];
+    const model = models[0];
     return model === undefined ? storage : { kind: 'model', ...model.coordinate };
   }
   const column = context.origins.originColumn(origin, target.table.column);
-  for (const model of [...models].sort((a, b) => Number(b.isRoot) - Number(a.isRoot))) {
+  for (const model of models) {
     const field = Object.entries(model.fields).find(([, stored]) => stored.column === column)?.[0];
     if (field === undefined) continue;
     return isRemovedVariant(model.coordinate, context)
@@ -243,6 +254,12 @@ export function subjectsOfCalls(
     }
     for (const target of call.dataLoss) {
       const subject = subjectOf(target, context);
+      if (
+        (subject.kind === 'field' || subject.kind === 'model') &&
+        isMovedVariant(context.movedVariants, subject)
+      ) {
+        continue;
+      }
       dataLoss.push({
         operationIndex,
         subject,

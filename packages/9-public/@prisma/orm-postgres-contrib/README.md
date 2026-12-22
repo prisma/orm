@@ -20,26 +20,51 @@ Every trusted contrib module gets its pack here, as one group of entrypoints nam
 | `fuzzystrmatch` | `/fuzzystrmatch/control`, `/fuzzystrmatch/runtime`, `/fuzzystrmatch/pack`, `/fuzzystrmatch/operation-types` | Fuzzy matching on every text field: the Levenshtein distance (`fuzzyLevenshtein`), and Soundex, Metaphone and Double Metaphone codes (`fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`) |
 | `ltree` | `/ltree/control`, `/ltree/runtime`, `/ltree/pack`, `/ltree/column-types`, `/ltree/codec-types`, `/ltree/operation-types` | Paths in a tree, such as `Top.Science.Astronomy`: the `ltree.Ltree` PSL type, the `ltree()` column type and the `pg/ltree@1` codec (a `string`); `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree` and `lca`; and a GiST index |
 
-For each module, `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` (with `column-types` for a module with a type) in a TypeScript contract. The generated `contract.d.ts` imports `operation-types` and `codec-types`; your code does not.
+## Setting up a module
+
+Every module is set up the same way. The examples use `pg_trgm`; write the module's name in its place.
+
+Add the module's `control` entrypoint to `extensions` in `prisma.config.ts`:
+
+```typescript
+import { definePrismaConfig } from 'prisma/config';
+import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgTrgm],
+  }),
+});
+```
+
+Pass its `runtime` entrypoint in the client's `extensions`:
+
+```typescript
+import postgres from '@prisma/orm-postgres/runtime';
+import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/runtime';
+
+const db = postgres({ contract, url, extensions: [pgTrgm] });
+```
+
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract, as each module's section shows. The generated `contract.d.ts` imports `operation-types` and `codec-types`; your code does not.
+
+Your contract declares the PostgreSQL extension (`extension pg_trgm {}`); no package creates it. On Azure Database for PostgreSQL, add the extension to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
+
+Choose where the extension goes:
+
+- `extension pg_trgm {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find the extension's types, functions and operators, and you get the errors each module's section lists for a missing extension, although it is installed; declare the extension at the top level instead.
+- `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, write `extension('pg_trgm')` for the first, `extension('pg_trgm', { namespace: 'extensions' })` for the second, or `extension('pg_trgm', { namespace: unbound })` with `unbound` imported from `@prisma/orm-postgres/contract-builder`.
 
 ## Using citext
 
 `citext` adds a text type that PostgreSQL compares, orders and matches without regard to case, so `WHERE email = 'A@x.com'` finds `a@x.com`. The value keeps the case it was written in. Your contract declares the extension, so `db sign` adopts a database that already has it, and `db init`, `db update` and `db migrate` create it before the first table that uses it.
 
 ### Configuration
-
-```typescript
-import { definePrismaConfig } from 'prisma/config';
-import citext from '@prisma/orm-postgres-contrib/citext/control';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    extensions: [citext],
-  }),
-});
-```
 
 ```prisma
 // use prisma-8
@@ -57,11 +82,7 @@ model User {
 }
 ```
 
-Choose where the extension goes:
-
-- `extension citext {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension citext {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "citext" does not exist`; declare the extension at the top level instead.
-- `namespace unbound { extension citext {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+Without the declaration, or when the extension's schema is not on the search path, a migration that creates a `citext` column fails with `type "citext" does not exist`.
 
 In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `citext()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/citext@1" is registered`:
 
@@ -94,10 +115,6 @@ export const contract = defineContract(
 );
 ```
 
-To choose the schema, write `extension('citext', { namespace: 'extensions' })`, or `extension('citext', { namespace: unbound })` with `unbound` imported from the same module.
-
-At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in `extensions`.
-
 ## Using pg_trgm
 
 `pg_trgm` measures how alike two texts are by the three-letter sequences (trigrams) they share, which makes fuzzy search work: `'Postgress'` finds `'PostgreSQL'`. Its GIN and GiST indexes also make `ILIKE '%term%'` fast. The pack adds no type: it adds query operations on every text field, and you declare its indexes in your contract. See also [pg_trgm in the PostgreSQL documentation](https://www.postgresql.org/docs/current/pgtrgm.html).
@@ -116,14 +133,6 @@ pg_trgm adds no type, so without the declaration no table fails to create. Inste
 
 - `db init`, `db update` or `db migrate` fails at the first trigram index, with PostgreSQL's `operator class "gin_trgm_ops" does not exist for access method "gin"`, and the apply rolls back.
 - A query that uses an operation fails when it runs, with `operator does not exist: text % unknown` or `function similarity(text, unknown) does not exist`.
-
-On Azure Database for PostgreSQL, add `pg_trgm` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
-
-Choose where the extension goes:
-
-- `extension pg_trgm {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find pg_trgm's functions, operators and operator classes, and you get the errors above although the extension is installed; declare the extension at the top level instead.
-- `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
 
@@ -147,36 +156,6 @@ export const contract = defineContract(
   }),
 );
 ```
-
-To choose the schema, write `extension('pg_trgm', { namespace: 'extensions' })`, or `extension('pg_trgm', { namespace: unbound })` with `unbound` imported from the same module.
-
-### Configuration
-
-Add the pack to `extensions` in `prisma.config.ts`:
-
-```typescript
-import { definePrismaConfig } from 'prisma/config';
-import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/control';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    extensions: [pgTrgm],
-  }),
-});
-```
-
-At runtime, pass `@prisma/orm-postgres-contrib/pg_trgm/runtime` in the client's `extensions`:
-
-```typescript
-import postgres from '@prisma/orm-postgres/runtime';
-import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/runtime';
-
-const db = postgres({ contract, url, extensions: [pgTrgm] });
-```
-
-So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
 
 ### Operations
 
@@ -346,7 +325,7 @@ It replaces the Prisma 7 index once under `db update`, as described under "Adopt
 
 ## Using unaccent
 
-`unaccent` removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Compared with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`. The pack adds no type: it adds one query operation on every text field. See also [unaccent in the PostgreSQL documentation](https://www.postgresql.org/docs/current/unaccent.html).
+`unaccent` removes accents from text: `unaccent('Chloé Dubois')` is `'Chloe Dubois'`. Combined with `ilike`, it makes a search match without regard to accents or case, so `'jose'` finds `'José Álvarez'`. The pack adds no type: it adds one query operation on every text field. See also [unaccent in the PostgreSQL documentation](https://www.postgresql.org/docs/current/unaccent.html).
 
 ### Declare the extension
 
@@ -358,15 +337,7 @@ extension unaccent {}
 
 `prisma db init`, `prisma db update` and `prisma db migrate` create it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
 
-unaccent adds no type and no index, so without the declaration every migration succeeds. A query that uses the operation then fails when it runs, with `function unaccent(text) does not exist`.
-
-On Azure Database for PostgreSQL, add `unaccent` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
-
-Choose where the extension goes:
-
-- `extension unaccent {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension unaccent {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find the `unaccent` function, and you get the error above although the extension is installed; declare the extension at the top level instead.
-- `namespace unbound { extension unaccent {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+unaccent adds no type, so without the declaration no table fails to create. A query that uses the operation fails when it runs, with `function unaccent(text) does not exist`, and the index under "Indexes" cannot be created.
 
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operation is not typed:
 
@@ -391,36 +362,6 @@ export const contract = defineContract(
 );
 ```
 
-To choose the schema, write `extension('unaccent', { namespace: 'extensions' })`, or `extension('unaccent', { namespace: unbound })` with `unbound` imported from the same module.
-
-### Configuration
-
-Add the pack to `extensions` in `prisma.config.ts`:
-
-```typescript
-import { definePrismaConfig } from 'prisma/config';
-import unaccent from '@prisma/orm-postgres-contrib/unaccent/control';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    extensions: [unaccent],
-  }),
-});
-```
-
-At runtime, pass `@prisma/orm-postgres-contrib/unaccent/runtime` in the client's `extensions`:
-
-```typescript
-import postgres from '@prisma/orm-postgres/runtime';
-import unaccent from '@prisma/orm-postgres-contrib/unaccent/runtime';
-
-const db = postgres({ contract, url, extensions: [unaccent] });
-```
-
-So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
-
 ### Operations
 
 | Operation | SQL | Returns |
@@ -428,8 +369,6 @@ So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in 
 | `unaccent()` | `unaccent(field)` | the text without accents, as `text` |
 
 It applies to every text field: `String` fields, `varchar` and `char` columns, `citext` columns, and any other field whose codec has the `textual` trait. Through `fns`, it also takes a string: `fns.unaccent('%José%')`.
-
-The operation's name is the module's name, which serves as its prefix: a package that applies an operation to every text field names it after the module.
 
 To search without regard to accents or case, compare with `ilike` through `fns`:
 
@@ -469,7 +408,7 @@ The result is `text`, also on a `citext` field: PostgreSQL casts `citext` to `te
 
 PostgreSQL refuses `unaccent(...)` in an index, with `functions in index expression must be marked IMMUTABLE`. `unaccent` is only `STABLE`, because its result depends on the dictionary it finds through the search path and on that dictionary's rules file. So a query with `unaccent` reads every row of the table.
 
-To index accent-insensitive search, wrap `unaccent` in a function you declare immutable, and index the wrapper with a trigram operator class from pg_trgm, which serves `ilike`. A contract cannot declare a function, so create the wrapper with raw SQL:
+To index accent-insensitive search, wrap `unaccent` in a function you declare immutable, and index the wrapper with a trigram operator class from pg_trgm, which serves `ilike`. A contract cannot declare a function, so the wrapper is raw SQL:
 
 ```sql
 CREATE FUNCTION immutable_unaccent(text) RETURNS text
@@ -477,11 +416,63 @@ CREATE FUNCTION immutable_unaccent(text) RETURNS text
   RETURN unaccent('unaccent'::regdictionary, $1)
 ```
 
-PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so the extension must exist first, with its schema on the search path. Before it exists, `CREATE FUNCTION` fails with `text search dictionary "unaccent" does not exist`. Every database needs the function before the index, so create it in the step that suits how the database gets its schema:
+PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so the extension must exist first, with its schema on the search path. Before it exists, `CREATE FUNCTION` fails with `text search dictionary "unaccent" does not exist`.
 
-- **`db init` on a new database:** run `CREATE EXTENSION IF NOT EXISTS unaccent` and then the `CREATE FUNCTION` above by hand, then run `db init`. It accepts the extension that is already installed.
-- **`db update` on a database that already has the extension:** create the function by hand, then run `db update`.
-- **`migration plan` and `db migrate`:** the planned migration creates the extensions, the table and the index in one go. In its `migration.ts`, define this `rawSql` operation and put `createImmutableUnaccent` in the `operations` list, after the operation that creates the `unaccent` extension and before the one that creates the index. Its precheck and postcheck test whether the function exists. `rawSql` comes from `@prisma/orm-postgres/migration`, on the import line the migration already has.
+Declare the index in the contract, on the wrapper, with pg_trgm declared too. The pg_trgm pack need not be in `extensions`: the index uses only pg_trgm's operator class, which the declaration installs.
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension unaccent {}
+extension pg_trgm {}
+
+model Person {
+  id       Int     @id
+  name     String
+  nickname String?
+
+  @@index(expression: sql`immutable_unaccent("name") gin_trgm_ops`, type: "gin", name: "person_name_unaccent")
+  @@map("person")
+}
+```
+
+In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`. With `type:`, the builder also requires `options`; `{}` means none:
+
+```typescript
+indexes: [
+  constraints.index({
+    expression: sql`immutable_unaccent("name") gin_trgm_ops`,
+    type: 'gin',
+    options: {},
+    name: 'person_name_unaccent',
+  }),
+],
+```
+
+The index serves a query that calls the wrapper, not `unaccent`, so call the wrapper through `fns.raw`. A query with `fns.unaccent(p.name)` still works, but reads every row:
+
+```typescript
+db.orm.public.Person.select('id').where((p, { fns }) =>
+  fns.ilike(fns.raw`immutable_unaccent(${p.name})`.returns('pg/text@1'), fns.unaccent('%jose%')),
+);
+```
+
+#### Creating the wrapper on each database
+
+Every database needs the wrapper before the index is created.
+
+**With `migration plan` and `db migrate`**, the wrapper goes into a migration, so every database the migrations build gets it: a teammate's, CI's and a preview's. This is the way to do it unless the database is yours alone.
+
+1. Add the index to the contract and run `prisma migration plan`.
+2. In the new migration's `migration.ts`, define the `rawSql` operation below, and add `rawSql` to the file's import from `@prisma/orm-postgres/migration`.
+3. Put `createImmutableUnaccent` in the `operations` list before the `this.createIndex(...)` call for `person_name_unaccent`. When the same migration also creates the `unaccent` extension, put it after that operation. Its precheck and postcheck test whether the function exists, so it does nothing on a database that already has it.
+4. Run `node <migration dir>/migration.ts`, with the directory `migration plan` printed. This writes the step into the migration's `ops.json`, which `db migrate` reads. Without it, `db migrate` runs the operations from before your edit and fails at the index.
+5. Run `prisma db migrate`.
 
 ```typescript
 const createImmutableUnaccent = rawSql({
@@ -512,54 +503,13 @@ const createImmutableUnaccent = rawSql({
 });
 ```
 
-Declare the index in the contract, on the wrapper, with pg_trgm declared too:
+**With `db init` or `db update`**, on a database only you use, create the extension and the wrapper by hand first, with `psql` or any SQL client, then run the command. Create the extension in the schema your contract declares it in: `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public` for a top-level `extension unaccent {}`, or `CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA extensions` for `namespace extensions { ... }`, after `CREATE SCHEMA IF NOT EXISTS extensions`, because a new database does not have that schema. Then run the `CREATE FUNCTION` above. `db init` accepts the extension that is already installed. Nothing in the repository records these statements, so every other database built this way needs them too: put them in the script that sets up your local and CI databases.
 
-```prisma
-// use prisma-8
+#### What to know about this form
 
-capabilities {
-  +postgres18
-  +postgresDriver
-}
-
-extension unaccent {}
-extension pg_trgm {}
-
-model Person {
-  id       Int     @id
-  name     String
-  nickname String?
-
-  @@index(expression: sql`immutable_unaccent("name") gin_trgm_ops`, type: "gin", name: "person_name_unaccent")
-  @@map("person")
-}
-```
-
-In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`:
-
-```typescript
-indexes: [
-  constraints.index({
-    expression: sql`immutable_unaccent("name") gin_trgm_ops`,
-    type: 'gin',
-    options: {},
-    name: 'person_name_unaccent',
-  }),
-],
-```
-
-The index serves a query that calls the wrapper, not `unaccent`. Call it through `fns.raw`:
-
-```typescript
-db.orm.public.Person.select('id').where((p, { fns }) =>
-  fns.ilike(fns.raw`immutable_unaccent(${p.name})`.returns('pg/text@1'), fns.unaccent('%jose%')),
-);
-```
-
-What to know about this form:
-
-- **Create the wrapper first.** Without it, `db init`, `db update` or `db migrate` fails at the index with `function immutable_unaccent(text) does not exist`, and the apply rolls back.
+- **The wrapper comes first.** Without it, `db init`, `db update` or `db migrate` fails at the index with `function immutable_unaccent(text) does not exist`, and the apply rolls back.
 - **Declare the index in the contract.** An index you create by hand is not in the contract, so the next `db update` drops it.
+- **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_unaccent_1a2b3c4d`, which changes when the index changes.
 - **`db verify` checks an expression index by its name only.** It does not check the wrapper function.
@@ -591,14 +541,6 @@ extension fuzzystrmatch {}
 
 fuzzystrmatch adds no type, so without the declaration no table fails to create. A query that uses an operation fails when it runs, with `function levenshtein(text, unknown) does not exist`, and an index on a code fails to create.
 
-On Azure Database for PostgreSQL, add `fuzzystrmatch` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
-
-Choose where the extension goes:
-
-- `extension fuzzystrmatch {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension fuzzystrmatch {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find fuzzystrmatch's functions, and you get the error above although the extension is installed; declare the extension at the top level instead.
-- `namespace unbound { extension fuzzystrmatch {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
-
 In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
 
 ```typescript
@@ -622,36 +564,6 @@ export const contract = defineContract(
 );
 ```
 
-To choose the schema, write `extension('fuzzystrmatch', { namespace: 'extensions' })`, or `extension('fuzzystrmatch', { namespace: unbound })` with `unbound` imported from the same module.
-
-### Configuration
-
-Add the pack to `extensions` in `prisma.config.ts`:
-
-```typescript
-import { definePrismaConfig } from 'prisma/config';
-import fuzzystrmatch from '@prisma/orm-postgres-contrib/fuzzystrmatch/control';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    extensions: [fuzzystrmatch],
-  }),
-});
-```
-
-At runtime, pass `@prisma/orm-postgres-contrib/fuzzystrmatch/runtime` in the client's `extensions`:
-
-```typescript
-import postgres from '@prisma/orm-postgres/runtime';
-import fuzzystrmatch from '@prisma/orm-postgres-contrib/fuzzystrmatch/runtime';
-
-const db = postgres({ contract, url, extensions: [fuzzystrmatch] });
-```
-
-So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
-
 ### Operations
 
 Every operation applies to every text field: `String` fields, `varchar` and `char` columns, `citext` columns, and any other field whose codec has the `textual` trait. A text argument is a string or another text field; a number argument is a number.
@@ -661,17 +573,22 @@ Every operation applies to every text field: `String` fields, `varchar` and `cha
 | `fuzzyLevenshtein(text)` | `levenshtein(field, text)` | the number of single-character insertions, deletions and substitutions that turn the field into `text` |
 | `fuzzyLevenshteinLessEqual(text, maxDistance)` | `levenshtein_less_equal(field, text, maxDistance)` | the same distance when it is at most `maxDistance`, and otherwise some number above `maxDistance`; faster when only small distances matter |
 | `fuzzySoundex()` | `soundex(field)` | the four-character Soundex code, such as `'S530'` for `'Smith'` |
-| `fuzzyDifference(text)` | `difference(field, text)` | how many of the four Soundex characters match, from 0 to 4 |
+| `fuzzyDifference(text)` | `difference(field, text)` | a similarity, not a distance: how many of the four Soundex characters match, from 0 to 4; 4 means the codes are equal |
 | `fuzzyMetaphone(maxLength)` | `metaphone(field, maxLength)` | the Metaphone code, at most `maxLength` characters |
 | `fuzzyDmetaphone()` | `dmetaphone(field)` | the primary Double Metaphone code |
 | `fuzzyDmetaphoneAlt()` | `dmetaphone_alt(field)` | the alternative Double Metaphone code |
 
-The names carry the `fuzzy` prefix because they apply to every text field: a plain `soundex` would take that name from every text field, and from any other package that wants it.
-
 What PostgreSQL's functions do with your data:
 
 - **They compare with regard to case.** `levenshtein('Smith', 'SMITH')` is 4, also on a `citext` field, which PostgreSQL casts to `text` for these functions.
-- **`levenshtein` takes texts of at most 255 characters**, and fails on a longer one with `levenshtein argument exceeds maximum length of 255 characters`.
+- **`levenshtein` takes texts of at most 255 characters.** One longer value fails the whole query with `levenshtein argument exceeds maximum length of 255 characters`. A length condition beside it does not help, because PostgreSQL may evaluate the conditions of a `where` in any order. When a field can hold longer text, compare its first 255 characters:
+
+  ```typescript
+  db.orm.public.Person.where((p, { fns }) =>
+    fns.lte(fns.fuzzyLevenshtein(fns.raw`left(${p.name}, 255)`.returns('pg/text@1'), 'Smith'), 1),
+  );
+  ```
+
 - **Soundex, Metaphone and Double Metaphone do not work well with multibyte encodings such as UTF-8.** Use them on names in plain Latin letters, and `fuzzyLevenshtein` elsewhere.
 
 In the ORM, each operation is a method of a text field and is also in `fns`. A number or a code a method returns has the comparison methods:
@@ -697,7 +614,25 @@ const soundsLike = await db.orm.public.Person.where((p, { fns }) =>
   .all();
 ```
 
-In the SQL query builder, the operations are in `fns`:
+#### Choosing a phonetic code
+
+Soundex is the oldest and coarsest: the first letter and three digits, built for English surnames. Metaphone follows English pronunciation more closely. Double Metaphone also handles names from other languages, and gives a word an alternative code when it has two likely pronunciations; for names it is usually the best choice. To match more spellings, compare the alternative codes too:
+
+```typescript
+db.orm.public.Person.where((p, { fns }) =>
+  fns.or(
+    fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphone(term)),
+    fns.eq(fns.fuzzyDmetaphone(p.name), fns.fuzzyDmetaphoneAlt(term)),
+    fns.eq(fns.fuzzyDmetaphoneAlt(p.name), fns.fuzzyDmetaphone(term)),
+  ),
+);
+```
+
+With `term` set to `'Smith'`, this also finds `'Schmidt'`, whose primary code is the alternative code of `'Smith'`. An index for this form needs one index on `dmetaphone(...)` and one on `dmetaphone_alt(...)`.
+
+#### In the SQL query builder
+
+The operations are in `fns`:
 
 ```typescript
 const plan = db.sql.public.person
@@ -715,7 +650,7 @@ const rows = await db.query(plan).toArray();
 
 ### Indexes
 
-A query that filters or orders by a distance reads every row: no index serves `levenshtein`. On a large table, narrow the rows first with a condition an index serves, such as a pg_trgm predicate.
+A query that filters or orders by a distance reads every row: no index serves `levenshtein`. On a large table, you can narrow the rows first with a condition an index serves, such as pg_trgm's `trgmSimilar` with a trigram index, which needs the pg_trgm pack composed as well. That drops true matches on short texts: `'Kat'` is one edit from `'Cat'`, but they share too few trigrams for `'Kat' % 'Cat'` at the default threshold. Use it only when the texts are long enough, or lower the threshold for the query.
 
 The functions are immutable, so an expression index on a code serves an equality on that code, such as the `fuzzyDmetaphone` query above:
 
@@ -739,7 +674,7 @@ model Person {
 }
 ```
 
-In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`:
+In a TypeScript contract, the same index is, with `sql` from `@prisma/orm-postgres/contract-builder`. Without `type:`, leave out `options` too; with `type:`, the builder requires `options` (`{}` for none):
 
 ```typescript
 indexes: [
@@ -753,6 +688,7 @@ indexes: [
 What to know about this form:
 
 - **The query must compute the code the index holds**: `fns.eq(fns.fuzzyDmetaphone(p.name), ...)` uses an index on `dmetaphone("name")`, and not one on `soundex("name")`.
+- **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_dmetaphone_1a2b3c4d`, which changes when the index changes.
 - **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.
@@ -780,15 +716,7 @@ extension ltree {}
 
 `prisma db init`, `prisma db update` and `prisma db migrate` create it before the first table that uses it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
 
-Without the declaration, `db init`, `db update` or `db migrate` fails at the first table with an ltree column, with PostgreSQL's `type "ltree" does not exist`, and the apply rolls back.
-
-On Azure Database for PostgreSQL, add `ltree` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
-
-Choose where the extension goes:
-
-- `extension ltree {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension ltree {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates an ltree column fails with `type "ltree" does not exist`; declare the extension at the top level instead.
-- `namespace unbound { extension ltree {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+Without the declaration, or when the extension's schema is not on the search path, `db init`, `db update` or `db migrate` fails at the first table with an ltree column, with PostgreSQL's `type "ltree" does not exist`, and the apply rolls back.
 
 A model with an ltree column and its GiST index:
 
@@ -850,36 +778,6 @@ export const contract = defineContract(
   }),
 );
 ```
-
-To choose the schema, write `extension('ltree', { namespace: 'extensions' })`, or `extension('ltree', { namespace: unbound })` with `unbound` imported from the same module.
-
-### Configuration
-
-Add the pack to `extensions` in `prisma.config.ts`:
-
-```typescript
-import { definePrismaConfig } from 'prisma/config';
-import ltree from '@prisma/orm-postgres-contrib/ltree/control';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    extensions: [ltree],
-  }),
-});
-```
-
-At runtime, pass `@prisma/orm-postgres-contrib/ltree/runtime` in the client's `extensions`:
-
-```typescript
-import postgres from '@prisma/orm-postgres/runtime';
-import ltree from '@prisma/orm-postgres-contrib/ltree/runtime';
-
-const db = postgres({ contract, url, extensions: [ltree] });
-```
-
-So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` and `column-types` in a TypeScript contract. Only the generated `contract.d.ts` imports `codec-types` and `operation-types`.
 
 ### The ltree type
 
@@ -953,7 +851,7 @@ A GiST index with ltree's default operator class serves `isAncestorOf`, `isDesce
 @@index([path], type: "gist", name: "category_path")
 ```
 
-In a TypeScript contract:
+In a TypeScript contract, the same index is as follows. With `type:`, the builder also requires `options`; `{}` means none:
 
 ```typescript
 constraints.index([cols.path], { name: 'category_path', type: 'gist', options: {} })

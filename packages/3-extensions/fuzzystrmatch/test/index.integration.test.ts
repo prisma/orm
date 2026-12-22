@@ -19,7 +19,10 @@ function indexNames(node: unknown): readonly string[] {
   return [...own, ...Object.values(record).flatMap(indexNames)];
 }
 
-describe('an index on a Double Metaphone code', { concurrent: false }, () => {
+describe('an index on a Double Metaphone code', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let db: ReturnType<typeof postgres<typeof contract>>;
   let control: Awaited<ReturnType<typeof controlClient>>;

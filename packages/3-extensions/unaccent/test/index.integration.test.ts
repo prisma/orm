@@ -32,7 +32,10 @@ const failureOf = (promise: Promise<unknown>) =>
     (error: unknown) => error,
   );
 
-describe('an index on unaccented text', { concurrent: false }, () => {
+describe('an index on unaccented text', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let db: ReturnType<typeof postgres<typeof withIndex>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
@@ -155,7 +158,10 @@ describe('an index on unaccented text', { concurrent: false }, () => {
   });
 });
 
-describe('the index on the wrapper without the wrapper function', { concurrent: false }, () => {
+describe('the index on the wrapper without the wrapper function', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;
 
@@ -192,6 +198,7 @@ describe('the index on the wrapper without the wrapper function', { concurrent: 
 
 describe('a new database, with the extension and the wrapper created by hand first', {
   concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
 }, () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let control: Awaited<ReturnType<typeof controlClient>>;

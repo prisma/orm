@@ -26,8 +26,9 @@ extension ltree {}
 
 `prisma db init`, `prisma db update` and `prisma db migrate` create it before the first table that uses it, and `prisma db sign` and `prisma db verify` check it is installed where the contract says.
 
-Without the declaration, `db init`, `db update` or `db migrate` fails at the first table with an ltree column, with PostgreSQL's `type "ltree" does not exist`, and the apply rolls back.
+Without the declaration, or when the extension's schema is not on the search path, `db init`, `db update` or `db migrate` fails at the first table with an ltree column, with PostgreSQL's `type "ltree" does not exist`, and the apply rolls back.
 
+<!-- shared setup -->
 On Azure Database for PostgreSQL, add `ltree` to the server parameter `azure.extensions` first; Azure refuses `CREATE EXTENSION` for an extension that is not on that list.
 
 Choose where the extension goes:
@@ -35,6 +36,7 @@ Choose where the extension goes:
 - `extension ltree {}` puts it in schema `public`, which is on the default search path.
 - `namespace extensions { extension ltree {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates an ltree column fails with `type "ltree" does not exist`; declare the extension at the top level instead.
 - `namespace unbound { extension ltree {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+<!-- /shared setup -->
 
 A model with an ltree column and its GiST index:
 
@@ -97,8 +99,11 @@ export const contract = defineContract(
 );
 ```
 
+<!-- shared setup -->
 To choose the schema, write `extension('ltree', { namespace: 'extensions' })`, or `extension('ltree', { namespace: unbound })` with `unbound` imported from the same module.
+<!-- /shared setup -->
 
+<!-- shared setup -->
 ## Configuration
 
 Add the pack to `extensions` in `prisma.config.ts`:
@@ -126,6 +131,7 @@ const db = postgres({ contract, url, extensions: [ltree] });
 ```
 
 So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` and `column-types` in a TypeScript contract. Only the generated `contract.d.ts` imports `codec-types` and `operation-types`.
+<!-- /shared setup -->
 
 ## The ltree type
 
@@ -199,7 +205,7 @@ A GiST index with ltree's default operator class serves `isAncestorOf`, `isDesce
 @@index([path], type: "gist", name: "category_path")
 ```
 
-In a TypeScript contract:
+In a TypeScript contract, the same index is as follows. With `type:`, the builder also requires `options`; `{}` means none:
 
 ```typescript
 constraints.index([cols.path], { name: 'category_path', type: 'gist', options: {} })

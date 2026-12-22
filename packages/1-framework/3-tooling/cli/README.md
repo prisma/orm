@@ -347,6 +347,8 @@ prisma contract emit -v
 
 Verify that a database instance matches the emitted contract by checking the contract signature first and, by default, the live schema second.
 
+The schema check does not compare the expression or the `where` condition of an index not declared with `map:`. The hash at the end of its name covers them, so a change in the contract, other than to the amount of whitespace, gives a new name and a rebuild. A change made by hand to the expression or the `where` condition in the database is not detected. The index's type, options and uniqueness are still compared, and so are the columns of an index over a field list.
+
 **Command:**
 ```bash
 prisma db verify [--db <url>] [--config <path>] [--signature-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
@@ -1317,7 +1319,7 @@ prisma migration status [--db <url>] [--to <contract>] [--space <id>] [--legend]
 **What it does:**
 1. Reads migration packages from disk and reconstructs each space's migration graph
 2. Resolves the target (the emitted contract, or `--to`)
-3. Reads each space's signature and ledger from the database, to start from its signature and mark migrations applied or pending
+3. Reads each space's signature and ledger from the database, and starts the path at the contract the signature names. Marks each migration on the path `db migrate` would take as pending, and each other migration in the ledger as applied. A pending migration the ledger also records is marked `pending, runs again`
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
 5. Warns `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when a signature is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no signature and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
