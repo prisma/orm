@@ -414,7 +414,13 @@ The argument is checked at compile time. These are refused:
 
 The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` is refused, in the key or beside it (`problem: 'undefined-filter-value'`). A field whose value is `null` counts as not given. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
 
-On a polymorphic model, the accepted keys are those of the base model's table. On a collection narrowed to a variant stored in its own table, a unique constraint of that table is accepted too. The criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
+On a polymorphic model, the accepted keys are those of the base model's table. On a collection narrowed to a variant stored in its own table, a unique constraint of that table is accepted too.
+
+The criteria of a relation's `connect` and `disconnect` have the same type, so the compiler refuses the same criteria. When the call runs, though, nothing checks that a criterion names a whole key. It is refused only when it is empty or has a field whose value is `undefined`; any other criterion is used as a filter, and `null` matches rows with no value. So in plain JavaScript, or after a cast, a criterion such as `{ published: false }` can match several rows:
+
+- On a relation the related rows hold the key for, `connect` links every matching row to the record, also rows of other records, and `disconnect` unlinks every matching row of the record.
+- On a relation the record holds the key for, `connect` links one of the matching rows, and which one is unspecified. `disconnect` unlinks the record when the row it is linked to matches.
+- On a many-to-many relation, `connect` and `disconnect` each use one of the matching rows, and which one is unspecified.
 
 `conflictOn` in `upsert`, `createAll`, `createAndCount` and a nested `create` is not a criterion: it is the list of the field names of one conflict target, in any order, such as `['email']` or `['roleId', 'userId']`. The row is found by the `create` values of those fields, so the list holds no values.
 
