@@ -87,14 +87,14 @@ export function hstoreQueryOperations<CT extends CodecTypesBase>(): QueryOperati
   const boolean = strict(PG_BOOL_CODEC_ID);
   const textOrNull = () => ({ codecId: PG_TEXT_CODEC_ID, nullable: true }) as const;
   return {
-    get: infix('get', '->', KEY_REF, textOrNull),
-    hasKey: infix('hasKey', '?', KEY_REF, boolean),
-    hasAllKeys: infix('hasAllKeys', '?&', KEYS_REF, boolean),
-    hasAnyKeys: infix('hasAnyKeys', '?|', KEYS_REF, boolean),
-    contains: infix('contains', '@>', HSTORE_REF, boolean),
-    containedIn: infix('containedIn', '<@', HSTORE_REF, boolean),
-    keys: func('keys', 'akeys', textList(false)),
-    values: func('values', 'avals', textList(true)),
-    toJsonb: func('toJsonb', 'hstore_to_jsonb', strict(PG_JSONB_CODEC_ID)),
+    hstoreGet: infix('hstoreGet', '->', KEY_REF, textOrNull),
+    hstoreHasKey: infix('hstoreHasKey', '?', KEY_REF, boolean),
+    hstoreHasAllKeys: infix('hstoreHasAllKeys', '?&', KEYS_REF, boolean),
+    hstoreHasAnyKeys: infix('hstoreHasAnyKeys', '?|', KEYS_REF, boolean),
+    hstoreContains: infix('hstoreContains', '@>', HSTORE_REF, boolean),
+    hstoreContainedIn: infix('hstoreContainedIn', '<@', HSTORE_REF, boolean),
+    hstoreKeys: func('hstoreKeys', 'akeys', textList(false)),
+    hstoreValues: func('hstoreValues', 'avals', textList(true)),
+    hstoreToJsonb: func('hstoreToJsonb', 'hstore_to_jsonb', strict(PG_JSONB_CODEC_ID)),
   };
 }

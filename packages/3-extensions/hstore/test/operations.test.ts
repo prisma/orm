@@ -8,21 +8,21 @@ const db = postgres({ contract, extensions: [hstore] });
 const products = db.orm.public.Product;
 
 const predicates = [
-  ['hasKey', 'colour', '(("product"."attributes") ? ($1))', ['colour']],
+  ['hstoreHasKey', 'colour', '(("product"."attributes") ? ($1))', ['colour']],
   [
-    'hasAllKeys',
+    'hstoreHasAllKeys',
     ['colour', 'size'],
     '(("product"."attributes") ?& ($1::text[]))',
     [['colour', 'size']],
   ],
-  ['hasAnyKeys', [], '(("product"."attributes") ?| ($1::text[]))', [[]]],
+  ['hstoreHasAnyKeys', [], '(("product"."attributes") ?| ($1::text[]))', [[]]],
   [
-    'contains',
+    'hstoreContains',
     { colour: 'red' },
     '(("product"."attributes") @> ($1::hstore))',
     [{ colour: 'red' }],
   ],
-  ['containedIn', {}, '(("product"."attributes") <@ ($1::hstore))', [{}]],
+  ['hstoreContainedIn', {}, '(("product"."attributes") <@ ($1::hstore))', [{}]],
 ] as const;
 
 describe('the SQL each hstore predicate renders', () => {
@@ -57,7 +57,7 @@ describe('the SQL each hstore predicate renders', () => {
   it('compares two columns, a nullable one as the argument', () => {
     const plan = products
       .select('id')
-      .where((c) => c.attributes.contains(c.overrides))
+      .where((c) => c.attributes.hstoreContains(c.overrides))
       .prepared.all().plan;
     expect(db.toSql(plan)).toEqual({
       sql: 'SELECT "product"."id" AS "id" FROM "public"."product" WHERE (("product"."attributes") @> ("product"."overrides"))',
@@ -69,9 +69,9 @@ describe('the SQL each hstore predicate renders', () => {
 describe('the SQL each hstore function renders', () => {
   const selected = 'FROM "public"."product"';
 
-  it('get', () => {
+  it('hstoreGet', () => {
     const plan = db.sql.public.product
-      .select('value', (f, fns) => fns.get(f.attributes, 'colour'))
+      .select('value', (f, fns) => fns.hstoreGet(f.attributes, 'colour'))
       .build();
     expect(db.toSql(plan)).toEqual({
       sql: `SELECT (("product"."attributes") -> ($1)) AS "value" ${selected}`,
@@ -79,13 +79,13 @@ describe('the SQL each hstore function renders', () => {
     });
   });
 
-  it('keys, values and toJsonb', () => {
+  it('hstoreKeys, hstoreValues and hstoreToJsonb', () => {
     const table = db.sql.public.product;
     expect(
       [
-        table.select('value', (f, fns) => fns.keys(f.attributes)),
-        table.select('value', (f, fns) => fns.values(f.attributes)),
-        table.select('value', (f, fns) => fns.toJsonb(f.attributes)),
+        table.select('value', (f, fns) => fns.hstoreKeys(f.attributes)),
+        table.select('value', (f, fns) => fns.hstoreValues(f.attributes)),
+        table.select('value', (f, fns) => fns.hstoreToJsonb(f.attributes)),
       ].map((query) => db.toSql(query.build()).sql),
     ).toEqual(
       ['akeys', 'avals', 'hstore_to_jsonb'].map(
@@ -94,9 +94,11 @@ describe('the SQL each hstore function renders', () => {
     );
   });
 
-  it('get in the ORM, as a field method and through fns', () => {
-    const method = products.select('id').orderBy((c) => c.attributes.get('rank').desc());
-    const fn = products.select('id').orderBy((c, { fns }) => fns.get(c.attributes, 'rank').desc());
+  it('hstoreGet in the ORM, as a field method and through fns', () => {
+    const method = products.select('id').orderBy((c) => c.attributes.hstoreGet('rank').desc());
+    const fn = products
+      .select('id')
+      .orderBy((c, { fns }) => fns.hstoreGet(c.attributes, 'rank').desc());
     const expected = {
       sql: 'SELECT "product"."id" AS "id" FROM "public"."product" ORDER BY (("product"."attributes") -> ($1)) DESC',
       params: ['rank'],
@@ -108,14 +110,14 @@ describe('the SQL each hstore function renders', () => {
 
 describe('the nullability of a result', () => {
   const operandCounts = {
-    hasKey: 2,
-    hasAllKeys: 2,
-    hasAnyKeys: 2,
-    contains: 2,
-    containedIn: 2,
-    keys: 1,
-    values: 1,
-    toJsonb: 1,
+    hstoreHasKey: 2,
+    hstoreHasAllKeys: 2,
+    hstoreHasAnyKeys: 2,
+    hstoreContains: 2,
+    hstoreContainedIn: 2,
+    hstoreKeys: 1,
+    hstoreValues: 1,
+    hstoreToJsonb: 1,
   };
   const operand = (nullable: boolean) => ({
     returnType: { codecId: 'pg/hstore@1', nullable },
@@ -133,7 +135,7 @@ describe('the nullability of a result', () => {
 
   it('covers every operation of the package', () => {
     expect(Object.keys(hstore.queryOperations?.() ?? {}).sort()).toEqual(
-      [...Object.keys(operandCounts), 'get'].sort(),
+      [...Object.keys(operandCounts), 'hstoreGet'].sort(),
     );
   });
 
@@ -144,7 +146,7 @@ describe('the nullability of a result', () => {
     }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 
-  it('get is always nullable, as it is null for a missing key', () => {
-    expect(resultNullable('get', 2, -1)).toBe(true);
+  it('hstoreGet is always nullable, as it is null for a missing key', () => {
+    expect(resultNullable('hstoreGet', 2, -1)).toBe(true);
   });
 });

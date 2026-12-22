@@ -1033,7 +1033,7 @@ await db.orm.public.Product.create({
 
 Keys and values may hold any text, including the empty string. A `null` value is not the text `'NULL'`. A number or a nested object is refused when the query runs. PostgreSQL stores the keys in its own order, so do not rely on the order you wrote them in.
 
-A field has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull`. Two values are equal when they have the same keys and values, in any order. There is no `lt`, `like`, `min`, `max` or ordering by the field: order by one value, with `get`.
+A field has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull`. Two values are equal when they have the same keys and values, in any order. There is no `lt`, `like`, `min`, `max` or ordering by the field: order by one value, with `hstoreGet`.
 
 In PSL, write a default as a JSON document:
 
@@ -1041,7 +1041,7 @@ In PSL, write a default as a JSON document:
 empty   hstore.Hstore   @default(json`{}`)
 ```
 
-A required hstore column that you add to a table with rows gives those rows an empty hstore. It has no keys, so `hasKey` is false for it, while `containedIn` matches it whatever you pass.
+A required hstore column that you add to a table with rows gives those rows an empty hstore. It has no keys, so `hstoreHasKey` is false for it, while `hstoreContainedIn` matches it whatever you pass.
 
 A column declared as ``Raw(sql`hstore`)`` can switch to `hstore.Hstore` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `Record<string, string | null>`.
 
@@ -1051,56 +1051,56 @@ Every operation applies to hstore fields. An hstore argument is an object or ano
 
 | Operation | SQL | Returns |
 | --- | --- | --- |
-| `get(key)` | `field -> key` | the value of `key`; `null` when the field has no such key, its value is `null`, or the field is `null` |
-| `hasKey(key)` | `field ? key` | whether the field has the key, also with a `null` value |
-| `hasAllKeys(keys)` | `field ?& keys` | whether the field has every key; true for an empty list |
-| `hasAnyKeys(keys)` | `field ?\| keys` | whether the field has at least one of the keys; false for an empty list |
-| `contains(other)` | `field @> other` | whether every pair of `other` is in the field; true when `other` is empty |
-| `containedIn(other)` | `field <@ other` | whether every pair of the field is in `other` |
-| `keys()` | `akeys(field)` | the keys, as a `string[]` |
-| `values()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `keys()` |
-| `toJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
+| `hstoreGet(key)` | `field -> key` | the value of `key`; `null` when the field has no such key, its value is `null`, or the field is `null` |
+| `hstoreHasKey(key)` | `field ? key` | whether the field has the key, also with a `null` value |
+| `hstoreHasAllKeys(keys)` | `field ?& keys` | whether the field has every key; true for an empty list |
+| `hstoreHasAnyKeys(keys)` | `field ?\| keys` | whether the field has at least one of the keys; false for an empty list |
+| `hstoreContains(other)` | `field @> other` | whether every pair of `other` is in the field; true when `other` is empty |
+| `hstoreContainedIn(other)` | `field <@ other` | whether every pair of the field is in `other` |
+| `hstoreKeys()` | `akeys(field)` | the keys, as a `string[]` |
+| `hstoreValues()` | `avals(field)` | the values, as a `(string \| null)[]`, in the same order as `hstoreKeys()` |
+| `hstoreToJsonb()` | `hstore_to_jsonb(field)` | a `jsonb` object; every value is a JSON string or `null` |
 
-Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored. In types, the result of `get` can always be `null`, and the others can when the field or the argument can.
+Every operation gives `null` when the field or the argument is `null`. A `null` inside a list of keys is ignored. In types, the result of `hstoreGet` can always be `null`, and the others can when the field or the argument can.
 
 In the ORM, each operation is a method of an hstore field and is also in `fns`, in `where` and `orderBy`:
 
 ```typescript
-const red = await db.orm.public.Product.where((p) => p.attributes.get('colour').eq('red')).all();
+const red = await db.orm.public.Product.where((p) => p.attributes.hstoreGet('colour').eq('red')).all();
 const byColour = await db.orm.public.Product.orderBy((p) =>
-  p.attributes.get('colour').asc(),
+  p.attributes.hstoreGet('colour').asc(),
 ).all();
-const sized = await db.orm.public.Product.where((p) => p.attributes.hasKey('size')).all();
+const sized = await db.orm.public.Product.where((p) => p.attributes.hstoreHasKey('size')).all();
 const both = await db.orm.public.Product.where((p) =>
-  p.attributes.hasAllKeys(['colour', 'size']),
+  p.attributes.hstoreHasAllKeys(['colour', 'size']),
 ).all();
 const either = await db.orm.public.Product.where((p) =>
-  p.attributes.hasAnyKeys(['size', 'material']),
+  p.attributes.hstoreHasAnyKeys(['size', 'material']),
 ).all();
 const large = await db.orm.public.Product.where((p) =>
-  p.attributes.contains({ size: 'XL' }),
+  p.attributes.hstoreContains({ size: 'XL' }),
 ).all();
 const plain = await db.orm.public.Product.where((p) =>
-  p.attributes.containedIn({ colour: 'blue', size: 'S' }),
+  p.attributes.hstoreContainedIn({ colour: 'blue', size: 'S' }),
 ).all();
 const onlyColour = await db.orm.public.Product.where((p, { fns }) =>
-  fns.eq(fns.keys(p.attributes), ['colour']),
+  fns.eq(fns.hstoreKeys(p.attributes), ['colour']),
 ).all();
 const allBlue = await db.orm.public.Product.where((p, { fns }) =>
-  fns.eq(fns.values(p.attributes), ['blue']),
+  fns.eq(fns.hstoreValues(p.attributes), ['blue']),
 ).all();
 const exact = await db.orm.public.Product.where((p) =>
-  p.attributes.toJsonb().eq({ colour: 'blue' }),
+  p.attributes.hstoreToJsonb().eq({ colour: 'blue' }),
 ).all();
 ```
 
-Compare the lists from `keys` and `values` through `fns`, as above. The methods `p.attributes.keys()` and `p.attributes.values()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
+Compare the lists from `hstoreKeys` and `hstoreValues` through `fns`, as above. The methods `p.attributes.hstoreKeys()` and `p.attributes.hstoreValues()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
 
 Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
 
 ```typescript
 const heavy = await db.orm.public.Product.where((p, { fns }) =>
-  fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+  fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
 ).all();
 ```
 
@@ -1110,10 +1110,10 @@ To read values, select them in the SQL query builder, where the operations are i
 const plan = db.sql.public.product
   .select('id')
   .select((f, fns) => ({
-    colour: fns.get(f.attributes, 'colour'),
-    keys: fns.keys(f.attributes),
-    values: fns.values(f.attributes),
-    json: fns.toJsonb(f.attributes),
+    colour: fns.hstoreGet(f.attributes, 'colour'),
+    keys: fns.hstoreKeys(f.attributes),
+    values: fns.hstoreValues(f.attributes),
+    json: fns.hstoreToJsonb(f.attributes),
   }))
   .orderBy('id')
   .build();
@@ -1148,7 +1148,7 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 
 ### Indexes
 
-A GIN or a GiST index with hstore's default operator class can serve `contains`, `hasKey`, `hasAllKeys` and `hasAnyKeys`. It does not serve `get(key).eq(value)`: write that as `contains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
+A GIN or a GiST index with hstore's default operator class can serve `hstoreContains`, `hstoreHasKey`, `hstoreHasAllKeys` and `hstoreHasAnyKeys`. It does not serve `hstoreGet(key).eq(value)`: write that as `hstoreContains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
 
 ```prisma
 @@index([attributes], type: "gin", name: "product_attributes")
@@ -1211,7 +1211,7 @@ const documents = await db.orm.public.Document.where((d) => d.tenantId.eq(1))
   .all();
 ```
 
-For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. With an `hstore` column named `attributes`, the index serves `d.attributes.contains({ colour: 'red' })` beside the filter on `tenantId`. PostgreSQL has no default GiST operator class for a list column.
+For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. With an `hstore` column named `attributes`, the index serves `d.attributes.hstoreContains({ colour: 'red' })` beside the filter on `tenantId`. PostgreSQL has no default GiST operator class for a list column.
 
 Without the declaration, creating the index fails with `data type integer has no default operator class for access method "gin"`, or `"gist"`, and the apply rolls back. On Azure Database for PostgreSQL, add the module to the server parameter `azure.extensions` first, and see [Setting up a module](#setting-up-a-module) for the schema to put it in.
 

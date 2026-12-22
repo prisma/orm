@@ -62,7 +62,7 @@ function renderedQuery(type: 'gin' | 'gist') {
   const query =
     type === 'gin'
       ? ofTenant.where((d, { fns }) => fns.raw`${d.tags} @> ARRAY[${'a'}]`.returns('pg/bool@1'))
-      : ofTenant.where((d) => d.attributes.contains({ colour: 'red' }));
+      : ofTenant.where((d) => d.attributes.hstoreContains({ colour: 'red' }));
   const { sql, params } = db.toSql(query.prepared.all().plan);
   return {
     sql,

@@ -126,20 +126,26 @@ describe('hstore against a database', {
     const product = db.orm.public.Product;
 
     expect({
-      hasKey: await ids(product.where((c) => c.attributes.hasKey('colour'))),
-      hasKeyOfNullValue: await ids(product.where((c) => c.attributes.hasKey('note'))),
-      hasEmptyKey: await ids(product.where((c) => c.attributes.hasKey(''))),
-      hasAllKeys: await ids(product.where((c) => c.attributes.hasAllKeys(['colour', 'size']))),
-      hasAllOfNone: await ids(product.where((c) => c.attributes.hasAllKeys([]))),
-      hasAnyKeys: await ids(product.where((c) => c.attributes.hasAnyKeys(['size', 'note']))),
-      hasAnyOfNone: await ids(product.where((c) => c.attributes.hasAnyKeys([]))),
-      contains: await ids(product.where((c) => c.attributes.contains({ colour: 'red' }))),
-      containsNullValue: await ids(product.where((c) => c.attributes.contains({ note: null }))),
-      containsNothing: await ids(product.where((c) => c.attributes.contains({}))),
-      containedIn: await ids(
-        product.where((c) => c.attributes.containedIn({ colour: 'blue', note: null, extra: 'x' })),
+      hasKey: await ids(product.where((c) => c.attributes.hstoreHasKey('colour'))),
+      hasKeyOfNullValue: await ids(product.where((c) => c.attributes.hstoreHasKey('note'))),
+      hasEmptyKey: await ids(product.where((c) => c.attributes.hstoreHasKey(''))),
+      hasAllKeys: await ids(
+        product.where((c) => c.attributes.hstoreHasAllKeys(['colour', 'size'])),
       ),
-      nullableColumn: await ids(product.where((c) => c.overrides.containedIn({}))),
+      hasAllOfNone: await ids(product.where((c) => c.attributes.hstoreHasAllKeys([]))),
+      hasAnyKeys: await ids(product.where((c) => c.attributes.hstoreHasAnyKeys(['size', 'note']))),
+      hasAnyOfNone: await ids(product.where((c) => c.attributes.hstoreHasAnyKeys([]))),
+      contains: await ids(product.where((c) => c.attributes.hstoreContains({ colour: 'red' }))),
+      containsNullValue: await ids(
+        product.where((c) => c.attributes.hstoreContains({ note: null })),
+      ),
+      containsNothing: await ids(product.where((c) => c.attributes.hstoreContains({}))),
+      containedIn: await ids(
+        product.where((c) =>
+          c.attributes.hstoreContainedIn({ colour: 'blue', note: null, extra: 'x' }),
+        ),
+      ),
+      nullableColumn: await ids(product.where((c) => c.overrides.hstoreContainedIn({}))),
     }).toEqual({
       hasKey: [1, 2],
       hasKeyOfNullValue: [2],
@@ -156,17 +162,17 @@ describe('hstore against a database', {
     });
   });
 
-  it('computes get, keys, values and toJsonb, for a missing key, a null value, an empty hstore and a null column', async () => {
+  it('computes hstoreGet, hstoreKeys, hstoreValues and hstoreToJsonb, for a missing key, a null value, an empty hstore and a null column', async () => {
     const plan = db.sql.public.product
       .select('id')
       .select((f, fns) => ({
-        note: fns.get(f.attributes, 'note'),
-        colour: fns.get(f.attributes, 'colour'),
-        keys: fns.keys(f.attributes),
-        values: fns.values(f.attributes),
-        json: fns.toJsonb(f.attributes),
-        overrideKeys: fns.keys(f.overrides),
-        overrideJson: fns.toJsonb(f.overrides),
+        note: fns.hstoreGet(f.attributes, 'note'),
+        colour: fns.hstoreGet(f.attributes, 'colour'),
+        keys: fns.hstoreKeys(f.attributes),
+        values: fns.hstoreValues(f.attributes),
+        json: fns.hstoreToJsonb(f.attributes),
+        overrideKeys: fns.hstoreKeys(f.overrides),
+        overrideJson: fns.hstoreToJsonb(f.overrides),
       }))
       .where((f, fns) => fns.lte(f.id, 3))
       .orderBy('id')
@@ -210,39 +216,39 @@ describe('hstore against a database', {
     const onNullField = db.sql.public.product
       .select('id')
       .select((f, fns) => ({
-        get: fns.get(f.overrides, 'colour'),
-        hasKey: fns.hasKey(f.overrides, 'colour'),
-        hasAllKeys: fns.hasAllKeys(f.overrides, ['colour']),
-        hasAnyKeys: fns.hasAnyKeys(f.overrides, ['colour']),
-        contains: fns.contains(f.overrides, {}),
-        containedIn: fns.containedIn(f.overrides, {}),
-        keys: fns.keys(f.overrides),
-        values: fns.values(f.overrides),
-        json: fns.toJsonb(f.overrides),
+        get: fns.hstoreGet(f.overrides, 'colour'),
+        hasKey: fns.hstoreHasKey(f.overrides, 'colour'),
+        hasAllKeys: fns.hstoreHasAllKeys(f.overrides, ['colour']),
+        hasAnyKeys: fns.hstoreHasAnyKeys(f.overrides, ['colour']),
+        contains: fns.hstoreContains(f.overrides, {}),
+        containedIn: fns.hstoreContainedIn(f.overrides, {}),
+        keys: fns.hstoreKeys(f.overrides),
+        values: fns.hstoreValues(f.overrides),
+        json: fns.hstoreToJsonb(f.overrides),
       }))
       .where((f, fns) => fns.eq(f.id, 2))
       .build();
     const withNullArgument = db.sql.public.product
       .select('id')
       .select((f, fns) => ({
-        get: fns.get(f.attributes, null),
-        hasKey: fns.hasKey(f.attributes, null),
-        hasAllKeys: fns.hasAllKeys(f.attributes, fns.keys(f.overrides)),
-        hasAnyKeys: fns.hasAnyKeys(f.attributes, fns.keys(f.overrides)),
-        contains: fns.contains(f.attributes, f.overrides),
-        containedIn: fns.containedIn(f.attributes, f.overrides),
+        get: fns.hstoreGet(f.attributes, null),
+        hasKey: fns.hstoreHasKey(f.attributes, null),
+        hasAllKeys: fns.hstoreHasAllKeys(f.attributes, fns.hstoreKeys(f.overrides)),
+        hasAnyKeys: fns.hstoreHasAnyKeys(f.attributes, fns.hstoreKeys(f.overrides)),
+        contains: fns.hstoreContains(f.attributes, f.overrides),
+        containedIn: fns.hstoreContainedIn(f.attributes, f.overrides),
       }))
       .where((f, fns) => fns.eq(f.id, 2))
       .build();
     const withNullInTheList = db.sql.public.product
       .select('id')
       .select((f, fns) => {
-        const colourAndNull = fns.values(
+        const colourAndNull = fns.hstoreValues(
           fns.raw`hstore(ARRAY['a', 'b'], ARRAY['colour', NULL])`.returns('pg/hstore@1'),
         );
         return {
-          hasAllKeys: fns.hasAllKeys(f.attributes, colourAndNull),
-          hasAnyKeys: fns.hasAnyKeys(f.attributes, colourAndNull),
+          hasAllKeys: fns.hstoreHasAllKeys(f.attributes, colourAndNull),
+          hasAnyKeys: fns.hstoreHasAnyKeys(f.attributes, colourAndNull),
         };
       })
       .where((f, fns) => fns.eq(f.id, 2))
@@ -282,18 +288,18 @@ describe('hstore against a database', {
     });
   });
 
-  it('filters and orders by get in the ORM, and compares a list of keys through fns', async () => {
+  it('filters and orders by hstoreGet in the ORM, and compares a list of keys through fns', async () => {
     const product = db.orm.public.Product;
 
     expect({
-      eq: await ids(product.where((c) => c.attributes.get('colour').eq('red'))),
-      missing: await ids(product.where((c) => c.attributes.get('colour').isNull())),
-      keys: await ids(product.where((c, { fns }) => fns.eq(fns.keys(c.attributes), []))),
+      eq: await ids(product.where((c) => c.attributes.hstoreGet('colour').eq('red'))),
+      missing: await ids(product.where((c) => c.attributes.hstoreGet('colour').isNull())),
+      keys: await ids(product.where((c, { fns }) => fns.eq(fns.hstoreKeys(c.attributes), []))),
       ordered: (
         await product
           .select('id')
-          .where((c) => c.attributes.hasKey('colour'))
-          .orderBy((c) => c.attributes.get('colour').asc())
+          .where((c) => c.attributes.hstoreHasKey('colour'))
+          .orderBy((c) => c.attributes.hstoreGet('colour').asc())
           .all()
       ).map((row) => row.id),
     }).toEqual({ eq: [1], missing: [3, 4], keys: [3], ordered: [2, 1] });
@@ -306,10 +312,10 @@ describe('hstore against a database', {
         const more = fns.raw`${f.attributes} || 'extra=>1'::hstore`.returns('pg/hstore@1');
         const key = fns.raw`'col' || 'our'`.returns('pg/text@1');
         return {
-          value: fns.get(more, key),
-          has: fns.hasKey(more, key),
-          contains: fns.contains(more, more),
-          text: fns.raw`${fns.get(f.attributes, 'colour')} || '!'`.returns('pg/text@1'),
+          value: fns.hstoreGet(more, key),
+          has: fns.hstoreHasKey(more, key),
+          contains: fns.hstoreContains(more, more),
+          text: fns.raw`${fns.hstoreGet(f.attributes, 'colour')} || '!'`.returns('pg/text@1'),
         };
       })
       .where((f, fns) => fns.eq(f.id, 1))
@@ -353,32 +359,38 @@ describe('hstore against a database', {
     it('uses neither index for a comparison of one value got by key', async () => {
       const where = db.orm.public.Product.select('id');
 
-      expect(await explained(where.where((c) => c.attributes.get('colour').eq('red')))).toEqual([]);
+      expect(
+        await explained(where.where((c) => c.attributes.hstoreGet('colour').eq('red'))),
+      ).toEqual([]);
     });
 
-    it('uses each index for hasAllKeys and hasAnyKeys', async () => {
+    it('uses each index for hstoreHasAllKeys and hstoreHasAnyKeys', async () => {
       const where = db.orm.public.Product.select('id');
       const gin = expect.stringMatching(/^product_attributes_[0-9a-f]{8}$/);
       const gist = expect.stringMatching(/^product_overrides_[0-9a-f]{8}$/);
 
       expect({
-        ginAll: await explained(where.where((c) => c.attributes.hasAllKeys(['colour']))),
-        ginAny: await explained(where.where((c) => c.attributes.hasAnyKeys(['colour']))),
-        gistAll: await explained(where.where((c) => c.overrides.hasAllKeys(['colour']))),
-        gistAny: await explained(where.where((c) => c.overrides.hasAnyKeys(['colour']))),
+        ginAll: await explained(where.where((c) => c.attributes.hstoreHasAllKeys(['colour']))),
+        ginAny: await explained(where.where((c) => c.attributes.hstoreHasAnyKeys(['colour']))),
+        gistAll: await explained(where.where((c) => c.overrides.hstoreHasAllKeys(['colour']))),
+        gistAny: await explained(where.where((c) => c.overrides.hstoreHasAnyKeys(['colour']))),
       }).toEqual({ ginAll: [gin], ginAny: [gin], gistAll: [gist], gistAny: [gist] });
     });
 
-    it('uses the GIN index and the GiST index for contains and hasKey', async () => {
+    it('uses the GIN index and the GiST index for hstoreContains and hstoreHasKey', async () => {
       const where = db.orm.public.Product.select('id');
       const gin = expect.stringMatching(/^product_attributes_[0-9a-f]{8}$/);
       const gist = expect.stringMatching(/^product_overrides_[0-9a-f]{8}$/);
 
       expect({
-        ginContains: await explained(where.where((c) => c.attributes.contains({ colour: 'red' }))),
-        ginHasKey: await explained(where.where((c) => c.attributes.hasKey('colour'))),
-        gistContains: await explained(where.where((c) => c.overrides.contains({ colour: 'red' }))),
-        gistHasKey: await explained(where.where((c) => c.overrides.hasKey('colour'))),
+        ginContains: await explained(
+          where.where((c) => c.attributes.hstoreContains({ colour: 'red' })),
+        ),
+        ginHasKey: await explained(where.where((c) => c.attributes.hstoreHasKey('colour'))),
+        gistContains: await explained(
+          where.where((c) => c.overrides.hstoreContains({ colour: 'red' })),
+        ),
+        gistHasKey: await explained(where.where((c) => c.overrides.hstoreHasKey('colour'))),
       }).toEqual({
         ginContains: [gin],
         ginHasKey: [gin],

@@ -10,14 +10,14 @@ import type {
  * The hstore operations. An operand is an expression of any nullability, such as a column, or a value written in JavaScript.
  */
 export type QueryOperationTypes<CT extends CodecTypesBase> = {
-  readonly get: {
+  readonly hstoreGet: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: (
       self: CodecExpression<'pg/hstore@1', boolean, CT>,
       key: CodecExpression<'pg/text@1', boolean, CT>,
     ) => Expression<{ codecId: 'pg/text@1'; nullable: true }>;
   };
-  readonly hasKey: {
+  readonly hstoreHasKey: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -30,7 +30,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly hasAllKeys: {
+  readonly hstoreHasAllKeys: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -43,7 +43,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly hasAnyKeys: {
+  readonly hstoreHasAnyKeys: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -56,7 +56,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly contains: {
+  readonly hstoreContains: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -69,7 +69,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly containedIn: {
+  readonly hstoreContainedIn: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -82,7 +82,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly keys: {
+  readonly hstoreKeys: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -103,7 +103,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       }>;
     };
   };
-  readonly values: {
+  readonly hstoreValues: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (
@@ -114,7 +114,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/text@1'; nullable: true; many: true; elementNullable: true }>;
     };
   };
-  readonly toJsonb: {
+  readonly hstoreToJsonb: {
     readonly self: { readonly codecId: 'pg/hstore@1' };
     readonly impl: {
       (

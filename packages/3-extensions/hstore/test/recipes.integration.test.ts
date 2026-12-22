@@ -39,32 +39,32 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
 
   it('filters and orders with each operation in the ORM', async () => {
     const red = await db.orm.public.Product.where((p) =>
-      p.attributes.get('colour').eq('red'),
+      p.attributes.hstoreGet('colour').eq('red'),
     ).all();
     const byColour = await db.orm.public.Product.orderBy((p) =>
-      p.attributes.get('colour').asc(),
+      p.attributes.hstoreGet('colour').asc(),
     ).all();
-    const sized = await db.orm.public.Product.where((p) => p.attributes.hasKey('size')).all();
+    const sized = await db.orm.public.Product.where((p) => p.attributes.hstoreHasKey('size')).all();
     const both = await db.orm.public.Product.where((p) =>
-      p.attributes.hasAllKeys(['colour', 'size']),
+      p.attributes.hstoreHasAllKeys(['colour', 'size']),
     ).all();
     const either = await db.orm.public.Product.where((p) =>
-      p.attributes.hasAnyKeys(['size', 'material']),
+      p.attributes.hstoreHasAnyKeys(['size', 'material']),
     ).all();
     const large = await db.orm.public.Product.where((p) =>
-      p.attributes.contains({ size: 'XL' }),
+      p.attributes.hstoreContains({ size: 'XL' }),
     ).all();
     const plain = await db.orm.public.Product.where((p) =>
-      p.attributes.containedIn({ colour: 'blue', size: 'S' }),
+      p.attributes.hstoreContainedIn({ colour: 'blue', size: 'S' }),
     ).all();
     const onlyColour = await db.orm.public.Product.where((p, { fns }) =>
-      fns.eq(fns.keys(p.attributes), ['colour']),
+      fns.eq(fns.hstoreKeys(p.attributes), ['colour']),
     ).all();
     const allBlue = await db.orm.public.Product.where((p, { fns }) =>
-      fns.eq(fns.values(p.attributes), ['blue']),
+      fns.eq(fns.hstoreValues(p.attributes), ['blue']),
     ).all();
     const exact = await db.orm.public.Product.where((p) =>
-      p.attributes.toJsonb().eq({ colour: 'blue' }),
+      p.attributes.hstoreToJsonb().eq({ colour: 'blue' }),
     ).all();
 
     expect({
@@ -96,10 +96,10 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     const plan = db.sql.public.product
       .select('id')
       .select((f, fns) => ({
-        colour: fns.get(f.attributes, 'colour'),
-        keys: fns.keys(f.attributes),
-        values: fns.values(f.attributes),
-        json: fns.toJsonb(f.attributes),
+        colour: fns.hstoreGet(f.attributes, 'colour'),
+        keys: fns.hstoreKeys(f.attributes),
+        values: fns.hstoreValues(f.attributes),
+        json: fns.hstoreToJsonb(f.attributes),
       }))
       .orderBy('id')
       .build();
@@ -119,11 +119,11 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
 
   it('refuses the comparisons the ORM offers on a list of keys, which is why they go through fns', async () => {
     await expect(
-      db.orm.public.Product.where((p) => p.attributes.keys().eq('colour')).all(),
+      db.orm.public.Product.where((p) => p.attributes.hstoreKeys().eq('colour')).all(),
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
-    expect(await db.orm.public.Product.where((p) => p.attributes.keys().isNull()).all()).toEqual(
-      [],
-    );
+    expect(
+      await db.orm.public.Product.where((p) => p.attributes.hstoreKeys().isNull()).all(),
+    ).toEqual([]);
   });
 
   it('sets and removes one key without reading the row first', async () => {
@@ -166,11 +166,11 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     await db.orm.public.Product.create({ id: 3, name: 'brick', attributes: { weight: '10' } });
     await db.orm.public.Product.create({ id: 4, name: 'pebble', attributes: { weight: '9' } });
 
-    const asText = await db.orm.public.Product.where((p) => p.attributes.hasKey('weight'))
-      .orderBy((p) => p.attributes.get('weight').asc())
+    const asText = await db.orm.public.Product.where((p) => p.attributes.hstoreHasKey('weight'))
+      .orderBy((p) => p.attributes.hstoreGet('weight').asc())
       .all();
     const heavy = await db.orm.public.Product.where((p, { fns }) =>
-      fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+      fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
     ).all();
 
     expect({ asText: ids(asText), heavy: ids(heavy) }).toEqual({ asText: [3, 4], heavy: [3] });
@@ -178,7 +178,7 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     await db.orm.public.Product.create({ id: 5, name: 'slab', attributes: { weight: '10 kg' } });
     await expect(
       db.orm.public.Product.where((p, { fns }) =>
-        fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+        fns.raw`(${fns.hstoreGet(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
       ).all(),
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
   });
