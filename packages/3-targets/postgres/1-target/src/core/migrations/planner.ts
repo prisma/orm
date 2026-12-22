@@ -124,8 +124,9 @@ import {
   postgresStoredKeyFillCalls,
   postgresStoredValueCallClasses,
   postgresStoredValueCalls,
+  postgresVariantColumnClears,
+  postgresVariantMoveChecks,
   postgresVariantRowCalls,
-  postgresVariantStartCalls,
   storedValueCallsStrategy,
 } from './stored-value-calls';
 import {
@@ -408,14 +409,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       return plannerFailure([storedRewrites.failure]);
     }
     const variantMoves = planVariantStorageMoves(options);
-    const variantStart =
-      options.fromContract === null
-        ? { checks: [], clears: [], clearedFields: new Map() }
-        : postgresVariantStartCalls(
-            variantMoves,
-            planVariantColumnClears(options),
-            options.fromContract,
-          );
+    const variantChecks = postgresVariantMoveChecks(variantMoves, options.fromContract);
+    const variantClears = postgresVariantColumnClears(
+      planVariantColumnClears(options),
+      options.fromContract,
+    );
     // Strategies get two views of the start state. `schema` is one namespace node, for probes by bare table name in the planned namespace (shared-temp-default safety, FK/unique probes); a flat merge of every namespace would collide same-named tables. `startTree` and `endTree` are the whole trees, for decisions that cross tables and namespaces, such as the foreign keys that depend on a primary key.
     const relationalSchema = relationalNamespaceNode(schema, schemaName);
 
@@ -586,11 +584,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       );
     };
     const calls = [
-      ...variantStart.checks,
+      ...variantChecks,
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
-      ...variantStart.clears,
+      ...variantClears.calls,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
@@ -649,7 +647,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           variantRows: storedRewrites.value.variantRows,
-          clearedFields: variantStart.clearedFields,
+          clearedFields: variantClears.clearedFields,
         }),
         {
           fromContract: options.fromContract,

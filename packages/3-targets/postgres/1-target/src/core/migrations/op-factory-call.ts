@@ -164,7 +164,7 @@ import {
   storedValueText,
 } from './operations/stored-values';
 import { dropTable, renameTable } from './operations/tables';
-import { clearVariantColumn, fillVariantColumn } from './operations/variant-fills';
+import { clearVariantColumn, fillVariantColumn } from './operations/variant-rows';
 import { buildAddNotNullColumnWithTemporaryDefaultOperation } from './planner-recipes';
 import {
   alterTypeCheck,

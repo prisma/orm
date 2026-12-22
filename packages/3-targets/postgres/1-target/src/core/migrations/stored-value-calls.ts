@@ -27,7 +27,7 @@ import {
   RenameStoredKeyCall,
   ReplaceStoredValueCall,
 } from './op-factory-call';
-import { requireNoVariantRows } from './operations/variant-fills';
+import { requireNoVariantRows } from './operations/variant-rows';
 import type { CallMigrationStrategy } from './planner-strategies';
 import { emissionSchemaForNamespace } from './resolve-ddl-schema';
 
@@ -190,26 +190,37 @@ export function postgresMarkedRemoval(
 }
 
 /**
- * For the variants that move between their base's table and a table of their own, the checks a plan starts with, each that the variant has no rows; and for the variant fields whose shared column the plan clears, the clears, each with the field and how to keep its values. Both name tables as the origin contract does: the checks run before anything else, and the clears name a table and column the plan neither renames nor drops. The clears run after the structural calls, which drop or rewrite a derived required check that would refuse them.
+ * The checks a plan starts with, one for each variant that moves between its base's table and a table of its own, that the variant has no rows. They run before anything else, so they name tables as the origin contract does.
  */
-export function postgresVariantStartCalls(
+export function postgresVariantMoveChecks(
   moves: readonly VariantStorageMove[],
+  fromContract: Contract<SqlStorage> | null,
+): readonly PostgresOpFactoryCall[] {
+  if (fromContract === null) return [];
+  return moves.map(
+    (move) =>
+      new RawSqlCall(
+        requireNoVariantRows(emissionSchemaForNamespace(fromContract, move.namespaceId), move),
+      ),
+  );
+}
+
+/**
+ * The clears of the variant fields whose shared column the plan clears, each with the field and how to keep its values. They run after the structural calls, which drop or rewrite a derived required check that would refuse them, and name a table and column the plan neither renames nor drops.
+ */
+export function postgresVariantColumnClears(
   clears: readonly VariantColumnClear[],
-  fromContract: Contract<SqlStorage>,
+  fromContract: Contract<SqlStorage> | null,
 ): {
-  readonly checks: readonly PostgresOpFactoryCall[];
-  readonly clears: readonly PostgresOpFactoryCall[];
+  readonly calls: readonly PostgresOpFactoryCall[];
   readonly clearedFields: ReadonlyMap<OpFactoryCall, VariantColumnClear>;
 } {
-  const schemaOf = (namespaceId: string) => emissionSchemaForNamespace(fromContract, namespaceId);
-  const checks = moves.map(
-    (move) => new RawSqlCall(requireNoVariantRows(schemaOf(move.namespaceId), move)),
-  );
+  if (fromContract === null) return { calls: [], clearedFields: new Map() };
   const cleared = clears.map(
     (clear) =>
       [
         new ClearVariantColumnCall(
-          schemaOf(clear.namespaceId),
+          emissionSchemaForNamespace(fromContract, clear.namespaceId),
           clear.table,
           clear.column,
           clear.rows,
@@ -217,9 +228,5 @@ export function postgresVariantStartCalls(
         clear,
       ] as const,
   );
-  return {
-    checks,
-    clears: cleared.map(([call]) => call),
-    clearedFields: new Map(cleared),
-  };
+  return { calls: cleared.map(([call]) => call), clearedFields: new Map(cleared) };
 }
