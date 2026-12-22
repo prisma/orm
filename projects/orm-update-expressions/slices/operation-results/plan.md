@@ -138,7 +138,7 @@ After each dispatch the workspace compiles, every gate passes, and the orchestra
 
 ### Close of the widened slice
 
-1. Manual QA of the widened design: the script `manual-qa.md` gains scenarios for a comparison on a condition and for the upgrade instructions followed on code written for the last release; one `drive-qa-run` report.
+1. Manual QA of the widened design: dropped by the operator on 2026-12-22.
 2. The slice spec's done conditions walked one by one.
 3. Push; the pull request description is rewritten; the break records follow the `API compatibility` job.
 4. The operator is told, and the code walkthrough resumes at chunk 4 on the new code.
