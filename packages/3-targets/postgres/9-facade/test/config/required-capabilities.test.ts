@@ -205,7 +205,7 @@ describe('contract emit for a contract that lists no required capabilities', () 
     ['a bare path', (schemaPath: string) => schemaPath],
     ['an entry without the list', (schemaPath: string) => ({ path: schemaPath })],
   ])(
-    'writes the newest version’s list and the driver’s for a Prisma schema given as %s, and warns once with the block to add',
+    'writes PostgreSQL 18’s list and the driver’s for a Prisma schema given as %s, and warns once with the block to add',
     async (_, contractOf) => {
       const { dir, schemaPath } = await schemaDir();
 
@@ -260,7 +260,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       ...ifDefined('requiredCapabilities', capabilities),
     });
 
-  it('writes the newest version’s list and the driver’s for prismaContract, and warns once with the block to add', async () => {
+  it('writes PostgreSQL 18’s list and the driver’s for prismaContract, and warns once with the block to add', async () => {
     const { dir, schemaPath } = await schemaDir();
 
     const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);

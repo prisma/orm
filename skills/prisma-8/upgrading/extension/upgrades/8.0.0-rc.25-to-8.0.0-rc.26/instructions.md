@@ -173,7 +173,7 @@ changes:
         - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(?:sql|postgres)[''"]?\s*:'
   - id: extension-capability-exports-moved
     summary: |
-      `postgresAdapterCapabilities` is now empty, and Prisma 9.0 removes it. `POSTGRES_MIN_SERVER_VERSION`'s new home is `@prisma/orm-target-postgres/target/server-version-range`; its old import path keeps working until Prisma 9.0 removes it. `renderLoweredSql` ignores its last argument, the capabilities, and Prisma 9.0 removes it. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
+      `postgresAdapterCapabilities` is now empty, and Prisma 9.0 removes it. `POSTGRES_MIN_SERVER_VERSION`'s new home is `@prisma/orm-target-postgres/target/server-version-range`; its old import path keeps working until 8.0.0-rc.29, which removes it. `renderLoweredSql` ignores its last argument, the capabilities. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -1393,7 +1393,7 @@ A package that adds a SQL target answers what a database lacks of the contract's
 
 ### `extension-capability-exports-moved`
 
-Change these, if the extension has them. The old import paths and the ignored last argument of `renderLoweredSql` keep compiling until Prisma 9.0 removes them. `pgVersion` is gone now, and `postgresAdapterCapabilities` is empty, so code that reads one of its flags no longer compiles:
+Change these, if the extension has them. The old import path of `POSTGRES_MIN_SERVER_VERSION` keeps compiling until 8.0.0-rc.29, which removes it. `pgVersion` is gone now, and `postgresAdapterCapabilities` is empty, so code that reads one of its flags no longer compiles:
 
 | Before | After |
 | --- | --- |

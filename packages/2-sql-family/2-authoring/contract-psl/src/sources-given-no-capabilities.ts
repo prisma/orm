@@ -11,7 +11,11 @@ export type RebuildWithRequiredCapabilities = (
   requiredCapabilities: RequiredCapabilities,
 ) => ContractConfig;
 
-/** What a target's config gives a Prisma schema source it builds again: its rule for a missing list and the mixins it supplies. */
+/**
+ * What a target's config gives a Prisma schema source it builds again: its rule for a missing list and the mixins it supplies.
+ *
+ * @deprecated Prisma 9.0 removes it.
+ */
 export interface TargetCapabilityOptions {
   readonly missingRequiredCapabilities: MissingRequiredCapabilities;
   readonly capabilityMixins: readonly CapabilityMixin[];

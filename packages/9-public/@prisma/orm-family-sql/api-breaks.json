@@ -5019,7 +5019,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Replaced by `rebuildOfSourceGivenNoCapabilities`, which returns how to build the source again with a list: PostgreSQL gives a source built with no list its release-candidate default by rebuilding it, now that nothing adds capabilities to a contract. Prisma 8.0 removes both."
+    "reason": "Replaced by `rebuildOfSourceGivenNoCapabilities`, which returns how to build the source again with a list: PostgreSQL gives a source built with no list its release-candidate default by rebuilding it, now that nothing adds capabilities to a contract. Prisma 9.0 removes both."
   },
   {
     "path": "./orm-client",
