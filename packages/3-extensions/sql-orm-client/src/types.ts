@@ -422,22 +422,14 @@ type SpecOf<E> = E extends Expression<infer T> ? T : never;
 type ImplReturnSpec<Impl> = Impl extends (...args: never[]) => infer Ret ? SpecOf<Ret> : never;
 
 /**
- * Whether an operation's result on a field can be null. On a field that cannot be null, the operation's signature says so: an operation that is null when an operand is has one overload for operands that cannot be null and a last one for the rest, and `Returns` is read from the last. The arguments of the call do not count.
+ * Whether an operation's result on a field can be null. On a field that cannot be null it can only if the operation has no overload that is never null: an operation that is null when an operand is has one for operands that cannot be null, and a last one for the rest. The arguments of the call do not count.
  */
-type OperationResultNullable<
-  Impl,
-  Returns,
-  CodecId extends string,
-  ReceiverNullable extends boolean,
-> = [ReceiverNullable] extends [false]
-  ? Impl extends (
-      self: Expression<{ codecId: CodecId; nullable: false }>,
-      ...rest: never
-    ) => { readonly returnType: { readonly nullable: false } }
+type OperationResultNullable<Impl, ReceiverNullable extends boolean> = [ReceiverNullable] extends [
+  false,
+]
+  ? Impl extends (...args: never) => { readonly returnType: { readonly nullable: false } }
     ? false
-    : Returns extends { readonly nullable: false }
-      ? false
-      : true
+    : true
   : true;
 
 type OperationResult<
@@ -460,7 +452,6 @@ type OperationResult<
 type QueryOperationMethod<
   Op,
   TContract extends Contract<SqlStorage>,
-  CodecId extends string,
   ReceiverNullable extends boolean,
 > = Op extends {
   readonly impl: (...args: never[]) => unknown;
@@ -472,7 +463,7 @@ type QueryOperationMethod<
         ) => OperationResult<
           TContract,
           Returns,
-          OperationResultNullable<Op['impl'], Returns, CodecId, ReceiverNullable>
+          OperationResultNullable<Op['impl'], ReceiverNullable>
         >
       : never
     : never
@@ -519,18 +510,8 @@ type MatchingNamed<M, Name extends string> = M extends unknown
     : never
   : never;
 
-type CodecOperationsOf<
-  M,
-  TContract extends Contract<SqlStorage>,
-  CodecId extends string,
-  Nullable extends boolean,
-> = {
-  [Name in MatchingNames<M>]: QueryOperationMethod<
-    MatchingNamed<M, Name>,
-    TContract,
-    CodecId,
-    Nullable
-  >;
+type CodecOperationsOf<M, TContract extends Contract<SqlStorage>, Nullable extends boolean> = {
+  [Name in MatchingNames<M>]: QueryOperationMethod<MatchingNamed<M, Name>, TContract, Nullable>;
 };
 
 /** The column methods every package's operations give a field of the codec. */
@@ -541,7 +522,6 @@ type CodecOperations<
 > = CodecOperationsOf<
   MatchingOperations<ExtractQueryOperationTypes<TContract>, CodecId, ExtractCodecTypes<TContract>>,
   TContract,
-  CodecId,
   Nullable
 >;
 
