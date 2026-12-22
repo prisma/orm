@@ -17,7 +17,7 @@ changes:
         - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
   - id: create-needs-foreign-key-or-callback
     summary: |
-      In the SQL ORM client, `create()` with a row that leaves out a required foreign key no longer compiles unless the row has a relation callback. It used to compile on a model with a relation in both directions, and the database refused the row. This applies to every model, polymorphic or not.
+      In the SQL ORM client, `create()` with a row that leaves out a required field a relation uses as its key no longer compiles unless the row has a relation callback. Such a field is a foreign key, as `authorId`, or a field that another model's relation points to, as an `id` without a default. It used to compile, and the database refused the row. This applies to every model, polymorphic or not.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -56,7 +56,7 @@ In every file matched by `detection`, find the creates and upserts after `varian
 
 ## `create-needs-foreign-key-or-callback`
 
-Where the compiler reports a missing foreign key, or a missing relation field, in a `create()` of the SQL ORM client, give the key or a callback that supplies it:
+Where the compiler reports a missing key field, such as `authorId` or an `id` without a default, or a missing relation field, in a `create()` of the SQL ORM client, give the field, or for a foreign key a callback that supplies it:
 
 ```ts
 // Before: compiled, and the database refused the row

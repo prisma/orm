@@ -359,7 +359,7 @@ describe('a promise pending when close() is called on a client that owns its poo
 
     const outcome = await closeWhilePending(
       db,
-      db.orm.public.User.create({ email: 'ada@example.com', name: 'Ada' }),
+      db.orm.public.User.create({ id: 1, email: 'ada@example.com', name: 'Ada' }),
     );
 
     expect(outcome).toEqual({ resolved: expect.objectContaining({ email: 'ada@example.com' }) });
@@ -370,12 +370,17 @@ describe('a promise pending when close() is called on a client that owns its poo
     [
       "include('posts').create()",
       (db: Awaited<ReturnType<typeof connectedClient>>) =>
-        db.orm.public.User.include('posts').create({ email: 'ada@example.com', name: 'Ada' }),
+        db.orm.public.User.include('posts').create({
+          id: 1,
+          email: 'ada@example.com',
+          name: 'Ada',
+        }),
     ],
     [
       'nested create',
       (db: Awaited<ReturnType<typeof connectedClient>>) =>
         db.orm.public.User.create({
+          id: 1,
           email: 'ada@example.com',
           name: 'Ada',
           posts: (post) => post.create([{ id: 1, title: 'Hello', views: 0 }]),
@@ -396,6 +401,7 @@ describe('a promise pending when close() is called on a client that owns its poo
     const db = await connectedClient();
 
     const created = await db.orm.public.User.include('posts').create({
+      id: 1,
       email: 'ada@example.com',
       name: 'Ada',
     });
