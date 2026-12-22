@@ -181,6 +181,32 @@ describe('the SQL of <field>_nearest', () => {
     ]);
   });
 
+  it('keeps a maxDistance the options object inherits', () => {
+    const { plan } = db.orm.public.Place.using
+      .location_nearest(here, Object.create({ maxDistance: 2 }))
+      .select('id')
+      .prepared.all();
+    expect(db.toSql(plan).sql).toContain('WHERE ST_DWithin("place"."location", $1::geometry, $2)');
+  });
+
+  it('refuses a value it cannot print, with the structured error', () => {
+    const unprintable = Object.defineProperties(Object.create(null), {
+      toString: { value: null },
+      [Symbol.toStringTag]: {
+        get() {
+          throw new Error('no tag');
+        },
+      },
+    });
+    expect(nearest({ maxDistance: unprintable })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'Cannot call location_nearest on Place: maxDistance [unprintable value] is not a number',
+      }),
+    );
+  });
+
   it.each([
     [null, 'null'],
     ['3', '"3"'],

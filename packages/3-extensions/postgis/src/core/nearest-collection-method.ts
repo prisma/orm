@@ -107,7 +107,11 @@ function shown(value: unknown): string {
   try {
     return String(value);
   } catch {
-    return Object.prototype.toString.call(value);
+    try {
+      return Object.prototype.toString.call(value);
+    } catch {
+      return '[unprintable value]';
+    }
   }
 }
 
@@ -148,7 +152,7 @@ function maxDistanceOf(call: Call, maxDistanceOrOptions: unknown): number | unde
       );
     }
   }
-  if (!Object.hasOwn(maxDistanceOrOptions, 'maxDistance')) return undefined;
+  if (!('maxDistance' in maxDistanceOrOptions)) return undefined;
   const { maxDistance } = maxDistanceOrOptions;
   if (maxDistance === undefined) throw undefinedOption(call, 'maxDistance');
   return checkedMaxDistance(call, 'maxDistance', maxDistance);
