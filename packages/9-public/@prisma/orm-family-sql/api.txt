@@ -1218,6 +1218,11 @@
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
+./contract-psl/provider: deprecated: function rebuildOfSourceGivenNoCapabilities(source: object): SourceRebuild | undefined
+./contract-psl/provider: deprecated: interface TargetCapabilityOptions
+./contract-psl/provider: deprecated: type RebuildWithRequiredCapabilities = (requiredCapabilities: RequiredCapabilities) => ContractConfig
+./contract-psl/provider: deprecated: type RebuildWithTargetCapabilities = (options: TargetCapabilityOptions) => ContractConfig
+./contract-psl/provider: deprecated: type SourceRebuild = { readonly kind: 'list'; readonly rebuild: RebuildWithRequiredCapabilities; } | { readonly kind: 'schema'; readonly rebuild: RebuildWithTargetCapabilities; }
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
 ./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): SourceRebuild | undefined
 ./contract-psl/provider: interface PrismaContractOptions

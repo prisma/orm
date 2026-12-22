@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { timeouts } from '@repo/test-utils';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineContract } from '../../src/exports/contract-builder';
 
 // Written out by hand, so that a change to the default, or to the lists it is made of, fails here.
@@ -34,20 +35,45 @@ describe('what a PostgreSQL contract that lists no capabilities requires, for al
     expect([...contract.requiredCapabilities].sort()).toEqual(defaultAsShipped);
   });
 
-  it('stays PostgreSQL 18 when Prisma supports a newer version, which only new projects follow', async () => {
-    vi.resetModules();
-    vi.doMock('@internal/target-postgres/server-version-range', async (original) => ({
-      ...(await original<object>()),
-      POSTGRES_NEWEST_VERSION: 19,
-    }));
-    try {
+  describe('when Prisma supports a newer version', () => {
+    beforeAll(() => {
+      vi.resetModules();
+      vi.doMock('@internal/target-postgres/server-version-range', async (original) => ({
+        ...(await original<object>()),
+        POSTGRES_NEWEST_VERSION: 19,
+      }));
+    });
+
+    afterAll(() => {
+      vi.doUnmock('@internal/target-postgres/server-version-range');
+      vi.resetModules();
+    });
+
+    it('stays PostgreSQL 18, and only new projects follow the newer version', async () => {
       expect(await import('../../src/contract/default-required-capability-lists')).toMatchObject({
         defaultRequiredCapabilityLists: ['postgres18', 'postgresDriver'],
         newProjectCapabilityLists: ['postgres19', 'postgresDriver'],
       });
-    } finally {
-      vi.doUnmock('@internal/target-postgres/server-version-range');
-      vi.resetModules();
-    }
+    });
+
+    it(
+      'is what the warnings say to write',
+      async () => {
+        const { capabilitiesBlockNotListed, inDefineContract, requiredCapabilitiesNotListed } =
+          await import('../../src/config/required-capabilities-not-listed');
+        const warnings = [
+          capabilitiesBlockNotListed('contract.prisma'),
+          requiredCapabilitiesNotListed(inDefineContract('contract.ts'), 'contract.ts'),
+        ];
+        expect(warnings.map(({ data }) => data)).toEqual([
+          { block: expect.stringContaining('+postgres18\n') },
+          {
+            line: 'requiredCapabilities: [...postgres18, ...postgresDriver]',
+            imports: expect.stringContaining('postgres18, postgresDriver'),
+          },
+        ]);
+      },
+      timeouts.coldTransformImport,
+    );
   });
 });

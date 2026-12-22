@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 describe('prisma7Schema', () => {
-  it('writes the newest version’s list and the driver’s for a call with no list, and emit warns', async () => {
+  it('writes PostgreSQL 18’s list and the driver’s for a call with no list, and emit warns', async () => {
     const dir = await scratchDir('postgres-prisma7-required-capabilities-');
     tempDirs.push(dir);
     const schemaPath = join(dir, 'schema.prisma');
@@ -82,7 +82,7 @@ describe('prisma7Schema', () => {
 });
 
 describe('prisma7Contract given to defineConfig with no capabilities, as a release candidate’s docs built it', () => {
-  it('emits a schema with a scalar list with the newest version’s list and the driver’s, and warns with the option to add', async () => {
+  it('emits a schema with a scalar list with PostgreSQL 18’s list and the driver’s, and warns with the option to add', async () => {
     const dir = await scratchDir('postgres-prisma7-required-capabilities-');
     tempDirs.push(dir);
     const schemaPath = join(dir, 'schema.prisma');

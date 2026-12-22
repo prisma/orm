@@ -10,7 +10,6 @@ import {
   tsObjectSource,
 } from '@internal/ts-render';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { newProjectCapabilityLists } from '../contract/default-required-capability-lists';
 import { configModule } from './module-base';
 
 /** A call of `callee` with arguments that are already source, on one line when it fits and one argument per line when it does not. */
@@ -26,7 +25,7 @@ export class Prisma7SchemaContractEntry extends TsExpression {
 
   constructor(
     private readonly path: string,
-    capabilityLists: readonly string[] = newProjectCapabilityLists,
+    capabilityLists: readonly string[],
   ) {
     super();
     this.#required = new RequiredCapabilitiesList(configModule, capabilityLists);

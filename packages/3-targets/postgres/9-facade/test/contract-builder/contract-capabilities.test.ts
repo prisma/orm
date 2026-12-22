@@ -73,7 +73,7 @@ describe('the required capabilities of a TypeScript contract', () => {
 });
 
 describe('a TypeScript contract that lists no required capabilities, as a release candidate wrote it', () => {
-  it('requires the newest version’s list and the driver’s, which init writes', () => {
+  it('requires PostgreSQL 18’s list and the driver’s', () => {
     expect(defineContract({}).requiredCapabilities).toEqual(
       defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] })
         .requiredCapabilities,

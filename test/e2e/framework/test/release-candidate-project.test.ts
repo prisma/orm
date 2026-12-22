@@ -228,7 +228,7 @@ describe('a project as the last release candidate left it', {
   );
 
   it.each(Object.entries(projects))(
-    '%s: emit succeeds with the newest version’s list and the driver’s, each key prefixed by its provider, and warns what to write',
+    '%s: emit succeeds with PostgreSQL 18’s list and the driver’s, each key prefixed by its provider, and warns what to write',
     async (_, project) => {
       const emitted = await emitCopyOf(project);
 
