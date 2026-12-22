@@ -1,6 +1,6 @@
 # ADR 351 — A filter value that is `undefined` is refused
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-21
 **Related:** [ADR 259 — Query fragments are functions](ADR%20259%20-%20Query%20fragments%20are%20functions.md) (`with` and `optionalFilters`), [ADR 265 — A collection keeps its class through the chain](ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md) (`where(all())` and writes that need a condition), [ADR 272 — Packages contribute collection methods computed from a model](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) (contributed methods), [ADR 299 — Prisma 8 has no `Prisma.skip`](ADR%20299%20-%20Prisma%208%20has%20no%20Prisma.skip.md), [ADR 210 — Prepared Statements](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) and [ADR 318 — MongoDB prepared statements](ADR%20318%20-%20MongoDB%20prepared%20statements.md) (a parameter bound to `undefined`).
 
