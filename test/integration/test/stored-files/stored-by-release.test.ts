@@ -51,9 +51,19 @@ const targets: Readonly<Record<string, Target>> = {
 
 /** The `application.ts` of a sample. */
 interface Application {
-  query(url: string, log: Record<'info' | 'warn' | 'error', (event: unknown) => void>): unknown;
+  /** What `readRows` gives for the rows the release's client wrote. */
+  readonly rows: Record<string, readonly unknown[]>;
+  readRows(
+    url: string,
+    log: Record<'info' | 'warn' | 'error', (event: unknown) => void>,
+  ): Promise<unknown>;
+  /** Creates a row and gives it back as read, with the id and the defaults the client filled in. */
+  addRow(url: string): Promise<{ readonly id: string }>;
   readContract?(url: string, storageHash: string): Promise<unknown>;
 }
+
+const applicationOf = (project: Project): Promise<Application> =>
+  import(join(project.testDir, 'application.ts'));
 
 interface Project {
   readonly testDir: string;
@@ -181,11 +191,7 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
     it('is read by the commands and the client that run before the first deploy, which change no file and no saved field', async () => {
       const log = await onDatabase('migration', 'log');
       expect(Reflect.get(Object(log), 'records')).toHaveLength(database.savedLedger.length);
-      expect(log).toMatchObject({
-        records: expect.arrayContaining(
-          database.savedLedger.map((entry) => expect.objectContaining(entry)),
-        ),
-      });
+      expect(log).toMatchObject({ records: containing(database.savedLedger) });
       if (sample.deployTo !== undefined) {
         expect(await onDatabase('migration', 'status', ...to)).toMatchObject({
           spaces: spaces.map((spaceId) => ({
@@ -209,15 +215,15 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
         expect(await onDatabase('db', 'update', '--dry-run')).toMatchObject({ operations: [] });
       }
 
-      const application: Application = await import(join(project.testDir, 'application.ts'));
+      const application = await applicationOf(project);
       const warnings: unknown[] = [];
       expect(
-        await application.query(database.url, {
+        await application.readRows(database.url, {
           info: () => {},
           warn: (event) => warnings.push(event),
           error: (event) => warnings.push(event),
         }),
-      ).toEqual([]);
+      ).toEqual(application.rows);
       expect(warnings).toEqual([]);
 
       for (const storageHash of database.storedContracts) {
@@ -234,12 +240,21 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
 
     it('needs no change from the first deploy, and db verify accepts it', async () => {
       if (sample.deployTo === undefined) {
-        // An update with nothing to do signs the database again, so the records are compared before it.
         expect(await onDatabase('db', 'update')).toMatchObject({ operations: [] });
+        // An update with nothing to do signs the database again and may add to the ledger.
+        const records = await database.records();
+        for (const [table, rows] of Object.entries(database.savedRecords)) {
+          expect(records[table], table).toEqual(
+            containing(rows.map(({ signed_at: _s, updatedAt: _u, ...row }) => row)),
+          );
+        }
       } else {
         expect(await onDatabase('db', 'migrate', ...to)).toMatchObject({ migrations: [] });
         await nothingChanged();
       }
+      expect(await onDatabase('migration', 'log')).toMatchObject({
+        records: containing(database.savedLedger),
+      });
       expect(await onDatabase('db', 'verify')).toMatchObject({
         outcome: 'match',
         spaces: spaces.map((spaceId) => ({ spaceId, issues: [], warnings: [] })),
@@ -247,19 +262,19 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
       });
     });
 
-    it('has a project whose migrations pass migration check, and whose contract is emitted with the same hashes and models', async () => {
+    it('keeps its rows, and takes a new one from the client', async () => {
+      const application = await applicationOf(project);
+      const silent = { info: () => {}, warn: () => {}, error: () => {} };
+      expect(await application.readRows(database.url, silent)).toEqual(application.rows);
+      expect((await application.addRow(database.url)).id).toMatch(/^[0-9a-f-]{24,36}$/);
+    });
+
+    it('has a project whose migrations pass migration check, and whose contract is emitted as the release emitted it', async () => {
       if (migrations.length > 0) await succeeds(project, 'migration', 'check');
       await succeeds(project, 'contract', 'emit');
-      const {
-        extensions: _e,
-        meta: _m,
-        _generated: _g,
-        formatVersion: _f,
-        ...covered
-      } = json(join(dir, 'contract.json'));
-      const emitted = json(join(project.testDir, 'contract.json'));
-      expect(emitted).toMatchObject(covered);
-      expect(hashesOf(emitted)).toEqual(hashesOf(covered));
+      expect(emittedContent(json(join(project.testDir, 'contract.json')))).toEqual(
+        emittedContent(json(join(dir, 'contract.json'))),
+      );
     });
   });
 
@@ -293,6 +308,22 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
             '--permit-policy-change',
           ),
         ).toMatchObject({ migrations: { length: deployed.length } });
+        const log = await onDatabase('migration', 'log');
+        expect(Reflect.get(Object(log), 'records')).toHaveLength(deployed.length);
+        expect(log).toMatchObject({
+          records: containing(
+            deployed.map((migration) => {
+              const { from, to, migrationHash } = json(join(migration, 'migration.json'));
+              return {
+                spaceId: spaceOf(migration),
+                dirName: basename(migration),
+                migrationHash,
+                to,
+                ...(from === null ? {} : { from }),
+              };
+            }),
+          ),
+        });
         expect(await onDatabase('db', 'verify')).toMatchObject({
           outcome: 'match',
           spaces: spaces.map((spaceId) => ({ spaceId, issues: [], warnings: [] })),
@@ -309,15 +340,28 @@ function spaceOf(path: string): string {
   return space;
 }
 
-function hashesOf(contract: {
-  readonly profileHash: string;
-  readonly storage: { readonly storageHash: string };
-  readonly execution?: { readonly executionHash: string };
+/** Matches a list that has each of `items`, whatever fields and other items it has too. */
+function containing(items: readonly object[]): unknown {
+  return expect.arrayContaining(items.map((item) => expect.objectContaining(item)));
+}
+
+/** What a later release must emit unchanged for an unchanged source, format version included, because the release that wrote it must still read it. What an extension says about itself may grow. */
+function emittedContent({
+  meta: _meta,
+  _generated,
+  extensions,
+  ...content
+}: Record<string, unknown> & {
+  readonly extensions: Record<string, { id: string; familyId: string; targetId: string }>;
 }) {
   return {
-    storage: contract.storage.storageHash,
-    profile: contract.profileHash,
-    execution: contract.execution?.executionHash,
+    ...content,
+    extensions: Object.fromEntries(
+      Object.entries(extensions).map(([key, { id, familyId, targetId }]) => [
+        key,
+        { id, familyId, targetId },
+      ]),
+    ),
   };
 }
 

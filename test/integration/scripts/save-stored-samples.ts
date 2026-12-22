@@ -8,7 +8,7 @@
  *     writes the folder of the root version, then removes the samples of pre-releases. It refuses to replace a release's.
  *   node test/integration/scripts/save-stored-samples.ts --compare build
  *   node test/integration/scripts/save-stored-samples.ts --compare published
- *     writes the samples again, with the built packages or with the ones on the registry, and lists what differs from the saved folder of the root version, apart from times and what is made from them. It changes no saved file.
+ *     writes the samples again, with the built packages or with the ones on the registry, and lists what differs from the saved folder of the root version, or of the newest release that has one, apart from times and what is made from them. It changes no saved file.
  */
 import { execFile } from 'node:child_process';
 import {
@@ -27,6 +27,7 @@ import { parseArgs, promisify } from 'node:util';
 import { createDevDatabase, withClient } from '@repo/test-utils';
 import { BSON, type Db, type Document, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { supplyChainSettings } from '../../../scripts/public-api/compat-install.mjs';
 import { planWorkspace } from '../../../scripts/release-plan-workspace.ts';
 
 const execFileAsync = promisify(execFile);
@@ -86,6 +87,12 @@ function startProject(destination: Destination, name: string, databaseUrl: strin
     prismaIn: (dir: string, ...args: readonly string[]) =>
       run(join(project, dir), destination.cli, args),
     node: (script: string) => run(project, script, []),
+    /** One row of each model, written by the release's own client. */
+    writeRows: () =>
+      run(project, '--input-type=module', [
+        '--eval',
+        `import { writeRows } from './application.ts';\nawait writeRows(process.env.DATABASE_URL);`,
+      ]),
   };
 }
 
@@ -129,6 +136,7 @@ async function saveMigratedProject(running: Project, database: MigratedDatabase)
   await prisma('migration', 'ref', 'invariant', 'add', 'production', INVARIANT);
   await prisma('migration', 'ref', 'policy', 'set', 'production', '--change', 'migrate');
   await prisma('db', 'migrate', '--to', 'production', '--permit-policy-change');
+  await running.writeRows();
 
   writeFileSync(join(project, 'database.json'), await database.save());
 }
@@ -142,6 +150,7 @@ async function saveUpdatedProject(running: Project, database: Database): Promise
   running.useContract('changed');
   await running.prisma('contract', 'emit');
   await running.prisma('db', 'update');
+  await running.writeRows();
 
   writeFileSync(join(running.project, 'database.json'), await database.save());
 }
@@ -183,7 +192,15 @@ function recordedByPostgres(url: string): Promise<string> {
       );
       rows[name] = recorded.rows.map(({ row }) => row);
     }
-    return `${JSON.stringify({ statements: statements.rows.map(({ sql }) => sql), rows }, null, 2)}\n`;
+    const applicationTables = await client.query<{ name: string }>(
+      `SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables WHERE schemaname NOT IN ('prisma', 'stored_sample', 'pg_catalog', 'information_schema') ORDER BY name`,
+    );
+    const applicationRows: Record<string, readonly string[]> = {};
+    for (const { name } of applicationTables.rows) {
+      const written = await client.query<{ row: string }>(`SELECT t::text AS row FROM ${name} t`);
+      applicationRows[name] = written.rows.map(({ row }) => row);
+    }
+    return `${JSON.stringify({ statements: statements.rows.map(({ sql }) => sql), rows, applicationRows }, null, 2)}\n`;
   });
 }
 
@@ -197,7 +214,7 @@ const savePostgres = (destination: Destination) =>
       seed: () =>
         withClient(url, async (client) => {
           await client.query(
-            `INSERT INTO "user" (id, email, nicknames, scores) VALUES (gen_random_uuid(), 'ada@example.com', '{}', '{}')`,
+            `INSERT INTO "user" (id, email, nicknames, scores, "createdAt") VALUES ('018f3c5e-0000-7000-8000-000000000001', 'ada@example.com', '{}', '{}', '2027-01-01T00:00:00Z')`,
           );
         }),
       fillMigration: (source) =>
@@ -247,7 +264,7 @@ async function recordedByMongo(db: Db): Promise<string> {
       name: String(name),
       options: Reflect.get(Object(info), 'options'),
       indexes: indexes.filter((index) => String(index['name']) !== '_id_'),
-      documents: String(name).startsWith('prisma_') ? await collection.find().toArray() : [],
+      documents: await collection.find().toArray(),
     });
   }
   return `${BSON.EJSON.stringify({ collections }, undefined, 2, { relaxed: false })}\n`;
@@ -269,9 +286,12 @@ async function saveMongo(destination: Destination): Promise<void> {
       saveMigratedProject(startProject(destination, 'mongo', migrated.url), {
         ...migrated,
         seed: async () => {
-          await migrated.db
-            .collection('users')
-            .insertOne({ email: 'ada@example.com', nicknames: [], scores: [] });
+          await migrated.db.collection('users').insertOne({
+            _id: new BSON.ObjectId('65f000000000000000000001'),
+            email: 'ada@example.com',
+            nicknames: [],
+            scores: [],
+          });
         },
         fillMigration: (source) =>
           [
@@ -347,7 +367,12 @@ async function published(): Promise<Destination> {
     cli,
     "import { runOrmBin } from '@prisma/orm-toolchain/cli';\n\nawait runOrmBin();\n",
   );
-  await execFileAsync('pnpm', ['install', '--ignore-workspace', '--ignore-scripts'], {
+  const settings = supplyChainSettings(readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8'));
+  writeFileSync(
+    join(dir, 'pnpm-workspace.yaml'),
+    `${JSON.stringify({ packages: [], ...settings }, null, 2)}\n`,
+  );
+  await execFileAsync('pnpm', ['install', '--no-frozen-lockfile', '--ignore-scripts'], {
     cwd: dir,
   });
   return { dir: join(dir, 'samples'), cli };
@@ -363,9 +388,13 @@ function comparable(dir: string): ReadonlyMap<string, string> {
   for (const file of files.filter((path) => basename(path) === 'migration.json')) {
     const name = basename(dirname(file));
     migrationNames.add(name);
+    const hash: string = JSON.parse(readFileSync(file, 'utf8')).migrationHash;
     migrationHashes.set(
-      JSON.parse(readFileSync(file, 'utf8')).migrationHash,
-      `<hash of ${name.slice(name.indexOf('_') + 1)}>`,
+      hash,
+      hash.replace(
+        /[0-9a-f]+$/,
+        (digits) => `<${digits.length} digits, hash of ${name.slice(name.indexOf('_') + 1)}>`,
+      ),
     );
   }
   const withoutTimes = (text: string) => {
@@ -387,20 +416,32 @@ function comparable(dir: string): ReadonlyMap<string, string> {
   );
 }
 
+/** The folder of the root version, or of the newest release before it, because most releases save none. */
+function newestSaved(): string {
+  if (existsSync(saved)) return saved;
+  const newest = readdirSync(everyRelease, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map(({ name }) => name)
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    .at(-1);
+  if (newest === undefined) throw new Error(`${relative(repoRoot, everyRelease)} has no samples`);
+  return join(everyRelease, newest);
+}
+
 async function compareWithSaved(destination: Destination): Promise<void> {
-  if (!existsSync(saved)) throw new Error(`${relative(repoRoot, saved)} does not exist`);
+  const compared = newestSaved();
   await writeSamples(destination);
-  const [before, after] = [comparable(saved), comparable(destination.dir)];
+  const [before, after] = [comparable(compared), comparable(destination.dir)];
   const different = [...new Set([...before.keys(), ...after.keys()])]
     .filter((file) => before.get(file) !== after.get(file))
     .sort();
   if (different.length === 0) {
     rmSync(destination.dir, { recursive: true });
-    console.log(`All ${before.size} files are what ${relative(repoRoot, saved)} holds.`);
+    console.log(`All ${before.size} files are what ${relative(repoRoot, compared)} holds.`);
     return;
   }
   console.error(
-    `${different.length} of ${before.size} files differ from ${relative(repoRoot, saved)}. Compare them with ${relative(repoRoot, destination.dir)}:\n${different.map((file) => `  ${file}`).join('\n')}`,
+    `${different.length} of ${before.size} files differ from ${relative(repoRoot, compared)}. Compare them with ${relative(repoRoot, destination.dir)}:\n${different.map((file) => `  ${file}`).join('\n')}`,
   );
   process.exitCode = 1;
 }

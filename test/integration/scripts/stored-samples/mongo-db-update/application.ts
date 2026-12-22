@@ -3,10 +3,41 @@ import { contractFromJson } from '@prisma/orm-mongo/static';
 import type { Contract } from './contract';
 import contractJson from './contract.json' with { type: 'json' };
 
-export async function query(url: string, log: NonNullable<MongoOptions<Contract>['log']>) {
-  const db = mongo({ contract: contractFromJson<Contract>(contractJson), url, log });
+type Log = NonNullable<MongoOptions<Contract>['log']>;
+
+const client = (url: string, log?: Log) =>
+  mongo({
+    contract: contractFromJson<Contract>(contractJson),
+    url,
+    ...(log === undefined ? {} : { log }),
+  });
+
+export const rows = {
+  notes: [{ id: '65f000000000000000000001', title: 'Shopping', body: 'Milk' }],
+};
+
+export async function writeRows(url: string) {
+  const db = client(url);
   try {
-    return await db.orm.notes.select('title', 'body').all();
+    await db.orm.notes.createAll(rows.notes);
+  } finally {
+    await db.close();
+  }
+}
+
+export async function addRow(url: string) {
+  const db = client(url);
+  try {
+    return await db.orm.notes.create({ title: 'New' });
+  } finally {
+    await db.close();
+  }
+}
+
+export async function readRows(url: string, log: Log) {
+  const db = client(url, log);
+  try {
+    return { notes: await db.orm.notes.all() };
   } finally {
     await db.close();
   }

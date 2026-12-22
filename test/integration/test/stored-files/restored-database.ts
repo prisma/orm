@@ -67,7 +67,12 @@ export async function restoredPostgres(
   databaseJson: string,
   sample: Sample,
 ): Promise<RestoredDatabase> {
-  const saved: { statements: string[]; rows: Record<string, Row[]> } = JSON.parse(databaseJson);
+  const saved: {
+    statements: string[];
+    rows: Record<string, Row[]>;
+    /** By table, each row as PostgreSQL writes it, so that no value passes through a JavaScript number. */
+    applicationRows: Record<string, string[]>;
+  } = JSON.parse(databaseJson);
   const database = await emptyPostgres(sample);
   await withClient(database.url, async (client) => {
     for (const statement of saved.statements) await client.query(statement);
@@ -77,6 +82,14 @@ export async function restoredPostgres(
         [JSON.stringify(rows)],
       );
     }
+    // The tables are filled in no particular order, so their foreign keys are not checked.
+    await client.query('SET session_replication_role = replica');
+    for (const [table, rows] of Object.entries(saved.applicationRows)) {
+      for (const row of rows) {
+        await client.query(`INSERT INTO ${table} SELECT ($1::${table}).*`, [row]);
+      }
+    }
+    await client.query('RESET session_replication_role');
     await client.query(
       `SELECT setval(pg_get_serial_sequence('prisma.ledger', 'id'), (SELECT max(id) FROM prisma.ledger))`,
     );

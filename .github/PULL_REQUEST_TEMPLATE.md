@@ -53,6 +53,7 @@ Also tick this when it applies:
 - [ ] All commits are signed off (`git commit -s`) per the [DCO](../CONTRIBUTING.md#developer-certificate-of-origin-dco). The DCO status check will block merge if any commit is missing a `Signed-off-by:` trailer.
 - [ ] Tests are updated (or `n/a` if the change is doc-only / refactor with no behavioural delta).
 - [ ] For a bug fix: I searched for the same bug elsewhere and fixed every occurrence, per [Fix the cause, everywhere it occurs](../CONTRIBUTING.md#fix-the-cause-everywhere-it-occurs) (or `n/a` if this is not a bug fix).
+- [ ] If a file or record Prisma stores can now hold something new (a format version, a field, a kind of operation, a way to store a value), the projects in `test/integration/scripts/stored-samples/` use it, per [the samples' README](../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md) (or `n/a`).
 - [ ] The **Skill update** section above is filled in (or stated `n/a — internal only`).
 
 ## Notes for the reviewer
