@@ -23,11 +23,11 @@ import type { BeforeWrite } from './nested-mutations';
 
 type ModelData = Readonly<Record<string, unknown>>;
 
-type MtiVariantInfo = Simplify<PolymorphismVariantInfo & { readonly strategy: 'mti' }>;
+type OwnTableVariantInfo = Simplify<PolymorphismVariantInfo & { readonly strategy: 'mti' }>;
 
-export interface MtiCreateContext {
+export interface OwnTableVariant {
   readonly polyInfo: PolymorphismInfo;
-  readonly variant: MtiVariantInfo;
+  readonly variant: OwnTableVariantInfo;
 }
 
 export interface VariantCreateRow {
@@ -129,9 +129,9 @@ function mappedCreateRow(
   return mapped;
 }
 
-export function mtiCreateContextOf(
+export function ownTableVariantOf(
   collection: DescribeCollectionRowsOptions,
-): MtiCreateContext | undefined {
+): OwnTableVariant | undefined {
   const { context, modelName, namespaceId, state } = collection;
   const { contract } = context;
   const { variantValue } = state;
@@ -141,31 +141,33 @@ export function mtiCreateContextOf(
   if (!polyInfo) return undefined;
 
   const variant = polyInfo.variants.get(variantValue);
-  if (!isMtiVariantInfo(variant)) return undefined;
+  if (!isOwnTableVariantInfo(variant)) return undefined;
 
   return { polyInfo, variant };
 }
 
-function isMtiVariantInfo(variant: PolymorphismVariantInfo | undefined): variant is MtiVariantInfo {
+function isOwnTableVariantInfo(
+  variant: PolymorphismVariantInfo | undefined,
+): variant is OwnTableVariantInfo {
   return variant?.strategy === 'mti';
 }
 
 export function variantCreateRowsOf(
   collection: DescribeCollectionRowsOptions,
-  mti: MtiCreateContext,
+  ownTableVariant: OwnTableVariant,
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
 ): VariantCreateRow[] {
   const defaultValueCache = new Map<string, unknown>();
   return rows.map(({ scalarData, relationMutations }) => ({
-    ...variantCreateRowOf(collection, mti, variantTable, scalarData, defaultValueCache),
+    ...variantCreateRowOf(collection, ownTableVariant, variantTable, scalarData, defaultValueCache),
     relationMutations,
   }));
 }
 
 export function variantCreateRowOf(
   collection: DescribeCollectionRowsOptions,
-  { polyInfo, variant }: MtiCreateContext,
+  { polyInfo, variant }: OwnTableVariant,
   variantTable: AliasedTable,
   data: ModelData,
   defaultValueCache: Map<string, unknown>,

@@ -1,11 +1,13 @@
+import { ColumnRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { createVariantGraph, upsertGraph } from '../../src/statement-graph/collection-graphs';
 import type { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
 import { valuesOf } from '../../src/statement-graph/own-values';
-import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
+import { ownTableVariantOf } from '../../src/statement-graph/storage-rows';
 import type { CollectionState } from '../../src/types';
-import { withoutCapabilityKeys } from '../collection-fixtures';
+import { createCollectionFor, withoutCapabilityKeys } from '../collection-fixtures';
+import { buildMixedPolyContract, buildTestContextFromContract } from '../helpers';
 import { updateDefaultsPoly } from '../update-defaults-poly';
 import { printGraph } from './print-graph';
 
@@ -68,8 +70,8 @@ describe('upsert() on a variant stored in its own table', () => {
 
   it('gives each table its own create values, as create() does, also for two fields whose columns share a name', () => {
     const target = targetOf(features);
-    const mti = mtiCreateContextOf(target);
-    if (mti === undefined) throw new Error('Feature is stored in its own table');
+    const ownTableVariant = ownTableVariantOf(target);
+    if (ownTableVariant === undefined) throw new Error('Feature is stored in its own table');
     const createsOf = (graph: Graph) => insertsOf(graph).map(({ creates }) => creates);
     const each = [
       { id: 4, title: 'Dark mode', type: 'feature', updated_at: expect.any(Date) },
@@ -78,7 +80,12 @@ describe('upsert() on a variant stored in its own table', () => {
     expect({
       upsert: createsOf(upsertGraph(target, create, {}, ['id'])),
       create: createsOf(
-        createVariantGraph(target, mti, [{ scalarData: create, relationMutations: [] }], 'create'),
+        createVariantGraph(
+          target,
+          ownTableVariant,
+          [{ scalarData: create, relationMutations: [] }],
+          'create',
+        ),
       ),
     }).toEqual({ upsert: each, create: each });
   });
@@ -103,10 +110,30 @@ describe('upsert() on a variant stored in its own table', () => {
         ['features', ['priority', 'updated_at']],
       ],
       nothing: [
-        ['tasks', ['id']],
+        ['tasks', ['type']],
         ['features', ['id']],
       ],
     });
+  });
+
+  it('assigns the stored discriminator, not a key column, when nothing in the base table is updated', () => {
+    const contract = buildMixedPolyContract();
+    const narrowed = createCollectionFor('Task' as never, contract).collection.variant(
+      'feature' as never,
+    ) as { readonly state: CollectionState };
+    const target = {
+      context: buildTestContextFromContract(contract),
+      state: narrowed.state,
+      modelName: 'Task',
+      namespaceId: 'public',
+    };
+    const updates = insertsOf(
+      upsertGraph(target, { title: 'Dark mode', priority: 1 }, { priority: 2 }, ['id']),
+    ).map((insert) => [insert.table, insert.updates]);
+    expect(updates).toEqual([
+      ['tasks', { type: ColumnRef.of('tasks', 'type') }],
+      ['features', { priority: expect.objectContaining({ value: 2 }) }],
+    ]);
   });
 
   it('is refused without db.returning, which gives the key of the base row', () => {
@@ -121,7 +148,10 @@ describe('upsert() on a variant stored in its own table', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',
-        meta: { capability: 'returning', action: 'upsert()' },
+        message: expect.stringContaining(
+          '`upsert()` on variant "Feature" of model "Task" is unavailable',
+        ),
+        meta: { capability: 'returning', method: 'upsert()', model: 'Task', variant: 'feature' },
       }),
     );
   });

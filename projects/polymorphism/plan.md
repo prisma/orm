@@ -15,7 +15,8 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | Step 0 | Merged (#31105, #31117, #31118) |
 | 1 | Merged (#31520) |
 | 2 | Merged (#31552) |
-| 2b, 4, 3 | Not started (after step 0) |
+| 2b | Merged (#PRNUM) |
+| 4, 3 | Not started (after step 0) |
 | 3a | Merged (#31516) |
 | 5 | Building |
 | 6 | Merged (#31541) |

@@ -15,7 +15,6 @@ import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   addressedModel,
-  assertReturningCapability,
   hasContractCapability,
   isAutoIncrementColumn,
   resolvePolymorphismInfo,
@@ -88,12 +87,12 @@ import {
   createRowOf,
   createRowsOf,
   hasUpdateDefault,
-  type MtiCreateContext,
   mappedUpdateRow,
   modelOf,
-  mtiCreateContextOf,
+  type OwnTableVariant,
   onTable,
   ownTableOf,
+  ownTableVariantOf,
   rowDefaults,
   type UpdateValues,
   updatesNothing,
@@ -107,6 +106,7 @@ import {
   type CheckedVariant,
   type CheckRefusals,
   filterRefusals,
+  returningMissing,
   variantRefusals,
   WrittenRowCheck,
 } from './written-row-check';
@@ -468,7 +468,10 @@ export function updateFirstGraph(
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
-  const variantModel = narrowedVariantModel(collection, ownTable);
+  const variantModel =
+    state.variantValue === undefined
+      ? undefined
+      : narrowedVariantModel(collection, state.variantValue, ownTable);
   const variantParent: ParentRow = {
     rowBeforeWrite: row,
     setValues: ownTable === undefined ? set : variant,
@@ -547,20 +550,18 @@ export function updateFirstGraph(
   return b.graph;
 }
 
-/** The variant the collection is narrowed to, as the model its own relations belong to: on its own table when it has one. */
+/** The variant the collection is narrowed to, as the model its own fields and relations belong to: on its own table when it has one. */
 function narrowedVariantModel(
   collection: DescribeCollectionRowsOptions,
+  variantValue: string,
   ownTable: AliasedTable | undefined,
-): Model | undefined {
+): Model {
   const { context, namespaceId, modelName, state } = collection;
-  if (state.variantValue === undefined) {
-    return undefined;
-  }
   const [variantNamespaceId, variantModelName] = addressedModel(
     context.contract,
     namespaceId,
     modelName,
-    state.variantValue,
+    variantValue,
   );
   return {
     namespaceId: variantNamespaceId,
@@ -693,9 +694,9 @@ export function createGraph(
   collection: DescribeCollectionRowsOptions,
   parsed: ParsedMutationInput,
 ): Graph {
-  const mti = mtiCreateContextOf(collection);
-  if (mti !== undefined) {
-    return createVariantGraph(collection, mti, [parsed], 'create');
+  const ownTableVariant = ownTableVariantOf(collection);
+  if (ownTableVariant !== undefined) {
+    return createVariantGraph(collection, ownTableVariant, [parsed], 'create');
   }
   const b = builderOf(collection);
   requireIdentityColumnsForIncludes(collection);
@@ -728,7 +729,7 @@ export function createGraph(
 
 export function createVariantGraph(
   collection: DescribeCollectionRowsOptions,
-  mti: MtiCreateContext,
+  ownTableVariant: OwnTableVariant,
   rows: readonly ParsedMutationInput[],
   operation: 'create' | 'createAll',
 ): Graph {
@@ -741,7 +742,7 @@ export function createVariantGraph(
   addVariantCreates(
     b,
     { rowBeforeWrite: undefined, setValues: {} },
-    { collection, mti, operation },
+    { collection, ownTableVariant, operation },
     rows,
     [],
     (inserted) => inserts.push(inserted),
@@ -778,8 +779,8 @@ export function createVariantGraph(
   const baseColumns = returningProjection(contract, modelName, root, undefined);
   const variantColumns = variantReturning(
     contract,
-    requireVariantTable(state.tables, mti.variant.value),
-    mti.variant.modelName,
+    requireVariantTable(state.tables, ownTableVariant.variant.value),
+    ownTableVariant.variant.modelName,
     keyColumns,
   );
   const joins = inserts.map(({ base, variant }) =>
@@ -816,19 +817,28 @@ export function upsertGraph(
   const b = builderOf(collection);
   const update = updateValuesOf(collection, updateData);
   const owner = { operation: 'upsert', modelName: collection.modelName };
-  const mti = mtiCreateContextOf(collection);
+  const ownTableVariant = ownTableVariantOf(collection);
   requireIdentityColumnsForIncludes(collection);
-  if (mti !== undefined) {
-    return upsertVariantGraph(b, collection, mti, createData, update, conflictColumns, owner);
+  if (ownTableVariant !== undefined) {
+    return upsertVariantGraph(
+      b,
+      collection,
+      ownTableVariant,
+      createData,
+      update,
+      conflictColumns,
+      owner,
+    );
   }
   const create = createRowOf(context, model, state.variantValue, createData, new Map());
   addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upserted = addUpsert(b, model, create, update.base, conflictColumns, [], owner);
   const readKey = upsertReadKey(collection, create, conflictColumns);
+  const variant = checkedVariantOf(collection);
   if (hasCallerCondition(state)) {
     addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner, conflictColumns);
-  } else {
-    addVariantRowCheck(b, collection, upserted, readKey, conflictColumns, owner);
+  } else if (variant !== undefined) {
+    addVariantRowCheck(b, collection, variant, upserted, readKey, conflictColumns, owner);
   }
   b.graph.setResult(
     readBack(b, model, upserted, readKey, { shape: shapeOf(collection), by: 'keys', owner }),
@@ -842,25 +852,37 @@ export function upsertGraph(
 function upsertVariantGraph(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
-  mti: MtiCreateContext,
+  ownTableVariant: OwnTableVariant,
   createData: Readonly<Record<string, unknown>>,
   update: UpdateValues,
   conflictColumns: readonly string[],
   owner: WrittenRowOwner,
 ): Graph {
   const { contract } = b.context;
-  assertReturningCapability(contract, 'upsert()');
   const model = modelOf(collection);
+  const variant = checkedVariantOf(collection);
+  if (variant === undefined) {
+    throw new InvariantError('a collection narrowed to a variant has the condition of the variant');
+  }
+  if (!hasContractCapability(contract, 'db.returning')) {
+    throw returningMissing(variant, model.modelName);
+  }
   const { root } = model.tables;
-  const variantTable = requireVariantTable(model.tables, mti.variant.value);
+  const variantTable = requireVariantTable(model.tables, variant.value);
   const key = resolvePrimaryKeyColumns(contract, root.storage.namespaceId, root.storage.tableName);
-  const create = variantCreateRowOf(collection, mti, variantTable, createData, new Map());
+  const create = variantCreateRowOf(
+    collection,
+    ownTableVariant,
+    variantTable,
+    createData,
+    new Map(),
+  );
   addExistingRowCheck(b, collection, create.base, conflictColumns, owner);
   const upserted = addUpsert(b, model, create.base, update.base, conflictColumns, [], owner);
-  addVariantRowCheck(b, collection, upserted, key, conflictColumns, owner);
+  addVariantRowCheck(b, collection, variant, upserted, key, conflictColumns, owner);
   addUpsert(
     b,
-    { ...onTable(model, variantTable), modelName: mti.variant.modelName },
+    narrowedVariantModel(collection, variant.value, variantTable),
     create.variant,
     update.variant,
     key,
@@ -882,7 +904,7 @@ function upsertVariantGraph(
   return b.graph;
 }
 
-/** Inserts a row in the model's table, or updates the row its conflict columns match. With nothing to update, the first conflict column is assigned its own value, so that the row is locked and returned. */
+/** Inserts a row in the model's table, or updates the row its conflict columns match. With nothing to update, a column is assigned its own value, so that the row is locked and returned. */
 function addUpsert(
   b: Builder,
   model: Model,
@@ -902,9 +924,7 @@ function addUpsert(
   const updateSet =
     Object.keys(update).length > 0
       ? updateAssignments(contract, root, update)
-      : Object.fromEntries(
-          conflictColumns.slice(0, 1).map((column) => [column, ColumnRef.of('excluded', column)]),
-        );
+      : assignmentOfOwnValue(contract, model, conflictColumns);
   const upsert = new Insert(
     [upsertAst(contract, root, create, targeted ? conflictColumns : [], updateSet)],
     owner,
@@ -938,6 +958,27 @@ function upsertReadKey(
   return conflictColumns;
 }
 
+/**
+ * An assignment that changes no value. On a polymorphic base it is the discriminator's, because PostgreSQL takes a stronger row lock when the statement assigns a key column, one that conflicts with the lock of a foreign key check on the row. It reads the stored value: the row can be of another variant, and `excluded` holds the created row's discriminator.
+ */
+function assignmentOfOwnValue(
+  contract: Contract<SqlStorage>,
+  { namespaceId, modelName, tables }: Model,
+  conflictColumns: readonly string[],
+): Readonly<Record<string, AnyExpression>> {
+  const discriminator = resolvePolymorphismInfo(
+    contract,
+    namespaceId,
+    modelName,
+  )?.discriminatorColumn;
+  if (discriminator !== undefined) {
+    return { [discriminator]: tables.root.column(discriminator) };
+  }
+  return Object.fromEntries(
+    conflictColumns.slice(0, 1).map((column) => [column, ColumnRef.of('excluded', column)]),
+  );
+}
+
 /** The refusals of the check an upsert's row gets after the upsert: against the caller's filter when there is one, else against the variant's condition when the collection is narrowed to a variant, else none. */
 function upsertCheckRefusals(
   collection: DescribeCollectionRowsOptions,
@@ -952,9 +993,10 @@ function upsertCheckRefusals(
     : variantRefusals(variant, collection.modelName, conflictColumns);
 }
 
-function checkedVariantOf(
-  collection: DescribeCollectionRowsOptions,
-): (CheckedVariant & { readonly filter: AnyExpression }) | undefined {
+/** The variant a collection is narrowed to, with its condition on the base table's discriminator. */
+type VariantCondition = CheckedVariant & { readonly filter: AnyExpression };
+
+function checkedVariantOf(collection: DescribeCollectionRowsOptions): VariantCondition | undefined {
   const { context, modelName, namespaceId, state } = collection;
   const { variantFilter, variantValue } = state;
   if (variantValue === undefined || variantFilter === undefined) {
@@ -969,7 +1011,7 @@ function checkedVariantOf(
 }
 
 /**
- * When the collection has a caller's filter, adds the statement that reads the rows `written` wrote back by `keyColumns` with that filter, and fails when one is outside it. The write and the check run in one transaction, so the failure rolls the write back.
+ * When the collection has a caller's filter, adds the statement that reads the rows `written` wrote back by `keyColumns` with that filter, and fails when one is outside it. With `otherVariantConflictColumns`, a row outside the filter that is of another variant fails with `ORM.VARIANT_KEY_CONFLICT`, naming those columns. The write and the check run in one transaction, so the failure rolls the write back.
  */
 function addFilterCheck(
   b: Builder,
@@ -978,7 +1020,7 @@ function addFilterCheck(
   keyColumns: readonly string[],
   method: string,
   owner: { readonly operation: string; readonly modelName: string },
-  upsertConflictColumns: readonly string[] | undefined,
+  otherVariantConflictColumns: readonly string[] | undefined,
 ): void {
   const { state, modelName } = collection;
   if (!hasCallerCondition(state)) {
@@ -1002,11 +1044,12 @@ function addFilterCheck(
       ).withProjection(keys),
     { written, keyColumns, owner },
     filterRefusals(method, modelName),
-    upsertConflictColumns === undefined || variant === undefined
+    otherVariantConflictColumns === undefined || variant === undefined
       ? undefined
       : {
           rows: (keys) => variantRowsAst(b, collection, variant, keys),
-          refusal: () => variantRefusals(variant, modelName, upsertConflictColumns).outside(1, 1),
+          refusal: () =>
+            variantRefusals(variant, modelName, otherVariantConflictColumns).outside(1, 1),
         },
   );
 }
@@ -1015,7 +1058,7 @@ function addFilterCheck(
 function variantRowsAst(
   { context }: Builder,
   { state }: DescribeCollectionRowsOptions,
-  { filter }: CheckedVariant & { readonly filter: AnyExpression },
+  { filter }: VariantCondition,
   columns: readonly ProjectionItem[],
 ): SelectAst {
   return SelectAst.from(state.tables.root.tableSource(context.contract))
@@ -1029,25 +1072,19 @@ function variantRowsAst(
 function addVariantRowCheck(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
+  variant: VariantCondition,
   written: NodeId,
   keyColumns: readonly string[],
   conflictColumns: readonly string[],
   owner: { readonly operation: string; readonly modelName: string },
 ): void {
-  const { modelName, state } = collection;
-  const variant = checkedVariantOf(collection);
-  if (variant === undefined) {
-    return;
-  }
-  const refusals = variantRefusals(variant, modelName, conflictColumns);
+  const refusals = variantRefusals(variant, collection.modelName, conflictColumns);
   addCheck(
     b,
     collection,
     (keys) => variantRowsAst(b, collection, variant, keys),
     { written, keyColumns, owner },
-    hasCallerCondition(state)
-      ? { ...filterRefusals('upsert()', modelName), outside: refusals.outside }
-      : refusals,
+    { ...refusals, ...upsertCheckRefusals(collection, conflictColumns), outside: refusals.outside },
     undefined,
   );
 }

@@ -141,7 +141,7 @@ describe('upsert() on a variant stored in its own table', () => {
       }),
     ).rejects.toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      meta: { capability: 'returning', action: 'upsert()' },
+      meta: { capability: 'returning', method: 'upsert()', model: 'Task', variant: 'feature' },
     });
     expect(await db.orm.Task.select('id').all()).toEqual([{ id: 1 }]);
   });
