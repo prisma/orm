@@ -112,7 +112,7 @@ The workflow runs on every push to `main`.
 
    `N` counts the builds towards one upcoming release, from 1. Each package names the others at that exact version. No range a user writes for a release accepts such a build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
 
-   Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. [Finishing release 8.0](#procedure-finish-release-80) deprecates them.
+   Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. They are marked as deprecated on npm.
 2. **When the push changed the root version, it first publishes the release:** each package at the version the release plan gives, under the tag `next` where the plan gives `latest`, and a GitHub Release whose text is the committed release notes, not marked as the repository's Latest release. It then tells prisma/prisma-cli that the release is out, and publishes the development build of the same commit, so that `dev` is never older than the newest release.
 
 So merging a release pull request is what publishes a release. It does not move `latest`: that is a separate step, [Promoting a release to `latest`](#promoting-a-release-to-latest).
@@ -187,18 +187,6 @@ Every release is a new minor, made with one pull request. There is no `8.0.2`: a
 7. **If the publish fails part-way, run it again,** as [Publishing again](#publishing-again-or-under-beta) describes. A package that is already on npm at its version is left alone. Do it before anything else merges to `main`: a later change would go out in the packages that were still missing. Do not move to another version number.
 
 Anything on `main` can be released at any time. The scripts publish no fix to one package alone and no release from a branch other than `main`. If `main` can no longer be released at any time, that is the moment to add such scripts.
-
-## Procedure: finish release 8.0
-
-Release 8.0 is published, as `8.0.1`, and promoted to `latest`. One step is left. Delete this section when it is done.
-
-**Mark the old release candidates as deprecated,** so that a user who is still on one is sent to the release notes. Nothing depends on this step, so a later release does not have to wait for it: `8.0.1` and `8.0.1-ea.0` already sort above every `8.0.0-rc.N`. The publish workflow does not do it. Someone with rights on the `@prisma` packages on npm runs this once for each package `node scripts/print-release-plan.ts` lists, with the same message every time:
-
-```bash
-npm deprecate "@prisma/orm-mysql@>=8.0.0-rc.0 <8.0.0" "Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1"
-```
-
-The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
 
 ## Publishing again, or under `beta`
 
