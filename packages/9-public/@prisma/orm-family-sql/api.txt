@@ -3048,6 +3048,7 @@
 ./orm-client: interface IncludeExpr, readonly optional property junction?: AliasedTable
 ./orm-client: interface IncludeExpr, readonly optional property localVariantValue?: string
 ./orm-client: interface IncludeExpr, readonly optional property through?: IncludeThroughDescriptor
+./orm-client: interface IncludeExpr, readonly required property alias: string
 ./orm-client: interface IncludeExpr, readonly required property cardinality: RelationCardinalityTag | undefined
 ./orm-client: interface IncludeExpr, readonly required property combine: Readonly<Record<string, IncludeCombineBranch>> | undefined
 ./orm-client: interface IncludeExpr, readonly required property localColumns: readonly string[]
