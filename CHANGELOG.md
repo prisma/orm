@@ -50,7 +50,7 @@ The ORM commands of this release need the `prisma` version whose `@prisma/orm-to
   await db.orm.public.Session.where(all()).deleteAll();
   ```
 
-- **Now rejected: an extension package that declares its own PostgreSQL extension. The application declares it.** The pgvector, PostGIS and citext packages no longer declare or create the extension they need, so your contract declares it, in the schema you choose. Without the declaration, the first migration that creates a column of its type fails. If the project already has migrations, also add `this.createExtension({ extension: 'vector' })` to the first one that uses the type, as the guide says; otherwise a new database stops with `type "vector" does not exist`. An extension in Prisma's own schema `prisma` is refused, and a Prisma 7 schema's `extensions` list is now declared where the list says, or in `namespace unbound` when it names no schema, and includes `vector`, `postgis` and `citext`, which changes the storage hash. Extension packages may no longer declare a PostgreSQL extension. See `declare-extension-for-pack`, `extension-in-prisma-schema` and `prisma7-listed-extension-unbound` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `pack-declares-no-extension` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31495](https://github.com/prisma/orm/pull/31495), [#31502](https://github.com/prisma/orm/pull/31502))
+- **Now rejected: an extension package that declares its own PostgreSQL extension. The application declares it.** The pgvector, PostGIS and citext packages no longer declare or create the extension they need, so your contract declares it, in the schema you choose. Without the declaration, the first migration that creates a column of its type fails. If the project already has migrations, also add `this.createExtension({ schema: 'public', extension: 'vector' })` to the first one that uses the type, as the guide says; otherwise a new database stops with `type "vector" does not exist`. An extension in Prisma's own schema `prisma` is refused, and a Prisma 7 schema's `extensions` list is now declared where the list says, or in `namespace unbound` when it names no schema, and includes `vector`, `postgis` and `citext`, which changes the storage hash. Extension packages may no longer declare a PostgreSQL extension. See `declare-extension-for-pack`, `extension-in-prisma-schema` and `prisma7-listed-extension-unbound` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `pack-declares-no-extension` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31495](https://github.com/prisma/orm/pull/31495), [#31502](https://github.com/prisma/orm/pull/31502))
 
   Before:
 
@@ -61,12 +61,10 @@ The ORM commands of this release need the `prisma` version whose `@prisma/orm-to
   }
   ```
 
-  After, keeping the extension where it is:
+  After, for an extension in the schema `public`:
 
   ```prisma
-  namespace unbound {
-    extension vector {}
-  }
+  extension vector {}
 
   model Document {
     id        Int                @id
