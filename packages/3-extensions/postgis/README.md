@@ -24,22 +24,24 @@ On Azure Database for PostgreSQL, add `POSTGIS` to the server parameter `azure.e
 ## Installation
 
 ```bash
-pnpm add @internal/extension-postgis
+pnpm add @prisma/orm-extension-postgis
 ```
 
 ## Quick start
 
-A complete five-step example — see [`examples/prisma-8-postgis-demo`](../../../examples/prisma-8-postgis-demo) for the full version with a seeded database, a Next.js UI, and e2e tests.
-
 **1. Register the extension in `prisma.config.ts`:**
 
 ```typescript
-import { defineConfig } from '@internal/postgres/config';
-import postgis from '@internal/extension-postgis/control';
+import { definePrismaConfig } from 'prisma/config';
+import postgis from '@prisma/orm-extension-postgis/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
-export default defineConfig({
-  contract: './prisma/schema.prisma',
-  extensions: [postgis],
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [postgis],
+    db: { connection: process.env['DATABASE_URL']! },
+  }),
 });
 ```
 
@@ -94,9 +96,9 @@ import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
 
 ```typescript
 // src/prisma/db.ts
-import postgres from '@internal/postgres/runtime';
-import { contractFromJson } from '@internal/postgres/static';
-import postgis from '@internal/extension-postgis/runtime';
+import postgis from '@prisma/orm-extension-postgis/runtime';
+import postgres from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { Contract } from './contract.d';
 import contractJson from './contract.json' with { type: 'json' };
 
@@ -109,10 +111,12 @@ export const db = postgres({
 });
 ```
 
+The client must register the runtime extension, as `extensions: [postgis]` does here. Without it, the geometry codec, the field methods, the `fns` functions, the aggregates and `<field>_nearest` are missing.
+
 **5. Query:**
 
 ```typescript
-import { point } from '@internal/extension-postgis/geojson';
+import { point } from '@prisma/orm-extension-postgis/geojson';
 import { db } from './prisma/db';
 
 const ferryBuilding = point(-122.3937, 37.7955, 4326);
@@ -155,37 +159,40 @@ model Route {
 ### TypeScript contract builder
 
 ```typescript
-import { textColumn, varcharColumn } from '@internal/adapter-postgres/column-types';
-import sqlFamily from '@internal/family-sql/pack';
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
-import { geometry, geometryColumn } from '@internal/extension-postgis/column-types';
-import postgis from '@internal/extension-postgis/pack';
-import postgres from '@internal/target-postgres/pack';
+import { geometry } from '@prisma/orm-extension-postgis/column-types';
+import postgis from '@prisma/orm-extension-postgis/pack';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
 
-export const contract = defineContract({
-  family: sqlFamily,
-  target: postgres,
-  extensions: { postgis },
-  models: {
-    Cafe: model('Cafe', {
-      fields: {
-        id: field.column(varcharColumn).id(),
-        name: field.column(textColumn),
-        location: field.column(geometry({ srid: 4326 })), // SRID-constrained
-      },
-    }).sql({ table: 'cafe' }),
-  },
-});
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { postgis } },
+  ({ field, model, type }) => ({
+    entities: [extension('postgis')],
+    models: {
+      Cafe: model('Cafe', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          name: field.column(type.String()),
+          location: field.column(geometry({ srid: 4326 })), // SRID-constrained
+        },
+      }).sql({ table: 'cafe' }),
+    },
+  }),
+);
 ```
 
-`geometry({ srid })` is the dimensioned form (emits `geometry(Geometry, 4326)` in DDL). `geometryColumn` is the unconstrained form for schemas that need flexibility.
+`geometry({ srid })` is the dimensioned form (emits `geometry(Geometry, 4326)` in DDL). `geometryColumn`, from the same module, is the unconstrained form for schemas that need flexibility.
 
 ## Geometry values
 
-Runtime geometries are GeoJSON-shaped objects: `{ type, coordinates, srid? }`. Build them with the constructors from `@internal/extension-postgis/geojson` rather than constructing the literals by hand — the constructors keep the coordinate ordering straight (`[lng, lat]`) and attach SRID metadata in one place.
+Runtime geometries are GeoJSON-shaped objects: `{ type, coordinates, srid? }`. Build them with the constructors from `@prisma/orm-extension-postgis/geojson` rather than constructing the literals by hand — the constructors keep the coordinate ordering straight (`[lng, lat]`) and attach SRID metadata in one place.
 
 ```typescript
-import { bboxPolygon, point, polygon } from '@internal/extension-postgis/geojson';
+import { bboxPolygon, point, polygon } from '@prisma/orm-extension-postgis/geojson';
 
 // Point — note: longitude first, latitude second.
 const sightglass = point(-122.4106, 37.7765, 4326);
@@ -218,7 +225,7 @@ const route: Geometry = {
 
 ## Querying
 
-Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. The ORM examples below come from `test/functions.live.test.ts`; each group of operations in the [reference](#operations-reference) is used the same way.
+Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
 
 ```typescript
 // Places inside a polygon, boundary included.
@@ -330,12 +337,12 @@ await db.orm.public.Region.select('id').include('places', (places) => places.pos
 await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent: aggregate.postgisExtent('location') }));
 ```
 
-- `postgisExtent` keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs. On a column declared without an SRID, every row must have the same SRID: rows of different SRIDs give a box labelled with the largest one, with no error.
+- `postgisExtent` over zero rows is `null`. It keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs. On a column declared without an SRID, every row must have the same SRID: rows of different SRIDs give a box labelled with the largest one, with no error.
 - `postgisCollect` of geometries of different types, and `postgisUnion` of some mixes, return a GeometryCollection, which the codec does not read yet: the query fails with a decode error.
 
 ## Indexes
 
-GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. The PSL comes from `test/indexes.live.test.ts`:
+GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. In PSL:
 
 ```prisma
 model Place {
@@ -390,15 +397,15 @@ Place: model('Place', {
 
 ## Capabilities
 
-The extension declares no capabilities. The `geometry` codec, the operations and the aggregates are available wherever the contract lists the extension. See [`docs/reference/capabilities.md`](../../../docs/reference/capabilities.md).
+The extension declares no capabilities. The `geometry` codec, the operations and the aggregates are available wherever the contract lists the extension and the client registers its runtime.
 
 ## Types
 
 For consumers that need to reference the value or operation shapes directly:
 
 ```typescript
-import type { CodecTypes, Geometry } from '@internal/extension-postgis/codec-types';
-import type { OperationTypes, QueryOperationTypes } from '@internal/extension-postgis/operation-types';
+import type { CodecTypes, Geometry } from '@prisma/orm-extension-postgis/codec-types';
+import type { OperationTypes, QueryOperationTypes } from '@prisma/orm-extension-postgis/operation-types';
 
 // CodecTypes['pg/geometry@1']['output'] = Geometry (the GeoJSON union)
 // Geometry<4326> is the SRID-branded form rendered into contract.d.ts.
@@ -439,6 +446,8 @@ Then run the package's tests:
 ```bash
 POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm --filter @internal/extension-postgis test
 ```
+
+The ORM examples under Querying come from `test/functions.live.test.ts`, and the index examples from `test/indexes.live.test.ts`. `test/published-readme.test.ts` checks that the published package's README repeats this README's user sections; edit both together.
 
 ## Demo
 

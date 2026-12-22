@@ -376,6 +376,13 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     });
   });
 
+  it('postgisExtent over zero rows is null', async () => {
+    const none = await db.orm.public.Place.where((p) => p.id.eq(-1)).aggregate((aggregate) => ({
+      extent: aggregate.postgisExtent('location'),
+    }));
+    expect(none).toEqual({ extent: null });
+  });
+
   it('<field>_nearest orders by distance, nearest first, and keeps those within maxDistance', async () => {
     const nearest = async (maxDistance?: number) =>
       (
