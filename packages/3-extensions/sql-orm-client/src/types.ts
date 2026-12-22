@@ -744,7 +744,7 @@ export type RelationPredicate<
   VariantValue extends string | undefined = undefined,
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
 ) => Condition<TContract>;
 
 export type RelationPredicateInput<
@@ -1125,6 +1125,26 @@ export type ModelIndexReferences<
       >
     >;
 
+/** The indexes a callback of a collection reads: of the model's table and, on a collection narrowed to a variant with its own table, of that table, whose index wins on a shared name. */
+type CollectionIndexReferences<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+  VariantValue extends string | undefined,
+> =
+  NarrowedVariant<TContract, ModelName, VariantValue, NsId> extends infer Variant extends
+    VariantCoordinate
+    ? [Variant] extends [never]
+      ? ModelIndexReferences<TContract, ModelName, NsId>
+      : WithOwn<
+          ModelIndexReferences<TContract, ModelName, NsId>,
+          ModelIndexReferences<TContract, Variant['model'], Variant['namespace']>
+        >
+    : never;
+
+/** The members of `Base` and `Own`, with `Own`'s for a name both have. */
+export type WithOwn<Base, Own> = Omit<Base, keyof Own> & Own;
+
 /** One model as a collection method contribution reads it: the contract's target, the model's fields and relations, and its storage table. */
 export type CollectionMethodModelTypeOf<
   TContract extends Contract<SqlStorage>,
@@ -1151,9 +1171,10 @@ export interface ModelCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > {
   readonly fns: OrmFunctions<TContract>;
-  readonly indexes: ModelIndexReferences<TContract, ModelName, NsId>;
+  readonly indexes: CollectionIndexReferences<TContract, ModelName, NsId, VariantValue>;
 }
 
 /**
@@ -2792,7 +2813,7 @@ export type RelationMutationFilter<
   | WhereArg
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName, VariantValue>;
 
@@ -2806,7 +2827,7 @@ type CheckedRelationMutationFilter<
   | WhereArg
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
     ) => WhereCallbackResult<TContract>)
   | CheckedFilter<
       Given,
@@ -2838,7 +2859,7 @@ type RelationUpdateCallback<
   Values,
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
 ) => ExactKeys<
   Values,
   RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId, VariantValue>

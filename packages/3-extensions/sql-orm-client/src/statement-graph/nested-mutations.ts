@@ -109,6 +109,7 @@ import {
   updatesNothing,
   updateValuesOf,
   variantCreateRowsOf,
+  variantModelOf,
   withCreateDefaults,
 } from './storage-rows';
 
@@ -168,24 +169,49 @@ function insertWithRelations(
   storageRow: Record<string, unknown> | undefined,
   nested: NestedConflict | undefined,
 ): NodeId {
-  for (const relationMutation of parsed.relationMutations) {
-    rejectUpdateOnly(relationMutation);
+  const relations = relationsOf(b, model, variantValue, parsed);
+  for (const { relationMutations } of relations) {
+    relationMutations.forEach(rejectUpdateOnly);
   }
-  const before = addBeforeWrite(b, model, parent, parsed.relationMutations);
+  const keysBefore = relations.flatMap(
+    ({ declaredBy, relationMutations }) =>
+      addBeforeWrite(b, declaredBy, parent, relationMutations).keys,
+  );
   const row =
     storageRow ?? createRowOf(b.context, model, variantValue, parsed.scalarData, undefined);
   return insertRows(b, model, [row], {
     conflict: nested?.conflict,
-    keys: [...keysFromParent, ...before.keys],
+    keys: [...keysFromParent, ...keysBefore],
     requires: keysFromParent.length === 0 ? parentRowRequired(parent) : [],
     owner: { operation: 'create', modelName: model.modelName },
     returns,
     shape,
-    afterWrite: withCheck(
-      afterWriteOf(b, model, parent, parsed.relationMutations, nested),
-      checkWritten,
-    ),
+    afterWrite: withCheck(afterWriteOf(b, model, parent, relations, nested), checkWritten),
   });
+}
+
+interface DeclaredRelations {
+  readonly declaredBy: Model;
+  readonly relationMutations: readonly ParsedRelationMutation[];
+}
+
+/** The relation mutations of a row stored in one table, with the model that declares the relations: the base model and, for a row of a variant, the variant. */
+function relationsOf(
+  { context }: Builder,
+  model: Model,
+  variantValue: string | undefined,
+  { relationMutations, variantRelationMutations }: ParsedMutationInput,
+): readonly DeclaredRelations[] {
+  const ofModel = { declaredBy: model, relationMutations };
+  return variantValue === undefined || variantRelationMutations.length === 0
+    ? [ofModel]
+    : [
+        ofModel,
+        {
+          declaredBy: variantModelOf(context.contract, model, variantValue),
+          relationMutations: variantRelationMutations,
+        },
+      ];
 }
 
 function withCheck(
@@ -205,22 +231,24 @@ function afterWriteOf(
   b: Builder,
   model: Model,
   parent: ParentRow,
-  relationMutations: readonly ParsedRelationMutation[],
+  relations: readonly DeclaredRelations[],
   nested: NestedConflict | undefined,
 ): ((written: NodeId) => void) | undefined {
-  const { childOwned, junctionOwned } = partitionByOwnership(relationMutations);
-  const readsRow = childOwned.length > 0 || junctionOwned.length > 0;
+  const afterRow = relations.filter(({ relationMutations }) => {
+    const { childOwned, junctionOwned } = partitionByOwnership(relationMutations);
+    return childOwned.length > 0 || junctionOwned.length > 0;
+  });
   const guard =
     nested !== undefined && 'link' in nested.conflict ? nested.conflict.guard : undefined;
-  if (!readsRow && guard === undefined) {
+  if (afterRow.length === 0 && guard === undefined) {
     return undefined;
   }
   return (written) => {
     if (guard !== undefined && nested !== undefined) {
       addVariantCheck(b, model, written, nested.relation, guard);
     }
-    if (readsRow) {
-      addAfterWrite(b, model, { ...parent, node: written }, relationMutations);
+    for (const { declaredBy, relationMutations } of afterRow) {
+      addAfterWrite(b, declaredBy, { ...parent, node: written }, relationMutations);
     }
   };
 }
@@ -257,7 +285,9 @@ function addLinkedCreates(
   data: readonly MutationCreateInput<Contract<SqlStorage>, string>[],
   link: (created: NodeId) => void,
 ): void {
-  const rows = data.map((row) => parseCreateInput(b, related, row, relatedCollection));
+  const rows = data.map((row) =>
+    parseCreateInput(b, related, row, relatedCollection, mutation.variant),
+  );
   const values = rows.map((row) =>
     createRowOf(b.context, related, mutation.variant, row.scalarData, undefined),
   );
@@ -306,12 +336,11 @@ export function addVariantCreates(
 ): void {
   const { contract } = b.context;
   assertReturningCapability(contract, `${operation}()`);
-  for (const { relationMutations } of rows) {
-    for (const relationMutation of relationMutations) {
-      rejectUpdateOnly(relationMutation);
-    }
+  for (const { relationMutations, variantRelationMutations } of rows) {
+    [...relationMutations, ...variantRelationMutations].forEach(rejectUpdateOnly);
   }
   const model = modelOf(collection);
+  const variantModel = variantModelOf(contract, model, mti.variant.value);
   const { root } = model.tables;
   const variantTable = requireVariantTable(model.tables, mti.variant.value);
   const keyColumns = resolvePrimaryKeyColumns(
@@ -321,8 +350,9 @@ export function addVariantCreates(
   );
   const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
   for (const row of variantCreateRowsOf(collection, mti, variantTable, rows)) {
-    const { relationMutations } = row;
+    const { relationMutations, variantRelationMutations } = row;
     const before = addBeforeWrite(b, model, parent, relationMutations);
+    const variantBefore = addBeforeWrite(b, variantModel, parent, variantRelationMutations);
     const base = addInsert(b, root, [row.base], {
       conflict: undefined,
       keys: [...keysFromParent.base, ...before.keys],
@@ -332,13 +362,14 @@ export function addVariantCreates(
     });
     const variant = addInsert(b, variantTable, [row.variant], {
       conflict: undefined,
-      keys: [{ from: base, columns: baseKey }, ...keysFromParent.variant],
+      keys: [{ from: base, columns: baseKey }, ...keysFromParent.variant, ...variantBefore.keys],
       junction: undefined,
       requires: [],
       owner: { operation, modelName: mti.variant.modelName },
     });
     added({ base, variant });
     addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
+    addAfterWrite(b, variantModel, { ...parent, node: variant }, variantRelationMutations);
   }
 }
 
@@ -365,7 +396,9 @@ function addVariantInOwnTable(
   if (mti === undefined) {
     return false;
   }
-  const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
+  const rows = data.map((row) =>
+    parseCreateInput(b, modelOf(collection), row, relatedCollection, variant),
+  );
   const target = targetSideOf(b.context.contract, relation, state.tables);
   const keys = keysFromParent(target);
   addVariantCreates(
@@ -962,7 +995,9 @@ function addChildOwned(
     const target = targetSideOf(contract, relation, related.tables);
     const keys = [{ from: parent.node, columns: fromParentTo(target) }];
     const variantValue = mutation.variant;
-    const rows = mutation.data.map((row) => parseCreateInput(b, related, row, relatedCollection));
+    const rows = mutation.data.map((row) =>
+      parseCreateInput(b, related, row, relatedCollection, mutation.variant),
+    );
     const values = rows.map((row) =>
       createRowOf(context, related, variantValue, row.scalarData, undefined),
     );
@@ -976,10 +1011,7 @@ function addChildOwned(
       values,
       variantValue,
     );
-    if (
-      (nested !== undefined && 'link' in nested.conflict) ||
-      rows.some((row) => row.relationMutations.length > 0)
-    ) {
+    if ((nested !== undefined && 'link' in nested.conflict) || rows.some(hasRelationMutations)) {
       rows.forEach((row, index) => {
         insertWithRelations(
           b,
@@ -1298,12 +1330,20 @@ function keyFiltersOf(
   };
 }
 
+function hasRelationMutations({
+  relationMutations,
+  variantRelationMutations,
+}: ParsedMutationInput): boolean {
+  return relationMutations.length > 0 || variantRelationMutations.length > 0;
+}
+
 function rejectParentHeldInConflictRow(
   name: string,
   onConflict: ResolvedConflict['onConflict'],
-  { relationMutations }: ParsedMutationInput,
+  { relationMutations, variantRelationMutations }: ParsedMutationInput,
 ): void {
-  for (const { name: nested, mutations } of partitionByOwnership(relationMutations).parentOwned) {
+  const { parentOwned } = partitionByOwnership([...relationMutations, ...variantRelationMutations]);
+  for (const { name: nested, mutations } of parentOwned) {
     const mutation = mutations.find(({ kind }) => kind === 'create' || kind === 'connect');
     if (mutation === undefined) {
       continue;
@@ -1581,6 +1621,7 @@ function parseCreateInput(
   model: Model,
   row: MutationCreateInput<Contract<SqlStorage>, string>,
   relatedCollection: RelatedCollection,
+  variantValue: string | undefined,
 ): ParsedMutationInput {
   return parseMutationInput(
     b.context.contract,
@@ -1588,6 +1629,7 @@ function parseCreateInput(
     model.modelName,
     row,
     relatedCollection,
+    variantValue,
   );
 }
 

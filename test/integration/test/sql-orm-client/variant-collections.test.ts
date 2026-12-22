@@ -398,6 +398,69 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     });
   });
 
+  test("a create takes callbacks on the variant's own relations, on both sides of the key", async () => {
+    await run(async (db) => {
+      const byId = { id: expect.any(Number) };
+      expect(
+        await db.Bug.include('assignee').create({
+          title: 'Freeze',
+          severity: 'low',
+          assignee: (p) => p.connect({ id: 2 }),
+        }),
+      ).toEqual({
+        ...byId,
+        title: 'Freeze',
+        type: 'bug',
+        severity: 'low',
+        assigneeId: 2,
+        assignee: { id: 2, name: 'Grace' },
+      });
+      expect(
+        await db.Feature.select('code', 'assigneeId')
+          .include('releases')
+          .create({
+            title: 'Sync',
+            code: 'sync',
+            priority: 9,
+            assignee: (p) => p.create({ id: 3, name: 'Alan' }),
+            releases: (r) => r.create([{ id: 3, name: 'August' }]),
+          }),
+      ).toEqual({
+        code: 'sync',
+        assigneeId: 3,
+        releases: [{ id: 3, name: 'August', featureCode: 'sync' }],
+      });
+      await db.Person.where({ id: 2 }).updateFirst({
+        features: (f) =>
+          f.create({
+            title: 'Print',
+            code: 'print',
+            priority: 1,
+            releases: (r) => r.connect({ id: 2 }),
+          }),
+      });
+      await db.Release.where({ id: 1 }).updateFirst({
+        feature: (f) =>
+          f.create({
+            title: 'Share',
+            code: 'share',
+            priority: 2,
+            assignee: (p) => p.connect({ id: 1 }),
+          }),
+      });
+      expect(
+        await db.Release.orderBy((r) => r.id.asc())
+          .select('id')
+          .include('feature', (f) => f.select('title', 'assigneeId'))
+          .all(),
+      ).toEqual([
+        { id: 1, feature: { title: 'Share', assigneeId: 1 } },
+        { id: 2, feature: { title: 'Print', assigneeId: 2 } },
+        { id: 3, feature: { title: 'Sync', assigneeId: 3 } },
+      ]);
+    });
+  });
+
   test('nested connect and disconnect move only rows of the variant', async () => {
     await run(async (db, runtime) => {
       const grace = db.Person.where({ id: 2 });

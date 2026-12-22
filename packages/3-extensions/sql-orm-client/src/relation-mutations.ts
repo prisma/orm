@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
+  addressedModel,
   assertRelationInThisSpace,
   type ResolvedRelation,
   type ResolvedThrough,
@@ -35,12 +36,15 @@ export interface ParsedRelationMutation {
 export interface ParsedMutationInput {
   readonly scalarData: Record<string, unknown>;
   readonly relationMutations: readonly ParsedRelationMutation[];
+  /** The mutations of the own relations of the variant the input is for, whose keys are on the variant's own table when it has one. */
+  readonly variantRelationMutations: readonly ParsedRelationMutation[];
 }
 
 export type RelatedCollection = (
   relation: ResolvedRelation,
 ) => RelationCollection<Contract<SqlStorage>, string>;
 
+/** Splits a create or update input for the model, or for its variant `variantValue`, into the values of its fields and the mutations of its relations. */
 export function parseMutationInput(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -49,7 +53,32 @@ export function parseMutationInput(
     | MutationCreateInput<Contract<SqlStorage>, string>
     | MutationUpdateInput<Contract<SqlStorage>, string>,
   relatedCollection: RelatedCollection,
+  variantValue?: string | undefined,
 ): ParsedMutationInput {
+  const ofModel = parseModelInput(contract, namespaceId, modelName, input, relatedCollection);
+  if (variantValue === undefined) {
+    return { ...ofModel, variantRelationMutations: [] };
+  }
+  const ofVariant = parseModelInput(
+    contract,
+    ...addressedModel(contract, namespaceId, modelName, variantValue),
+    ofModel.scalarData,
+    relatedCollection,
+  );
+  return {
+    scalarData: ofVariant.scalarData,
+    relationMutations: ofModel.relationMutations,
+    variantRelationMutations: ofVariant.relationMutations,
+  };
+}
+
+function parseModelInput(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  input: Readonly<Record<string, unknown>>,
+  relatedCollection: RelatedCollection,
+): Pick<ParsedMutationInput, 'scalarData' | 'relationMutations'> {
   const scalarData: Record<string, unknown> = {};
   const relations = resolveModelRelations(contract, namespaceId, modelName);
 

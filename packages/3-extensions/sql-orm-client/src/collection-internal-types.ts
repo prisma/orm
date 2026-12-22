@@ -161,7 +161,7 @@ export type WhereInput<
 > =
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
+      tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
     ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId, ModelName, VariantValue>;
 

@@ -19,7 +19,11 @@ const mti = mtiCreateContextOf(collection);
 if (mti === undefined) {
   throw new Error('the collection is narrowed to the MTI variant feature');
 }
-const row = (scalarData: Record<string, unknown>) => ({ scalarData, relationMutations: [] });
+const row = (scalarData: Record<string, unknown>) => ({
+  scalarData,
+  relationMutations: [],
+  variantRelationMutations: [],
+});
 const darkMode = row({ title: 'Dark mode', priority: 1 });
 const exportPdf = row({ title: 'Export to PDF', priority: 3 });
 

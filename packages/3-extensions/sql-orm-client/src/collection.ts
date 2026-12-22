@@ -27,7 +27,7 @@ import {
   lockWaitPolicyOf,
 } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
-import { blindCast, castAs } from '@internal/utils/casts';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder';
@@ -73,6 +73,7 @@ import type {
   WithVariantState,
 } from './collection-internal-types';
 import {
+  type CollectionMethodTable,
   type ContributedCollectionMethods,
   collectionMethodTable,
   createCollectionMethods,
@@ -232,7 +233,7 @@ type OrderBySelector<
   NsId extends string,
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantName, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId, VariantName>,
 ) => OrderByItem;
 
 type LockMethodArgs<Capabilities, Strength extends LockStrength> =
@@ -272,7 +273,7 @@ type UpdateCallback<
   NsId extends string,
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
 ) => Readonly<Record<string, unknown>>;
 
 /**
@@ -511,7 +512,7 @@ export class CollectionBase<
     this: Self,
     fn: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
   ): Filtered<Self>;
   where<Self>(this: Self, input: WhereDirectInput): Filtered<Self>;
@@ -539,7 +540,7 @@ export class CollectionBase<
           State['variantValue'],
           State['nsId']
         >,
-        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
       ) =>
         | WhereCallbackResult<TContract>
         | 'the function must return a condition; if the filter is optional, move the test into with()'
@@ -559,7 +560,7 @@ export class CollectionBase<
             State['variantValue'],
             State['nsId']
           >,
-          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
         ) => WhereCallbackResult<TContract>)
       | ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'the overloads take these forms, and shorthandToWhereExpr refuses anything else'
@@ -601,7 +602,7 @@ export class CollectionBase<
   #conditionOf(
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     tables: CollectionTables,
     method: 'where' | 'first' | 'firstOrThrow',
@@ -629,14 +630,31 @@ export class CollectionBase<
   /**
    * The collection methods packages contribute for this model. Each contribution reads the model and names its methods. Each method returns this collection with the method's filter and order added.
    */
-  get using(): ContributedCollectionMethods<TContract, ModelName, State['nsId'], this> {
+  get using(): ContributedCollectionMethods<
+    TContract,
+    ModelName,
+    State['nsId'],
+    this,
+    CollectionMethodTable<TContract, ModelName, State['nsId'], State['variantValue']>
+  > {
     this.#using ??= createCollectionMethods(
       blindCast<CollectionMethodReceiver, 'a collection has where and orderBy'>(this),
-      collectionMethodTable(this.ctx.context, this.namespaceId, this.modelName),
-      this.modelName,
+      collectionMethodTable(
+        this.ctx.context,
+        this.namespaceId,
+        this.modelName,
+        this.state.variantValue,
+      ),
+      this.#addressedModelName(),
     );
     return blindCast<
-      ContributedCollectionMethods<TContract, ModelName, State['nsId'], this>,
+      ContributedCollectionMethods<
+        TContract,
+        ModelName,
+        State['nsId'],
+        this,
+        CollectionMethodTable<TContract, ModelName, State['nsId'], State['variantValue']>
+      >,
       'the run time offers the methods each contribution gives this model, as the type does for the registry'
     >(this.#using);
   }
@@ -709,11 +727,13 @@ export class CollectionBase<
   #callbackTools(
     tables: CollectionTables,
     place?: CallPlace,
-  ): ModelCallbackTools<TContract, ModelName, State['nsId']> {
-    return createModelCallbackTools<TContract, ModelName, State['nsId']>(
+  ): ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']> {
+    return createModelCallbackTools(
       this.ctx.context,
+      this.namespaceId,
       this.modelName,
       tables,
+      this.state.variantValue,
       place,
     );
   }
@@ -1981,14 +2001,14 @@ export class CollectionBase<
     this: Self,
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
   async first(
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this> | null>;
@@ -2031,7 +2051,7 @@ export class CollectionBase<
           State['variantValue'],
           State['nsId']
         >,
-        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
       ) =>
         | WhereCallbackResult<TContract>
         | 'the function must return a condition; if the filter is optional, move the test into with()'
@@ -2071,14 +2091,14 @@ export class CollectionBase<
     this: Self,
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async firstOrThrow(
     filter: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
-      tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+      tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
     ) => WhereCallbackResult<TContract>,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<this>>;
@@ -2121,7 +2141,7 @@ export class CollectionBase<
           State['variantValue'],
           State['nsId']
         >,
-        tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
       ) =>
         | WhereCallbackResult<TContract>
         | 'the function must return a condition; if the filter is optional, move the test into with()'
@@ -2349,6 +2369,7 @@ export class CollectionBase<
         'create overload inputs are model-field records whose relation fields are callbacks'
       >(data),
       this.#relatedCollection,
+      this.state.variantValue,
     );
     const rows = queryGraph<Row>(
       createGraph(this.#descriptionOptions(), parsed),
@@ -2473,7 +2494,11 @@ export class CollectionBase<
       const graph = createVariantGraph(
         this.#descriptionOptions(),
         mtiContext,
-        rows.map((scalarData) => ({ scalarData, relationMutations: [] })),
+        rows.map((scalarData) => ({
+          scalarData,
+          relationMutations: [],
+          variantRelationMutations: [],
+        })),
         'createAll',
       );
       return (queryable) => queryGraph(graph, this.#on(queryable), this.#descriptionOptions());
@@ -2766,7 +2791,7 @@ export class CollectionBase<
             State['variantValue'],
             State['nsId']
           >,
-          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
         ) => ExactKeys<
           Values,
           MutationUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -2799,44 +2824,29 @@ export class CollectionBase<
       MutationUpdateInput<Contract<SqlStorage>, string>,
       'update input is a model-field record whose relation fields are callbacks'
     >(this.#updateData(data));
-    const parsed = parseMutationInput(
+    const { scalarData, relationMutations, variantRelationMutations } = parseMutationInput(
       this.contract,
       this.namespaceId,
       this.modelName,
       input,
       this.#relatedCollection,
-    );
-    const [variantNamespaceId, variantModelName] = addressedModel(
-      this.contract,
-      this.namespaceId,
-      this.modelName,
       this.state.variantValue,
     );
-    const variantParsed =
-      variantModelName === this.modelName && variantNamespaceId === this.namespaceId
-        ? { scalarData: parsed.scalarData, relationMutations: [] }
-        : parseMutationInput(
-            this.contract,
-            variantNamespaceId,
-            variantModelName,
-            castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(parsed.scalarData),
-            this.#relatedCollection,
-          );
-    if (parsed.relationMutations.length > 0 || variantParsed.relationMutations.length > 0) {
+    if (relationMutations.length > 0 || variantRelationMutations.length > 0) {
       assertRelationUpdateIgnoresNothing(this.state, this.#addressedModelName());
     }
     assertModelFieldNames(
       this.contract,
       this.namespaceId,
       this.modelName,
-      variantParsed.scalarData,
+      scalarData,
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
       this.#descriptionOptions(),
-      variantParsed.scalarData,
-      parsed.relationMutations,
-      variantParsed.relationMutations,
+      scalarData,
+      relationMutations,
+      variantRelationMutations,
     );
     return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
   }
@@ -2877,7 +2887,7 @@ export class CollectionBase<
             State['variantValue'],
             State['nsId']
           >,
-          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
         ) => ExactKeys<
           Values,
           ScalarUpdateValues<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -2968,7 +2978,7 @@ export class CollectionBase<
             State['variantValue'],
             State['nsId']
           >,
-          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId'], State['variantValue']>,
         ) => ExactKeys<
           Values,
           ScalarUpdateValues<TContract, ModelName, State['nsId'], State['variantValue']>

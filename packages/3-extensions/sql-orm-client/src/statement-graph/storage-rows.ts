@@ -7,6 +7,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Simplify } from '@internal/utils/types';
 import { callerColumn } from '../collection-column-mapping';
 import {
+  addressedModel,
   columnOfCallerField,
   getModelAndVariantFieldColumns,
   getModelFieldColumns,
@@ -39,6 +40,7 @@ export interface VariantCreateRow {
   readonly base: Readonly<Record<string, unknown>>;
   readonly variant: Readonly<Record<string, unknown>>;
   readonly relationMutations: ParsedMutationInput['relationMutations'];
+  readonly variantRelationMutations: ParsedMutationInput['variantRelationMutations'];
 }
 
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
@@ -180,7 +182,7 @@ export function variantCreateRowsOf(
   const defaultValueCache = new Map<string, unknown>();
   const base = state.tables.root.storage;
 
-  return rows.map(({ scalarData, relationMutations }) => {
+  return rows.map(({ scalarData, relationMutations, variantRelationMutations }) => {
     const allMapped: Record<string, unknown> = {};
     for (const [fieldName, value] of Object.entries(scalarData)) {
       if (value === undefined) continue;
@@ -223,6 +225,7 @@ export function variantCreateRowsOf(
         defaultValueCache,
       ),
       relationMutations,
+      variantRelationMutations,
     };
   });
 }
@@ -267,6 +270,25 @@ export function ownTableOf(collection: DescribeCollectionRowsOptions): AliasedTa
 /** `model` with its statements written to `table`, such as a variant's own table. */
 export function onTable(model: Model, table: AliasedTable): Model {
   return { ...model, tables: { ...model.tables, root: table } };
+}
+
+/** The variant of `model` with the value `variantValue`, as the model its own relations belong to: on its own table when it has one. */
+export function variantModelOf(
+  contract: Contract<SqlStorage>,
+  { namespaceId, modelName, tables }: Model,
+  variantValue: string,
+): Model {
+  const [variantNamespaceId, variantModelName] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
+  return {
+    namespaceId: variantNamespaceId,
+    modelName: variantModelName,
+    tables: { ...tables, root: tables.variants.get(variantValue) ?? tables.root },
+  };
 }
 
 export function mappedUpdateRow(

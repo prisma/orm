@@ -130,35 +130,45 @@ export function createModelAccessor<
 }
 
 /**
- * The second argument of a `where` or `orderBy` callback on a collection of the model: the SQL query builder's functions, and the indexes of the model's table.
+ * The second argument of a `where` or `orderBy` callback on a collection of the model: the SQL query builder's functions, and the indexes of the model's table and, given a variant with its own table, of that table.
  */
 export function createModelCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string,
+  VariantValue extends string | undefined = undefined,
 >(
   context: ExecutionContext<TContract>,
+  namespaceId: NsId,
   modelName: ModelName,
-  tables: CollectionTables,
+  { root, variants }: Pick<CollectionTables, 'root' | 'variants'>,
+  variantValue: VariantValue,
   place: CallPlace = {},
-): ModelCallbackTools<TContract, ModelName, NsId> {
-  return callbackToolsFor(context, modelName, tables.root, place);
+): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
+  const [, addressed] = addressedModel(context.contract, namespaceId, modelName, variantValue);
+  const ownTable = variantValue === undefined ? undefined : variants.get(variantValue);
+  return createCallbackTools<TContract, ModelName, NsId, VariantValue>(
+    context,
+    () => {
+      const indexes = indexReferencesOf(context, modelName, root);
+      return ownTable === undefined
+        ? indexes
+        : withOwnIndexes(indexes, indexReferencesOf(context, addressed, ownTable));
+    },
+    { ...place, model: addressed },
+  );
 }
 
-function callbackToolsFor<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string,
->(
-  context: ExecutionContext<TContract>,
-  modelName: ModelName,
-  aliasedTable: AliasedTable,
-  place: CallPlace = {},
-): ModelCallbackTools<TContract, ModelName, NsId> {
-  return createCallbackTools<TContract, ModelName, NsId>(
-    context,
-    () => indexReferencesOf(context, modelName, aliasedTable),
-    { ...place, model: modelName },
+/** Joins two tables' indexes by name, `own` winning. It copies the getters unread, because reading an ambiguous name throws. */
+function withOwnIndexes(
+  indexes: Readonly<Record<string, IndexReference>>,
+  own: Readonly<Record<string, IndexReference>>,
+): Readonly<Record<string, IndexReference>> {
+  return Object.freeze(
+    Object.defineProperties(
+      {},
+      { ...Object.getOwnPropertyDescriptors(indexes), ...Object.getOwnPropertyDescriptors(own) },
+    ),
   );
 }
 
@@ -860,7 +870,10 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
   );
 
   if (typeof predicate === 'function') {
-    const condition = predicate(accessor, callbackToolsFor(context, relatedModelName, root, place));
+    const condition = predicate(
+      accessor,
+      createModelCallbackTools(context, toNamespace, to, { root, variants }, toVariant, place),
+    );
     assertReturnedCondition(condition, { ...place, model: relatedModelName });
     return conditionExpr(condition);
   }

@@ -58,8 +58,8 @@ function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string
   const tables = withScopeCopy(related.state.tables);
   const resolve = blindCast<
     (
-      model: VariantAwareModelAccessor<Contract<SqlStorage>, string, undefined, string>,
-      tools: ModelCallbackTools<Contract<SqlStorage>, string, string>,
+      model: VariantAwareModelAccessor<Contract<SqlStorage>, string, string | undefined, string>,
+      tools: ModelCallbackTools<Contract<SqlStorage>, string, string, string | undefined>,
     ) => RelationMutationUpdateAllData<TContract, ModelName>,
     "the related collection is the relation's target model in its namespace, so the accessor and tools built from its model name and namespace are the ones the callback's ModelName and NsId describe"
   >(data);
@@ -72,7 +72,13 @@ function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string
         tables,
         related.state.variantValue,
       ),
-      createModelCallbackTools(context, related.modelName, tables),
+      createModelCallbackTools(
+        context,
+        related.namespaceId,
+        related.modelName,
+        tables,
+        related.state.variantValue,
+      ),
     ),
   };
 }

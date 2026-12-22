@@ -97,6 +97,7 @@ import {
   type UpdateValues,
   updatesNothing,
   updateValuesOf,
+  variantModelOf,
 } from './storage-rows';
 import { UnionAll } from './union-all';
 import { pinsUniqueKey } from './unique-condition';
@@ -466,7 +467,10 @@ export function updateFirstGraph(
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
-  const variantModel = narrowedVariantModel(collection, ownTable);
+  const variantModel =
+    state.variantValue === undefined
+      ? undefined
+      : variantModelOf(context.contract, model, state.variantValue);
   const variantParent: ParentRow = {
     rowBeforeWrite: row,
     setValues: ownTable === undefined ? set : variant,
@@ -543,28 +547,6 @@ export function updateFirstGraph(
     }),
   );
   return b.graph;
-}
-
-/** The variant the collection is narrowed to, as the model its own relations belong to: on its own table when it has one. */
-function narrowedVariantModel(
-  collection: DescribeCollectionRowsOptions,
-  ownTable: AliasedTable | undefined,
-): Model | undefined {
-  const { context, namespaceId, modelName, state } = collection;
-  if (state.variantValue === undefined) {
-    return undefined;
-  }
-  const [variantNamespaceId, variantModelName] = addressedModel(
-    context.contract,
-    namespaceId,
-    modelName,
-    state.variantValue,
-  );
-  return {
-    namespaceId: variantNamespaceId,
-    modelName: variantModelName,
-    tables: ownTable === undefined ? state.tables : { ...state.tables, root: ownTable },
-  };
 }
 
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
@@ -757,7 +739,10 @@ export function createVariantGraph(
   for (const { base } of inserts) {
     addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner, undefined);
   }
-  const callbacksMayChangeRows = rows.some(({ relationMutations }) => relationMutations.length > 0);
+  const callbacksMayChangeRows = rows.some(
+    ({ relationMutations, variantRelationMutations }) =>
+      relationMutations.length > 0 || variantRelationMutations.length > 0,
+  );
   if (state.selectedFields !== undefined || state.includes.length > 0 || callbacksMayChangeRows) {
     const key = sameColumns(projectTableColumns(contract, root, keyColumns));
     const written =
