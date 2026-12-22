@@ -226,3 +226,24 @@ describe('a create of a row with a required foreign key', () => {
     keyedComments.create({ body: 'Seen', task: (task) => task.connect({ id: 1 }) });
   });
 });
+
+describe('Parameters of create', () => {
+  test('take a complete row or a relation callback, on a plain model and on a variant', () => {
+    type CommentRow = Parameters<typeof keyedComments.create>[0];
+    expectTypeOf<{ body: string; taskId: number }>().toExtend<CommentRow>();
+    expectTypeOf<{ body: string }>().not.toExtend<CommentRow>();
+    const comment: CommentRow = { body: 'Seen', task: (task) => task.connect({ id: 1 }) };
+
+    const bugs = keyedTasks.variant('bug');
+    type BugRow = Parameters<typeof bugs.create>[0];
+    expectTypeOf<{ title: string; severity: string; projectId: number }>().toExtend<BugRow>();
+    expectTypeOf<{ title: string; projectId: number }>().not.toExtend<BugRow>();
+    expectTypeOf<{ title: string; severity: string }>().not.toExtend<BugRow>();
+    const bug: BugRow = {
+      title: 'Crash',
+      severity: 'high',
+      project: (project) => project.connect({ id: 1 }),
+    };
+    expectTypeOf([comment, bug]).toExtend<readonly unknown[]>();
+  });
+});

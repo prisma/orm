@@ -2287,12 +2287,14 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    data: ResolvedCreateInputWithRelations<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >,
+    data:
+      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
   async create(

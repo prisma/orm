@@ -139,7 +139,7 @@ describe('the row a write returns', () => {
     expectTypeOf(posts.all).returns.toEqualTypeOf<AsyncIterableResult<AuthorRow>>();
     expectTypeOf<ReturnType<typeof posts.first>>().toEqualTypeOf<Promise<AuthorRow | null>>();
     expectTypeOf<ReturnType<typeof posts.firstOrThrow>>().toEqualTypeOf<Promise<AuthorRow>>();
-    expectTypeOf<ReturnType<typeof posts.create>>().toEqualTypeOf<Promise<AuthorRow>>();
+    expectTypeOf(posts.create).returns.toEqualTypeOf<Promise<AuthorRow>>();
     expectTypeOf(posts.create({ id: 1, title: 'a', userId: 1, views: 0 })).toEqualTypeOf<
       Promise<AuthorRow>
     >();
