@@ -18502,5 +18502,122 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "079d0571fa7b3b32",
     "reason": "`CheckKind` gains `variantRequired`, the derived check that requires a column in the rows of variants that share their base model's table, so code that switches over it needs a branch for it."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionState",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5085ef650eb8e9e4",
+    "reason": "`CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "IncludeExpr",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5085ef650eb8e9e4",
+    "reason": "It reaches the state of the included collection, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "IncludeScalar",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5085ef650eb8e9e4",
+    "reason": "It reaches the state of the reduced collection, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "AggregateIncludeReducers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e2f86448b2155524",
+    "reason": "It reaches `IncludeScalar`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3cf00632a027928b",
+    "reason": "`GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3cf00632a027928b",
+    "reason": "`GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "234828bc343ffc2b",
+    "reason": "It reaches its `state`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "234828bc343ffc2b",
+    "reason": "It reaches its `state`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "orm",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5f778f4956d1af41",
+    "reason": "It reaches the collections it returns, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationMutator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d9891a81f39c7e74",
+    "reason": "It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "VariantRelationMutator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d9891a81f39c7e74",
+    "reason": "It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CreateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d9891a81f39c7e74",
+    "reason": "It reaches the relation mutators of its relation fields, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "MutationUpdateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7764af70b907c5d4",
+    "reason": "It reaches the relation mutators of its relation fields, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
   }
 ]
