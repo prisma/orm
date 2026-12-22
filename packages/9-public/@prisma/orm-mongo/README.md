@@ -11,7 +11,7 @@ This package is built from other Prisma packages, the platform packages, and you
 
 ```sh
 pnpm add "@prisma/orm-mongo@~8.0.1-ea.0" "@prisma/orm-framework@~8.0.1" "@prisma/orm-family-mongo@~8.0.1-ea.0" "@prisma/orm-target-mongo@~8.0.1-ea.0" "@prisma/orm-toolchain@~8.0.1"
-pnpm add mongodb
+pnpm add "mongodb@^7.0.0"
 ```
 
 ```
