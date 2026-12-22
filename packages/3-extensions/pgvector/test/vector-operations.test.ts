@@ -362,6 +362,34 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
     );
   });
 
+  it.each([
+    ['as the second argument', -0.5, {}],
+    ['for the l2 distance', { distance: 'l2', maxDistance: -0.5 }, { field: 'maxDistance' }],
+  ] as const)('refuses a negative maxDistance %s', (_name, argument, field) => {
+    expect(() => nearest(q, argument)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          'Cannot call embedding_nearest on Item: maxDistance -0.5 is negative, and no distance is',
+        meta: {
+          model: 'Item',
+          method: 'embedding_nearest',
+          argument: 1,
+          ...field,
+          problem: 'option-invalid',
+          received: -0.5,
+        },
+      }),
+    );
+  });
+
+  it('accepts a negative maxDistance for innerProduct, which bounds the negative inner product', () => {
+    expect(nearest(q, { distance: 'innerProduct', maxDistance: -0.8 })).toMatchObject({
+      sql: expect.stringContaining('WHERE ("item"."embedding" <#> $1::vector) < $2'),
+      params: [expect.anything(), -0.8],
+    });
+  });
+
   it('accepts Infinity as a maxDistance, as before', () => {
     expect(nearest(q, Number.POSITIVE_INFINITY)).toMatchObject({
       sql: expect.stringContaining('WHERE ("item"."embedding" <=> $1::vector) < $2'),

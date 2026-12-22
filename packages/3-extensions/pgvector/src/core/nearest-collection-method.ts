@@ -114,9 +114,17 @@ function shown(value: unknown): string {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
 }
 
-function checkedMaxDistance(call: Call, field: string | undefined, value: unknown): number {
+function checkedMaxDistance(
+  call: Call,
+  field: string | undefined,
+  value: unknown,
+  distance: NearestDistance,
+): number {
   if (typeof value !== 'number' || Number.isNaN(value)) {
     throw invalidOption(call, field, `maxDistance ${shown(value)} is not a number`, value);
+  }
+  if (value < 0 && distance !== 'innerProduct') {
+    throw invalidOption(call, field, `maxDistance ${value} is negative, and no distance is`, value);
   }
   return value;
 }
@@ -150,7 +158,7 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
   if (typeof maxDistanceOrOptions === 'number') {
     return {
       method: 'cosineDistance',
-      maxDistance: checkedMaxDistance(call, undefined, maxDistanceOrOptions),
+      maxDistance: checkedMaxDistance(call, undefined, maxDistanceOrOptions, 'cosine'),
       options: undefined,
     };
   }
@@ -186,7 +194,9 @@ function searchOf(call: Call, maxDistanceOrOptions: number | NearestOptions | un
   return {
     method: distanceMethods[distance],
     maxDistance:
-      maxDistance === undefined ? undefined : checkedMaxDistance(call, 'maxDistance', maxDistance),
+      maxDistance === undefined
+        ? undefined
+        : checkedMaxDistance(call, 'maxDistance', maxDistance, distance),
     options: precision === undefined ? undefined : { precision },
   };
 }

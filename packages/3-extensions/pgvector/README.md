@@ -1,6 +1,6 @@
 # @internal/extension-pgvector
 
-PostgreSQL pgvector extension pack for Prisma 8.
+PostgreSQL pgvector extension pack for Prisma 8, published as `@prisma/orm-extension-pgvector`. The sections from Installation to Operations are repeated in the published package's README (`packages/9-public/@prisma/orm-extension-pgvector/README.md`), and a test keeps the two equal: change both.
 
 ## Overview
 
@@ -15,11 +15,10 @@ This extension pack adds support for the `vector` data type, pgvector's distance
 - **CLI Integration**: Provides extension descriptor for `prisma.config.ts` configuration
 - **Runtime Extension**: Registers codecs and operations at runtime for vector column operations
 - **Pack Ref Export**: Ships a pure `/pack` entrypoint for TypeScript contract authoring without runtime filesystem access
-
 ## Installation
 
 ```bash
-pnpm add @internal/extension-pgvector
+pnpm add @prisma/orm-extension-pgvector
 ```
 
 ## Database Setup
@@ -45,68 +44,24 @@ import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
 // entities: [extension('vector', { namespace: 'extensions' })] schema extensions
 // entities: [extension('vector', { namespace: unbound })]      wherever the search path finds it
 ```
-
 ## Configuration
 
-Add the extension to your `prisma.config.ts`:
+Add the control descriptor to `extensions` in `prisma.config.ts`:
 
 ```typescript
-import { defineConfig } from '@internal/postgres/config';
-import pgvector from '@internal/extension-pgvector/control';
+import { definePrismaConfig } from 'prisma/config';
+import pgvector from '@prisma/orm-extension-pgvector/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
-export default defineConfig({
-  contract: './prisma/schema.prisma',
-  extensions: [pgvector],
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgvector],
+  }),
 });
 ```
 
-The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`, as `prisma orm init` writes it:
-
-```prisma
-// use prisma-8
-
-capabilities {
-  +postgres18
-  +postgresDriver
-}
-```
-
-## Usage
-
-### Contract Definition
-
-Add vector columns to your contract and enable the namespace via pack refs:
-
-```typescript
-import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
-import sqlFamily from '@internal/family-sql/pack';
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
-import { vector } from '@internal/extension-pgvector/column-types';
-import pgvector from '@internal/extension-pgvector/pack';
-import postgres from '@internal/target-postgres/pack';
-
-export const contract = defineContract({
-  family: sqlFamily,
-  target: postgres,
-  extensions: { pgvector },
-  models: {
-    Post: model('Post', {
-      fields: {
-        id: field.column(int4Column).id(),
-        title: field.column(textColumn),
-        // Dimensioned vector — `field.embedding` resolves to `Vector<1536>`.
-        embedding: field.column(vector(1536)).optional(),
-      },
-    }).sql({ table: 'post' }),
-  },
-});
-```
-
-The `vector(N?)` factory is registered through the unified `CodecDescriptor<{ length?: number }>` shape — `paramsSchema` validates the dimension at the contract boundary when specified, and the curried `factory` materializes the runtime codec at context construction. A `vector(N)` column's TypeScript type, `Vector<N>`, comes from the `ParameterizedOutputTypesForTypeParams` type function the `codec-types` entry exports; both `defineContract` and the emitted `contract.d.ts` apply it. See [ADR 208 — Higher-order codecs for parameterized types](../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) for the descriptor model. A column declared with `vector()` (in PSL, `pgvector.Vector`) is the PostgreSQL type `vector`, which holds vectors of different lengths; it reads as `number[]`. The codec checks that a `vector(N)` value has exactly N finite numbers and a `vector()` value 1 to 16,000. PostgreSQL's distance operators require two vectors of equal length. [ADR 212 — AST-bound codec resolution](../../../docs/architecture%20docs/adrs/ADR%20212%20-%20AST-bound%20codec%20resolution.md#honest-descriptor-signatures) describes how both forms retain explicit codec identity.
-
-### Runtime Setup
-
-Register the extension when creating the client:
+Register the runtime extension when you create the client. Without it the client has no `<field>_nearest` methods and no vector operations:
 
 ```typescript
 import postgres from '@prisma/orm-postgres/runtime';
@@ -114,6 +69,58 @@ import pgvector from '@prisma/orm-extension-pgvector/runtime';
 
 const db = postgres({ contract, url, extensions: [pgvector] });
 ```
+
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `codec-types` and `operation-types`.
+
+## Usage
+
+### Contract Definition
+
+In a Prisma schema, a vector field is `pgvector.Vector(n)`, with `n` its dimension:
+
+```prisma
+extension vector {}
+
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+  @@map("item")
+}
+```
+
+`pgvector.Vector(length: 3)` is the same. `pgvector.Vector` with no dimension is the PostgreSQL type `vector`, which holds vectors of different lengths.
+
+In a TypeScript contract, register the pack in `extensions`:
+
+```typescript
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgvector from '@prisma/orm-extension-pgvector/pack';
+
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pgvector },
+  },
+  ({ field, model, type }) => ({
+    entities: [extension('vector')],
+    models: {
+      Item: model('Item', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          embedding: field.column(type.pgvector.Vector(3)),
+        },
+      }).sql({ table: 'item' }),
+    },
+  }),
+);
+```
+
+A `vector(n)` field reads as `Vector<n>`, a `number[]` typed with its length; a `vector()` field reads as `number[]`. The codec checks that a `vector(n)` value has exactly n finite numbers and a `vector()` value 1 to 16,000. PostgreSQL's distance operators require two vectors of equal length.
 
 ### Query Usage
 
@@ -148,7 +155,7 @@ To select an operation's value, use the query builder.
 
 ### Nearest-neighbour search in the ORM
 
-The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest` ([ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)). It orders the rows by distance to the vector, nearest first. The distance is cosine distance unless the options name another:
+The runtime extension contributes a collection method for each vector field of a model, named `<field>_nearest`. It orders the rows by distance to the vector, nearest first. The distance is cosine distance unless the options name another:
 
 ```typescript
 const db = postgres({ contract, extensions: [pgvector] });
@@ -166,7 +173,7 @@ The second argument is a maximum distance, or an object with these options:
 | `maxDistance` | a number | Return only the rows whose distance is less than this. For `'innerProduct'` the distance is the negative inner product, so `maxDistance: -0.8` keeps the rows whose inner product is greater than 0.8. |
 | `precision` | `'half'` | Compare at half precision, so the query uses a `halfvec` index (see [Half precision](#half-precision)). |
 
-- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN` or not a number, throws the same code with `problem: 'option-invalid'`.
+- With `maxDistance`, only the rows within that distance are returned. Without it the method only orders, so rows whose vector is null are returned too, last. A `maxDistance` passed as `undefined`, as the second argument or in the options, throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, so a missing limit is not dropped silently: pass it only when there is one. A `distance` or `precision` the method does not know, or a `maxDistance` that is `NaN`, not a number, or negative for any distance but `'innerProduct'`, throws the same code with `problem: 'option-invalid'`.
 - The method declares no filter, because it filters only when `maxDistance` is given, so `updateAll` and `deleteAll` do not compile directly after it.
 - The vector parameter is typed `Vector<N>` with the field's length. A `Vector<N>` of another length is a compile error; the length of a plain `number[]` is checked when the value is encoded.
 - The query binds the vector once, for both the order and the filter.
@@ -275,7 +282,7 @@ For `lists`, pgvector suggests the number of rows divided by 1000, up to a milli
 @@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
 ```
 
-That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. What happens next depends on who created the index:
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. The database shows it: `SELECT indexdef FROM pg_indexes WHERE indexname = 'item_embedding_cosine_cfc363e6'` prints `... USING hnsw (embedding vector_cosine_ops) WITH (m='16')`. An `ivfflat` index printed with no operator class uses `vector_l2_ops`. What happens next depends on who created the index:
 
 - **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
 
@@ -285,6 +292,8 @@ That contract matches the database it was read from, and migrations plan nothing
 
   That gives the same name, so nothing is rebuilt and the next plan is empty.
 - **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` and a planned migration drop the old index and create the new one, once. `db init` only adds: it creates the new index and leaves the old one, which you then drop yourself.
+
+  Building the new index reads the whole table, and `CREATE INDEX` blocks writes to the table until it finishes. An HNSW index on a large table can take minutes to hours and much memory (`maintenance_work_mem`). On a busy table, create the index yourself first with `CREATE INDEX CONCURRENTLY` under the name Prisma would give it (the `name:` with its hash, which the plan shows), and the migration then has nothing to build.
 
 ## Types
 
@@ -296,7 +305,7 @@ The extension provides:
 - `Vector<N>` type for dimensioned vector typing in emitted `contract.d.ts` and schema result types when the contract includes dimension metadata
 
 ```typescript
-import type { CodecTypes, Vector } from '@internal/extension-pgvector/codec-types';
+import type { CodecTypes, Vector } from '@prisma/orm-extension-pgvector/codec-types';
 
 // CodecTypes['pg/vector@1']['output'] = number[]
 // Vector<1536> is a branded number[] type used for dimensioned typing
@@ -378,5 +387,9 @@ The extension declares no capabilities. Its operations are available wherever th
 - [Prisma 8 Architecture Overview](../../../docs/Architecture%20Overview.md)
 - [Extension Packs Guide](../../../docs/reference/Extension-Packs-Naming-and-Layout.md)
 - [ADR 312 — A Postgres extension is a contract entity](../../../docs/architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)
+
+## Contributing
+
+The `vector(N?)` factory is registered through the unified `CodecDescriptor<{ length?: number }>` shape — `paramsSchema` validates the dimension at the contract boundary when specified, and the curried `factory` materializes the runtime codec at context construction. A `vector(N)` column's TypeScript type, `Vector<N>`, comes from the `ParameterizedOutputTypesForTypeParams` type function the `codec-types` entry exports; both `defineContract` and the emitted `contract.d.ts` apply it. See [ADR 208 — Higher-order codecs for parameterized types](../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) for the descriptor model.
 
 Pack refs (`@internal/extension-pgvector/pack`) are pure data objects generated from the hydrated manifest (`src/core/manifest.ts`), so TypeScript contract builders can enable the pgvector namespace in both emit and no-emit workflows without touching the filesystem.
