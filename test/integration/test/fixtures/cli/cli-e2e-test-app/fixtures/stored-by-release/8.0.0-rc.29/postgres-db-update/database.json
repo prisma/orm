@@ -13,7 +13,7 @@
     "contract": [
       {
         "core_hash": "6a47ab10c4bdb00eee9bc0b8579aa54bbf9ca1df00754b91da20fbe59bd31a05",
-        "created_at": "2026-12-22T14:28:28.947+00:00",
+        "created_at": "2026-12-22T15:47:03.274+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -148,7 +148,7 @@
       },
       {
         "core_hash": "0da2de0919c304120f8847a6bdd946663d239dc571060ccc0fe6da85687fd5ff",
-        "created_at": "2026-12-22T14:28:31.456+00:00",
+        "created_at": "2026-12-22T15:47:06.199+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -301,7 +301,7 @@
       {
         "id": 1,
         "space": "_prisma",
-        "created_at": "2026-12-22T14:28:28.72+00:00",
+        "created_at": "2026-12-22T15:47:02.98+00:00",
         "operations": [
           {
             "id": "_prisma.check-release-candidate-columns.marker",
@@ -787,7 +787,7 @@
                   "prisma",
                   "[{\"table\":\"signatures\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"profile_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"invariants\",\"type\":\"text[]\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"signed_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"config\",\"column\":\"id\",\"type\":\"boolean\",\"notNull\":true},{\"table\":\"config\",\"column\":\"policies\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"id\",\"type\":\"bigint\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_name\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"origin_core_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"origin_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"destination_core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"destination_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"operations\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"profile_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"canonical_version\",\"type\":\"integer\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"updated_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"app_tag\",\"type\":\"text\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"meta\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"invariants\",\"type\":\"text[]\",\"notNull\":true}]"
                 ],
-                "description": "Schema \"prisma\" must hold nothing but Prisma's own tables, because this release keeps its own tables in \"prisma\" and never mixes them with a project's own objects. A schema \"prisma\" that holds anything else, and has no table \"signatures\" of Prisma's, is the project's own. Rename it with ALTER SCHEMA \"prisma\" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create."
+                "description": "Schema \"prisma\" must hold nothing but Prisma's own tables, because this release keeps its own tables in \"prisma\" and never mixes them with a project's own objects. A schema \"prisma\" that holds anything else, and has no table \"signatures\" of Prisma's, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to a table in the schema, rename it with ALTER SCHEMA \"prisma\" RENAME TO <other schema>, change the code that names it, then run the command again. If a model maps to a table in it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again. This command found objects there that Prisma did not create."
               },
               {
                 "sql": "SELECT to_regnamespace($2) IS NOT NULL OR NOT EXISTS (\n  SELECT 1 FROM pg_namespace n\n  WHERE n.nspname = $1\n    AND NOT (has_schema_privilege(n.oid, 'USAGE') AND has_schema_privilege(n.oid, 'CREATE'))\n    AND NOT EXISTS (\n      SELECT 1 FROM pg_depend\n      WHERE refclassid = 'pg_namespace'::regclass AND refobjid = n.oid AND deptype = 'n'\n    )\n) AS \"result\"",
@@ -1401,7 +1401,7 @@
             "operationClass": "data"
           }
         ],
-        "migration_hash": "1937b046cea1886ca1b16cbbbcbc1e71006418183c34ee8885d48446576809f7",
+        "migration_hash": "49d05dc78940678147f323820a280253819b1c94faf92a18bd323311c9eddb91",
         "migration_name": "20261126T1200_create_prisma_tables",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
@@ -1411,7 +1411,7 @@
       {
         "id": 2,
         "space": "app",
-        "created_at": "2026-12-22T14:28:28.947+00:00",
+        "created_at": "2026-12-22T15:47:03.274+00:00",
         "operations": [
           {
             "id": "table.note",
@@ -1473,7 +1473,7 @@
       {
         "id": 3,
         "space": "app",
-        "created_at": "2026-12-22T14:28:31.456+00:00",
+        "created_at": "2026-12-22T15:47:06.199+00:00",
         "operations": [
           {
             "id": "column.public.note.body",
@@ -1548,14 +1548,14 @@
       {
         "space": "_prisma",
         "core_hash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307",
-        "signed_at": "2026-12-22T14:28:28.72+00:00",
+        "signed_at": "2026-12-22T15:47:02.98+00:00",
         "invariants": [],
         "profile_hash": "9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204"
       },
       {
         "space": "app",
         "core_hash": "0da2de0919c304120f8847a6bdd946663d239dc571060ccc0fe6da85687fd5ff",
-        "signed_at": "2026-12-22T14:28:31.456+00:00",
+        "signed_at": "2026-12-22T15:47:06.199+00:00",
         "invariants": [],
         "profile_hash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7"
       }
