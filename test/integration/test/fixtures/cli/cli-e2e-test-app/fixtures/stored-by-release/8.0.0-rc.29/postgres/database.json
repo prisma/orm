@@ -50,7 +50,7 @@
     "contract": [
       {
         "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
-        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "created_at": "2026-12-22T14:28:33.771+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -212,7 +212,7 @@
       },
       {
         "core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
-        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "created_at": "2026-12-22T14:28:33.771+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -1320,7 +1320,7 @@
       },
       {
         "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
-        "created_at": "2026-12-22T14:10:25.383+00:00",
+        "created_at": "2026-12-22T14:28:43.071+00:00",
         "contract_json": {
           "meta": {},
           "roots": {
@@ -2446,7 +2446,7 @@
       {
         "id": 1,
         "space": "_prisma",
-        "created_at": "2026-12-22T14:10:14.779+00:00",
+        "created_at": "2026-12-22T14:28:33.657+00:00",
         "operations": [
           {
             "id": "_prisma.check-release-candidate-columns.marker",
@@ -3556,7 +3556,7 @@
       {
         "id": 2,
         "space": "audit",
-        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "created_at": "2026-12-22T14:28:33.771+00:00",
         "operations": [
           {
             "id": "schema.audit",
@@ -3642,8 +3642,8 @@
             "operationClass": "additive"
           }
         ],
-        "migration_hash": "3b7c6043bf3d6089187de7aa7e457a647c22d30033546fc4052e3e7e65c25981",
-        "migration_name": "20261222T1410_create_audit_event",
+        "migration_hash": "4507a5e17281a7fda6e59f18868d15352ec99652cea76f9a0e09681c94ab0f01",
+        "migration_name": "20261222T1428_create_audit_event",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
         "destination_core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
@@ -3652,7 +3652,7 @@
       {
         "id": 3,
         "space": "app",
-        "created_at": "2026-12-22T14:10:14.99+00:00",
+        "created_at": "2026-12-22T14:28:33.771+00:00",
         "operations": [
           {
             "id": "schema.billing",
@@ -4589,8 +4589,8 @@
             "operationClass": "additive"
           }
         ],
-        "migration_hash": "aa099487d170095c2a8e8d588b2f351250267f8ecea15404ebe67781c4ce275a",
-        "migration_name": "20261222T1410_init",
+        "migration_hash": "83340eb47a78f84154b2e5c971e6b0ad19a1925b4cbde61765430fc7ce97cf44",
+        "migration_name": "20261222T1428_init",
         "origin_core_hash": "empty",
         "origin_profile_hash": null,
         "destination_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
@@ -4599,7 +4599,7 @@
       {
         "id": 4,
         "space": "app",
-        "created_at": "2026-12-22T14:10:25.383+00:00",
+        "created_at": "2026-12-22T14:28:43.071+00:00",
         "operations": [
           {
             "id": "column.public.user.plan",
@@ -4766,8 +4766,8 @@
             "operationClass": "widening"
           }
         ],
-        "migration_hash": "6db84aa6d9316704f77f2b5e882be38a2d2a1cd48a393b18f1d2bfe51f773515",
-        "migration_name": "20261222T1410_add_plan",
+        "migration_hash": "396901b04e565d3e6d4ab7089946397917a5ef7afdb61a2965edcbd7954f734f",
+        "migration_name": "20261222T1428_add_plan",
         "origin_core_hash": "bc9c00713ffb8e105d0d78dd2a4caaa5cc276d4f07aba0166e1d4893d51bf91f",
         "origin_profile_hash": null,
         "destination_core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
@@ -4778,26 +4778,45 @@
       {
         "space": "_prisma",
         "core_hash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307",
-        "signed_at": "2026-12-22T14:10:14.779+00:00",
+        "signed_at": "2026-12-22T14:28:33.657+00:00",
         "invariants": [],
         "profile_hash": "9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204"
       },
       {
         "space": "audit",
         "core_hash": "34af4bb17008d54bc83ea447802165a9bb3fd8a40bf55e9f9d8e3b6587bf128d",
-        "signed_at": "2026-12-22T14:10:14.99+00:00",
+        "signed_at": "2026-12-22T14:28:33.771+00:00",
         "invariants": [],
         "profile_hash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7"
       },
       {
         "space": "app",
         "core_hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
-        "signed_at": "2026-12-22T14:10:25.383+00:00",
+        "signed_at": "2026-12-22T14:28:43.071+00:00",
         "invariants": [
           "user-plan-filled"
         ],
         "profile_hash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7"
       }
+    ]
+  },
+  "applicationRows": {
+    "audit.audit_event": [],
+    "billing.invoice": [
+      "(7,paid,018f3c5e-0000-7000-8000-000000000002)"
+    ],
+    "public.\"user\"": [
+      "(,,\"2027-01-01 00:00:00+00\",ada@example.com,018f3c5e-0000-7000-8000-000000000001,{},{},free)",
+      "(\"{\"\"zip\"\": null, \"\"city\"\": \"\"Arlington\"\", \"\"street\"\": \"\"1 Main St\"\"}\",45,\"2027-01-02 03:04:05.678+00\",grace@example.com,018f3c5e-0000-7000-8000-000000000002,\"{\"\"Amazing Grace\"\",\"\"a \\\\\"\"quoted\\\\\"\", name\"\"}\",\"{1,NULL,3}\",pro)"
+    ],
+    "public.bug": [
+      "(018f3c5e-0000-7000-8000-000000000003,high)"
+    ],
+    "public.post": [
+      "(018f3c5e-0000-7000-8000-000000000002,\"[0.5,-1,2]\",\"2027-02-01 00:00:00+00\",9007199254740993,\"{\"\"tags\"\":[\"\"a\"\",1,null],\"\"nested\"\":{\"\"ok\"\":true}}\",12345678.90,1,Compilers)"
+    ],
+    "public.task": [
+      "(018f3c5e-0000-7000-8000-000000000003,\"Moth in the relay\",bug,018f3c5e-0000-7000-8000-000000000002)"
     ]
   }
 }

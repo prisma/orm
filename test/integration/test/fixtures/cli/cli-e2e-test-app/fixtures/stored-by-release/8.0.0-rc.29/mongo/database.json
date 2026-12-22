@@ -89,7 +89,21 @@
           "name": "userId_1_timestamp_-1"
         }
       ],
-      "documents": []
+      "documents": [
+        {
+          "_id": {
+            "$oid": "65f000000000000000000005"
+          },
+          "userId": "65f000000000000000000002",
+          "timestamp": {
+            "$date": {
+              "$numberLong": "1798859045678"
+            }
+          },
+          "query": "relay",
+          "type": "search"
+        }
+      ]
     },
     {
       "name": "orders",
@@ -148,7 +162,26 @@
           "name": "userId_1"
         }
       ],
-      "documents": []
+      "documents": [
+        {
+          "_id": {
+            "$oid": "65f000000000000000000004"
+          },
+          "userId": {
+            "$oid": "65f000000000000000000002"
+          },
+          "history": [
+            {
+              "status": "placed",
+              "timestamp": {
+                "$date": {
+                  "$numberLong": "1798859045678"
+                }
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "prisma_config",
@@ -1883,19 +1916,19 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948609382"
+              "$numberLong": "1797949709484"
             }
           }
         },
         {
           "_id": {
-            "$oid": "562253d0052d9943c5fbf412"
+            "$oid": "08e6081c42a025b32cf8da28"
           },
           "space": "app",
           "from": "empty",
           "to": "3676e90a321b32e67eb4ea1a2862811d251b1af3eb9b4559b09d5d8debafe9a7",
-          "migrationName": "20261222T1410_init",
-          "migrationHash": "e9870b18d01ed0499cd2b852718753adec4940064e81c20b7e94d85a935d9fd3",
+          "migrationName": "20261222T1428_init",
+          "migrationHash": "a9e278c338213b95a3c7a0ba4716fa6172e19f7e66432573d8b9aac19775c12f",
           "operations": [
             {
               "id": "collection.events.create",
@@ -4016,19 +4049,19 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948609615"
+              "$numberLong": "1797949709611"
             }
           }
         },
         {
           "_id": {
-            "$oid": "6f3c3644a96c57cafd993d78"
+            "$oid": "26700472fb06b9c695b61d15"
           },
           "space": "app",
           "from": "3676e90a321b32e67eb4ea1a2862811d251b1af3eb9b4559b09d5d8debafe9a7",
           "to": "6531137c064522857dc5d1a6bde9fbb1e0101e14e55f25bb793746d344fd7249",
-          "migrationName": "20261222T1410_add_plan",
-          "migrationHash": "fdc91516ae5fe329eb1ee47e4bac599a72309f6926dc48117604ab57bba4e72e",
+          "migrationName": "20261222T1428_add_plan",
+          "migrationHash": "5fd59923770ba696ecad427021b548414442197babe0716fb98b6a4f573295be",
           "operations": [
             {
               "id": "data_transform.User.plan",
@@ -4417,7 +4450,7 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948620248"
+              "$numberLong": "1797949718340"
             }
           }
         }
@@ -4471,7 +4504,7 @@
           "invariants": [],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797948609417"
+              "$numberLong": "1797949709496"
             }
           }
         },
@@ -4484,7 +4517,7 @@
           ],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797948620253"
+              "$numberLong": "1797949718344"
             }
           }
         }
@@ -4606,7 +4639,40 @@
           }
         }
       ],
-      "documents": []
+      "documents": [
+        {
+          "_id": {
+            "$oid": "65f000000000000000000003"
+          },
+          "name": "Relay",
+          "description": null,
+          "code": "R-1",
+          "price": {
+            "amount": {
+              "$numberDecimal": "19.99"
+            },
+            "currency": "EUR"
+          },
+          "embedding": [
+            {
+              "$numberDouble": "0.5"
+            },
+            {
+              "$numberDouble": "-1.25"
+            }
+          ],
+          "status": "active",
+          "metadata": {
+            "tags": [
+              "a",
+              "b"
+            ],
+            "nested": {
+              "ok": true
+            }
+          }
+        }
+      ]
     },
     {
       "name": "users",
@@ -4679,7 +4745,42 @@
           "unique": true
         }
       ],
-      "documents": []
+      "documents": [
+        {
+          "_id": {
+            "$oid": "65f000000000000000000001"
+          },
+          "email": "ada@example.com",
+          "nicknames": [],
+          "scores": [],
+          "plan": "free"
+        },
+        {
+          "_id": {
+            "$oid": "65f000000000000000000002"
+          },
+          "email": "grace@example.com",
+          "age": {
+            "$numberInt": "45"
+          },
+          "plan": "pro",
+          "visits": {
+            "$numberLong": "9007199254740993"
+          },
+          "nicknames": [
+            "Amazing Grace"
+          ],
+          "scores": [
+            {
+              "$numberInt": "1"
+            },
+            null,
+            {
+              "$numberInt": "3"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

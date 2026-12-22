@@ -31,7 +31,15 @@
         "validationAction": "error"
       },
       "indexes": [],
-      "documents": []
+      "documents": [
+        {
+          "_id": {
+            "$oid": "65f000000000000000000001"
+          },
+          "title": "Shopping",
+          "body": "Milk"
+        }
+      ]
     },
     {
       "name": "prisma_config",
@@ -1751,7 +1759,7 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948607825"
+              "$numberLong": "1797949708211"
             }
           }
         },
@@ -1945,7 +1953,7 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948607875"
+              "$numberLong": "1797949708248"
             }
           }
         },
@@ -2135,7 +2143,7 @@
           ],
           "appliedAt": {
             "$date": {
-              "$numberLong": "1797948611049"
+              "$numberLong": "1797949710556"
             }
           }
         }
@@ -2189,7 +2197,7 @@
           "invariants": [],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797948607837"
+              "$numberLong": "1797949708218"
             }
           }
         },
@@ -2200,7 +2208,7 @@
           "invariants": [],
           "updatedAt": {
             "$date": {
-              "$numberLong": "1797948611053"
+              "$numberLong": "1797949710559"
             }
           }
         }
