@@ -1,6 +1,6 @@
 import * as neon from '@neondatabase/serverless'
 import { getLogs } from '@prisma/debug'
-import type { SqlQuery } from '@prisma/driver-adapter-utils'
+import { DriverAdapterError, type SqlQuery } from '@prisma/driver-adapter-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PrismaNeonAdapterFactory, PrismaNeonHttpAdapter } from '../neon'
@@ -187,6 +187,39 @@ describe('NeonTransaction', () => {
 
     expect(releases).toEqual([undefined])
     expect(pool.idleCount).toBe(1)
+  })
+
+  it('should destroy the connection after a client-side error and rollback', async () => {
+    const timeoutError = new Error('Query read timeout')
+    const { pool, adapter, releases } = await setup((text) =>
+      text === 'SELECT slow' ? Promise.reject(timeoutError) : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toBe(timeoutError)
+    await tx.rollback()
+
+    expect(releases).toEqual([timeoutError])
+    expect(pool.totalCount).toBe(0)
+  })
+
+  it('should keep the connection after a server error and rollback', async () => {
+    const serverError = new neon.DatabaseError('duplicate key value violates unique constraint', 0, 'error')
+    serverError.severity = 'ERROR'
+    serverError.code = '23505'
+    const { pool, adapter, releases } = await setup((text) =>
+      text === 'INSERT duplicate' ? Promise.reject(serverError) : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw({ sql: 'INSERT duplicate', args: [], argTypes: [] })).rejects.toBeInstanceOf(
+      DriverAdapterError,
+    )
+    await tx.rollback()
+
+    expect(releases).toEqual([undefined])
+    expect(pool.idleCount).toBe(1)
+    expect(pool.totalCount).toBe(1)
   })
 })
 

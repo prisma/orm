@@ -26,6 +26,7 @@ import { ParamGraph } from '@prisma/param-graph'
 
 import { version as clientVersion } from '../../../../../package.json'
 import { deserializeRawParameters } from '../../../utils/deserializeRawParameters'
+import { resolveErrorMeta } from '../../../utils/resolveErrorMeta'
 import type { BatchQueryEngineResult, EngineConfig, RequestBatchOptions, RequestOptions } from '../common/Engine'
 import { Engine } from '../common/Engine'
 import { LogEmitter, QueryEvent as ClientQueryEvent } from '../common/types/Events'
@@ -323,6 +324,19 @@ export class ClientEngine implements Engine {
     }
   }
 
+  /**
+   * Gives an error the query interpreter raised for one query of a batch that query's position in the
+   * batch, as `RemoteExecutor` does for its errors, and resolves its `meta` against that query's model.
+   */
+  #indexBatchError(error: UserFacingError, batchIndex: number, modelName: string | undefined): Error {
+    return new PrismaClientKnownRequestError(error.message, {
+      code: error.code,
+      meta: resolveErrorMeta(this.config.runtimeDataModel, error.meta, error.code, modelName),
+      clientVersion: this.config.clientVersion,
+      batchRequestIdx: batchIndex,
+    })
+  }
+
   #transformCompileError(error: any): any {
     if (error instanceof PrismaClientRustPanicError) {
       return error
@@ -487,10 +501,7 @@ export class ClientEngine implements Engine {
       placeholderValues = extractedValues
       queryInfoQuery = parameterizedQuery.query
 
-      // We do not cache `createMany` and `createManyAndReturn` queries as they are very unlikely
-      // to benefit from caching due to their high variability in parameters, which leads to a very
-      // high cache miss rate and potential cache bloat.
-      const isCacheable = query.action !== 'createMany' && query.action !== 'createManyAndReturn'
+      const isCacheable = isCacheableQuery(query)
       const cached = isCacheable ? this.#queryPlanCache?.getSingle(cacheKey) : undefined
       if (cached) {
         debug('query plan cache hit')
@@ -564,7 +575,7 @@ export class ClientEngine implements Engine {
       queryInfoQueries = parameterizedBatch.batch.map((query) => query.query)
 
       // Raw queries are not parameterized, so their values would end up in the cache key.
-      const isCacheable = !queries.some(isRawQuery)
+      const isCacheable = !queries.some(isRawQuery) && queries.every(isCacheableQuery)
       const cached = isCacheable ? this.#queryPlanCache?.getBatch(cacheKeyStr) : undefined
       if (cached) {
         debug('batch query plan cache hit')
@@ -645,7 +656,21 @@ export class ClientEngine implements Engine {
               await this.transaction('commit', {}, txInfo)
             }
           }
-          return results as BatchQueryEngineResult<T>[]
+          if (!rollback) {
+            return results as BatchQueryEngineResult<T>[]
+          }
+
+          // The queries skipped after a failure share its error, so they share its position too.
+          const indexed = new Map<UserFacingError, Error>()
+          return results.map((result, batchIndex) => {
+            if (!(result instanceof UserFacingError)) return result
+            let error = indexed.get(result)
+            if (error === undefined) {
+              error = this.#indexBatchError(result, batchIndex, queries[batchIndex].modelName)
+              indexed.set(result, error)
+            }
+            return error
+          }) as BatchQueryEngineResult<T>[]
         }
         case 'compacted': {
           if (!queries.every((q) => q.action === firstAction && q.modelName === firstModelName)) {
@@ -681,7 +706,11 @@ export class ClientEngine implements Engine {
           })
 
           const results = convertCompactedRows(rows as {}[], batchResponse, placeholderValues)
-          return results.map((result) => ({ data: { [firstAction]: result } }) as BatchQueryEngineResult<T>)
+          return results.map((result, batchIndex) =>
+            result instanceof UserFacingError
+              ? this.#indexBatchError(result, batchIndex, firstModelName)
+              : ({ data: { [firstAction]: result } } as BatchQueryEngineResult<T>),
+          )
         }
       }
     } catch (e: any) {
@@ -783,6 +812,14 @@ function getErrorMessageWithLink(engine: ClientEngine, title: string, query?: st
     database: engine.config.activeProvider as any,
     query,
   })
+}
+
+// We do not cache `createMany` and `createManyAndReturn` queries as they are very unlikely
+// to benefit from caching due to their high variability in parameters, which leads to a very
+// high cache miss rate and potential cache bloat. A batch is cached as one entry, so a batch
+// that contains such a query is not cached either.
+function isCacheableQuery(query: JsonQuery): boolean {
+  return query.action !== 'createMany' && query.action !== 'createManyAndReturn'
 }
 
 function isRawQuery(query: JsonQuery): query is RawJsonQuery {

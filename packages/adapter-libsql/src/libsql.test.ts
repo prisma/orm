@@ -1,4 +1,5 @@
 import type { Client } from '@libsql/client'
+import type { ArgType, SqlDriverAdapter } from '@prisma/driver-adapter-utils'
 import { ColumnTypeEnum, IsolationLevel, SqlMigrationAwareDriverAdapterFactory } from '@prisma/driver-adapter-utils'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -210,9 +211,69 @@ describe.each([
   })
 })
 
+function selectWithParams(adapter: SqlDriverAdapter, count: number) {
+  const argType: ArgType = { scalarType: 'int', arity: 'scalar' }
+  return adapter.queryRaw({
+    sql: `SELECT 1 WHERE 1 IN (${Array.from({ length: count }, () => '?').join(', ')})`,
+    args: Array.from({ length: count }, () => 1),
+    argTypes: Array.from({ length: count }, () => argType),
+  })
+}
+
+describe('getConnectionInfo', () => {
+  test.each(['connect', 'connectToShadowDb'] as const)(
+    '%s reports the bind parameter limit of the database',
+    async (method) => {
+      const adapter = await new PrismaLibSqlAdapterFactory({ url: ':memory:' })[method]()
+      try {
+        const maxBindValues = adapter.getConnectionInfo?.().maxBindValues
+
+        // libSQL bundles SQLite >= 3.32.0, which raised the limit from 999 to 32766.
+        expect(maxBindValues).toBeGreaterThan(999)
+        await expect(selectWithParams(adapter, maxBindValues!)).resolves.toMatchObject({ rows: [[1]] })
+        await expect(selectWithParams(adapter, maxBindValues! + 1)).rejects.toThrow('too many SQL variables')
+      } finally {
+        await adapter.dispose()
+      }
+    },
+  )
+
+  test('leaves maxBindValues unset when the database does not report it', async () => {
+    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
+    const adapter = await factory.connect()
+    expect(factory.connection.execute).toHaveBeenCalledWith('PRAGMA compile_options')
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
+  })
+
+  test('leaves maxBindValues unset when the pragma fails', async () => {
+    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
+    factory.connection.execute.mockRejectedValueOnce(new Error('SQL_PARSE_ERROR: pragma not allowed'))
+    const adapter = await factory.connect()
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
+  })
+
+  test.each(['http', 'ws'])('does not read the limit from a remote %s server', async (protocol) => {
+    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
+    factory.connection.protocol = protocol
+    factory.connection.execute.mockResolvedValue({ rows: [['MAX_VARIABLE_NUMBER=32766']] })
+    const adapter = await factory.connect()
+    expect(factory.connection.execute).not.toHaveBeenCalled()
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
+  })
+
+  test('does not report relation join support', async () => {
+    const adapter = await new PrismaLibSqlAdapterFactory({ url: ':memory:' }).connect()
+    try {
+      expect(adapter.getConnectionInfo?.().supportsRelationJoins).toBe(false)
+    } finally {
+      await adapter.dispose()
+    }
+  })
+})
+
 class PrismaLibSqlAdapterFactoryMock extends PrismaLibSqlAdapterFactoryBase {
   connection = {
-    execute: vi.fn(),
+    execute: vi.fn().mockResolvedValue({ rows: [] }),
     batch: vi.fn(),
     close: vi.fn(),
     closed: false,
