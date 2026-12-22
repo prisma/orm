@@ -14,6 +14,7 @@ import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
 import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
+  addressedModel,
   hasContractCapability,
   isAutoIncrementColumn,
   resolvePolymorphismInfo,
@@ -57,6 +58,7 @@ import {
   deleteRows,
   findRows,
   insertRows,
+  type KeyFilter,
   type KeyFilters,
   type Model,
   type Returns,
@@ -70,6 +72,7 @@ import {
   addBeforeWrite,
   addCreateWithRelations,
   addVariantCreates,
+  type BeforeWrite,
   type ParentRow,
   rejectForeignKeyWithRelationMutation,
   type VariantInserts,
@@ -201,6 +204,7 @@ function addVariantTableUpdate(
   variantTable: AliasedTable,
   found: NodeId,
   owner: WrittenRowOwner,
+  payloads: readonly KeyFilter[] = [],
 ): NodeId {
   const model = modelOf(collection);
   return updateRows(b, { ...model, tables: { ...model.tables, root: variantTable } }, values, {
@@ -215,7 +219,7 @@ function addVariantTableUpdate(
       },
     ],
     links: [],
-    payloads: [],
+    payloads,
     owner,
     returns: 'count',
     shape: allColumns,
@@ -380,13 +384,24 @@ export function updateFirstGraph(
   collection: DescribeCollectionRowsOptions,
   data: Readonly<Record<string, unknown>>,
   relationMutations: readonly ParsedRelationMutation[] = [],
+  variantRelationMutations: readonly ParsedRelationMutation[] = [],
 ): Graph {
-  rejectForeignKeyWithRelationMutation(data, relationMutations);
+  rejectForeignKeyWithRelationMutation(data, [...relationMutations, ...variantRelationMutations]);
   const { context, state } = collection;
   const b = builderOf(collection);
-  const { base: set, variant, variantTable } = mappedUpdateRow(collection, data);
+  const { base: set, variant } = mappedUpdateRow(collection, data);
+  const ownTable =
+    state.variantValue === undefined ? undefined : state.tables.variants.get(state.variantValue);
+  const variantTable =
+    ownTable !== undefined &&
+    (Object.keys(variant).length > 0 || variantRelationMutations.length > 0)
+      ? ownTable
+      : undefined;
   const bare =
-    Object.keys(set).length === 0 && variantTable === undefined && relationMutations.length === 0;
+    Object.keys(set).length === 0 &&
+    Object.keys(variant).length === 0 &&
+    relationMutations.length === 0 &&
+    variantRelationMutations.length === 0;
   if (!bare) {
     requireIdentityColumns(collection, 'updateFirst()');
     requireIdentityColumnsForIncludes(collection);
@@ -409,29 +424,62 @@ export function updateFirstGraph(
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: find, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
+  const variantModel = narrowedVariantModel(collection, ownTable);
+  const variantParent: ParentRow = {
+    rowBeforeWrite: find,
+    setValues: ownTable === undefined ? set : variant,
+  };
+  const variantBefore =
+    variantModel === undefined || variantRelationMutations.length === 0
+      ? nothingBefore
+      : addBeforeWrite(b, variantModel, variantParent, variantRelationMutations);
+  const baseBefore: BeforeWrite =
+    ownTable === undefined
+      ? {
+          keys: [...before.keys, ...variantBefore.keys],
+          nullColumns: { ...before.nullColumns, ...variantBefore.nullColumns },
+          unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
+        }
+      : before;
   const owner = { operation: 'updateFirst', modelName: collection.modelName };
-  const withDefaults = withUpdateDefaults(collection, set, before);
+  const withDefaults = withUpdateDefaults(collection, set, baseBefore);
   const values =
     variantTable !== undefined && Object.keys(withDefaults).length === 0
       ? updateDefaultsOf(context, model, withDefaults)
       : withDefaults;
-  const writeVariant = (written: NodeId) => {
-    if (variantTable !== undefined) {
-      addVariantTableUpdate(
-        b,
-        collection,
-        withVariantUpdateDefaults(collection, variant, variantTable),
-        variantTable,
-        written,
-        owner,
-      );
+  const writeVariant = (written: NodeId): NodeId => {
+    if (variantTable === undefined) {
+      return written;
+    }
+    const variantValues = { ...variant, ...variantBefore.nullColumns };
+    if (Object.keys(variantValues).length === 0 && variantBefore.keys.length === 0) {
+      return written;
+    }
+    return addVariantTableUpdate(
+      b,
+      collection,
+      withVariantUpdateDefaults(collection, variantValues, variantTable),
+      variantTable,
+      written,
+      owner,
+      variantBefore.keys,
+    );
+  };
+  const writeVariantRelations = (node: NodeId) => {
+    if (variantModel !== undefined && variantRelationMutations.length > 0) {
+      addAfterWrite(b, variantModel, { ...variantParent, node }, variantRelationMutations);
     }
   };
-  if (Object.keys(values).length === 0 && before.keys.length === 0) {
-    writeVariant(find);
+  if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
+    const written = writeVariant(find);
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
+    writeVariantRelations(written);
     b.graph.setResult(
-      state.includes.length === 0 && !before.unlinksAfterWrite && variantTable === undefined
+      state.includes.length === 0 &&
+        !baseBefore.unlinksAfterWrite &&
+        !variantBefore.unlinksAfterWrite &&
+        variantTable === undefined &&
+        variantRelationMutations.length === 0
         ? find
         : readBack(b, model, find, identityColumnsOf(collection), {
             shape: shapeOf(collection),
@@ -447,18 +495,43 @@ export function updateFirstGraph(
       where,
       filters: [{ from: find, columns: sameRowColumns(collection) }],
       links: [],
-      payloads: before.keys,
+      payloads: baseBefore.keys,
       owner,
       returns: 'rows',
       shape: shapeOf(collection),
       afterWrite: (updated) => {
-        writeVariant(updated);
+        const written = writeVariant(updated);
         addAfterWrite(b, model, { ...parent, node: updated }, relationMutations);
+        writeVariantRelations(written);
       },
     }),
   );
   return b.graph;
 }
+
+/** The variant the collection is narrowed to, as the model its own relations belong to: on its own table when it has one. */
+function narrowedVariantModel(
+  collection: DescribeCollectionRowsOptions,
+  ownTable: AliasedTable | undefined,
+): Model | undefined {
+  const { context, namespaceId, modelName, state } = collection;
+  if (state.variantValue === undefined) {
+    return undefined;
+  }
+  const [variantNamespaceId, variantModelName] = addressedModel(
+    context.contract,
+    namespaceId,
+    modelName,
+    state.variantValue,
+  );
+  return {
+    namespaceId: variantNamespaceId,
+    modelName: variantModelName,
+    tables: ownTable === undefined ? state.tables : { ...state.tables, root: ownTable },
+  };
+}
+
+const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
 
 export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Graph {
   const { state } = collection;

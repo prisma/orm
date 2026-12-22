@@ -1046,8 +1046,8 @@ function resolveScalarIncludeMetadata(
   const resolved = resolveAggregate({
     aggregates: context.aggregateDescriptors,
     contract,
-    namespaceId: include.relatedNamespaceId,
-    tableName: include.relatedTableName,
+    namespaceId: scalar.table?.storage.namespaceId ?? include.relatedNamespaceId,
+    tableName: scalar.table?.storage.tableName ?? include.relatedTableName,
     fn: scalar.fn,
     column: scalar.column,
   });

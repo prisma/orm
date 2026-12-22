@@ -151,3 +151,12 @@ describe('after variant(), include reducers and orderByField', () => {
     orderByField(tasks, 'severity', 'asc', ['severity']);
   });
 });
+
+describe('after variant(), update relations', () => {
+  test("takes the variant's own relations", () => {
+    features.where({ id: 1 }).updateFirst({ assignee: (person) => person.connect({ id: 1 }) });
+    bugs.where({ id: 1 }).updateFirst({ assignee: (person) => person.disconnect() });
+    // @ts-expect-error assignee is a relation of the variants, not of Task
+    tasks.where({ id: 1 }).updateFirst({ assignee: (person) => person.connect({ id: 1 }) });
+  });
+});

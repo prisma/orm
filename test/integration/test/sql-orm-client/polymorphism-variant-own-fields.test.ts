@@ -1,4 +1,4 @@
-import { all, Collection } from '@internal/sql-orm-client';
+import { all, Collection, orderByField } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { getPolyTestContext } from './helpers';
 import { timeouts, withCollectionRuntime } from './integration-helpers';
@@ -16,10 +16,12 @@ function projectsOf(runtime: PgIntegrationRuntime) {
 
 async function withTasks(fn: (runtime: PgIntegrationRuntime) => Promise<void>): Promise<void> {
   await withCollectionRuntime(async (runtime) => {
-    for (const table of ['features', 'epics', 'task_comments', 'tasks', 'projects_tbl']) {
+    for (const table of ['features', 'epics', 'task_comments', 'tasks', 'projects_tbl', 'people']) {
       await runtime.query(`drop table if exists ${table}`);
     }
     await runtime.query('create table projects_tbl (id serial primary key, name text not null)');
+    await runtime.query('create table people (id serial primary key, name text not null)');
+    await runtime.query("insert into people (id, name) values (1, 'Ada')");
     await runtime.query(`
       create table tasks (
         id serial primary key,
@@ -368,6 +370,186 @@ describe('integration/polymorphism-variant-own-fields', () => {
             ],
             bugAggregate: { min: 'high', max: 'low' },
             featureAggregate: { sum: 7, min: 1, max: 3 },
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('more surfaces on a field of the variant', () => {
+    it(
+      'first with an object filter, having, and a group after a limit',
+      async () => {
+        await withTasks(async (runtime) => {
+          const bugs = tasksOf(runtime).variant('bug');
+          const features = tasksOf(runtime).variant('feature');
+          expect({
+            bugFirst: await bugs.select('id').first({ severity: 'low' }),
+            featureFirst: await features.select('id').first({ priority: 1 }),
+            bugHaving: await bugs
+              .groupBy('severity')
+              .having((h) => h.count().gt(1))
+              .aggregate((a) => ({ count: a.count() })),
+            featureHaving: await features
+              .groupBy('priority')
+              .having((h) => h.max('priority').gt(1))
+              .aggregate((a) => ({ count: a.count() })),
+            featurePaged: await features
+              .orderBy((f) => f.id.asc())
+              .limit(2)
+              .groupBy('priority')
+              .orderBy((g) => g.priority.asc())
+              .aggregate((a) => ({ count: a.count(), max: a.max('priority') })),
+          }).toEqual({
+            bugFirst: { id: 2 },
+            featureFirst: { id: 4 },
+            bugHaving: [{ severity: 'high', count: 2 }],
+            featureHaving: [{ priority: 3, count: 2 }],
+            featurePaged: [
+              { priority: 1, count: 1, max: 1 },
+              { priority: 3, count: 1, max: 3 },
+            ],
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'include reducers and orderByField',
+      async () => {
+        await withTasks(async (runtime) => {
+          const tasks = tasksOf(runtime);
+          const bugs = tasks.variant('bug');
+          const features = tasks.variant('feature');
+          expect({
+            reduced: await projectsOf(runtime)
+              .select('id')
+              .include('tasks', (t) => t.variant('feature').sum('priority'))
+              .all(),
+            maxSeverity: await projectsOf(runtime)
+              .select('id')
+              .include('tasks', (t) => t.variant('bug').max('severity'))
+              .all(),
+            bugOrder: await bugs
+              .orderBy([orderByField(bugs, 'severity', 'desc', ['severity']), (b) => b.id.asc()])
+              .select('id')
+              .all(),
+            featureOrder: await features
+              .orderBy([
+                orderByField(features, 'priority', 'desc', ['priority']),
+                (f) => f.id.asc(),
+              ])
+              .select('id')
+              .all(),
+          }).toEqual({
+            reduced: [{ id: 1, tasks: 4 }],
+            maxSeverity: [{ id: 1, tasks: 'low' }],
+            bugOrder: [{ id: 2 }, { id: 1 }, { id: 3 }],
+            featureOrder: [{ id: 5 }, { id: 6 }, { id: 4 }],
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'updateAll on a variant with its own table returns the full rows it changed',
+      async () => {
+        await withTasks(async (runtime) => {
+          expect(
+            await tasksOf(runtime)
+              .variant('feature')
+              .where({ priority: 3 })
+              .orderBy((f) => f.id.asc())
+              .updateAll({ title: 'Later', priority: 4 }),
+          ).toEqual([
+            {
+              id: 5,
+              title: 'Later',
+              type: 'feature',
+              projectId: 1,
+              reporterId: null,
+              pinnedById: null,
+              priority: 4,
+              assigneeId: null,
+            },
+            {
+              id: 6,
+              title: 'Later',
+              type: 'feature',
+              projectId: null,
+              reporterId: null,
+              pinnedById: null,
+              priority: 4,
+              assigneeId: null,
+            },
+          ]);
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'a nested updateFirst on a variant that shares the base table',
+      async () => {
+        await withTasks(async (runtime) => {
+          await projectsOf(runtime)
+            .where({ id: 1 })
+            .updateFirst({
+              tasks: (tasks) =>
+                tasks
+                  .variant('bug')
+                  .where({ id: 2 })
+                  .updateFirst({ title: 'Typos', severity: 'medium' }),
+            });
+          expect((await stored(runtime)).tasks[1]).toEqual({
+            id: 2,
+            title: 'Typos',
+            type: 'bug',
+            severity: 'medium',
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      "connects and disconnects a variant's own relation, in the base table and in its own table",
+      async () => {
+        await withTasks(async (runtime) => {
+          const tasks = tasksOf(runtime);
+          const bug = await tasks
+            .variant('bug')
+            .where({ id: 1 })
+            .select('id', 'assigneeId')
+            .updateFirst({ assignee: (person) => person.connect({ id: 1 }) });
+          const feature = await tasks
+            .variant('feature')
+            .where({ id: 4 })
+            .select('id', 'assigneeId', 'priority')
+            .updateFirst({ priority: 9, assignee: (person) => person.connect({ id: 1 }) });
+          const disconnected = await tasks
+            .variant('feature')
+            .where({ id: 4 })
+            .select('id', 'assigneeId')
+            .updateFirst({ assignee: (person) => person.disconnect() });
+          expect({
+            bug,
+            feature,
+            disconnected,
+            tasks: await runtime.query(
+              'select id, bug_assignee_person_id from tasks where id in (1, 4) order by id',
+            ),
+          }).toEqual({
+            bug: { id: 1, assigneeId: 1 },
+            feature: { id: 4, assigneeId: 1, priority: 9 },
+            disconnected: { id: 4, assigneeId: null },
+            tasks: [
+              { id: 1, bug_assignee_person_id: 1 },
+              { id: 4, bug_assignee_person_id: null },
+            ],
           });
         });
       },

@@ -3596,7 +3596,14 @@ export type MutationUpdateInput<
   NsId extends string = never,
   VariantValue extends string | undefined = undefined,
 > = ScalarUpdateValues<TContract, ModelName, NsId, VariantValue> &
-  UpdateRelationFields<TContract, ModelName, NsId>;
+  UpdateRelationFields<TContract, ModelName, NsId> &
+  ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+    infer Variant extends VariantCoordinate,
+  ]
+    ? [Variant] extends [never]
+      ? unknown
+      : UpdateRelationFields<TContract, Variant['model'], Variant['namespace']>
+    : unknown);
 
 type ModelRelations<
   TContract extends Contract<SqlStorage>,

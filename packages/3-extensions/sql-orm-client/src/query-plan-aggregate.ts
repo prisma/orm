@@ -355,13 +355,29 @@ export function compileGroupedAggregate(
     }),
   ];
 
+  const readAbove: ColumnRef[] = [];
+  const throughInput = (expr: AnyExpression): AnyExpression =>
+    source === 'tables'
+      ? expr
+      : expr.rewrite({
+          columnRef: (ref) => {
+            readAbove.push(ref);
+            return root.column(aggregateInputAlias(root, ref));
+          },
+        });
+  const having = havingExpr === undefined ? undefined : throughInput(havingExpr);
+  const groupOrderBy = postGroup.orderBy.map((item) => item.withExpr(throughInput(item.expr)));
+
   let ast: SelectAst;
   if (needsInputSelect) {
     const input = buildAggregateInput(
       contract,
       preGroupState,
       modelName,
-      aggregateInputColumns(root, entries, preGroupState.orderBy, groupByColumns),
+      aggregateInputColumns(root, entries, preGroupState.orderBy, [
+        ...groupByColumns,
+        ...readAbove,
+      ]),
     );
     ast = SelectAst.from(input.source).withProjection(projection).withGroupBy(groupKeys);
   } else {
@@ -386,12 +402,12 @@ export function compileGroupedAggregate(
     }
   }
 
-  if (havingExpr) {
-    ast = ast.withHaving(validateGroupedHavingExpr(havingExpr));
+  if (having) {
+    ast = ast.withHaving(validateGroupedHavingExpr(having));
   }
 
-  if (postGroup.orderBy.length > 0) {
-    ast = ast.withOrderBy(postGroup.orderBy);
+  if (groupOrderBy.length > 0) {
+    ast = ast.withOrderBy(groupOrderBy);
   }
   if (postGroup.limit !== undefined) {
     ast = ast.withLimit(postGroup.limit);

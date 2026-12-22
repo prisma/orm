@@ -28,7 +28,7 @@ import {
   lockWaitPolicyOf,
 } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
-import { blindCast } from '@internal/utils/casts';
+import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder';
@@ -2779,20 +2779,37 @@ export class CollectionBase<
       input,
       this.#relatedCollection,
     );
-    if (parsed.relationMutations.length > 0) {
+    const [variantNamespaceId, variantModelName] = addressedModel(
+      this.contract,
+      this.namespaceId,
+      this.modelName,
+      this.state.variantValue,
+    );
+    const variantParsed =
+      variantModelName === this.modelName && variantNamespaceId === this.namespaceId
+        ? { scalarData: parsed.scalarData, relationMutations: [] }
+        : parseMutationInput(
+            this.contract,
+            variantNamespaceId,
+            variantModelName,
+            castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(parsed.scalarData),
+            this.#relatedCollection,
+          );
+    if (parsed.relationMutations.length > 0 || variantParsed.relationMutations.length > 0) {
       assertRelationUpdateIgnoresNothing(this.state, this.modelName);
     }
     assertModelFieldNames(
       this.contract,
       this.namespaceId,
       this.modelName,
-      parsed.scalarData,
+      variantParsed.scalarData,
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
       this.#descriptionOptions(),
-      parsed.scalarData,
+      variantParsed.scalarData,
       parsed.relationMutations,
+      variantParsed.relationMutations,
     );
     return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
   }
