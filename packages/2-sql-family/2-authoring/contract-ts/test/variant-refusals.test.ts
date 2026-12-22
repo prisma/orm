@@ -625,6 +625,59 @@ describe('a reference to a field a variant restates', () => {
     );
   });
 
+  describe('when another namespace has a table or model of the same name', () => {
+    const inAudit: ModelNode = {
+      ...feature,
+      namespaceId: 'audit',
+      foreignKeys: (feature.foreignKeys ?? []).map((foreignKey) => ({
+        ...foreignKey,
+        references: { ...foreignKey.references, namespaceId: 'public' },
+      })),
+    };
+    const namesake: ModelNode = {
+      modelName: 'Feature',
+      tableName: 'features',
+      fields: [field('id'), field('title', 'pg/text@1')],
+      id: { columns: ['id'] },
+      uniques: [{ columns: ['title'] }],
+    };
+    const referencing = (
+      model: string | undefined,
+      namespaceId: string | undefined,
+    ): ModelNode => ({
+      ...post('Feature', 'features', 'title', 'pg/text@1', 'foreignKey'),
+      foreignKeys: [
+        {
+          columns: ['ref'],
+          references: {
+            ...(model === undefined ? {} : { model }),
+            table: 'features',
+            columns: ['title'],
+            ...(namespaceId === undefined ? {} : { namespaceId }),
+          },
+          constraint: true,
+        },
+      ],
+    });
+    const buildWith = (owner: ModelNode) =>
+      accepted(definitionOf([task(), inAudit, namesake, owner]));
+
+    it.each([
+      ['a table with no namespace, which is in the default one', undefined, undefined],
+      ['a table of the other namespace', undefined, 'public'],
+      ['a model of the other namespace', 'Feature', 'public'],
+    ])('accepts a foreign key to %s', (_what, model, namespaceId) => {
+      expect(() => buildWith(referencing(model, namespaceId))).not.toThrow();
+    });
+
+    it.each([
+      ['table', undefined],
+      ['model', 'Feature'],
+    ])("is refused in a foreign key to the variant's own %s", (_what, model) => {
+      expect(() => buildWith(referencing(model, 'audit'))).toThrow(refusal('Feature', 'title'));
+    });
+  });
+
   it.each(uses)("accepts a shared-table variant's own column, in a %s", (by) => {
     const note = nullableText('note');
     const bug = sharing('Bug', [note]);

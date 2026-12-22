@@ -13,7 +13,8 @@ import type {
   RelationNode,
 } from './contract-definition';
 import { contractError } from './contract-errors';
-import { modelNamespaceId } from './model-references';
+import { modelLookupsOf, modelNamespaceId } from './model-references';
+import { namespaceIdOrDefault } from './namespace-id';
 import { sameForeignKeyNode } from './shared-table-constraints';
 import type { ColumnDescription, ModelStorage, TableDescription } from './storage-description';
 
@@ -286,22 +287,26 @@ function assertNotReferenced(
   if (inherited.length === 0) return;
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   const namespaceId = modelNamespaceId(variant, defaultNamespaceId);
-  const isVariantTable = (tableName: string | undefined, tableNamespaceId: string | undefined) =>
-    tableName === variant.tableName && (tableNamespaceId || namespaceId) === namespaceId;
+  const { modelsByName, modelsByCoordinate } = modelLookupsOf(definition);
+  const isVariant = (modelName: string, modelNamespace: string | undefined) =>
+    (modelNamespace === undefined || modelNamespace === ''
+      ? modelsByName.get(modelName)
+      : modelsByCoordinate.get(`${modelNamespace}:${modelName}`)) === variant;
+  const isVariantOwnTable = (tableName: string, tableNamespace: string | undefined) =>
+    variant.sharesBaseTable !== true &&
+    tableName === variant.tableName &&
+    namespaceIdOrDefault(tableNamespace, defaultNamespaceId) === namespaceId;
   const inheritedIn = (columns: readonly string[]) =>
     inherited.find((field) => columns.includes(field.columnName));
   const foreignKeyTarget = ({ references }: ForeignKeyNode) =>
     references.spaceId === undefined &&
     (references.model === undefined
-      ? variant.sharesBaseTable !== true
-      : references.model === variant.modelName) &&
-    isVariantTable(references.table, references.namespaceId)
+      ? isVariantOwnTable(references.table, references.namespaceId)
+      : isVariant(references.model, references.namespaceId))
       ? inheritedIn(references.columns)
       : undefined;
   const relationTarget = (relation: RelationNode) =>
-    relation.spaceId === undefined &&
-    relation.toModel === variant.modelName &&
-    isVariantTable(relation.toTable, relation.toNamespaceId)
+    relation.spaceId === undefined && isVariant(relation.toModel, relation.toNamespaceId)
       ? inheritedIn(
           relation.through === undefined ? relation.on.childColumns : (variant.id?.columns ?? []),
         )
