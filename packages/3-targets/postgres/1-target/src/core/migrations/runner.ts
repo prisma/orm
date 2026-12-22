@@ -88,7 +88,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
-import { schemaCreationRefusedWhy, skippedOnceSchemaExists } from './schema-creation-refused';
+import { schemaCreationRefusedWhy } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -447,12 +447,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           }
         }
 
-        const executeResult = await this.runExecuteSteps(driver, operation, position, {
-          skippedOnceSchemaExists: skippedOnceSchemaExists(
-            operation,
-            runPostchecks && runIdempotency,
-          ),
-        });
+        const executeResult = await this.runExecuteSteps(driver, operation, position);
         if (!executeResult.ok) {
           return executeResult;
         }
@@ -716,7 +711,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     operation: SqlMigrationPlanOperation<PostgresPlanTargetDetails>,
     plan: PlanPosition,
-    checks: { readonly skippedOnceSchemaExists: boolean },
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     for (const step of operation.execute) {
       try {
@@ -777,7 +771,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                   sql: step.sql,
                   sqlState: error.sqlState,
                   message: error.message,
-                  skippedOnceSchemaExists: checks.skippedOnceSchemaExists,
                 }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),

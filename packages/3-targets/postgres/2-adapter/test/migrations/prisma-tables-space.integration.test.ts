@@ -481,43 +481,30 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
-  async function applyAsMigratorWithoutCreateOnDatabase(): Promise<
-    Awaited<ReturnType<typeof apply>>
-  > {
-    await allowDevelopmentServerLog('grant', 'to');
-    await driver.query('set role prisma_migrator');
-    try {
-      return await apply();
-    } finally {
-      await driver.query('reset role');
-      await allowDevelopmentServerLog('revoke', 'from');
-    }
-  }
-
-  it('stops, saying how to give the role schema prisma, when the role may not create schemas in the database', {
+  it('stops and creates nothing when the role may not create schemas in the database, and applies once the role has the privilege the failure names', {
     timeout: testTimeout,
   }, async () => {
-    const result = await applyAsMigratorWithoutCreateOnDatabase();
+    await driver.query('set role prisma_migrator');
+    let refused: Awaited<ReturnType<typeof apply>>;
+    try {
+      refused = await apply();
+    } finally {
+      await driver.query('reset role');
+    }
 
     expect(
-      result.ok ? result.value : { code: result.failure.code, why: result.failure.why },
+      refused.ok ? refused.value : { code: refused.failure.code, why: refused.failure.why },
     ).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
       why: expect.stringContaining(
-        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Either have a role that has that privilege run CREATE SCHEMA "prisma" AUTHORIZATION <migrating role>; that role must be a member of <migrating role>, which the owner of the database becomes with GRANT <migrating role> TO <owner>. Or grant the privilege with GRANT CREATE ON DATABASE <database> TO <migrating role>. Then run the command again.',
+        'Creating schema "prisma" needs the CREATE privilege on the database, which the role that runs this command does not have. Grant it with GRANT CREATE ON DATABASE <database> TO <migrating role>,',
       ),
     });
     expect(await schemas()).toEqual([]);
-  });
 
-  it('sets up its tables in a schema prisma created for a role that may not create schemas in the database', {
-    timeout: testTimeout,
-  }, async () => {
-    await driver.query('create schema prisma authorization prisma_migrator');
+    const granted = await applyAsMigrator();
 
-    const result = await applyAsMigratorWithoutCreateOnDatabase();
-
-    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect(granted.ok ? granted.value.outcome : granted.failure).toBe('applied');
     expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
   });
 

@@ -22,7 +22,6 @@ describe("the CREATE SCHEMA a migration's createSchema runs", () => {
         sql: step?.sql ?? '',
         sqlState: '42501',
         message: 'permission denied for database postgres',
-        skippedOnceSchemaExists: false,
       }),
     ).toContain('Creating schema "billing" needs the CREATE privilege on the database');
   });
