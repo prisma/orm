@@ -1,11 +1,12 @@
+import citext from '@internal/extension-citext/runtime';
 import postgres from '@internal/postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import pgTrgm from '../src/exports/runtime';
 import { varcharContract } from './fixtures/varchar-contract';
 
-const db = postgres({ contract: varcharContract, extensions: [pgTrgm] });
+const db = postgres({ contract: varcharContract, extensions: [pgTrgm, citext] });
 
-describe('pg_trgm on varchar and char fields', () => {
+describe('pg_trgm on varchar, char and citext fields', () => {
   it('renders an operation on a varchar field, as a method and through fns', () => {
     const tags = db.orm.public.Tag;
     const method = tags.select('id').where((p) => p.name.trgmSimilar('word'));
@@ -26,6 +27,16 @@ describe('pg_trgm on varchar and char fields', () => {
     expect(db.toSql(plan)).toEqual({
       sql: 'SELECT "id" AS "id", similarity("tag"."code", "tag"."name") AS "score" FROM "public"."tag"',
       params: [],
+    });
+  });
+
+  it('renders an operation on a citext field, as a method', () => {
+    const plan = db.orm.public.Tag.select('id')
+      .where((p) => p.label.trgmWordSimilar('word'))
+      .prepared.all().plan;
+    expect(db.toSql(plan)).toEqual({
+      sql: 'SELECT "tag"."id" AS "id" FROM "public"."tag" WHERE "tag"."label" %> $1',
+      params: ['word'],
     });
   });
 });

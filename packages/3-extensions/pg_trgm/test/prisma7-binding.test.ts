@@ -51,10 +51,16 @@ describe('a Prisma 7 schema that lists pg_trgm', () => {
     });
   });
 
-  it('reads without the pack composed, since pg_trgm adds no column type', async () => {
+  it('declares the extension without the pack composed, since pg_trgm adds no column type', async () => {
     const loaded = await load('schema', []);
+    if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
+    const json = JSON.parse(
+      JSON.stringify(serializer.serializeContract(loaded.value as SqlContract)),
+    );
 
-    expect(loaded.ok).toBe(true);
+    expect(json.storage.namespaces).toMatchObject({
+      unbound: { entries: { extension: { pg_trgm: { kind: 'extension', name: 'pg_trgm' } } } },
+    });
   });
 
   it('refuses an index with an operator class', async () => {

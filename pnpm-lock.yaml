@@ -3607,12 +3607,21 @@ importers:
       '@internal/cli':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/3-tooling/cli
+      '@internal/contract':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/0-foundation/contract
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/3-driver
+      '@internal/extension-citext':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../citext
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
+      '@internal/migration-tools':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/3-tooling/migration
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade

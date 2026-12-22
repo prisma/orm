@@ -38,15 +38,30 @@ Choose where the extension goes:
 - `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find pg_trgm's functions, operators and operator classes, and you get the errors above although the extension is installed; declare the extension at the top level instead.
 - `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
-In a TypeScript contract, list the declaration in `entities`:
+In a TypeScript contract, register the pack in `extensions` and list the declaration in `entities`. Without the pack in `extensions`, the operations are not typed:
 
 ```typescript
-import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/pack';
 
-// entities: [extension('pg_trgm')]                              schema public
-// entities: [extension('pg_trgm', { namespace: 'extensions' })] schema extensions
-// entities: [extension('pg_trgm', { namespace: unbound })]      wherever the search path finds it
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { pg_trgm: pgTrgm },
+    entities: [extension('pg_trgm')],
+  },
+  ({ field, model, type }) => ({
+    // models
+  }),
+);
 ```
+
+To choose the schema, write `extension('pg_trgm', { namespace: 'extensions' })`, or `extension('pg_trgm', { namespace: unbound })` with `unbound` imported from the same module.
 
 ## Configuration
 
@@ -74,9 +89,11 @@ import pgTrgm from '@prisma/orm-postgres-contrib/pg_trgm/runtime';
 const db = postgres({ contract, url, extensions: [pgTrgm] });
 ```
 
+So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in a TypeScript contract. Only the generated `contract.d.ts` imports `operation-types`.
+
 ## Operations
 
-Every operation applies to every text field: `String` fields, and any other field whose codec has the `textual` trait. Each takes one more text: a string, or another text field.
+Every operation applies to every text field: `String` fields, `varchar` and `char` columns, `citext` columns, and any other field whose codec has the `textual` trait. Each takes one more text: a string, or another text field.
 
 | Operation | SQL | Returns |
 | --- | --- | --- |

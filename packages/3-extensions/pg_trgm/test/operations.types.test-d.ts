@@ -1,3 +1,4 @@
+import citext from '@internal/extension-citext/runtime';
 import type { ResultType } from '@internal/framework-components/runtime';
 import postgres from '@internal/postgres/runtime';
 import { describe, expectTypeOf, test } from 'vitest';
@@ -66,11 +67,12 @@ describe('pg_trgm operation types', () => {
     );
   });
 
-  test('varchar and char fields have the pg_trgm methods, typed as on text', () => {
-    const tags = postgres({ contract: varcharContract, extensions: [pgTrgm] });
+  test('varchar, char and citext fields have the pg_trgm methods, typed as on text', () => {
+    const tags = postgres({ contract: varcharContract, extensions: [pgTrgm, citext] });
     tags.orm.public.Tag.where((p) => {
       expectTypeOf(p.name).toHaveProperty('trgmSimilar');
       expectTypeOf(p.code).toHaveProperty('trgmSimilar');
+      expectTypeOf(p.label).toHaveProperty('trgmSimilar');
       return p.name.trgmSimilar(p.code);
     });
     const plan = tags.sql.public.tag

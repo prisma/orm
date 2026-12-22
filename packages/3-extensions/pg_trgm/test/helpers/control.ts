@@ -14,14 +14,17 @@ const invocation = { cwd: process.cwd(), configPath: undefined, dbGiven: false }
 const serializer = new PostgresContractSerializer();
 
 /** A control client composed with pg_trgm, connected to the database, and a migrations directory for it. */
-export async function controlClient(connectionString: string) {
+export async function controlClient(
+  connectionString: string,
+  others: readonly (typeof pgTrgm)[] = [],
+) {
   const migrationsDir = await mkdtemp(join(tmpdir(), 'pg-trgm-migrations-'));
   const client = createControlClient({
     family: sqlFamily,
     target: postgresTarget,
     adapter: postgresAdapter,
     driver: postgresDriver,
-    extensions: [pgTrgm],
+    extensions: [pgTrgm, ...others],
   });
   await client.connect(connectionString);
   return {

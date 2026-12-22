@@ -172,22 +172,47 @@ describe('pg_trgm against a database', { concurrent: false }, () => {
   describe('with sequential scans disabled', () => {
     async function explainedIndexes(rendered: { sql: string; params: readonly unknown[] }) {
       return withClient(database.connectionString, async (client) => {
-        await client.query('SET enable_seqscan = off');
-        const result = await client.query(`EXPLAIN (FORMAT JSON) ${rendered.sql}`, [
-          ...rendered.params,
-        ]);
-        return indexNames(result.rows[0]['QUERY PLAN']);
+        await client.query('BEGIN');
+        try {
+          await client.query('SET LOCAL enable_seqscan = off');
+          const result = await client.query(`EXPLAIN (FORMAT JSON) ${rendered.sql}`, [
+            ...rendered.params,
+          ]);
+          return indexNames(result.rows[0]['QUERY PLAN']);
+        } finally {
+          await client.query('ROLLBACK');
+        }
       });
     }
 
-    it('uses the GIN index for ilike and for trgmSimilar', async () => {
-      const ilike = db.orm.public.Post.select('id').where((p) => p.title.ilike('%gres%'));
-      const similar = db.orm.public.Post.select('id').where((p) => p.title.trgmSimilar('postgres'));
+    const explained = (query: { prepared: { all(): { plan: Parameters<typeof db.toSql>[0] } } }) =>
+      explainedIndexes(db.toSql(query.prepared.all().plan));
+
+    it('uses the GIN index for ilike and for each predicate', async () => {
+      const where = db.orm.public.Post.select('id');
 
       expect({
-        ilike: await explainedIndexes(db.toSql(ilike.prepared.all().plan)),
-        similar: await explainedIndexes(db.toSql(similar.prepared.all().plan)),
-      }).toEqual({ ilike: [titleIndex], similar: [titleIndex] });
+        ilike: await explained(where.where((p) => p.title.ilike('%gres%'))),
+        similar: await explained(where.where((p) => p.title.trgmSimilar('postgres'))),
+        wordSimilar: await explained(where.where((p) => p.title.trgmWordSimilar('postgres'))),
+        strictWordSimilar: await explained(
+          where.where((p) => p.title.trgmStrictWordSimilar('postgres')),
+        ),
+      }).toEqual({
+        ilike: [titleIndex],
+        similar: [titleIndex],
+        wordSimilar: [titleIndex],
+        strictWordSimilar: [titleIndex],
+      });
+    });
+
+    it('uses the GiST index for ilike and trgmSimilar', async () => {
+      const where = db.orm.public.Post.select('id');
+
+      expect({
+        ilike: await explained(where.where((p) => p.body.ilike('%fuzz%'))),
+        similar: await explained(where.where((p) => p.body.trgmSimilar('fuzzy search'))),
+      }).toEqual({ ilike: [bodyIndex], similar: [bodyIndex] });
     });
 
     it('uses the GiST index to order by trgmDistance', async () => {
@@ -195,7 +220,7 @@ describe('pg_trgm against a database', { concurrent: false }, () => {
         .orderBy((p) => p.body.trgmDistance('fuzzy search').asc())
         .limit(1);
 
-      expect(await explainedIndexes(db.toSql(nearest.prepared.all().plan))).toEqual([bodyIndex]);
+      expect(await explained(nearest)).toEqual([bodyIndex]);
     });
   });
 });
