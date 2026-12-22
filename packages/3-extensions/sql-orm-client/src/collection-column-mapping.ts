@@ -3,13 +3,14 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import {
   addressedModel,
+  addressedName,
   callerFieldUnknown,
-  columnOfCallerField,
   type FieldColumn,
   getModelAndEveryVariantFieldColumns,
-  getModelAndVariantFieldColumns,
   getModelFieldColumns,
   getModelFields,
+  getOwnFieldColumns,
+  resolvePolymorphismInfo,
 } from './collection-contract';
 import { type CollectionTables, columnKey } from './collection-tables';
 import { ormError } from './orm-errors';
@@ -91,38 +92,52 @@ export function mapFieldsToColumnRefs(
   });
 }
 
-/** The columns a `select` names: the narrowed variant's fields too, or, when the collection is not narrowed, every variant's fields, each name reading every column a variant maps it to. See `getModelAndVariantFieldColumns` for why `select` accepts more than other surfaces. */
+/** The columns a `select` names, each as `columnKey` names it: the narrowed variant's fields too, or, when the collection is not narrowed, every variant's fields, each name reading every column a variant maps it to. See `getModelAndVariantFieldColumns` for why `select` accepts more than other surfaces. */
 export function mapSelectedFieldsToColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
   variantValue: string | undefined,
   fieldNames: readonly string[],
 ): string[] {
-  const [addressedNamespaceId, addressed] = addressedModel(
-    contract,
-    namespaceId,
-    modelName,
-    variantValue,
-  );
   if (variantValue !== undefined) {
-    const fieldColumns = getModelAndVariantFieldColumns(
+    return mapFieldsToColumnRefs(
       contract,
       namespaceId,
       modelName,
+      tables,
       variantValue,
-    );
-    return fieldNames.map((fieldName) =>
-      columnOfCallerField(contract, addressedNamespaceId, fieldColumns, addressed, fieldName),
-    );
+      fieldNames,
+    ).map((ref) => columnKey(tables.root, ref));
   }
   const fieldColumns = getModelAndEveryVariantFieldColumns(contract, namespaceId, modelName);
+  const modelColumns = getModelFieldColumns(contract, namespaceId, modelName);
+  const variants = [
+    ...(resolvePolymorphismInfo(contract, namespaceId, modelName)?.variants.values() ?? []),
+  ];
   return fieldNames.flatMap((fieldName) => {
-    const columns = Object.hasOwn(fieldColumns, fieldName) ? fieldColumns[fieldName] : undefined;
-    if (columns === undefined)
-      throw callerFieldUnknown(contract, namespaceId, fieldColumns, addressed, fieldName);
-    return [...columns];
+    if (!Object.hasOwn(fieldColumns, fieldName))
+      throw callerFieldUnknown(contract, namespaceId, fieldColumns, modelName, fieldName);
+    const modelColumn = ownColumn(modelColumns, fieldName);
+    if (modelColumn !== undefined) return [modelColumn];
+    const variantColumns = variants.flatMap((variant) => {
+      const column = ownColumn(
+        getOwnFieldColumns(contract, variant.namespaceId, variant.modelName),
+        fieldName,
+      );
+      const table = tables.variants.get(variant.value) ?? tables.root;
+      return column === undefined ? [] : [columnKey(tables.root, table.column(column))];
+    });
+    return [...new Set(variantColumns)];
   });
+}
+
+function ownColumn(
+  fieldColumns: Readonly<Record<string, string>>,
+  fieldName: string,
+): string | undefined {
+  return Object.hasOwn(fieldColumns, fieldName) ? fieldColumns[fieldName] : undefined;
 }
 
 /**
@@ -136,17 +151,18 @@ export function mapCursorValuesToColumns(
   variantValue: string | undefined,
   cursorValues: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
+  const model = addressedName(contract, namespaceId, modelName, variantValue);
   if (!isFilterObject(cursorValues)) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
-      `Cannot page ${modelName}: cursor was given ${describeGiven(cursorValues)}, not an object of values`,
+      `Cannot page ${model}: cursor was given ${describeGiven(cursorValues)}, not an object of values`,
       {
         why: 'A cursor that is not an object of values would be left out, and the query would return the first page again.',
         fix: isPromise(cursorValues)
           ? 'Await the promise, and pass its result.'
           : 'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
         meta: {
-          model: modelName,
+          model,
           method: 'cursor',
           problem: cursorValues === undefined ? 'undefined-filter-value' : 'not-a-filter',
         },
@@ -167,11 +183,11 @@ export function mapCursorValuesToColumns(
     if (value === undefined) {
       throw ormError(
         'ORM.CURSOR_VALUE_MISSING',
-        `Cannot page ${modelName} from a cursor whose ${fieldName} is undefined`,
+        `Cannot page ${model} from a cursor whose ${fieldName} is undefined`,
         {
           why: 'Leaving the field out would return the first page again.',
           fix: `If the cursor is required, check ${fieldName} before the query. If it is optional, write .with((q) => ${fieldName} !== undefined && q.cursor({ ${Object.keys(cursorValues).join(', ')} })), which returns the first page when there is no value.`,
-          meta: { model: modelName, field: fieldName, column, method: 'cursor' },
+          meta: { model, field: fieldName, column, method: 'cursor' },
         },
       );
     }

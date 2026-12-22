@@ -4253,8 +4253,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ca9fe77bc97b8b41",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "11c2199df6b7c165",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its `capabilities` type names `postgresAdapterCapabilities`, which @prisma/orm-target-postgres/adapter/adapter no longer publishes; the list is still empty."
   },
   {
     "path": "./target/codec-descriptor",
@@ -5173,5 +5173,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "cd48ae9f46a3fb4e",
     "reason": "Its input, `CheckExpressionInput`, gains the required key `requiredInVariants`, which may be `undefined`: the variants that store a required field in the column, for which it renders the check that requires the column in their rows. A caller passes `requiredInVariants: undefined` for any other column."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresAdapterCapabilities",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "No longer published: it was an empty list, since the PostgreSQL adapter declares no capabilities, and nothing needs to read it. The capabilities of each PostgreSQL version are in `postgresCapabilitiesByVersion` from @prisma/orm-target-postgres/target/server-version."
   }
 ]

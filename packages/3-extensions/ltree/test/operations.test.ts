@@ -47,6 +47,15 @@ const predicates = [
   ],
 ] as const;
 
+const byMethod = {
+  isAncestorOf: categories.select('id').where((c) => c.path.isAncestorOf('Top.Science')),
+  isDescendantOf: categories.select('id').where((c) => c.path.isDescendantOf('Top.Science')),
+  matchesLquery: categories.select('id').where((c) => c.path.matchesLquery('*.Astronomy.*')),
+  matchesLtxtquery: categories
+    .select('id')
+    .where((c) => c.path.matchesLtxtquery('Astronomy & !Cosmology')),
+};
+
 describe('the SQL each ltree predicate renders', () => {
   for (const [name, argument, sql, call] of predicates) {
     it(`${name} in the SQL query builder, through fns`, () => {
@@ -61,7 +70,7 @@ describe('the SQL each ltree predicate renders', () => {
     });
 
     it(`${name} in the ORM, as a field method and through fns, in where`, () => {
-      const method = categories.select('id').where((c) => c.path[name](argument));
+      const method = byMethod[name];
       const fn = categories.select('id').where((c, { fns }) => call(fns, c.path));
       const expected = {
         sql: `SELECT "category"."id" AS "id" FROM "public"."category" WHERE ${sql}`,

@@ -1,11 +1,11 @@
 import {
   and,
+  type CodecField,
   type Collection,
   type Condition,
   type ModelAccessor,
   not,
 } from '@internal/sql-orm-client';
-import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Contract } from './fixtures/boolean-sqlite/generated/contract';
 
@@ -33,15 +33,16 @@ describe('a SQLite Boolean field', () => {
   test('is a condition in where and in fns.and, which is nullable with a filter operand', () => {
     accounts.where((account, { fns }) => {
       expectTypeOf(account.id.eq(1)).toEqualTypeOf<
-        Expression<{ codecId: 'sqlite/boolean@1'; nullable: false }>
+        CodecField<Contract, 'sqlite/boolean@1', false>
       >();
       expectTypeOf(fns.and(account.active, fns.gt(account.id, 1))).toEqualTypeOf<
-        Expression<{ codecId: 'sqlite/boolean@1'; nullable: false }>
+        CodecField<Contract, 'sqlite/boolean@1', false>
+      >();
+      expectTypeOf(fns.eq(account.id, 1)).toEqualTypeOf<
+        CodecField<Contract, 'sqlite/boolean@1', false>
       >();
       const condition = fns.and(account.active, account.memberships.some());
-      expectTypeOf(condition).toEqualTypeOf<
-        Expression<{ codecId: 'sqlite/boolean@1'; nullable: true }>
-      >();
+      expectTypeOf(condition).toEqualTypeOf<CodecField<Contract, 'sqlite/boolean@1', true>>();
       return condition;
     });
     accounts.where((account) => account.active);

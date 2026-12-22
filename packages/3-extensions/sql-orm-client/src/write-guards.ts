@@ -244,16 +244,18 @@ export function assertCreatesThroughVariant(
   );
 }
 
-/** Throws `ORM.FIELD_REQUIRED` when a new row of `variant` has no value for a field the variant declares required. The database does not refuse such a row on every target, because the column of a variant that shares its base's table is nullable. */
+/** Throws `ORM.FIELD_REQUIRED` when a new row of `variant` has no value for a field the variant declares required. `columnsFromRelations` are the columns of the variant's table that a relation callback or the parent of a nested create fills. The database does not refuse such a row on every target, because the column of a variant that shares its base's table is nullable. */
 export function assertRequiredVariantFields(
   contract: Contract<SqlStorage>,
   modelName: string,
   variant: PolymorphismVariantInfo,
   row: Readonly<Record<string, unknown>>,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): void {
   const missing = getOwnRequiredFields(contract, variant.namespaceId, variant.modelName).find(
-    ({ name, hasDefault }) => {
+    ({ name, column, hasDefault }) => {
+      if (columnsFromRelations.includes(column)) return false;
       const value = Object.hasOwn(row, name) ? row[name] : undefined;
       return value === null || (value === undefined && !hasDefault);
     },

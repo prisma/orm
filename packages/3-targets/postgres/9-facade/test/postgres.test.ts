@@ -57,7 +57,7 @@ import { buildNativeEnumsMapForNamespace } from '../src/runtime/native-enums';
 import postgres from '../src/runtime/postgres';
 
 const contract = createContract<SqlStorage>();
-// The default capabilities list includes the driver's interactive transactions.
+// `postgresDriver` includes the driver's interactive transactions.
 const transactionalContract = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
 });

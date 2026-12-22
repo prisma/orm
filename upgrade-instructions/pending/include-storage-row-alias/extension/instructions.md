@@ -14,7 +14,7 @@ changes:
 
 This affects only code that builds an `IncludeExpr` by hand, or that reads an include's value from a storage row. An include built with `collection.include('<relation>')` has its `alias` already, so prefer that call and read `collection.state`.
 
-- Where the code builds an `IncludeExpr`, add `alias`. It is at most 63 bytes, so shorten a longer relation name also when nothing else has it. Compared without case, it must differ from every column of the parent model's table, from the `alias` of every other include in the state and, when the parent model has variants stored in their own tables, from every `<variant table alias>__<column>` of those tables. Use the relation's name when it meets all of that, and otherwise a numbered form, such as `author_2`.
+- Where the code builds an `IncludeExpr`, add `alias`. It is at most 63 bytes, so shorten a longer relation name also when nothing else has it. Compared without case, it must differ from every column of the parent model's table, from the `alias` of every other include in the state, from the reserved name `__prisma_polymorphic_discriminator` and, when the parent model has variants stored in their own tables, from every `<variant table alias>__<column>` of those tables. Use the relation's name when it meets all of that, and otherwise a numbered form, such as `author_2`.
 - Where the code finds an include's value in a storage row, or its projection in the compiled select, by `include.relationName`, use `include.alias`. Rows returned to the caller still have the value under `relationName`. Leave other uses of `relationName` as they are.
 
 For a `posts` table that has a column named `author`:

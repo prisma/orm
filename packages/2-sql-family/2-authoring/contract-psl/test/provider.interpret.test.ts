@@ -16,6 +16,7 @@ import {
   withSeedDiagnostics,
 } from '@internal/psl-parser/interpret';
 import { PslSources, parse } from '@internal/psl-parser/syntax';
+import { ifDefined } from '@internal/utils/defined';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -27,6 +28,7 @@ import { createPostgresTestContext, postgresTarget, testEnumPslBlockDescriptor }
 const baseOptions = {
   target: postgresTarget,
   createNamespace: createTestSqlNamespace,
+  requiredCapabilities: ['db.returning'],
 } as const;
 
 const SOURCE_ID = './schema.prisma';
@@ -66,10 +68,10 @@ function interpretViaSource(
 }
 
 function interpretCapableSource(schemaPath: string, requiredCapabilities?: readonly string[]) {
-  const contract = prismaContract(
-    schemaPath,
-    requiredCapabilities === undefined ? baseOptions : { ...baseOptions, requiredCapabilities },
-  );
+  const contract = prismaContract(schemaPath, {
+    ...baseOptions,
+    ...ifDefined('requiredCapabilities', requiredCapabilities),
+  });
   if (!hasPslInterpreter(contract.source)) {
     throw new Error('expected prismaContract source to carry the interpret capability');
   }

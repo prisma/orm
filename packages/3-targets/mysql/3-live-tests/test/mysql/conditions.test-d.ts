@@ -1,6 +1,7 @@
-import { all } from '@internal/sql-orm-client';
+import { all, type CodecField } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { expectTypeOf, test } from 'vitest';
+import type { LiveContract } from '#live-types';
 import type { LiveClient } from '../live-server';
 
 declare const db: LiveClient;
@@ -19,12 +20,11 @@ test('a MySQL condition in the query builder is of the boolean codec, and where 
 
 test('a MySQL condition in the ORM is of the boolean codec, a field comparison too, and where takes a boolean column', () => {
   db.orm.Item.where((item, { fns }) => {
-    expectTypeOf(item.id.eq(1)).toEqualTypeOf<
-      Expression<{ codecId: 'mysql/boolean@1'; nullable: false }>
-    >();
+    expectTypeOf(item.id.eq(1)).toEqualTypeOf<CodecField<LiveContract, 'mysql/boolean@1', false>>();
     const condition = fns.and(item.on, item.id.eq(1));
-    expectTypeOf(condition).toEqualTypeOf<
-      Expression<{ codecId: 'mysql/boolean@1'; nullable: false }>
+    expectTypeOf(condition).toEqualTypeOf<CodecField<LiveContract, 'mysql/boolean@1', false>>();
+    expectTypeOf(fns.eq(item.id, 1)).toEqualTypeOf<
+      CodecField<LiveContract, 'mysql/boolean@1', false>
     >();
     return condition;
   });

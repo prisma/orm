@@ -25,6 +25,7 @@ describe('prismaContract provider helper', () => {
   const baseOptions = {
     target: postgresTarget,
     createNamespace: createTestSqlNamespace,
+    requiredCapabilities: ['db.returning'],
   } as const;
 
   afterEach(async () => {

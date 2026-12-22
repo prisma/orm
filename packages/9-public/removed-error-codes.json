@@ -1,5 +1,11 @@
 [
   {
+    "code": "CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": "CONTRACT.ARGUMENT_INVALID",
+    "reason": "A PostgreSQL contract that listed no required capabilities got the newest version's list and the driver's, with this warning, as a stopgap for projects written for an earlier release candidate. From 8.0 the list is required on PostgreSQL as on every SQL database: such a contract is refused with CONTRACT.ARGUMENT_INVALID, which shows the same capabilities block or line to add."
+  },
+  {
     "code": "MIGRATION.PLANNER_WARNING",
     "lastRelease": "8.0.0-rc.29",
     "replacedBy": null,

@@ -430,9 +430,11 @@ export namespace Models {
   export type public_Person = {
     id: FieldOutputTypes['public']['Person']['id'];
     name: FieldOutputTypes['public']['Person']['name'];
+    bugs: public_Bug[];
+    features: public_Feature[];
     pinnedTask: public_AnyTask | null;
     tasks: public_AnyTask[];
-    readonly [RelationKeys]?: 'pinnedTask' | 'tasks';
+    readonly [RelationKeys]?: 'bugs' | 'features' | 'pinnedTask' | 'tasks';
   };
   export type public_Project = {
     id: FieldOutputTypes['public']['Project']['id'];
@@ -1307,6 +1309,25 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly bugs: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Bug' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['assigneeId'];
+                };
+              };
+              readonly features: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Feature';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['assigneeId'];
+                };
+              };
               readonly pinnedTask: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
                 readonly cardinality: '1:1';
