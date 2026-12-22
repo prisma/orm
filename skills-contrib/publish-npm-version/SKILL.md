@@ -28,10 +28,10 @@ Read [`docs/oss/releasing.md`](../../docs/oss/releasing.md) before running this 
 - That a release is a new minor of Prisma 8, such as `8.1.0`.
 - The npm tags (`latest`, `next`, `ea` / `preview` / `rc`, `dev`, `beta`): a release is published under `next`, and a later run of the same workflow, with `promote-version` set, promotes it to `latest` once Composer and the `prisma` CLI that go with it are released.
 - How to change a package's level. A level below GA can be lowered only in a release pull request.
-- The full release procedure (this skill covers steps 1-2; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
+- The full release procedure (this skill covers steps 1-3; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
 - That there are no patch releases: a fix ships in the next release, which is cut early when the fix cannot wait.
 
-This SKILL.md covers steps 1-2 — opening the bump PR, assembling upgrade guides, and driving the release notes. Merging (step 3) stays the human gate. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
+This SKILL.md covers steps 1-3: opening the bump PR, saving samples, assembling upgrade guides, and driving the release notes. The dry run and the merge (step 4) are the maintainer's. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
 
 ## Pre-flight
 
@@ -46,7 +46,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
 ## Procedure
 
-1. **Fetch and determine the target version.** Run `git fetch origin main`, then read the current root `version` from `origin/main`. The next version follows the release-bump rules in [`scripts/determine-version-utils.ts`](../../scripts/determine-version-utils.ts): an RC base advances its counter (`8.0.0-rc.1` → `8.0.0-rc.2`), a pre-8 stable base transitions onto the RC line (`0.17.0` → `8.0.0-rc.1`), a stable 8.x base advances the minor.
+1. **Fetch and determine the target version.** Run `git fetch origin main`, then read the current root `version` from `origin/main`. The next version is the next minor (`8.0.1` → `8.1.0`), which [`scripts/determine-version-utils.ts`](../../scripts/determine-version-utils.ts) works out.
 
    ```bash
    git fetch origin main

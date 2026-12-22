@@ -356,24 +356,55 @@ describe('narrow guide validation', () => {
     commit();
     passes(base);
   });
+  const guideWith = (pattern) =>
+    `---\nchanges:\n  - id: slow\n    detection:\n      glob: "**/*.ts"\n      matches:\n        - '\\bfast\\b'\n        - '${pattern}'\n---\n`;
+  const tied = String.raw`(?<![\s\S])`;
   // The first two hung in the 8.0.0-rc.30 guides as they were first published.
-  for (const pattern of [
-    String.raw`(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:`,
-    String.raw`(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b`,
-    String.raw`(?![\s\S]*"formatVersion"\s*:)[\s\S]*"migrationHash"\s*:`,
+  for (const [pattern, corrected, advice] of [
+    [
+      String.raw`(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:`,
+      String.raw`${tied}(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:`,
+      /in front/,
+    ],
+    [
+      String.raw`(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b`,
+      String.raw`${tied}(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b`,
+      /in front/,
+    ],
+    [
+      String.raw`(?![\s\S]*formatVersion)migrationHash`,
+      String.raw`${tied}(?![\s\S]*formatVersion)[\s\S]*migrationHash`,
+      /between the lookahead and what follows it/,
+    ],
+    [String.raw`(?=[\S\s]*foo)bar`, String.raw`${tied}(?=[\S\s]*foo)[\S\s]*bar`, /in front/],
+    [String.raw`(?:(?=[^]*foo)bar)`, String.raw`${tied}(?:(?=[^]*foo)[^]*bar)`, /in front/],
+    [String.raw`[\s\S]*\bbar\b`, String.raw`\bbar\b`, /Leave out/],
   ]) {
-    it(`rejects the detection ${pattern} until it is tied to the start of the file`, () => {
+    it(`rejects the detection ${pattern}, and accepts ${corrected}`, () => {
       const base = commit();
-      const guideWith = (matches) =>
-        `---\nchanges:\n  - id: slow\n    detection:\n      glob: "**/*.ts"\n      matches:\n        - '\\bfast\\b'\n        - '${matches}'\n---\n`;
       write(pending('feature'), guideWith(pattern));
       commit();
       fails(base, /slow-detection.*in slow, the pattern/s);
-      write(pending('feature'), guideWith(String.raw`(?<![\s\S])${pattern}`));
+      fails(base, advice);
+      write(pending('feature'), guideWith(corrected));
       commit();
       passes(base);
     });
   }
+
+  it('advises a form that still finds a file whose match is not at its start, unlike the anchor alone', () => {
+    const text = 'x\nbar\nfoo\n';
+    const finds = (pattern) => new RegExp(pattern).test(text);
+    assert.deepEqual(
+      [
+        String.raw`(?=[\s\S]*foo)bar`,
+        String.raw`${tied}(?=[\s\S]*foo)bar`,
+        String.raw`${tied}(?=[\s\S]*foo)[\s\S]*bar`,
+      ].map(finds),
+      [true, false, true],
+    );
+  });
+
   it('rejects trailing garbage after an empty change list', () => {
     const base = commit();
     write(pending('malformed'), '---\nchanges: [] garbage\n---\n');
