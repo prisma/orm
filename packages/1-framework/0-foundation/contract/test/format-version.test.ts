@@ -103,7 +103,7 @@ describe('readFormatVersion', () => {
       where: { path: '/p/contract.json' },
     };
     const upgradeAdvice = {
-      fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; they add the format version: ${UPGRADE_GUIDES_URL}`,
+      fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script: ${UPGRADE_GUIDES_URL}`,
       nextActions: [
         { kind: 'open-url', label: 'Follow the upgrade instructions', url: UPGRADE_GUIDES_URL },
       ],
@@ -167,7 +167,7 @@ describe('readFormatVersion', () => {
         caught(() => readFormatVersion({}, { kind: 'migration', knownVersions: [1] })),
       ).toMatchObject({
         ...upgradeAdvice,
-        why: 'It has no "formatVersion" field. Files that Prisma 8.0.0 and later write have one; files that a pre-release of Prisma 8 wrote do not.',
+        why: 'It has no "formatVersion" field. Prisma writes one from 8.0.0-rc.26 on; files that 8.0.0-rc.25 or an earlier release wrote do not have it.',
       });
     });
 

@@ -38,13 +38,13 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. Rule 5 covers the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ends at `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
 3. **A reader refuses a field the format does not define.** This holds wherever a command interprets the file's content.
 4. **A writer writes the oldest version that can hold the data.**
-5. **Until `8.0.0`, a file a pre-release wrote is read as format version 0 and converted in memory.** `8.0.0` refuses it.
+5. **Release candidates up to `8.0.0-rc.29` read a file a pre-release wrote as format version 0 and converted it in memory.** The release candidate `8.0.0` is cut from removed those readers, so `8.0.0` refuses such a file.
 6. **A migration operation in a shape a pre-release wrote is read for the whole of Prisma 8.** Those shapes are part of what format 1 accepts.
 
 Rules 2 and 3 are two separate checks, and the rest of this record keeps them apart. The **version** is checked on every load. The **content** is checked where it is interpreted.
@@ -55,7 +55,7 @@ Rules 2 and 3 are two separate checks, and the rest of this record keeps them ap
 - **A reader is strict because a migration is an instruction to change a database.** Acting on one that is only partly understood is the failure the rules prevent. A reader that skipped unknown fields would apply a migration while ignoring part of it.
 - **Content is checked only where it is interpreted, because recording a file acts on nothing.** A database command records the snapshot of each migration it applies, without using what is in it. A project can hold an old snapshot whose content this release cannot read: one in a shape an earlier pre-release wrote, whose upgrade step was never run, or one damaged by hand. Checking every snapshot's content before a migration runs would stop that project, and protect nothing.
 - **A writer chooses the oldest version that holds the data so that newer tooling does not force an upgrade on everyone who reads its files.** An extension author who upgrades their tooling does not make every application that uses the extension upgrade, unless the extension uses something new.
-- **Pre-release files are read as version 0 until `8.0.0`** so that adding the version field costs a pre-release user nothing while pre-releases continue, and so that the code that converts an older file is used on real files now, before the first format change after `8.0.0` depends on it. It ends at `8.0.0` so that every file an `8.x` release reads carries its version.
+- **Pre-release files were read as version 0 until shortly before `8.0.0`** so that adding the version field cost a pre-release user nothing while pre-releases continued, and so that the code that converts an older file was used on real files before the first format change after `8.0.0` depends on it. It ended before `8.0.0` so that every file an `8.x` release reads carries its version.
 - **Operation shapes that pre-releases wrote are read, by choice.** The alternative was to have the upgrade script rewrite them, which would change the content of migrations that databases have already applied. Reading the three shapes (listed under rule 6) is small, and it leaves applied migrations as they are.
 
 Git treats a repository's format version this way: it refuses to work in a repository whose `core.repositoryformatversion` it does not know. Cargo refuses a lock file in a format it does not know and keeps an existing lock file in its old format when nothing needs the new one.
@@ -204,7 +204,7 @@ A file that uses nothing a newer version added is written in the older version, 
 
 While a release writes one version of a file, there is nothing to choose.
 
-### Rule 5: a file a pre-release wrote is version 0 until `8.0.0`
+### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`
 
 A pre-release of Prisma 8 wrote these files without `formatVersion`:
 
