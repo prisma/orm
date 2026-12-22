@@ -262,7 +262,7 @@ User-supplied geometries are bound as parameters, not interpolated. The codec en
 
 On a field and in `fns`, the field is the first argument of the `fns` form.
 
-The three distances are always typed `number | null`. Every other result is null only when the geometry or another argument is. `fns` types it so; as a method of a required field, a result is typed as if it could be null.
+The three distances are always typed `number | null`. Every other result is null only when the geometry or another argument is. Its type says so, in `fns` and as a method of a field.
 
 | Method | SQL | Returns |
 | --- | --- | --- |

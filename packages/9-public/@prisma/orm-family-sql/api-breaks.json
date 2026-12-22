@@ -311,8 +311,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "15699532a2613d0d",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "877c9aa2f7d7f619",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
     "path": "./orm-client",
@@ -320,8 +320,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "76e27d9a1f7cce91",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "962ff5b5b7ac2b4e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
     "path": "./orm-client",
@@ -356,8 +356,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "bbc65272a50c9741",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "877c9aa2f7d7f619",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
     "path": "./orm-client",
@@ -365,8 +365,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f9d175a7efd51abc",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "58afd4461cb5e294",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Condition is respelled."
   },
   {
     "path": "./orm-client",
@@ -428,8 +428,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "8156ec38b94e1af0",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "1fa2289b0ab2c011",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
     "path": "./orm-client",
@@ -437,8 +437,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "455793b169b31fd2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "081fee36f734731b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
     "path": "./orm-client",
@@ -482,8 +482,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "aab51910f3f581c0",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "8c378de8937e6071",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Condition is respelled."
   },
   {
     "path": "./orm-client",
@@ -500,8 +500,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "6c45881d10ff8904",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "192d554203513c63",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Condition is respelled."
   },
   {
     "path": "./orm-client",
@@ -509,8 +509,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "399bd3a2745f5b58",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "a1a958b7a692528f",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Condition is respelled."
   },
   {
     "path": "./orm-client",
@@ -518,8 +518,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "318d6b38b0b57c40",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "8581d503276f3a39",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Condition is respelled."
   },
   {
     "path": "./orm-client",
@@ -4253,8 +4253,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "2a04b6098867e9d4",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "4ffcf5ca00f47ea1",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -4262,8 +4262,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "eca2e87dbe262b6e",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "6c787072a063b04d",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -4271,8 +4271,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e256cd06a3088fa1",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "2b80e9792aa00973",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -4280,8 +4280,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "852e8ab9b4ba7f03",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "a9dd6d6d961e578e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -4289,8 +4289,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "0a3eb71209da89bb",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "8e68d4f5cc6b6ede",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -4370,8 +4370,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "396d59dd61fe3a20",
-    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
+    "fingerprint": "6b5e1d415f2106c3",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -4604,8 +4604,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f9667831b25bb67c",
-    "reason": "It reaches the `AggregateSelector` its methods return. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+    "fingerprint": "14165f57df8da534",
+    "reason": "It reaches the `AggregateSelector` its methods return. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. BuiltinFunctions gains C."
   },
   {
     "path": "./contract-prisma7/provider",
