@@ -179,10 +179,10 @@ See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-in
 A policy filters rows only for a role that has privileges on the table. Supabase [no longer grants](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically) `anon`, `authenticated` and `service_role` select, insert, update and delete on new tables in `public`, so grant them yourself. This works on older projects too:
 
 ```sql
-grant select, insert, update on public.profile to authenticated;
+grant select, update on public.profile to authenticated;
 ```
 
-Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`. For databases that `db migrate` changes, put the grants in the migration as a `rawSql` operation.
+Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`. For databases that `db migrate` changes, put the grants in the migration that creates the table, as a `rawSql` operation. For a table already deployed, run them once in each database.
 
 ### The `prisma` role of Supabase's Prisma guide
 
@@ -195,7 +195,7 @@ grant create on database postgres to prisma;              -- Prisma creates its 
 alter role prisma set search_path = public, extensions;   -- the default would put Prisma's own schema first
 ```
 
-If it uses an extension in schema `extensions`, such as `vector`, also run `grant usage on schema extensions to prisma`; PostgreSQL otherwise ignores that schema on the search path.
+If it uses an extension in schema `extensions`, such as `vector`, also run `grant usage on schema extensions to prisma`; PostgreSQL otherwise ignores that schema on the search path. Declare the extension in `namespace extensions`.
 
 ### Authoring RLS in TypeScript
 

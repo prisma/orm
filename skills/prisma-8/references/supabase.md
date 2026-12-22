@@ -12,7 +12,8 @@ This skill covers using Prisma 8 against a **Supabase** project end-to-end: comp
 - User wants per-request role binding (`asUser(jwt)`, `asAnon()`, `asServiceRole()`).
 - User wants a foreign key into `auth.users` (cross-space FK).
 - User wants to read Supabase-internal tables (`auth.*`, `storage.*`) as an admin.
-- User mentions: *supabase, RLS, row level security, policy, anon, authenticated, service_role, auth.users, auth.uid(), JWT, jwtSecret, jwksUrl, SUPABASE.JWT_INVALID, RoleBoundDb, session pooler*.
+- User is on Supabase without this extension and connects as the `prisma` role of Supabase's Prisma guide → *Workflow — A custom `prisma` role*.
+- User mentions: *supabase, permission denied, RLS, row level security, policy, anon, authenticated, service_role, auth.users, auth.uid(), JWT, jwtSecret, jwksUrl, SUPABASE.JWT_INVALID, RoleBoundDb, session pooler*.
 
 ## When Not to Use
 
@@ -29,7 +30,7 @@ This skill covers using Prisma 8 against a **Supabase** project end-to-end: comp
 - **Role binding is below middleware and cannot leak.** Each role-bound query runs on a connection that had `set_config('role', …)` and `set_config('request.jwt.claims', …)` applied beneath the user-middleware chain, with `RESET ALL` on release. Postgres-side `auth.uid()` / `auth.jwt()` read those session vars — RLS enforcement is Postgres's job; the runtime's job is binding the context.
 - **RLS is enforced by policies *and* grants.** Policies filter *rows*; `GRANT` controls *table access*. Prisma 8 authors and migrates the policies; it does not author grants (see *What Prisma 8 doesn't do yet*). A role with policies but no `GRANT` gets a permission error, not filtered rows. New tables need an explicit `GRANT` (see *Workflow — Grants*).
 - **JWT validation is eager and configurable — current Supabase projects need `jwksUrl`.** `asUser(jwt)` verifies the token (via `jose`) *before* any connection is acquired: signature + expiry against `jwksUrl` (asymmetric signing keys — **the default on current Supabase projects**, which sign ES256) **xor** `jwtSecret` (the symmetric HS256 secret — legacy projects only). Both or neither → a structured error with code `SUPABASE.CONFIG_INVALID`. Bad tokens throw a structured error with code `SUPABASE.JWT_INVALID` and a typed `meta.reason` — including a mismatch between the token's algorithm and the configured key source (an ES256 token against a `jwtSecret` client names the problem and tells you to switch to `jwksUrl`). The Postgres role is derived from the token's `role` claim (defaults to `authenticated`). Note: `supabase status` still prints a `JWT_SECRET` even on projects that sign ES256 — its presence does not mean your project uses it.
-- **Admin access to `auth.*` / `storage.*` is a secondary root on `service_role` only.** `db.asServiceRole().supabase` exposes the pack's own contract (`.sql`, `.orm`, `.nativeEnums`, `.execute`). Its queries run as the role in your connection string (`postgres` with the project's own connection string), not as `service_role`: Supabase grants the `auth` tables to `postgres`, not to `service_role`. With that connection string it needs no grants. `asUser` / `asAnon` have no `.supabase`, and the primary `asServiceRole().sql` / `.orm` stay scoped to *your* contract.
+- **Admin access to `auth.*` / `storage.*` is a secondary root on `service_role` only.** `db.asServiceRole().supabase` exposes the pack's own contract (`.sql`, `.orm`, `.nativeEnums`, `.execute`). Its queries run as the role in your connection string (`postgres` with the project's own connection string), not as `service_role`: Supabase grants the `auth` tables to `postgres`, not to `service_role`. As `postgres` it needs no grants. `asUser` / `asAnon` have no `.supabase`, and the primary `asServiceRole().sql` / `.orm` stay scoped to *your* contract.
 
 ## Workflow — Wire the pack into the config
 
@@ -176,7 +177,7 @@ const sessions = await admin.supabase.orm.auth.AuthSession.select('id', 'aal').a
 type AalLevel = (typeof admin.supabase.nativeEnums.auth.AalLevel)['Value'];
 ```
 
-**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's privileges. Supabase gives a new role nothing in `auth`, so unless the role has privileges on the tables you read, reads fail with `permission denied for table users` (sqlState `42501`); and without `BYPASSRLS` (which `postgres` has), row-level security on `auth` and `storage` tables can return fewer rows with no error. With a `pg.Pool` you pass in, a role your own code left on a connection with `SET ROLE` applies too, so reset it before releasing the connection. Use the project's `postgres` connection string for an app that reads `auth.*`.
+**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's privileges. Supabase gives a new role nothing in `auth`, so unless the role has privileges on the tables you read, reads fail with `permission denied for table users` (sqlState `42501`); and without `BYPASSRLS` (which `postgres` has), row-level security on `auth` and `storage` tables can return fewer rows with no error. With a `pg.Pool` you pass in, a role your own code left on a connection with `SET ROLE` applies too, so reset it before releasing the connection.
 
 Other boundaries to respect:
 
@@ -189,23 +190,28 @@ Other boundaries to respect:
 
 The concept: RLS policies filter rows on top of ordinary table privileges. A role with policies but no `GRANT` gets `permission denied for table …` (sqlState `42501`), not filtered rows. This includes `service_role`: it bypasses policies, not grants.
 
-**Grant each of your tables to the roles that use it.** Supabase used to do this for every new table in `public`. [It stopped](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically): its announced dates are 30 May 2026 for new projects and 30 October 2026 for all others, and tables that already existed keep their grants. Explicit grants work either way, and in a namespace other than `public`, which Supabase never covered.
+Grant each of your tables to the roles that use it. Supabase no longer does it for new tables in `public` ([since 2026](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically)), and never did for other namespaces. For the `Profile` model above:
 
 ```sql
-grant select, insert, update on public.profile to authenticated;
+grant select, update on public.profile to authenticated;
 grant select on public.profile to anon;
 grant select, insert, update, delete on public.profile to service_role;
 ```
 
 - Grant only what the policies allow, and only on models with `@@rls`. The Data API uses the same roles, so a grant on a table without RLS exposes all its rows.
-- A role that inserts into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`.
+- Inserting into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`.
 - In a namespace other than `public`, the roles also need `grant usage on schema <namespace>`.
 
-After `db init` or `db update`, run the grants as SQL. For databases that `db migrate` changes, put them in the `migration.ts` that creates the table, after its other operations, so each database gets them. Import `rawSql` from `@prisma/orm-postgres/migration`, then run the file with `node`:
+Where to put them:
+
+- **Database changed by `db init` / `db update`:** run the SQL as `postgres`, for example in Supabase's SQL editor.
+- **New table, deployed with `db migrate`:** add a `rawSql` step at the end of the `migration.ts` that creates the table.
+- **Table already deployed:** run the SQL once in each existing database, and add the step to the next migration that changes the contract, so new databases get it too. Do not edit an applied migration. A migration with only this step is refused, because its contract does not change.
 
 ```typescript
+// `rawSql` comes from '@prisma/orm-postgres/migration'
 rawSql({
-  id: 'grant.profile',
+  id: 'grant.profile.authenticated',
   label: 'Grant authenticated access to profile',
   operationClass: 'widening',
   target: { id: 'postgres' },
@@ -213,18 +219,19 @@ rawSql({
     { description: 'profile exists', sql: `SELECT to_regclass('public.profile') IS NOT NULL AS "result"` },
   ],
   execute: [
-    { description: 'grant on profile', sql: 'GRANT SELECT ON public.profile TO authenticated' },
+    { description: 'grant on profile', sql: 'GRANT SELECT, UPDATE ON public.profile TO authenticated' },
   ],
   postcheck: [
     {
-      description: 'authenticated may read profile',
-      sql: `SELECT has_table_privilege('authenticated', 'public.profile', 'SELECT') AS "result"`,
+      description: 'authenticated may read and update profile',
+      sql: `SELECT has_table_privilege('authenticated', 'public.profile', 'SELECT')
+        AND has_table_privilege('authenticated', 'public.profile', 'UPDATE') AS "result"`,
     },
   ],
 }),
 ```
 
-**Admin reads of `auth.*` / `storage.*` need no grant** with the project's `postgres` connection string (see *Admin reads* above). Any other login role fails there with `permission denied`.
+The postcheck must cover every privilege granted, each in its own call: the runner skips the step when the postcheck already holds, and `has_table_privilege` with a list is true when the role has any one of them. Then run `node <migration folder>/migration.ts`, which only rewrites the migration's files; `db migrate` applies them.
 
 ## Workflow — Connecting to a real Supabase project
 
@@ -238,7 +245,7 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 
 ## Workflow — A custom `prisma` role
 
-The concept: Supabase's own Prisma guide creates a login role named `prisma`. **A project that uses this extension does not use it:** connect the CLI and the runtime as `postgres`, through one `DATABASE_URL`. The role has no access to `auth`, and `postgres` cannot grant it. So `db verify` reports the pack's `auth` tables as missing, a foreign key into `auth.users` or a policy that calls `auth.uid()` fails with `permission denied for schema auth`, and the `supabase()` runtime cannot bind roles (`permission denied to set role`).
+The concept: Supabase's own Prisma guide creates a login role named `prisma`. **With this extension, do not use it:** connect the CLI and the runtime as `postgres`, through one `DATABASE_URL`. The role has no access to `auth`, and `postgres` cannot grant it. So `db verify` reports the pack's `auth` tables as missing, a foreign key into `auth.users` or a policy that calls `auth.uid()` fails with `permission denied for schema auth`, and `supabase()` cannot bind roles (`permission denied to set role`).
 
 A project on Supabase without this extension (plain `@prisma/orm-postgres`) can use the role. After the guide's setup, with the user's approval, run as `postgres`:
 
@@ -248,15 +255,15 @@ alter role prisma set search_path = public, extensions;
 ```
 
 - **The grant.** Prisma creates its own schema `prisma`, and a planned migration runs `CREATE SCHEMA IF NOT EXISTS` for every namespace, `public` included. PostgreSQL requires this privilege even when the schema exists; without it: `permission denied for database postgres`.
-- **The search path.** The default is `"$user", public`, and for this role `"$user"` is Prisma's own schema, so unqualified names in raw SQL would resolve there (`create table notes` would create `prisma.notes`). A role with another name uses `"$user", public, extensions`.
-- **For an extension in schema `extensions`**, such as `vector`, also run `grant usage on schema extensions to prisma`. Without it PostgreSQL ignores that schema on the search path: `type "vector" does not exist`.
+- **The search path.** The default is `"$user", public`, and for this role `"$user"` is Prisma's own schema, so unqualified names in raw SQL would resolve there. A role with another name uses `"$user", public, extensions`. It applies to new connections only.
+- **For an extension such as `vector`**, also run `grant usage on schema extensions to prisma`; without it PostgreSQL skips that schema (`type "vector" does not exist`). Declare it as `namespace extensions { extension vector {} }`. The migration installs it there, or keeps the one Supabase's dashboard installed.
 - The session pooler username is `prisma.<project-ref>`.
 
 ## Common Pitfalls
 
 1. **Using the transaction pooler (port 6543).** Session GUC role binding requires a session-capable connection — use the session pooler (5432) or the direct connection.
 2. **Wiring `jwtSecret` because `supabase status` prints a `JWT_SECRET`.** Current projects sign ES256; `asUser` then throws `SUPABASE.JWT_INVALID` explaining the token is ES256 and the client needs `jwksUrl`. Configure `SUPABASE_JWKS_URL`; reserve `jwtSecret` for legacy HS256 projects.
-3. **Leaving out grants.** A role-bound query on a new table fails with `permission denied for table …` (42501) until its role is granted access. That is a missing privilege, not a filtered result: see *Workflow — Grants*. Admin reads of `auth.*` need no grant when the login role is `postgres`.
+3. **Leaving out grants.** A role-bound query on a new table fails with `permission denied for table …` (42501) until its role is granted access. See *Workflow — Grants*.
 4. **Expecting `db.sql` / `db.orm` on the top-level `db`.** The Supabase db is role-first; bind a role, query the `RoleBoundDb`.
 5. **Forgetting `await`** — on the `supabase()` factory and on `asUser(jwt)`. Both are async; `asAnon()` / `asServiceRole()` are not.
 6. **Expecting `.supabase` on `asUser` / `asAnon`.** Admin access to `auth.*` is `service_role`-only by construction.
@@ -264,7 +271,6 @@ alter role prisma set search_path = public, extensions;
 8. **Unquoted camelCase columns or missing casts in predicates.** Predicates are verbatim SQL: `"userId"` needs quotes; compare uuid to `auth.uid()` with a `::uuid` cast where the column isn't already `uuid`.
 9. **Passing both `jwksUrl` and `jwtSecret`** (or neither) — the `supabase()` promise rejects with `SUPABASE.CONFIG_INVALID`. It's an async factory, so the misconfiguration surfaces as a rejection (`await` / `.catch`), not a synchronous throw.
 10. **Treating an RLS-filtered write as an error.** An `UPDATE` against a row the role can't see affects **0 rows** (no exception); only `withCheck` violations raise.
-11. **Connecting as the `prisma` role from Supabase's Prisma guide.** It cannot see or reference `auth`, or bind roles; use `postgres`. See *Workflow — A custom `prisma` role*.
 
 ## What Prisma 8 doesn't do yet
 
@@ -286,8 +292,8 @@ alter role prisma set search_path = public, extensions;
 - [ ] Every policy target model carries `@@rls`; predicates quote camelCase columns and cast for `auth.uid()`.
 - [ ] `db.ts` uses `await supabase({ contract, url, jwksUrl | jwtSecret })`, with `contract` from `contractFromJson<Contract>(contractJson)` of `@prisma/orm-postgres/static` — exactly one JWT key source; `jwksUrl` for current projects, `jwtSecret` only for legacy HS256.
 - [ ] Queries go through a `RoleBoundDb` from `asUser` / `asAnon` / `asServiceRole`; `asUser` is awaited.
-- [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string), or as a role that already has privileges on the tables you read; no grants added.
+- [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only.
 - [ ] Each of your tables is granted to the roles that use it, only on models with `@@rls`, and in the migration when `db migrate` deploys.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
-- [ ] The CLI and the runtime connect as `postgres`, not as the `prisma` role from Supabase's Prisma guide.
+- [ ] The CLI and the runtime connect as `postgres`, not as Supabase's `prisma` role.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.

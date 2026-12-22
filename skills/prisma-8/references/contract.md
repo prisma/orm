@@ -352,11 +352,9 @@ Where the extension goes is the declaration's namespace:
 | `namespace extensions { extension vector {} }` | schema `extensions`, created first |
 | `namespace unbound { extension vector {} }` | no schema named: the first schema on the connection's search path; verification accepts any schema on the search path except Prisma's own `prisma` |
 
-Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is for its `postgres` role. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
+Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is for its `postgres` role. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit, with two exceptions, each only with the user's approval. On Supabase, a custom login role needs `public, extensions` and access to `extensions` (see `references/supabase.md` § *Workflow — A custom `prisma` role*). Elsewhere, a role named `prisma` can take Prisma's own schema off its path with `ALTER ROLE prisma SET search_path = public`.
 
 With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
-
-Two exceptions to leaving the user's roles and search path alone, each only with the user's approval: a role named `prisma`, to take Prisma's schema off its path (`ALTER ROLE prisma SET search_path = public`), and a custom login role on Supabase, which lacks `extensions` on its path and access to it (see `references/supabase.md` § *Workflow — A custom `prisma` role*).
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
