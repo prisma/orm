@@ -2467,19 +2467,28 @@ export type ResolvedCreateInput<
     : CreateInput<TContract, ModelName, NsId>
 >;
 
-/** `ResolvedCreateInput` for a create whose relation callbacks may give the foreign keys. */
+/** `ResolvedCreateInput` for a create whose relation callbacks may give the foreign keys their relations hold. A row with more than eight required key fields needs all of them or one such callback; see `LinkedRowKeys`. */
 export type ResolvedCreateInputWithRelations<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   VariantValue extends string | undefined,
   NsId extends string = never,
-> =
-  IsPolymorphicBase<TContract, ModelName, NsId> extends true
+> = [LinkedKeyFieldNames<TContract, ModelName, NsId>] extends [never]
+  ? ResolvedCreateInput<TContract, ModelName, VariantValue, NsId>
+  : IsPolymorphicBase<TContract, ModelName, NsId> extends true
     ? VariantValue extends string
-      ? NestedVariantCreateInput<TContract, ModelName, VariantValue, NsId> &
-          AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>
+      ? Omit<
+          LinkedRowFields<TContract, ModelName, NsId>,
+          DiscriminatorFieldName<TContract, ModelName, NsId>
+        > &
+          CreateInput<
+            TContract,
+            VariantModelName<TContract, ModelName, VariantValue, NsId>,
+            VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+          > &
+          LinkedRowKeys<TContract, ModelName, NsId>
       : BaseRowRefusal<TContract, ModelName, NsId>
-    : MutationCreateInputWithRelations<TContract, ModelName, NsId>;
+    : LinkedRowFields<TContract, ModelName, NsId> & LinkedRowKeys<TContract, ModelName, NsId>;
 
 export type ResolvedScalarCreateInput<
   TContract extends Contract<SqlStorage>,
@@ -3606,12 +3615,6 @@ type NestedCreateInput<
     >
   >;
 
-type AtLeastOne<T> = keyof T extends never
-  ? never
-  : {
-      [K in keyof T]-?: Required<Pick<T, K>> & Partial<Omit<T, K>>;
-    }[keyof T];
-
 export type MutationCreateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -3653,12 +3656,103 @@ export type ConflictRowCreateInput<
 > = NestedCreateInput<TContract, ModelName, NsId> &
   ConflictRowRelationFields<TContract, ModelName, NsId>;
 
-export type MutationCreateInputWithRelations<
+/** The required fields a many-to-one relation of the model uses as its key. A callback on that relation gives them, because the related row is written first and its key copied; a callback on any other relation gives the row no value. */
+type LinkedKeyFieldNames<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = NestedCreateInput<TContract, ModelName, NsId> &
-  AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>;
+> = Extract<
+  RequiredCreateFieldNames<TContract, ModelName, NsId>,
+  RelationLocalFields<
+    TContract,
+    ModelName,
+    RowKeyedRelationNames<TContract, ModelName, ConcreteNsId<NsId>>,
+    ConcreteNsId<NsId>
+  >
+>;
+
+type RelationNamesHoldingKey<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Keys extends string,
+  NsId extends string,
+> = {
+  [K in RowKeyedRelationNames<TContract, ModelName, NsId>]: [
+    Extract<Keys, RelationLocalFields<TContract, ModelName, K, NsId>>,
+  ] extends [never]
+    ? never
+    : K;
+}[RowKeyedRelationNames<TContract, ModelName, NsId>];
+
+/** The fields and relation callbacks of a new row, with the key fields a relation can give left optional. */
+type LinkedRowFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = Pick<
+  DefaultModelInputRow<TContract, ModelName, NsId>,
+  Exclude<
+    RequiredCreateFieldNames<TContract, ModelName, NsId>,
+    LinkedKeyFieldNames<TContract, ModelName, NsId>
+  >
+> &
+  Partial<
+    Pick<
+      DefaultModelInputRow<TContract, ModelName, NsId>,
+      | OptionalCreateFieldNames<TContract, ModelName, NsId>
+      | LinkedKeyFieldNames<TContract, ModelName, NsId>
+    >
+  > &
+  RelationMutationFields<TContract, ModelName, 'create', NsId>;
+
+type OneRequired<T, Keys extends keyof T> = {
+  [K in Keys]-?: Required<Pick<T, K>>;
+}[Keys];
+
+type LastOf<Union> = (Union extends Union ? (last: () => Union) => void : never) extends (
+  last: infer Last,
+) => void
+  ? Last extends () => infer Member
+    ? Member
+    : never
+  : never;
+
+type HasMoreMembersThan<Limit extends number, Union, Counted extends readonly unknown[] = []> = [
+  Union,
+] extends [never]
+  ? false
+  : Counted['length'] extends Limit
+    ? true
+    : HasMoreMembersThan<Limit, Exclude<Union, LastOf<Union>>, [...Counted, unknown]>;
+
+/** All of the key fields, or the callback of a relation that holds one of them. */
+type KeysOrCallback<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Keys extends string,
+  NsId extends string,
+> =
+  | Pick<DefaultModelInputRow<TContract, ModelName, NsId>, Keys>
+  | OneRequired<
+      RelationMutationFields<TContract, ModelName, 'create', NsId>,
+      RelationNamesHoldingKey<TContract, ModelName, Keys, ConcreteNsId<NsId>>
+    >;
+
+/** For each key field a relation can give, the field or the callback of a relation that holds it. The compiler expands this to every combination, twice as many for each field, so it applies to a row with at most eight such fields. A row with more needs all of them, or the callback of a relation that holds one; the compiler then does not report the others. */
+type LinkedRowKeys<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  LinkedKeyFieldNames<TContract, ModelName, NsId> extends infer Keys extends string
+    ? HasMoreMembersThan<8, Keys> extends true
+      ? KeysOrCallback<TContract, ModelName, Keys, NsId>
+      : {
+            [Field in Keys]: (given: KeysOrCallback<TContract, ModelName, Field, NsId>) => void;
+          }[Keys] extends (given: infer Given) => void
+        ? Given
+        : never
+    : never;
 
 type UpdateRelationFields<
   TContract extends Contract<SqlStorage>,

@@ -137,8 +137,8 @@ test('ORM write input: native-enum field rejects out-of-set literal', () => {
     { namespaceId: 'auth' },
   );
 
-  // @ts-expect-error 'nope' is not in the 'aal1' | 'aal2' | 'aal3' union
   collection.create({
+    // @ts-expect-error 'nope' is not in the 'aal1' | 'aal2' | 'aal3' union
     aal: 'nope',
   });
 });

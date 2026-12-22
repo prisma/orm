@@ -1,0 +1,181 @@
+// use prisma-8
+
+// `id` has no default, and the other models' relations point to it.
+model Project {
+  id          Int          @id
+  name        String
+  tasks       Task[]
+  assignments Assignment[]
+
+  @@map("projects")
+}
+
+model Person {
+  id          Int          @id
+  name        String
+  profile     Profile?
+  assignments Assignment[]
+  badges      Badge[]
+
+  @@map("people")
+}
+
+model Profile {
+  personId Int     @id @map("person_id")
+  bio      String
+  person   Person  @relation(fields: [personId], references: [id])
+  badges   Badge[]
+
+  @@map("profiles")
+}
+
+model Task {
+  id        Int           @id @default(autoincrement())
+  title     String
+  type      String
+  projectId Int           @map("project_id")
+  project   Project       @relation(fields: [projectId], references: [id])
+  comments  TaskComment[]
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+
+  @@base(Task, "bug")
+}
+
+model Feature {
+  priority Int
+
+  @@base(Task, "feature")
+  @@map("features")
+}
+
+model TaskComment {
+  id     Int    @id @default(autoincrement())
+  body   String
+  taskId Int    @map("task_id")
+  task   Task   @relation(fields: [taskId], references: [id])
+
+  @@map("task_comments")
+}
+
+// Two required keys, held by two relations.
+model Assignment {
+  id        Int     @id @default(autoincrement())
+  role      String
+  projectId Int     @map("project_id")
+  personId  Int     @map("person_id")
+  project   Project @relation(fields: [projectId], references: [id])
+  person    Person  @relation(fields: [personId], references: [id])
+
+  @@map("assignments")
+}
+
+// Two relations on the same key.
+model Badge {
+  id       Int     @id @default(autoincrement())
+  label    String
+  personId Int     @map("person_id")
+  person   Person  @relation(fields: [personId], references: [id])
+  profile  Profile @relation(fields: [personId], references: [personId], map: "badges_person_id_profile_fkey")
+
+  @@map("badges")
+}
+
+model Folder {
+  tenantId  Int        @map("tenant_id")
+  number    Int
+  name      String
+  documents Document[]
+  shares    Share[]
+
+  @@id([tenantId, number])
+  @@map("folders")
+}
+
+model Account {
+  tenantId Int     @map("tenant_id")
+  number   Int
+  name     String
+  shares   Share[]
+
+  @@id([tenantId, number])
+  @@map("accounts")
+}
+
+// A compound key.
+model Document {
+  id           Int    @id @default(autoincrement())
+  title        String
+  tenantId     Int    @map("tenant_id")
+  folderNumber Int    @map("folder_number")
+  folder       Folder @relation(fields: [tenantId, folderNumber], references: [tenantId, number])
+
+  @@map("documents")
+}
+
+// Two compound keys that share a field.
+model Share {
+  id            Int     @id @default(autoincrement())
+  tenantId      Int     @map("tenant_id")
+  folderNumber  Int     @map("folder_number")
+  accountNumber Int     @map("account_number")
+  folder        Folder  @relation(fields: [tenantId, folderNumber], references: [tenantId, number])
+  account       Account @relation(fields: [tenantId, accountNumber], references: [tenantId, number])
+
+  @@map("shares")
+}
+
+// The most required keys the types check one by one.
+model EightKeys {
+  id    Int    @id @default(autoincrement())
+  label String
+  key1  Int
+  key2  Int
+  key3  Int
+  key4  Int
+  key5  Int
+  key6  Int
+  key7  Int
+  key8  Int
+  project1 Project @relation(fields: [key1], references: [id])
+  project2 Project @relation(fields: [key2], references: [id])
+  project3 Project @relation(fields: [key3], references: [id])
+  project4 Project @relation(fields: [key4], references: [id])
+  project5 Project @relation(fields: [key5], references: [id])
+  project6 Project @relation(fields: [key6], references: [id])
+  project7 Project @relation(fields: [key7], references: [id])
+  project8 Project @relation(fields: [key8], references: [id])
+
+  @@map("eight_keys")
+}
+
+// One more than the required keys the types check one by one.
+model NineKeys {
+  id    Int    @id @default(autoincrement())
+  label String
+  key1  Int
+  key2  Int
+  key3  Int
+  key4  Int
+  key5  Int
+  key6  Int
+  key7  Int
+  key8  Int
+  key9  Int
+  project1 Project @relation(fields: [key1], references: [id])
+  project2 Project @relation(fields: [key2], references: [id])
+  project3 Project @relation(fields: [key3], references: [id])
+  project4 Project @relation(fields: [key4], references: [id])
+  project5 Project @relation(fields: [key5], references: [id])
+  project6 Project @relation(fields: [key6], references: [id])
+  project7 Project @relation(fields: [key7], references: [id])
+  project8 Project @relation(fields: [key8], references: [id])
+  project9 Project @relation(fields: [key9], references: [id])
+
+  @@map("nine_keys")
+}

@@ -147,8 +147,8 @@ test('ORM write input: non-nullable enum field rejects out-of-union literal', ()
     namespaceId: 'unbound',
   });
 
-  // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
   collection.create({
+    // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
     role: 'nope',
     status: 'active',
   });
