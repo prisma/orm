@@ -246,25 +246,22 @@ describe('a command that resolves a ref it could not read says so, instead of ca
     return project;
   }
 
-  it.each([['--to'], ['--from']])(
-    'migration status %s production refuses with the file and the reason',
-    async (flag) => {
-      const project = await projectWithUnreadableProductionRef();
+  it('migration status --to production refuses with the file and the reason', async () => {
+    const project = await projectWithUnreadableProductionRef();
 
-      const run = await harness(
-        driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_HEAD) })),
-      ).run(['migration', 'status', flag, 'production', '--json'], { cwd: project.dir });
+    const run = await harness(
+      driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_HEAD) })),
+    ).run(['migration', 'status', '--to', 'production', '--json'], { cwd: project.dir });
 
-      expect(run.exitCode).toBe(2);
-      expect(run.envelope).toMatchObject({
-        ok: false,
-        error: {
-          code: 'MIGRATION.INVALID_REF_FILE',
-          why: expect.stringMatching(/refs\/production\.json.*zzz/),
-        },
-      });
-    },
-  );
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.INVALID_REF_FILE',
+        why: expect.stringMatching(/refs\/production\.json.*zzz/),
+      },
+    });
+  });
 
   it('migration check production reports the ref it could not read', async () => {
     const project = await projectWithUnreadableProductionRef();

@@ -104,6 +104,7 @@ function subjectsOf(
       storageRenames: new StorageRenames([], contract, contract, sqliteIdentifiersCollide),
       byHand: sqliteTableRenameByHand,
       removedVariants: [],
+      movedVariants: [],
       origins: NO_RENAMED_ORIGINS,
     },
   ).dataLoss;

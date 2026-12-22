@@ -1,4 +1,4 @@
-import type { CodecRef, DataType } from '@internal/framework-components/codec';
+import type { CodecRef } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type {
   Adapter,
@@ -53,15 +53,15 @@ import {
   createSqliteCodecRegistryWithBuiltins,
   jsonDocumentRetag,
 } from '@internal/target-sqlite/codecs';
-import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import type { SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { isDate } from '@internal/type-implementations/date';
+import { blindCast } from '@internal/utils/casts';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { sqliteAdapterCapabilities } from './capabilities';
-import { SqliteControlAdapter } from './control-adapter';
 import { assertPlaceholdersMatchParams } from './placeholders';
+import { readSqliteSignature } from './signature-read';
 import type { SqliteAdapterOptions, SqliteContract, SqliteLoweredStatement } from './types';
 
 function nodeKind(value: unknown): string {
@@ -88,22 +88,24 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
 
   readonly #codecs: SqliteCodecRegistry;
 
-  constructor(
-    codecRegistry: SqliteCodecRegistry,
-    declaredDataTypes: readonly DataType[],
-    profileId?: string,
-  ) {
+  constructor(codecRegistry: SqliteCodecRegistry, profileId?: string) {
     this.#codecs = codecRegistry;
-    const controlAdapter = new SqliteControlAdapter(codecRegistry, declaredDataTypes);
+    const lowerContractFree = (query: AnyQueryAst) =>
+      renderLoweredSql(
+        query,
+        blindCast<
+          SqliteContract,
+          'Prisma tables are contract-free: their queries lower without a contract'
+        >(undefined),
+        codecRegistry,
+      );
     this.profile = Object.freeze({
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
       capabilities: sqliteAdapterCapabilities,
       readSignature: (queryable: SqlQueryable) =>
-        controlAdapter.readSignatureDiscriminated(
+        readSqliteSignature(
           {
-            familyId: 'sql',
-            targetId: 'sqlite',
             query: async <Row = Record<string, unknown>>(
               sql: string,
               params?: readonly unknown[],
@@ -117,8 +119,8 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
               }
               return { rows };
             },
-            close: async () => {},
           },
+          lowerContractFree,
           APP_SPACE_ID,
         ),
     });
@@ -976,12 +978,9 @@ function renderReturning(
 
 export function createSqliteAdapter(options?: SqliteAdapterOptions) {
   const codecRegistry = createSqliteCodecRegistryWithBuiltins(options?.codecDescriptors);
-  return Object.freeze(new SqliteAdapterImpl(codecRegistry, sqliteDataTypes, options?.profileId));
+  return Object.freeze(new SqliteAdapterImpl(codecRegistry, options?.profileId));
 }
 
-export function createSqliteAdapterWithCodecRegistry(
-  codecRegistry: SqliteCodecRegistry,
-  declaredDataTypes: readonly DataType[],
-) {
-  return Object.freeze(new SqliteAdapterImpl(codecRegistry, declaredDataTypes));
+export function createSqliteAdapterWithCodecRegistry(codecRegistry: SqliteCodecRegistry) {
+  return Object.freeze(new SqliteAdapterImpl(codecRegistry));
 }

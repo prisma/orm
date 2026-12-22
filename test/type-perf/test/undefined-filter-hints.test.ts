@@ -20,6 +20,10 @@ const hint = {
     'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more rows',
   firstFilter:
     'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
+  callback:
+    'the function must return a condition; if the filter is optional, move the test into with()',
+  operand:
+    'if this value may be undefined, check it before the query, or put the whole where inside with()',
 };
 
 const calls = {
@@ -46,10 +50,14 @@ const calls = {
   'orm.Task0.first(flag)': 'pass an object or a function',
   'orm.Task0.firstOrThrow(priority ?? 1, () => {})': 'pass an object or a function',
   'orm.Task0.prepared.first(true)': 'pass an object or a function',
-  'orm.Task0.where((task) => title && task.title.eq(title))':
-    "is not assignable to type 'WhereCallbackResult<",
-  'orm.Task0.first((task) => title && task.title.eq(title))':
-    "is not assignable to type 'WhereCallbackResult<",
+  'orm.Task0.where((task) => title && task.title.eq(title))': hint.callback,
+  'orm.Task0.first((task) => title && task.title.eq(title))': hint.callback,
+  'orm.Task0.where((task) => search && task.title.ilike(search))': hint.callback,
+  'orm.Task0.where((task) => task.createdAt.gte(since))': hint.operand,
+  'orm.Task0.where((task) => task.title.eq(title))': hint.operand,
+  "orm.Task0.where((task) => task.createdAt.gte('2024-01-01'))": hint.operand,
+  'orm.Task0.where((task) => task.title.like(title))': hint.operand,
+  'orm.Task0.where((task) => task.title.in([title]))': hint.operand,
 } as const;
 
 /** Calls that must compile on both compilers. */
@@ -67,6 +75,8 @@ const controls = [
   'orm.Task0.where({ projectId }).where(all()).deleteAll()',
   'orm.Organization0.where((org) => org.users.some({ name: name ?? null }))',
   'orm.Task0.orderBy((task) => task.id.asc()).cursor({ id: projectId })',
+  'orm.Task0.with((q) => since && q.where((task) => task.createdAt.gte(since)))',
+  'orm.Task0.with((q) => search && q.where((task) => task.title.ilike(search)))',
 ];
 
 const program = `import { db } from '#db';
@@ -80,6 +90,8 @@ declare const priority: number | undefined;
 declare const name: string | undefined;
 declare const filter: { id: string } | undefined;
 declare const flag: boolean;
+declare const since: Date | undefined;
+declare const search: string | undefined;
 ${[...Object.keys(calls), ...controls].map((call) => `${call};`).join('\n')}
 `;
 

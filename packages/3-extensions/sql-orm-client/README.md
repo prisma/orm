@@ -271,15 +271,22 @@ The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not 
 
 ## Optional filters
 
-A filter that applies only when there is a value is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
+Equality filters that apply only when there is a value go to `optionalFilters`, inside `with`. It adds `where({ field: value })` for each value that is not `undefined`, and nothing for those that are; `null`, `0`, `false` and `''` are values to filter by.
+
+Keep a required filter in `where`, which refuses it when it is missing: `optionalFilters({ tenantId })` would drop it. Name the fields you allow, as in `const { status, published } = input; optionalFilters({ status, published })`. Never pass a request object such as `req.query`: the caller would choose the keys, and so could filter on any field of the model, including ones the endpoint does not expose. The types refuse an object typed `any` or with an index signature for this reason.
+
+When every value is `undefined`, the function returns `undefined`, so `with` returns the collection unchanged. The types refuse a field the model does not have, a value of the wrong type, and a field that cannot be compared for equality. Inside a method of a custom collection class, where the collection is `this`, they cannot check the fields. At run time, before it filters, the function `optionalFilters` returns checks every key against the model, set or `undefined`, and throws `ORM.FIELD_UNKNOWN` for one the model does not have. Passed to `where`, `first` or a relation filter in place of `with`, it throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-collection'`). `optionalFilters` itself throws `ORM.ARGUMENT_INVALID` (`problem: 'not-a-filter'`) for anything but one object.
+
+Any other optional filter is a test inside `with`. `with` leaves the collection unchanged when the function returns `undefined`, `null`, `false` or `''`:
 
 ```ts
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+
 const { status, stock, since, search } = input; // each may be undefined
 
 await db.Article
   .where({ tenantId })
-  .with((q) => status !== undefined && q.where({ status }))
-  .with((q) => stock !== undefined && q.where({ stock }))
+  .with(optionalFilters({ status, stock }))
   .with((q) => since && q.where((a) => a.createdAt.gte(since)))
   .with((q) => search && q.where((a) => a.title.ilike(`%${search}%`)))
   .all();
@@ -288,13 +295,13 @@ await db.Article
 - `value !== undefined && …` is always right. It keeps `null`, `''`, `0` and `false` as values to filter by.
 - `value && …` is the short form for text, dates and objects where a blank means "no filter", such as a search box. Use the long form for identifiers: an empty `id` would drop the filter.
 - The compiler refuses the short form for a number, whose `0` would drop the filter, and for an optional boolean, whose `false` would. An optional flag that decides whether to add some other filter is refused too; write `onlyMine === true && q.where({ authorId: me })`. At run time `with` throws `ORM.ARGUMENT_INVALID` for a function that returns `0`, `NaN`, `true`, or any other value that is not an object and not one of the four.
-- A skipped filter is not recorded in the type, so `db.Article.with((q) => status && q.where({ status })).deleteAll()` does not compile.
+- A skipped filter is not recorded in the type, so `db.Article.with((q) => status && q.where({ status })).deleteAll()` does not compile, and neither does `db.Article.with(optionalFilters({ status })).deleteAll()`.
 - Destructure the input first. TypeScript forgets a check on a property, also a `readonly` one, inside a nested function, so `input.since && q.where((a) => a.createdAt.gte(input.since))` does not compile. `input.status && q.where({ status: input.status })` does.
 
 **A filter object may not have a field whose value is `undefined`.** Leaving the field out would match rows the filter does not name. A value that may be `undefined` is a compile error in `where`, `first`, `firstOrThrow` and their `prepared` forms, `whereUnique`, the relation filters (`some`, `every`, `none`, `count`), `cursor`, the relation mutator's `where`, and the criteria of `connect` and `disconnect`. An optional property is accepted by the types, because the key may be missing, and the value is checked when the call runs: it throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-filter-value'`, or `ORM.CURSOR_VALUE_MISSING` for `cursor`, before any statement is sent. The fix depends on what was meant:
 
 - The value is required: check it before the query. `where({ tenantId, id }).deleteAll()` with an optional `id` needs a check, not `with`, which would delete everything the tenant has.
-- The filter is optional: use `with`.
+- The filter is optional: use `with`, with `optionalFilters` for equality.
 - Rows that have no value are meant: pass `null`.
 
 `first()` reads the first row, and so does `first(undefined, configure)`. `first(filter)` with a `filter` that is `undefined` is refused. `some()`, `none()` and `count()` without an argument mean any related row, and `some(undefined)` is refused. A promise, a `Map`, a `Set` or a `Date` is refused too; await a filter that an async function builds. A value whose type is a type parameter is checked only when the call runs.
@@ -592,6 +599,23 @@ await db.Project.where({ id: 1 }).updateFirst({
 ```
 
 `r.create(data)` without `variant()` on a polymorphic target is a type error, as a collection's `create()` on a polymorphic base model without `variant()` is. Use `r.variant(value).create(data)`.
+
+The data of a variant's row takes relation callbacks for the base model's relations, in `r.variant(value).create(data)` and in `create()` on a collection narrowed with `variant(value)`, whether the variant is stored in the base table or in its own:
+
+```ts
+await db.Task.variant('feature').create({
+  title: 'Dark mode',
+  priority: 1,
+  project: (project) => project.connect({ id: 1 }),
+  comments: (comments) => comments.create({ body: 'Seen it' }),
+});
+```
+
+A variant stored in its own table is written with two inserts for each row, the base row and then the variant row with the base row's key, and the nested operations are applied around the base row as for any other model. `create()` and `createAll()` on such a variant return the two inserted rows joined. After `select` or `include` they read the rows back by key instead, and `createAll()` then returns them in no particular order. `create()` also reads its row back when it has relation callbacks, which may change the row after it is inserted; `createAll()` takes scalar rows only.
+
+#### Upserting a row of a variant
+
+`upsert()` on a collection narrowed with `variant(value)` acts on rows of that variant. The key of a polymorphic model is shared by all its variants, so the conflict values can be held by a row of another variant. That row is not in the collection, and the call does not return or change it: the upsert runs in a transaction, checks with a `SELECT` that its row is a row of the variant, and when it is not rejects with `ORM.VARIANT_KEY_CONFLICT` and rolls back. With `where()` or `whereUnique()` as well, the read before the upsert that finds the row its conflict values match rejects with the same code, before it writes; if another transaction inserts that row after the read, the check after the upsert rejects with it and rolls back. Because of the check, an upsert on a variant is one statement more than an upsert on a model without variants, and it needs a transaction. Without a filter, it is refused before it writes, with `meta.variant` the variant's discriminator value: with `ORM.CAPABILITY_MISSING` on a contract that does not require `conn.interactiveTransactions`; with `ORM.OPERATION_UNSUPPORTED` (`reason: 'no-transaction'`) on a queryable that cannot open a transaction; and with `ORM.OPERATION_UNSUPPORTED` (`reason: 'null-conflict-value'`) on a contract without `db.returning` when a conflict value is null, because the row cannot be read back by a null. With a filter, these refusals are the filtered collection's, without `meta.variant`. `upsert()` is not available on a variant stored in its own table.
 
 #### Connecting and disconnecting rows
 

@@ -162,6 +162,14 @@ export const DESTRUCTIVE_OP = blindCast<
   'The offline commands read only the id, label and class of a seeded operation'
 >({ id: 'table.drop_legacy', label: 'Drop table "legacy"', operationClass: 'destructive' });
 
+/** A `dataTransform` operation, which a migration from a contract to itself must carry. */
+export function dataOp(invariantId: string): MigrationPlanOperation {
+  return blindCast<
+    MigrationPlanOperation,
+    'The offline commands read only the id, label, class and invariantId of a seeded operation'
+  >({ id: `data.${invariantId}`, label: invariantId, operationClass: 'data', invariantId });
+}
+
 export async function seedMigrationPackage(options: {
   readonly appMigrationsDir: string;
   readonly dirName: string;

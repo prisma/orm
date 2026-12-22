@@ -3,7 +3,6 @@ import {
   errorDatabasePoliciesReadFailed,
   errorSignatureRowCorrupt,
 } from '@internal/errors/execution';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -12,6 +11,7 @@ import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { statusHeadline } from '../helpers/status-headline';
 import {
   createOfflineProject,
+  dataOp,
   invariantOp,
   removeOfflineProjects,
   seedMigrationPackage,
@@ -288,7 +288,7 @@ describe('migration status', () => {
       { code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' },
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({
-      summary: 'missing invariant(s): users.email.unique',
+      summary: `The database's contract signature does not record data changes: "users.email.unique"`,
       meta: { invariants: ['users.email.unique'], ref: { name: 'production' } },
     });
   });
@@ -502,6 +502,157 @@ describe('migration status', () => {
     });
   });
 
+  it('marks the data-only migration that provides a missing data change pending, not up to date, when the database is at the ref', async () => {
+    const project = await projectWithOneMigration();
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect({
+      exitCode: run.exitCode,
+      headline: run.presented?.presentation.human.at(-1),
+      codes: codesAndSeverities(run.presented?.diagnostics ?? []),
+    }).toEqual({
+      exitCode: 0,
+      headline: {
+        kind: 'summary',
+        status: 'warn',
+        text: '1 pending, providing data changes "backfill" — run `prisma-test db migrate --to prod`',
+      },
+      codes: [{ code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' }],
+    });
+  });
+
+  it('reports the space as pending in --json, with the data-only migration marked pending, when the database is at the ref but lacks a data change it requires', async () => {
+    const project = await projectWithOneMigration();
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [{ migrationHash: project.migrationHash }],
+    });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod', '--json'],
+      { cwd: project.dir },
+    );
+
+    const result = resultMatchingOutputSchema('migration status', run.envelope) as {
+      spaces: readonly {
+        spaceId: string;
+        state: string;
+        migrations: readonly { dirName: string; status?: string }[];
+      }[];
+    };
+    expect(
+      result.spaces.map(({ spaceId, state, migrations }) => ({
+        spaceId,
+        state,
+        migrations: migrations.map(({ dirName, status }) => ({ dirName, status })),
+      })),
+    ).toEqual([
+      {
+        spaceId: 'app',
+        state: 'pending',
+        migrations: [
+          { dirName: '20260102T0000_backfill', status: 'pending' },
+          { dirName: '20260101T0000_initial', status: 'applied' },
+        ],
+      },
+    ]);
+  });
+
+  it('marks a data-only migration the ledger records as running again, and says why', async () => {
+    const project = await projectWithOneMigration();
+    const backfill = await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_backfill',
+      from: HASH_HEAD,
+      to: HASH_HEAD,
+      ops: [dataOp('backfill')],
+    });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [{ migrationHash: project.migrationHash }, { migrationHash: backfill.migrationHash }],
+    });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'prod'],
+      { cwd: project.dir },
+    );
+    const backfillRow = stripAnsi(run.stderr + run.stdout)
+      .split('\n')
+      .find((line) => line.includes('20260102T0000_backfill'));
+
+    expect({
+      row: backfillRow?.trim(),
+      why: run.presented?.diagnostics.find(({ code }) => code === 'MIGRATION.MISSING_INVARIANTS')
+        ?.why,
+    }).toEqual({
+      row: expect.stringMatching(/ pending, runs again$/),
+      why: "Ref `prod` requires data changes that the database's contract signature does not record. `prisma-test db migrate --to prod` runs the migrations that provide them, and the signature then records them. If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.",
+    });
+  });
+
+  it("leaves the application space's missing data changes out when --space names an extension", async () => {
+    const project = await projectWithOneMigration();
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+      hash: HASH_HEAD,
+      invariants: ['backfill'],
+    });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260102T0000_side',
+      from: null,
+      to: HASH_BASE,
+      ops: [dataOp('backfill')],
+    });
+    await addAllExternalSpace(project);
+    const db = fakeDatabase({ signatures: signaturesWithExternalAtHead(HASH_HEAD) });
+
+    const run = await harness(withAllExternalExtension(driverConfig(project, db))).run(
+      ['migration', 'status', '--to', 'prod', '--space', EXTERNAL_SPACE],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect({
+      exitCode: run.exitCode,
+      headline: run.presented?.presentation.human.at(-1),
+      codes: codesAndSeverities(run.presented?.diagnostics ?? []),
+    }).toEqual({
+      exitCode: 0,
+      headline: { kind: 'summary', status: 'ok', text: 'No migrations found' },
+      codes: [],
+    });
+  });
+
   it('repeats a given --db in the db migrate the run summary line names', async () => {
     const project = await projectWithOneMigration();
 
@@ -517,33 +668,29 @@ describe('migration status', () => {
     });
   });
 
-  it('never opens a connection when --from asks for an offline preview', async () => {
-    const project = await projectWithOneMigration();
-    const db = fakeDatabase();
+  it.each([{ argv: [] }, { argv: ['--to', '@db'] }])(
+    'errors when no connection is configured, and names migration graph for the graph alone: $argv',
+    async ({ argv }) => {
+      const project = await projectWithOneMigration();
+      const config = driverConfig(project);
 
-    const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_HEAD, '--json'],
-      { cwd: project.dir },
-    );
+      const run = await harness({ ...config, db: undefined }).run(
+        ['migration', 'status', ...argv, '--json'],
+        { cwd: project.dir },
+      );
 
-    expect(run.exitCode).toBe(0);
-    expect(db.counters.connections).toBe(0);
-  });
-
-  it('errors when no connection is configured and --from is absent', async () => {
-    const project = await projectWithOneMigration();
-    const config = driverConfig(project);
-
-    const run = await harness({ ...config, db: undefined }).run(['migration', 'status', '--json'], {
-      cwd: project.dir,
-    });
-
-    expect(run.exitCode).toBe(2);
-    expect(run.envelope).toMatchObject({
-      ok: false,
-      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
-    });
-  });
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          why: expect.stringContaining('`prisma-test migration graph`'),
+          meta: { missingFlags: ['--db'] },
+        },
+      });
+      expect(JSON.stringify(run.envelope)).not.toContain('--from');
+    },
+  );
 
   it('keeps --to in the retry command it suggests when no connection is configured', async () => {
     const project = await projectWithOneMigration();
@@ -562,14 +709,14 @@ describe('migration status', () => {
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining(`migration status --from <contract> --to ${HASH_HEAD}`),
+            label: expect.stringContaining(`migration status --to ${HASH_HEAD} --db $DATABASE_URL`),
           }),
         ],
       },
     });
   });
 
-  it('uses the same envelope with no missing flags when only the driver is absent', async () => {
+  it('asks for a driver when only the driver is absent', async () => {
     const project = await projectWithOneMigration();
     const config = driverConfig(project);
 
@@ -581,7 +728,7 @@ describe('migration status', () => {
     expect(run.exitCode).toBe(2);
     expect(run.envelope).toMatchObject({
       ok: false,
-      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: [] } },
+      error: { code: 'CONFIG.DRIVER_REQUIRED' },
     });
   });
 
@@ -616,10 +763,10 @@ describe('migration status', () => {
   it('renders the tree with ASCII glyphs under --ascii', async () => {
     const project = await projectWithOneMigration();
 
-    const run = await harness(driverConfig(project)).run(
-      ['migration', 'status', '--ascii', '--from', EMPTY_CONTRACT_HASH],
-      { cwd: project.dir, isTty: { stdout: true, stderr: true } },
-    );
+    const run = await harness(driverConfig(project)).run(['migration', 'status', '--ascii'], {
+      cwd: project.dir,
+      isTty: { stdout: true, stderr: true },
+    });
     const migrationLine = stripAnsi(run.stderr)
       .split('\n')
       .find((line) => line.includes('20260101T0000_initial'));

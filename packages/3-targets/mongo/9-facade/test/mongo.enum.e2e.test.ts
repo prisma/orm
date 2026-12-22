@@ -112,12 +112,6 @@ describe('mongo enum — end-to-end (replica set)', {
   // TS-DSL contract, so `where({ _id })` narrows `_id` to `never`. Narrowing
   // `where` needs a separate mechanism (route it through FieldInputTypes too);
   // until that follow-up lands, cast the read predicate narrowly here.
-  const byId = (id: unknown) =>
-    blindCast<
-      Parameters<typeof db.orm.accounts.where>[0],
-      'where filter narrows scalar fields via ExtractMongoCodecTypes (never for TS-DSL contracts); D10 narrows create input only, where is a noted follow-up'
-    >({ _id: id });
-
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({
       replSet: { count: 1, storageEngine: 'wiredTiger' },
@@ -176,7 +170,7 @@ describe('mongo enum — end-to-end (replica set)', {
       expect(created._id).toBeTruthy();
       expect(created.role).toBe('user');
 
-      const found = await db.orm.accounts.where(byId(created._id)).first();
+      const found = await db.orm.accounts.where({ _id: created._id }).first();
       expect(found?.role).toBe('user');
     });
   });
@@ -190,7 +184,7 @@ describe('mongo enum — end-to-end (replica set)', {
       });
       expect(created._id).toBeTruthy();
 
-      const found = await db.orm.accounts.where(byId(created._id)).first();
+      const found = await db.orm.accounts.where({ _id: created._id }).first();
       expect(found?.mood).toBeNull();
     });
 

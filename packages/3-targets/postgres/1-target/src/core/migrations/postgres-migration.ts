@@ -43,6 +43,7 @@ import {
   AddUniqueCall,
   AlterColumnTypeCall,
   alterColumnTypeCallText,
+  ClearVariantColumnCall,
   CreateExtensionCall,
   CreateIndexCall,
   CreateNativeEnumTypeCall,
@@ -458,6 +459,26 @@ export abstract class PostgresMigration<
         options.column,
         options.variants,
         options.value,
+      ).toOp(),
+    );
+  }
+
+  /**
+   * Emit an `UPDATE` that sets `column` to NULL in the rows of variants that share their base's table, as the planner does when a variant's field leaves a column other variants' fields keep. Rows of other variants are left as they are. The operation is destructive.
+   */
+  protected clearVariantColumn(options: {
+    readonly schema?: string;
+    readonly table: string;
+    readonly column: string;
+    /** The rows to clear: those whose discriminator column holds one of `values`, as the column stores them. */
+    readonly variants: RequiredInVariants;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new ClearVariantColumnCall(
+        options.schema ?? UNBOUND_NAMESPACE_ID,
+        options.table,
+        options.column,
+        options.variants,
       ).toOp(),
     );
   }

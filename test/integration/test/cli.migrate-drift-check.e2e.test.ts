@@ -428,31 +428,6 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints no migration plan for a --dry-run from a contract no migration records',
-      async () => {
-        await withDevDatabase(async ({ connectionString }) => {
-          await withJourney(createTempDir, connectionString, async (ctx) => {
-            expect((await runContractEmit(ctx)).exitCode).toBe(0);
-            expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
-            const initialHash = migrationTo(ctx, getLatestMigrationDir(ctx)!);
-            swapContract(ctx, 'contract-additive');
-            expect((await runContractEmit(ctx)).exitCode).toBe(0);
-
-            const dryRun = ['--dry-run', '--from', '@contract', '--to', initialHash, '--json'];
-            const err = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, dryRun));
-            expect(err.code).toBe('MIGRATION.PATH_UNREACHABLE');
-            await expectOnlyRunnableCommands(
-              ctx,
-              err,
-              '`migration plan` starts only from a contract a migration records',
-            );
-          });
-        });
-      },
-      timeouts.spinUpPpgDev,
-    );
-
-    it(
       'prints no migration plan for a db migrate --to @empty that no migration reaches',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {

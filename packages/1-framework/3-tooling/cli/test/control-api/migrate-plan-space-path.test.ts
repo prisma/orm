@@ -1,9 +1,11 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { unsatisfiedInvariants } from '@internal/migration-tools/migration-graph';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { planSpacePath } from '../../src/control-api/operations/migrate';
+import { planSpacePath, unsatisfiableSpaceFailure } from '../../src/control-api/operations/migrate';
+import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -116,7 +118,47 @@ describe('planSpacePath — empty-graph spaces', () => {
 
     expect(outcome.kind).toBe('unsatisfiable');
     if (outcome.kind !== 'unsatisfiable') return;
-    expect(outcome.missing).toEqual(['ext:install-v1']);
+    expect(outcome.required).toEqual(['ext:install-v1']);
+  });
+
+  it('refuses an extension space no route of whose migrations provides its invariants with the extension advice', () => {
+    const outcome = planSpacePath({
+      storageNameOf: (operation) => operation.id,
+      accessChangesOf: () => [],
+      space: makeEmptyGraphSpace('supabase', ['ext:install-v1']),
+      aggregate,
+      targetHash: HEAD_HASH,
+      refInvariants: undefined,
+      liveSignature: null,
+    });
+    if (outcome.kind !== 'unsatisfiable')
+      throw new Error(`expected unsatisfiable: ${outcome.kind}`);
+
+    const failure = unsatisfiableSpaceFailure(outcome, {
+      appSpace: { graph: makeEmptyGraphSpace('app').graph(), refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: true },
+    });
+
+    expect({
+      code: failure.code,
+      message: failure.message,
+      fix: failure.fix,
+      meta: failure.meta,
+    }).toEqual({
+      code: 'MIGRATION.NO_INVARIANT_PATH',
+      message:
+        'The migrations of extension space "supabase" have no path that provides every data change the extension requires',
+      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations provide these data changes, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
+      meta: {
+        spaceId: 'supabase',
+        fromHash: EMPTY_CONTRACT_HASH,
+        targetHash: HEAD_HASH,
+        required: ['ext:install-v1'],
+        missing: ['ext:install-v1'],
+        providedBy: [{ invariantId: 'ext:install-v1', migrations: [] }],
+        structuralPath: [],
+      },
+    });
   });
 
   it('an extension space with a MANAGED element and no migrations is never-planned, not advanced', () => {
@@ -183,5 +225,50 @@ describe('planSpacePath — empty-graph spaces', () => {
     });
 
     expect(outcome.kind).toBe('at-head');
+  });
+});
+
+describe('unsatisfiableSpaceFailure for the application space', () => {
+  const HEAD = `sha256:${'2'.repeat(64)}`;
+  const graph = buildGraph([
+    { ...entry(EMPTY_CONTRACT_HASH, `sha256:${'1'.repeat(64)}`, 'side'), invariants: ['backfill'] },
+    entry(EMPTY_CONTRACT_HASH, HEAD, 'init'),
+  ]);
+  const outcome = (refName: string | undefined) =>
+    ({
+      kind: 'unsatisfiable',
+      spaceId: 'app',
+      isAppSpace: true,
+      targetHash: HEAD,
+      required: ['backfill'],
+      unsatisfied: unsatisfiedInvariants(graph, HEAD, HEAD, new Set(['backfill'])),
+      targetSpace: { graph: () => graph },
+      liveHash: HEAD,
+      refName,
+    }) as unknown as Parameters<typeof unsatisfiableSpaceFailure>[0];
+
+  it('ends its fix with db migrate --to the ref when the invocation carries no rerun flags', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
+    });
+
+    expect(failure.fix).toMatch(/Then run `\{bin\} db migrate --to production`\.$/);
+  });
+
+  it('repeats the rerun flags the invocation carries', () => {
+    const failure = unsatisfiableSpaceFailure(outcome('production'), {
+      appSpace: { graph, refs: {} },
+      invocation: {
+        cwd: '/project',
+        configPath: undefined,
+        dbGiven: false,
+        rerunArgs: ['--to', 'production', '--permit-policy-change'],
+      },
+    });
+
+    expect(failure.fix).toMatch(
+      /Then run `\{bin\} db migrate --to production --permit-policy-change`\.$/,
+    );
   });
 });

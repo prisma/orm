@@ -5495,8 +5495,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target",
@@ -5504,8 +5504,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target",
@@ -5513,8 +5513,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a8528e3ec70c3da9",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "22ed4d96c620ba60",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target",
@@ -5540,8 +5540,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3dd6aeffa603e79b",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "71cc34c41c026542",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/migration",
@@ -5567,8 +5567,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/planner",
@@ -5576,8 +5576,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/planner",
@@ -5585,8 +5585,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a8528e3ec70c3da9",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "22ed4d96c620ba60",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/planner",
@@ -5594,8 +5594,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3dd6aeffa603e79b",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+    "fingerprint": "71cc34c41c026542",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/planner-produced-sqlite-migration",
@@ -5684,7 +5684,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ffad8a0291a49c2f",
+    "fingerprint": "cb62f6b2010bbe4d",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -5693,7 +5693,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e43ef0fcf9834859",
+    "fingerprint": "8edf759ec3050c83",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -5747,7 +5747,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e43ef0fcf9834859",
+    "fingerprint": "8edf759ec3050c83",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -5810,7 +5810,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ffad8a0291a49c2f",
+    "fingerprint": "cb62f6b2010bbe4d",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -5819,7 +5819,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "aae837a1c0a37351",
+    "fingerprint": "ca003f3a816931f0",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -6584,8 +6584,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target",
@@ -7772,8 +7772,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9c916b02faa77fe1",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "5ff3ef4e3fac2c40",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A successful plan gains an optional `warnings`, which carries the `MIGRATION.VARIANT_ROWS_NOT_MOVED` notice of a variant that gains or loses a table of its own to the CLI."
   },
   {
     "path": "./target/planner-produced-sqlite-migration",
