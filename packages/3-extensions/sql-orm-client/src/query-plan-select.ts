@@ -664,10 +664,7 @@ function buildIncludeChildRowsSelect(
 
   const partitionByParent = tied.parentKey.map((key) => key.expr);
   if (childState.distinctOn && childState.distinctOn.length > 0) {
-    childRows = childRows.withDistinctOn([
-      ...partitionByParent,
-      ...childState.distinctOn.map((column) => child.column(column)),
-    ]);
+    childRows = childRows.withDistinctOn([...partitionByParent, ...childState.distinctOn]);
     if (childOrderBy) {
       childRows = childRows.withOrderBy(childOrderBy);
     }
@@ -683,10 +680,7 @@ function buildIncludeChildRowsSelect(
     const rankedAlias = scope.alias(`${include.relationName}__distinct`);
     childRows = wrapWithRowNumberDedup({
       base: childRows,
-      distinctColumnRefs: [
-        ...partitionByParent,
-        ...childState.distinct.map((column) => child.column(column)),
-      ],
+      distinctColumnRefs: [...partitionByParent, ...childState.distinct],
       rankingOrderBy: childOrderBy ?? [],
       rankedAlias,
     });
@@ -1046,7 +1040,7 @@ function buildDistinctNonLeafChildRowsSelect(options: {
   const rankedAlias = scope.alias(`${include.relationName}__ranked`);
   let innerSelect = wrapWithRowNumberDedup({
     base: baseInner,
-    distinctColumnRefs: distinctColumns.map((column) => child.column(column)),
+    distinctColumnRefs: distinctColumns,
     rankingOrderBy: childOrderBy ?? [],
     rankedAlias,
   });
@@ -1357,7 +1351,7 @@ function buildIncludeChildScalarSelect(
   }
 
   if (state.distinctOn !== undefined && state.distinctOn.length > 0) {
-    inner = inner.withDistinctOn(state.distinctOn.map((column) => child.column(column)));
+    inner = inner.withDistinctOn(state.distinctOn);
     if (state.orderBy !== undefined && state.orderBy.length > 0) {
       inner = inner.withOrderBy(state.orderBy);
     }
@@ -1370,7 +1364,7 @@ function buildIncludeChildScalarSelect(
     const rankedAlias = scope.alias(`${include.relationName}__scalar_distinct`);
     inner = wrapWithRowNumberDedup({
       base: inner,
-      distinctColumnRefs: state.distinct.map((column) => child.column(column)),
+      distinctColumnRefs: state.distinct,
       rankingOrderBy: state.orderBy ?? [],
       rankedAlias,
     });
@@ -1657,6 +1651,7 @@ function buildSelectAst(
     state,
     where,
     modelColumnsProjection,
+    state.variantValue === undefined ? undefined : options.joins,
   );
 
   let ast = SelectAst.from(fromSource).withProjection(projection);
@@ -1667,7 +1662,7 @@ function buildSelectAst(
     ast = ast.withOrderBy(state.orderBy);
   }
   if (state.distinctOn && state.distinctOn.length > 0) {
-    ast = ast.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
+    ast = ast.withDistinctOn(state.distinctOn);
   }
   // `state.distinct` is handled via the `usesRowNumberDistinct` wrap
   // above; we do not apply SQL `DISTINCT` here.

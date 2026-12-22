@@ -40,27 +40,26 @@ import { paramRefForStorageColumn } from './where-binding';
 import { combineWhereExprs } from './where-utils';
 
 type CursorOrderEntry = {
+  readonly table: AliasedTable;
   readonly column: string;
   readonly direction: 'asc' | 'desc';
   readonly value: unknown;
 };
 
+function cursorValue(contract: Contract<SqlStorage>, { table, column, value }: CursorOrderEntry) {
+  return paramRefForStorageColumn(contract, table.storage, column, value);
+}
+
 function createBoundaryExpr(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
   entry: CursorOrderEntry,
 ): AnyExpression {
   const comparator: BinaryOp = entry.direction === 'asc' ? 'gt' : 'lt';
-  return new BinaryExpr(
-    comparator,
-    table.column(entry.column),
-    paramRefForStorageColumn(contract, table.storage, entry.column, entry.value),
-  );
+  return new BinaryExpr(comparator, entry.table.column(entry.column), cursorValue(contract, entry));
 }
 
 function buildLexicographicCursorWhere(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
   entries: readonly CursorOrderEntry[],
 ): AnyExpression {
   const branches = entries.map((entry, index): AnyExpression => {
@@ -69,13 +68,13 @@ function buildLexicographicCursorWhere(
     for (const prefixEntry of entries.slice(0, index)) {
       branchExprs.push(
         BinaryExpr.eq(
-          table.column(prefixEntry.column),
-          paramRefForStorageColumn(contract, table.storage, prefixEntry.column, prefixEntry.value),
+          prefixEntry.table.column(prefixEntry.column),
+          cursorValue(contract, prefixEntry),
         ),
       );
     }
 
-    branchExprs.push(createBoundaryExpr(contract, table, entry));
+    branchExprs.push(createBoundaryExpr(contract, entry));
     if (branchExprs.length === 1) {
       const branch = branchExprs[0];
       assertDefined(branch, 'cursor branch contains its boundary expression');
@@ -96,7 +95,7 @@ function buildLexicographicCursorWhere(
 
 function buildCursorWhere(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
+  tables: CollectionTables,
   orderBy: readonly OrderByItem[] | undefined,
   cursor: Readonly<Record<string, unknown>> | undefined,
 ): AnyExpression | undefined {
@@ -105,6 +104,9 @@ function buildCursorWhere(
   }
 
   assertCursorCompatibleOrder(orderBy);
+  const tablesByAlias = new Map(
+    [tables.root, ...tables.variants.values()].map((table) => [table.alias, table]),
+  );
   const entries: CursorOrderEntry[] = [];
   for (const order of orderBy) {
     if (order.expr.kind !== 'column-ref') {
@@ -122,6 +124,7 @@ function buildCursorWhere(
       );
     }
     entries.push({
+      table: tablesByAlias.get(order.expr.table) ?? tables.root,
       column,
       direction: order.dir,
       value,
@@ -130,17 +133,17 @@ function buildCursorWhere(
 
   const firstEntry = entries[0];
   if (entries.length === 1 && firstEntry !== undefined) {
-    return createBoundaryExpr(contract, table, firstEntry);
+    return createBoundaryExpr(contract, firstEntry);
   }
 
-  return buildLexicographicCursorWhere(contract, table, entries);
+  return buildLexicographicCursorWhere(contract, entries);
 }
 
 function buildStateWhere(
   contract: Contract<SqlStorage>,
   state: CollectionState,
 ): AnyExpression | undefined {
-  const cursorWhere = buildCursorWhere(contract, state.tables.root, state.orderBy, state.cursor);
+  const cursorWhere = buildCursorWhere(contract, state.tables, state.orderBy, state.cursor);
   return combineWhereExprs(cursorWhere ? [...state.filters, cursorWhere] : state.filters);
 }
 
@@ -220,7 +223,7 @@ function buildDedupedTableSource(
     return { source: root.tableSource(contract), where };
   }
 
-  const distinctColumnRefs = state.distinct.map((column) => root.column(column));
+  const distinctColumnRefs = state.distinct;
   const rankingOrderBy = hasEntries(state.orderBy)
     ? state.orderBy
     : distinctColumnRefs.map((expr) => OrderByItem.asc(expr));
@@ -382,7 +385,7 @@ function buildAggregateInput(
   }
 
   if (hasEntries(state.distinctOn)) {
-    inner = inner.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
+    inner = inner.withDistinctOn(state.distinctOn);
   }
   const orderBy = hiddenOrders?.orderBy ?? state.orderBy;
   if (hasEntries(orderBy)) {

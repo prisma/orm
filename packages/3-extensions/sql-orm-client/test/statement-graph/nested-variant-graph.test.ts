@@ -903,16 +903,16 @@ describe('updateAll and deleteAll on a variant', () => {
     );
   });
 
-  it('refuse a field of the variant in updateAll data with the error of the variant collection', () => {
+  it('refuse a field of another variant in updateAll data with the error of the variant collection', () => {
     const topLevel = thrownBy(() =>
       new Collection({ runtime: createMockRuntime(), context }, 'Task', { namespaceId: 'public' })
         .variant('bug')
         .where({ title: 'Crash' })
-        .updateAll({ severity: 'low' } as never),
+        .updateAll({ priority: 1 } as never),
     );
     const nested = thrownBy(() =>
       updateOf('Project', {
-        tasks: (tasks: VariantMutator) => tasks.variant('bug').updateAll({ severity: 'low' }),
+        tasks: (tasks: VariantMutator) => tasks.variant('bug').updateAll({ priority: 1 }),
       }),
     );
 

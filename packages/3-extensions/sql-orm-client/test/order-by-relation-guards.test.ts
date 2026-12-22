@@ -180,7 +180,7 @@ describe('distinctOn() and the orders it needs', () => {
           baseContract,
           getTestAggregates(),
           postsState(),
-          ['user_id'],
+          [ColumnRef.of('posts', 'user_id')],
           sum,
           undefined,
         ),

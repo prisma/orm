@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import {
   addressedModel,
   callerFieldUnknown,
@@ -7,21 +8,74 @@ import {
   getModelAndEveryVariantFieldColumns,
   getModelAndVariantFieldColumns,
   getModelFieldColumns,
+  getModelFields,
 } from './collection-contract';
+import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
+import type { AliasedTable } from './table-scope';
 import { describeGiven, isFilterObject, isPromise } from './undefined-values';
 
-/** The columns of a model's own and inherited fields, for operations that apply each column to the model's table: `groupBy`, `distinct` and `distinctOn`. */
-export function mapFieldsToColumns(
+export interface CollectionColumn {
+  readonly table: AliasedTable;
+  readonly column: string;
+}
+
+/**
+ * The table and column of a field a caller named on a collection: a field of the model, or, on a collection narrowed to a variant, a field of the variant, on the variant's own table when it has one. A name that is neither is refused with `ORM.FIELD_UNKNOWN`, naming the variant's model on a narrowed collection.
+ */
+export function callerColumn(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-  fieldNames: readonly string[],
-): string[] {
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
-  return fieldNames.map((fieldName) =>
-    columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  variantValue: string | undefined,
+  fieldName: string,
+): CollectionColumn {
+  const [addressedNamespaceId, addressed] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
   );
+  const fields = getModelFields(contract, addressedNamespaceId, addressed);
+  const field = Object.hasOwn(fields, fieldName) ? fields[fieldName] : undefined;
+  if (field === undefined) {
+    throw callerFieldUnknown(
+      contract,
+      addressedNamespaceId,
+      getModelFieldColumns(contract, addressedNamespaceId, addressed),
+      addressed,
+      fieldName,
+    );
+  }
+  const variantTable = variantValue === undefined ? undefined : tables.variants.get(variantValue);
+  const inVariantTable =
+    variantTable !== undefined &&
+    variantTable.storage.namespaceId === field.namespaceId &&
+    variantTable.storage.tableName === field.table;
+  return { table: inVariantTable ? variantTable : tables.root, column: field.column };
+}
+
+/** The columns of the fields `groupBy`, `distinct` and `distinctOn` name, each on the table that holds it. */
+export function mapFieldsToColumnRefs(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  variantValue: string | undefined,
+  fieldNames: readonly string[],
+): ColumnRef[] {
+  return fieldNames.map((fieldName) => {
+    const { table, column } = callerColumn(
+      contract,
+      namespaceId,
+      modelName,
+      tables,
+      variantValue,
+      fieldName,
+    );
+    return table.column(column);
+  });
 }
 
 /** The columns a `select` names: the narrowed variant's fields too, or, when the collection is not narrowed, every variant's fields, each name reading every column a variant maps it to. See `getModelAndVariantFieldColumns` for why `select` accepts more than other surfaces. */
@@ -62,6 +116,7 @@ export function mapCursorValuesToColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
+  variantValue: string | undefined,
   cursorValues: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   if (!isFilterObject(cursorValues)) {
@@ -81,11 +136,28 @@ export function mapCursorValuesToColumns(
       },
     );
   }
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
+  const [addressedNamespaceId, addressed] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
+  const fieldColumns = getModelAndVariantFieldColumns(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
   const mappedCursor: Record<string, unknown> = {};
 
   for (const [fieldName, value] of Object.entries(cursorValues)) {
-    const column = columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+    const column = columnOfCallerField(
+      contract,
+      addressedNamespaceId,
+      fieldColumns,
+      addressed,
+      fieldName,
+    );
     if (value === undefined) {
       throw ormError(
         'ORM.CURSOR_VALUE_MISSING',

@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { ifDefined } from '@internal/utils/defined';
 import type { Simplify } from '@internal/utils/types';
+import { callerColumn } from '../collection-column-mapping';
 import {
   columnOfCallerField,
   getModelAndVariantFieldColumns,
@@ -224,18 +225,54 @@ export function variantCreateRowsOf(
   });
 }
 
+/** The values an update writes: to the base table, and to the own table of the variant the collection is narrowed to, which is empty for a variant that shares the base table. */
+export interface UpdateValues {
+  readonly base: Readonly<Record<string, unknown>>;
+  readonly variant: Readonly<Record<string, unknown>>;
+  readonly variantTable: AliasedTable | undefined;
+}
+
+export function updatesNothing({ base, variant }: UpdateValues): boolean {
+  return Object.keys(base).length === 0 && Object.keys(variant).length === 0;
+}
+
 export function updateValuesOf(
   collection: DescribeCollectionRowsOptions,
   data: ModelData,
+): UpdateValues {
+  const { base, variant, variantTable } = mappedUpdateRow(collection, data);
+  if (variantTable === undefined) {
+    return { base: withUpdateDefaults(collection, base, nothingBefore), variant, variantTable };
+  }
+  return {
+    base: { ...base, ...updateDefaultsOf(collection.context, modelOf(collection), base) },
+    variant: withVariantUpdateDefaults(collection, variant, variantTable),
+    variantTable,
+  };
+}
+
+/** The values written to a variant's own table, with the defaults its columns take on an update. */
+export function withVariantUpdateDefaults(
+  collection: DescribeCollectionRowsOptions,
+  values: Readonly<Record<string, unknown>>,
+  variantTable: AliasedTable,
 ): Record<string, unknown> {
-  return withUpdateDefaults(collection, mappedUpdateRow(collection, data), nothingBefore);
+  const model = modelOf(collection);
+  return {
+    ...values,
+    ...updateDefaultsOf(
+      collection.context,
+      { ...model, tables: { ...model.tables, root: variantTable } },
+      values,
+    ),
+  };
 }
 
 export function mappedUpdateRow(
   collection: DescribeCollectionRowsOptions,
   data: ModelData,
-): Record<string, unknown> {
-  const { context, modelName, namespaceId } = collection;
+): UpdateValues {
+  const { context, modelName, namespaceId, state } = collection;
   const discriminator = resolvePolymorphismInfo(
     context.contract,
     namespaceId,
@@ -252,7 +289,27 @@ export function mappedUpdateRow(
       { meta: { model: modelName, field: discriminator } },
     );
   }
-  return mapModelDataToStorageRow(context.contract, namespaceId, modelName, data);
+  const base: Record<string, unknown> = {};
+  const variant: Record<string, unknown> = {};
+  let variantTable: AliasedTable | undefined;
+  for (const [fieldName, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    const { table, column } = callerColumn(
+      context.contract,
+      namespaceId,
+      modelName,
+      state.tables,
+      state.variantValue,
+      fieldName,
+    );
+    if (table === state.tables.root) {
+      base[column] = value;
+    } else {
+      variant[column] = value;
+      variantTable = table;
+    }
+  }
+  return { base, variant, variantTable };
 }
 
 export function withUpdateDefaults(

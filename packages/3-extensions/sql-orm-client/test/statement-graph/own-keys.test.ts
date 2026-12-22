@@ -116,7 +116,11 @@ describe('a key or discriminator column named constructor that the data leaves o
 
   it('lets an update that leaves out the discriminator through', () => {
     const contract = polymorphicContract();
-    expect(mappedUpdateRow(targetOf(contract, 'Task'), { title: 'b' })).toEqual({ title: 'b' });
+    expect(mappedUpdateRow(targetOf(contract, 'Task'), { title: 'b' })).toEqual({
+      base: { title: 'b' },
+      variant: {},
+      variantTable: undefined,
+    });
   });
 
   it('reads the variant from the discriminator alias when the row leaves the column out', () => {

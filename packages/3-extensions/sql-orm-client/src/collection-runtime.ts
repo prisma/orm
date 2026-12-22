@@ -3,7 +3,9 @@ import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import {
+  addressedModel,
   columnOfCallerField,
+  getModelAndVariantFieldColumns,
   getModelColumnFields,
   getModelFieldColumns,
   getOwnColumnFields,
@@ -221,11 +223,23 @@ export function assertModelFieldNames(
   namespaceId: string,
   modelName: string,
   data: Readonly<Record<string, unknown>>,
+  variantValue?: string,
 ): void {
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
+  const [addressedNamespaceId, addressed] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
+  const fieldColumns = getModelAndVariantFieldColumns(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
   for (const [fieldName, value] of Object.entries(data)) {
     if (value !== undefined)
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+      columnOfCallerField(contract, addressedNamespaceId, fieldColumns, addressed, fieldName);
   }
 }
 

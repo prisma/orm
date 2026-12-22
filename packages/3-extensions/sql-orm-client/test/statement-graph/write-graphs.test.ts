@@ -26,6 +26,10 @@ import { buildMixedPolyContract, createMockRuntime, getTestContext } from '../he
 import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
 
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
+
 type Mutator = RelationMutator<Contract<SqlStorage>, string>;
 
 const withReturning = getTestContext();
@@ -171,8 +175,8 @@ describe('write graphs as they run, on a contract with returning', () => {
 
   it('updateAll() is one Update, and updateAndCount() too', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
       count: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
@@ -418,8 +422,8 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('updateAll() finds the keys, updates and reads the rows back, and updateAndCount() only updates', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines(
         "n1 Find users where name = 'Ada'",
@@ -489,7 +493,7 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
   const target = { context, state: tasks.state, modelName: 'Task', namespaceId: 'public' };
 
   it('reads the rows back with the variant joins after updateAll()', () => {
-    expect(asRun(updateAllGraph(target, { title: 'Crash!' }, 'rows'))).toBe(
+    expect(asRun(updateAllGraph(target, baseOnly({ title: 'Crash!' }), 'rows'))).toBe(
       lines(
         "n1 Update tasks set title = 'Crash!' where title = 'Crash'",
         'n2 Find tasks <- FilterData n1 (id->id)',

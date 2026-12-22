@@ -404,15 +404,24 @@ export function assertFragmentReceiver(value: unknown): asserts value is Runtime
   }
 }
 
-/** Throws `ORM.ARGUMENT_INVALID` unless `value` is a collection of the model and namespace a fragment for one model was made from. */
+/** Throws `ORM.ARGUMENT_INVALID` unless `value` is a collection of the model, namespace and variant a fragment for one model was made from. */
 export function assertModelFragmentReceiver(
-  source: { readonly modelName: string; readonly namespaceId: string },
+  source: {
+    readonly modelName: string;
+    readonly namespaceId: string;
+    readonly variantValue: string | undefined;
+  },
   value: unknown,
 ): void {
   assertFragmentReceiver(value);
-  if (value.modelName !== source.modelName || value.namespaceId !== source.namespaceId) {
-    const made = `${source.namespaceId}.${source.modelName}`;
-    const given = `${value.namespaceId}.${value.modelName}`;
+  const receivedVariant = value.state?.variantValue;
+  if (
+    value.modelName !== source.modelName ||
+    value.namespaceId !== source.namespaceId ||
+    receivedVariant !== source.variantValue
+  ) {
+    const made = fragmentModelLabel(source.namespaceId, source.modelName, source.variantValue);
+    const given = fragmentModelLabel(value.namespaceId, value.modelName, receivedVariant);
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       `Cannot apply a fragment for ${made} to a collection of ${given}`,
@@ -424,19 +433,29 @@ export function assertModelFragmentReceiver(
           namespace: source.namespaceId,
           receivedModel: value.modelName,
           receivedNamespace: value.namespaceId,
+          ...(source.variantValue === undefined ? {} : { variant: source.variantValue }),
+          ...(receivedVariant === undefined ? {} : { receivedVariant }),
         },
       },
     );
   }
 }
 
+function fragmentModelLabel(
+  namespaceId: string,
+  modelName: string,
+  variantValue: string | undefined,
+): string {
+  const model = `${namespaceId}.${modelName}`;
+  return variantValue === undefined ? model : `${model}.variant('${variantValue}')`;
+}
+
 function firstQueryState(state: CollectionState): string | undefined {
   const present: ReadonlyArray<readonly [string, boolean]> = [
-    ['a variant', state.variantValue !== undefined],
     ['a cursor', state.cursor !== undefined],
     ['distinctOn', state.distinctOn !== undefined],
     ['distinct', state.distinct !== undefined],
-    ['a filter', state.filters.length > 0],
+    ['a filter', state.filters.some((filter) => filter !== state.variantFilter)],
     ['an order', state.orderBy !== undefined],
     ['a limit', state.limit !== undefined],
     ['an offset', state.offset !== undefined],
@@ -742,6 +761,7 @@ export interface ModelCollection<
   readonly modelName: ModelName;
   readonly namespaceId: NsId;
   readonly tableName: string;
+  readonly state?: { readonly variantValue: string | undefined };
 }
 
 export type RuntimeModelCollection = ModelCollection<Contract<SqlStorage>, string, string>;

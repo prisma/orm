@@ -370,7 +370,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
       baseContract,
       getTestAggregates(),
       state,
-      ['user_id'],
+      [ColumnRef.of('posts', 'user_id')],
       { totalViews: { kind: 'aggregate', fn: 'sum', column: 'views' } },
       undefined,
       'Post',

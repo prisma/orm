@@ -121,6 +121,42 @@ describe('a fragment for one model checks the collection it is applied to', () =
     );
   });
 
+  it('made from a variant, applies to that variant and refuses the base and another variant', () => {
+    const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
+      polyContractJson,
+    );
+    const tasks = orm({
+      runtime: createMockRuntime(),
+      context: buildTestContextFromContract(contract),
+    }).public.Task;
+    const severe = tasks.variant('bug').fragment((bugs) => bugs.where({ severity: 'high' }));
+    expect(untyped(severe)(tasks.variant('bug').where({ id: 1 }))).toMatchObject({
+      modelName: 'Task',
+      state: { variantValue: 'bug' },
+    });
+    expect(() => untyped(severe)(tasks)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          "Cannot apply a fragment for public.Task.variant('bug') to a collection of public.Task",
+        meta: {
+          model: 'Task',
+          namespace: 'public',
+          receivedModel: 'Task',
+          receivedNamespace: 'public',
+          variant: 'bug',
+        },
+      }),
+    );
+    expect(() => untyped(severe)(tasks.variant('feature'))).toThrow(
+      expect.objectContaining({
+        message:
+          "Cannot apply a fragment for public.Task.variant('bug') to a collection of public.Task.variant('feature')",
+        meta: expect.objectContaining({ variant: 'bug', receivedVariant: 'feature' }),
+      }),
+    );
+  });
+
   it('refuses something other than a collection', () => {
     const { plain } = createFragmentsOrm();
     const titles = plain.Post.fragment((posts) => posts.select('id', 'title'));

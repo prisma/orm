@@ -18,6 +18,7 @@ import type {
 import {
   type AnyExpression,
   type BinaryOp,
+  type ColumnRef,
   type LimitOffsetValue,
   ListExpression,
   type LockingClause,
@@ -125,8 +126,8 @@ export interface CollectionState {
   readonly includes: readonly IncludeExpr[];
   readonly orderBy: readonly OrderByItem[] | undefined;
   readonly cursor: Readonly<Record<string, unknown>> | undefined;
-  readonly distinct: readonly string[] | undefined;
-  readonly distinctOn: readonly string[] | undefined;
+  readonly distinct: readonly ColumnRef[] | undefined;
+  readonly distinctOn: readonly ColumnRef[] | undefined;
   readonly selectedFields: readonly string[] | undefined;
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
@@ -1307,6 +1308,8 @@ export interface AggregateSelector<Result> {
   /** An operation name from the contract's emitted aggregate map — an open vocabulary. */
   readonly fn: string;
   readonly column?: string;
+  /** The table that holds `column` when it is not the collection's root table, such as the own table of the variant the collection is narrowed to. */
+  readonly table?: Pick<AliasedTable, 'alias' | 'storage'>;
   readonly [aggregateResultBrand]?: Result;
 }
 
@@ -1410,6 +1413,7 @@ export type AggregateBuilder<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > =
   string extends AggregateOperationNames<TContract>
     ? AggregateOperationsUnavailable
@@ -1419,7 +1423,14 @@ export type AggregateBuilder<
           ModelName,
           Op,
           NsId
-        >;
+        > &
+          ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+            infer Variant extends VariantCoordinate,
+          ]
+            ? [Variant] extends [never]
+              ? unknown
+              : FieldAggregateSelectorCall<TContract, Variant['model'], Op, Variant['namespace']>
+            : unknown);
       };
 
 type FieldIncludeReducerCall<
@@ -1576,6 +1587,7 @@ export type HavingBuilder<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > =
   string extends AggregateOperationNames<TContract>
     ? AggregateOperationsUnavailable
@@ -1585,10 +1597,35 @@ export type HavingBuilder<
           ModelName,
           Op,
           NsId
-        >;
+        > &
+          ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+            infer Variant extends VariantCoordinate,
+          ]
+            ? [Variant] extends [never]
+              ? unknown
+              : FieldHavingCall<TContract, Variant['model'], Op, Variant['namespace']>
+            : unknown);
       };
 
 export type ShorthandWhereFilter<
+  TContract extends Contract<SqlStorage>,
+  NsId extends DomainNamespaceId<TContract>,
+  ModelName extends string,
+  VariantValue extends string | undefined = undefined,
+> = ShorthandFieldFilter<TContract, NsId, ModelName> &
+  ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+    infer Variant extends VariantCoordinate,
+  ]
+    ? [Variant] extends [never]
+      ? unknown
+      : ShorthandFieldFilter<
+          TContract,
+          Variant['namespace'] & DomainNamespaceId<TContract>,
+          Variant['model']
+        >
+    : unknown);
+
+type ShorthandFieldFilter<
   TContract extends Contract<SqlStorage>,
   NsId extends DomainNamespaceId<TContract>,
   ModelName extends string,
@@ -1705,6 +1742,20 @@ type OptionalFiltersUnnamed =
 
 /** The values `cursor` starts after: a value, or a prepared parameter, for each field of the order. */
 export type CursorValues<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+  VariantValue extends string | undefined = undefined,
+> = CursorFieldValues<TContract, ModelName, NsId> &
+  ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+    infer Variant extends VariantCoordinate,
+  ]
+    ? [Variant] extends [never]
+      ? unknown
+      : CursorFieldValues<TContract, Variant['model'], Variant['namespace']>
+    : unknown);
+
+type CursorFieldValues<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string,
@@ -2192,6 +2243,22 @@ type DiscriminatorFieldName<
     ? F
     : never;
 
+/**
+ * The row `variant(value)` gives a collection whose rows are `Row`. A full row is the member of the model's variant union for `value`, with what `include` added; a row narrowed by `select` keeps its fields, with the discriminator, when selected, narrowed to `value`.
+ */
+export type VariantRowOf<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string,
+  NsId extends string,
+  Row,
+> =
+  DiscriminatorFieldName<TContract, ModelName, NsId> extends infer Discriminator extends string
+    ? [Extract<Row, { readonly [K in Discriminator]: VariantValue }>] extends [never]
+      ? { [K in keyof Row]: K extends Discriminator ? VariantValue : Row[K] }
+      : Extract<Row, { readonly [K in Discriminator]: VariantValue }>
+    : Row;
+
 export type VariantCreateInput<
   TContract extends Contract<SqlStorage>,
   BaseModelName extends string,
@@ -2236,8 +2303,16 @@ export type ScalarUpdateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > = ClosedWhenEmpty<
   Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
+    ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+      infer Variant extends VariantCoordinate,
+    ]
+      ? [Variant] extends [never]
+        ? unknown
+        : Partial<DefaultModelInputRow<TContract, Variant['model'], Variant['namespace']>>
+      : unknown) &
     WithoutDiscriminator<TContract, ModelName, NsId>
 >;
 
@@ -2245,23 +2320,70 @@ export type ScalarUpdateValues<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
+  VariantValue extends string | undefined = undefined,
 > = ClosedWhenEmpty<
-  {
-    [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
-      | FieldInputJsType<TContract, ModelName, K, NsId>
-      | Expression<
-          {
-            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-            nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
-            input?: FieldInputJsType<TContract, ModelName, K, NsId>;
-          } & ([ModelFieldDef<TContract, ModelName, K, NsId>] extends [
-            { readonly many: { readonly elementNullable: boolean } },
-          ]
-            ? unknown
-            : { many?: never })
-        >;
-  } & WithoutDiscriminator<TContract, ModelName, NsId>
+  ScalarUpdateFieldValues<TContract, ModelName, NsId> &
+    ([NarrowedVariant<TContract, ModelName, VariantValue, NsId>] extends [
+      infer Variant extends VariantCoordinate,
+    ]
+      ? [Variant] extends [never]
+        ? unknown
+        : ScalarUpdateFieldValues<TContract, Variant['model'], Variant['namespace']>
+      : unknown) &
+    WithoutDiscriminator<TContract, ModelName, NsId>
 >;
+
+type ScalarUpdateFieldValues<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = {
+  [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
+    | FieldInputJsType<TContract, ModelName, K, NsId>
+    | Expression<
+        {
+          codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+          nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
+          input?: FieldInputJsType<TContract, ModelName, K, NsId>;
+        } & ([ModelFieldDef<TContract, ModelName, K, NsId>] extends [
+          { readonly many: { readonly elementNullable: boolean } },
+        ]
+          ? unknown
+          : { many?: never })
+      >;
+};
+
+interface VariantCoordinate {
+  readonly model: string;
+  readonly namespace: string;
+}
+
+/** The model and namespace of the variant a collection is narrowed to, whose own fields every surface that takes a field accepts after `variant()`; `never` when it is not narrowed. */
+type NarrowedVariant<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+> = [VariantValue] extends [string]
+  ? string extends VariantValue
+    ? never
+    : {
+        readonly model: VariantModelName<TContract, ModelName, VariantValue, NsId>;
+        readonly namespace: VariantModelNamespace<TContract, ModelName, VariantValue, NsId>;
+      }
+  : never;
+
+/** The fields a collection's rows have, by name: the model's, or after `variant()` the variant's row, whose discriminator is the variant's value. */
+export type CollectionFieldsRow<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string = never,
+> = [VariantValue] extends [string]
+  ? string extends VariantValue
+    ? DefaultModelRow<TContract, ModelName, NsId>
+    : VariantModelRow<TContract, ModelName, VariantValue, NsId>
+  : DefaultModelRow<TContract, ModelName, NsId>;
 
 export type ExactKeys<Values, Allowed> = Values &
   Allowed & {
@@ -2528,7 +2650,7 @@ export type RelationMutationFilter<
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
     ) => WhereCallbackResult<TContract>)
-  | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
+  | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName, VariantValue>;
 
 type CheckedRelationMutationFilter<
   TContract extends Contract<SqlStorage>,
@@ -2544,7 +2666,7 @@ type CheckedRelationMutationFilter<
     ) => WhereCallbackResult<TContract>)
   | CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+      ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName, VariantValue>,
       {
         readonly 'this value may be undefined; if it is required, check it before the query; if the filter is optional, call where() only when there is a value, which then writes every related row; to match rows that have no value, pass null': never;
       }
@@ -2555,7 +2677,9 @@ export type RelationMutationUpdateAllData<
   ModelName extends string,
   ParentLinkFields extends string = never,
   NsId extends string = never,
-> = ScalarUpdateValues<TContract, ModelName, NsId> & WithoutParentLink<ParentLinkFields>;
+  VariantValue extends string | undefined = undefined,
+> = ScalarUpdateValues<TContract, ModelName, NsId, VariantValue> &
+  WithoutParentLink<ParentLinkFields>;
 
 type WithoutParentLink<ParentLinkFields extends string> = [ParentLinkFields] extends [never]
   ? unknown
@@ -2573,7 +2697,7 @@ type RelationUpdateCallback<
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
 ) => ExactKeys<
   Values,
-  RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+  RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId, VariantValue>
 > & {
   [K in Extract<keyof Values, ParentLinkFields>]: never;
 };
@@ -2839,7 +2963,7 @@ export interface SingleRowRelationMutator<
   >;
   updateFirst<Values>(
     data:
-      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId, VariantValue>
       | RelationUpdateCallback<TContract, ModelName, ParentLinkFields, VariantValue, NsId, Values>,
   ): RelationMutationUpdateFirst<TContract, ModelName, NsId>;
   deleteFirst: DeleteDisabled extends true
@@ -2859,7 +2983,7 @@ export interface FilteredRelationMutator<
   ): FilteredRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId>;
   updateAll<Values>(
     data:
-      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId, VariantValue>
       | RelationUpdateCallback<TContract, ModelName, ParentLinkFields, VariantValue, NsId, Values>,
   ): RelationMutationUpdateAll<TContract, ModelName, NsId>;
   deleteAll(): RelationMutationDeleteAll;
@@ -3451,7 +3575,8 @@ export type MutationUpdateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = ScalarUpdateValues<TContract, ModelName, NsId> &
+  VariantValue extends string | undefined = undefined,
+> = ScalarUpdateValues<TContract, ModelName, NsId, VariantValue> &
   UpdateRelationFields<TContract, ModelName, NsId>;
 
 type ModelRelations<
