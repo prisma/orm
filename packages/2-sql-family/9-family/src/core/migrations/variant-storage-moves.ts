@@ -85,7 +85,7 @@ function moveText(input: {
       ...(input.kept.length === 0
         ? []
         : [
-            `Other variants still store ${columnsText(input.kept)} in "${from.table}": on PostgreSQL the migration clears ${input.kept.length === 1 ? 'it' : 'them'} in the ${variant} rows with a \`clearVariantColumn\` step, so the copy must also run before that step; on SQLite and MySQL, the data transform must also set ${input.kept.length === 1 ? 'that column' : 'those columns'} to NULL in the ${variant} rows after copying them.`,
+            `Other variants still store ${columnsText(input.kept)} in "${from.table}": on PostgreSQL the migration clears ${input.kept.length === 1 ? 'it' : 'them'} in the ${variant} rows with a \`clearVariantColumn\` step, so the copy must also run before that step; on SQLite and MySQL, the copy must also set ${input.kept.length === 1 ? 'that column' : 'those columns'} to NULL in the ${variant} rows after copying them.`,
           ]),
       `Then delete the operation \`${variantStorageMoveCheckId(base.table, rows)}\`, which holds this check, and run node on migration.ts to write ops.json again.`,
     ].join(' '),
