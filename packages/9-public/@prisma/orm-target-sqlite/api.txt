@@ -1487,7 +1487,7 @@
 ./target/planner: class SqliteMigrationPlanner, required method emptyMigration(context: MigrationScaffoldContext, spaceId: string): TypeScriptRenderableSqliteMigration
 ./target/planner: class SqliteMigrationPlanner, required method plan(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly fromContract: Contract | null; readonly origin: PlanOrigin | null; readonly statements: readonly ResolvedMigrationStatement[]; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>; readonly spaceId: string; readonly ownership?: SchemaOwnership; readonly snapshotsImportPath: string; }): SqlitePlanResult
 ./target/planner: function createSqliteMigrationPlanner(lowerer: ExecuteRequestLowerer): SqliteMigrationPlanner
-./target/planner: type SqlitePlanResult = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableSqliteMigration; readonly appliedStatements: readonly AppliedMigrationStatement[]; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; }
+./target/planner: type SqlitePlanResult = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableSqliteMigration; readonly appliedStatements: readonly AppliedMigrationStatement[]; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; readonly warnings?: readonly SqlPlannerConflict[]; }
 ./target/render-ops: function renderOps(calls: readonly OpFactoryCall[], lowerer?: ExecuteRequestLowerer): (Op | Promise<Op>)[]
 ./target/runtime: class SqliteContractSerializer extends SqlContractSerializerBase<Contract<SqlStorage>>
 ./target/runtime: class SqliteContractSerializer, constructor()
@@ -2078,6 +2078,6 @@
 ./target: type SqliteCodecRegistry = CodecRegistry & SqliteCodecDescriptorRegistry
 ./target: type SqliteContractView<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> = SqlSingleNamespaceView<TContract>
 ./target: type SqliteIsolationLevel = (typeof sqliteIsolationLevels)[keyof typeof sqliteIsolationLevels]
-./target: type SqlitePlanResult = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableSqliteMigration; readonly appliedStatements: readonly AppliedMigrationStatement[]; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; }
+./target: type SqlitePlanResult = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableSqliteMigration; readonly appliedStatements: readonly AppliedMigrationStatement[]; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; readonly warnings?: readonly SqlPlannerConflict[]; }
 ./target: type SqliteReportedDefault = { readonly kind: 'function'; readonly expression: string; } | { readonly kind: 'literal'; readonly literal: ReportedLiteralDefault; } | { readonly kind: 'null'; }
 ./target: type SqliteVersion = (typeof sqliteVersions)[number]

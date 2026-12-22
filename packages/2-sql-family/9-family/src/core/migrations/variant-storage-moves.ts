@@ -38,6 +38,11 @@ export interface VariantStorageMove {
   readonly route: string;
 }
 
+/** The id of the operation that holds the check of a variant's move, in every SQL target. */
+export function variantStorageMoveCheckId(table: string, rows: RequiredInVariants): string {
+  return `requireNoVariantRows.${table}.${rows.values.join('.')}`;
+}
+
 function columnsText(columns: readonly string[]): string {
   return joinedList(columns.map((column) => `"${column}"`));
 }
@@ -58,13 +63,15 @@ function moveText(input: {
     ? `Variant "${variant}" moves from table "${from.table}" to a table of its own, "${to.table}"`
     : `Variant "${variant}" moves from its own table "${from.table}" into table "${to.table}"`;
   const copy = toOwnTable
-    ? `add a step that copies the values of each ${variant} row from "${from.table}" into table "${to.table}"${by}. It must run after the step that creates "${to.table}" and before the steps that drop the columns of ${variant} from "${from.table}", so move those steps after it`
-    : `add a step that copies the values of each ${variant} row from table "${from.table}" into "${to.table}"${by}. It must run after the steps that add the columns of ${variant} to "${to.table}" and before the step that drops "${from.table}" and any check over those columns, so move those steps after it`;
+    ? `add a data transform that copies the values of each ${variant} row from "${from.table}" into table "${to.table}"${by}. It must run after the step that creates "${to.table}" and before the steps that drop the columns of ${variant} from "${from.table}", so move those steps after it`
+    : `add a data transform that copies the values of each ${variant} row from table "${from.table}" into "${to.table}"${by}. It must run after the steps that add the columns of ${variant} to "${to.table}" and before the step that drops "${from.table}" and any check over those columns, so move those steps after it`;
   return {
     summary: `${move}, and the migration does not move the values of its rows. It starts with a check that stops it before it changes anything while "${base.table}" holds a row whose "${rows.discriminatorColumn}" is ${value}.`,
     route: [
-      `To keep those rows, write the move by hand in the migration: ${copy}. Then delete the check, and run node on migration.ts to write ops.json again.`,
-      'With `prisma db update`, write that migration with `prisma migration plan`, or start an empty one with `prisma migration new`, then apply it with `prisma db migrate`.',
+      'To keep those rows, write the move by hand in the migration that holds this check.',
+      'With `prisma db update` there is none yet: write it with `prisma migration plan`, or start an empty one with `prisma migration new`, and apply it with `prisma db migrate`.',
+      `In it, ${copy}.`,
+      `Then delete the operation \`${variantStorageMoveCheckId(base.table, rows)}\`, which holds this check, and run node on migration.ts to write ops.json again.`,
     ].join(' '),
   };
 }
@@ -153,13 +160,14 @@ export function isMovedVariant(moves: readonly ModelCoordinate[], model: ModelCo
   );
 }
 
-const VariantRowsNotMovedMeta = type({
-  variantRowsNotMoved: type({
-    '+': 'reject',
-    table: 'string',
-    rows: type({ '+': 'reject', discriminatorColumn: 'string > 0', values: 'string[] > 0' }),
-  }),
+/** The strict JSON form of the mark on the check of a variant's move, which the runners act on. */
+export const VariantRowsNotMovedJson = type({
+  '+': 'reject',
+  table: 'string',
+  rows: type({ '+': 'reject', discriminatorColumn: 'string > 0', values: 'string[] > 0' }),
 });
+
+const VariantRowsNotMovedMeta = type({ variantRowsNotMoved: VariantRowsNotMovedJson });
 
 /** The rows of a variant a move's check counts when it fails. */
 export interface VariantRowsNotMoved {

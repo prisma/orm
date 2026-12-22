@@ -3,6 +3,7 @@ import {
   type VariantStorageMove,
   variantRowsNotMovedMeta,
   variantRowsText,
+  variantStorageMoveCheckId,
   variantStorageMoveCheckText,
 } from '@internal/family-sql/control';
 import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
@@ -53,7 +54,7 @@ export function fillVariantColumn(
 export function requireNoVariantRows(schemaName: string, move: VariantStorageMove): Op {
   const { table, rows } = move;
   return {
-    id: `requireNoVariantRows.${table}.${rows.values.join('.')}`,
+    id: variantStorageMoveCheckId(table, rows),
     label: `Check that "${table}" holds no row ${variantRowsText(rows)}`,
     operationClass: 'additive',
     target: targetDetails('table', table, schemaName),

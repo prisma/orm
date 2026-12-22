@@ -248,6 +248,7 @@ export {
   variantRowsNotMovedMeta,
   variantRowsNotMovedOf,
   variantRowsNotMovedSummary,
+  variantStorageMoveCheckId,
   variantStorageMoveCheckText,
   variantStorageMoveNotice,
 } from '../core/migrations/variant-storage-moves';

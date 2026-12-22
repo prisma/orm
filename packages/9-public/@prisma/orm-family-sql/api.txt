@@ -366,6 +366,7 @@
 (not exported) interface StoredValueMember, readonly required property nullable: boolean
 (not exported) interface StoredValueMember, readonly required property path: string
 (not exported) interface SubjectContext
+(not exported) interface SubjectContext, readonly optional property movedVariants?: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property byHand: TableRenameByHand
 (not exported) interface SubjectContext, readonly required property contract: ContractWithDomain
 (not exported) interface SubjectContext, readonly required property fromContract: ContractWithDomain | null
@@ -2305,6 +2306,8 @@
 ./family/control: function planFieldEventCalls(options: PlanFieldEventOperationsOptions): readonly FieldEventCall[]
 ./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
+./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
+./family/control: function planVariantStorageMoves(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantStorageMove[]
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
 ./family/control: function prismaTablesMissingFailure(options: PrismaTablesMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
@@ -2338,7 +2341,13 @@
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: function variantRequiredColumn(contract: ContractWithDomain, namespaceId: string, table: string, column: string): VariantRequiredColumn | undefined
+./family/control: function variantRowsNotMovedMeta(move: VariantStorageMove): { readonly variantRowsNotMoved: VariantRowsNotMoved; }
+./family/control: function variantRowsNotMovedOf(step: SqlMigrationPlanOperationStep): VariantRowsNotMoved | undefined
+./family/control: function variantRowsNotMovedSummary(mark: VariantRowsNotMoved, rows: number, description: string): string
 ./family/control: function variantRowsText(variants: RequiredInVariants): string
+./family/control: function variantStorageMoveCheckId(table: string, rows: RequiredInVariants): string
+./family/control: function variantStorageMoveCheckText(move: VariantStorageMove): string
+./family/control: function variantStorageMoveNotice(move: VariantStorageMove): SqlPlannerConflict
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2718,6 +2727,7 @@
 ./family/control: interface StoredValueSubject, readonly required property enumValue: EnumValueCoordinate
 ./family/control: interface SubjectStorage
 ./family/control: interface SubjectStorage, readonly optional property enumValue?: EnumValueCoordinate
+./family/control: interface SubjectStorage, readonly optional property field?: FieldCoordinate
 ./family/control: interface SubjectStorage, readonly optional property model?: ModelCoordinate
 ./family/control: interface SubjectStorage, readonly optional property valueObjectField?: ValueObjectFieldCoordinate
 ./family/control: interface SubjectStorage, readonly required property storageName: string
@@ -2750,6 +2760,13 @@
 ./family/control: interface UnknownKeyProbe
 ./family/control: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
 ./family/control: interface UnknownKeyProbe, readonly required property objects: number
+./family/control: interface VariantColumnClear
+./family/control: interface VariantColumnClear, readonly required property column: string
+./family/control: interface VariantColumnClear, readonly required property field: FieldCoordinate
+./family/control: interface VariantColumnClear, readonly required property keepDataAdvice: string
+./family/control: interface VariantColumnClear, readonly required property namespaceId: string
+./family/control: interface VariantColumnClear, readonly required property rows: RequiredInVariants
+./family/control: interface VariantColumnClear, readonly required property table: string
 ./family/control: interface VariantRequiredColumn
 ./family/control: interface VariantRequiredColumn, readonly required property fields: readonly { readonly value: string; readonly field: FieldCoordinate; }[]
 ./family/control: interface VariantRequiredColumn, readonly required property rows: RequiredInVariants
@@ -2764,6 +2781,16 @@
 ./family/control: interface VariantRowRewrite, readonly required property statement: ResolvedModelRenameStatement | ResolvedVariantConvertStatement | undefined
 ./family/control: interface VariantRowRewrite, readonly required property table: string
 ./family/control: interface VariantRowRewrite, readonly required property to: string | undefined
+./family/control: interface VariantRowsNotMoved
+./family/control: interface VariantRowsNotMoved, readonly required property rows: RequiredInVariants
+./family/control: interface VariantRowsNotMoved, readonly required property table: string
+./family/control: interface VariantStorageMove
+./family/control: interface VariantStorageMove, readonly required property model: ModelCoordinate
+./family/control: interface VariantStorageMove, readonly required property namespaceId: string
+./family/control: interface VariantStorageMove, readonly required property route: string
+./family/control: interface VariantStorageMove, readonly required property rows: RequiredInVariants
+./family/control: interface VariantStorageMove, readonly required property summary: string
+./family/control: interface VariantStorageMove, readonly required property table: string
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
