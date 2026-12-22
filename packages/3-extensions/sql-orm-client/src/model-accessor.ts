@@ -41,7 +41,7 @@ import {
 } from './collection-contract';
 import { assertModelFieldNames } from './collection-runtime';
 import { type CollectionTables, requireVariantTable } from './collection-tables';
-import { codecTraits, hasTrait, resolveColumn } from './column-codec';
+import { hasTrait, resolveColumn } from './column-codec';
 import { and, conditionExpr, not } from './filters';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';

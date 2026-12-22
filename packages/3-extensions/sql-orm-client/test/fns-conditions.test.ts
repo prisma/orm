@@ -22,7 +22,10 @@ const user = createModelAccessor(
   'User',
   createCollectionTables(context.contract, 'public', 'User'),
 );
-const { fns } = createCallbackTools<typeof context.contract, 'User', 'public'>(context, () => ({}));
+const { fns } = createCallbackTools<typeof context.contract, 'User', 'public', undefined>(
+  context,
+  () => ({}),
+);
 const q = websearchToTsquery('alice');
 const rows = {
   buildAst: () =>
@@ -113,7 +116,7 @@ describe('a list of the boolean codec from fns stays a list', () => {
     ...context,
     queryOperations: registry.settle(context.codecDescriptors.values(), 'postgres'),
   };
-  const listFns = createCallbackTools<typeof context.contract, 'User', 'public'>(
+  const listFns = createCallbackTools<typeof context.contract, 'User', 'public', undefined>(
     listContext,
     () => ({}),
   ).fns;
