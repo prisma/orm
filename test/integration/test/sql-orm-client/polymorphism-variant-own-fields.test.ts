@@ -417,6 +417,42 @@ describe('integration/polymorphism-variant-own-fields', () => {
     );
 
     it(
+      'aggregates and groups after distinct',
+      async () => {
+        await withTasks(async (runtime) => {
+          const features = tasksOf(runtime).variant('feature').distinct('priority');
+          const highestPriorityFirst = features.orderBy([
+            (f) => f.priority.desc(),
+            (f) => f.id.asc(),
+          ]);
+          expect({
+            sum: await features.aggregate((a) => ({ sum: a.sum('priority') })),
+            highest: await highestPriorityFirst.limit(1).aggregate((a) => ({
+              priority: a.max('priority'),
+              id: a.max('id'),
+            })),
+            groups: await features
+              .groupBy('priority')
+              .having((h) => h.max('priority').gt(1))
+              .aggregate((a) => ({ count: a.count() })),
+            included: await projectsOf(runtime)
+              .select('id')
+              .include('tasks', (tasks) =>
+                tasks.variant('feature').distinct('priority').sum('priority'),
+              )
+              .all(),
+          }).toEqual({
+            sum: { sum: 4 },
+            highest: { priority: 3, id: 5 },
+            groups: [{ priority: 3, count: 1 }],
+            included: [{ id: 1, tasks: 4 }],
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
       'include reducers and orderByField',
       async () => {
         await withTasks(async (runtime) => {
