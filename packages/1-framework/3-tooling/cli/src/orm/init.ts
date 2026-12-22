@@ -1,6 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import { flag } from '@prisma/cli-engine';
-import type { NextAction } from '@prisma/cli-engine/protocol';
+import type { CliStructuredError, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
@@ -254,6 +254,19 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         run.add({ code, severity: 'info', summary, nextActions: [] });
       };
 
+      /** A refusal with what the run reported before it, such as a setting it already changed. */
+      const refusal = (error: unknown): CliStructuredError => {
+        const refused = normalizeError(error);
+        return run.failure(refused, (finding) => finding.code !== refused.code);
+      };
+      const reportingRefusal = <T>(step: () => T): T => {
+        try {
+          return step();
+        } catch (error) {
+          throw isCliError(error) ? refusal(error) : error;
+        }
+      };
+
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       const runningCli = `prisma@${ctx.cli.version}`;
       const planBuildScript = async (): Promise<BuildScriptSettingWrite | undefined> => {
@@ -308,8 +321,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!inputs.install) buildScriptSetting = await planBuildScript();
       } catch (error) {
         if (isCliError(error)) {
-          const refusal = normalizeError(error);
-          throw run.failure(refusal, (finding) => finding.code !== refusal.code);
+          throw refusal(error);
         }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
@@ -325,19 +337,17 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         );
       }
 
-      const scaffold = scaffoldProject({
-        cwd: ctx.cwd,
-        inputs,
-        packageManager,
-        filesWrittenBefore,
-      });
+      const scaffold = reportingRefusal(() =>
+        scaffoldProject({ cwd: ctx.cwd, inputs, packageManager, filesWrittenBefore }),
+      );
       for (const warning of scaffold.warnings) {
         warn(warning);
       }
       for (const scaffoldNote of scaffold.notes) note(scaffoldNote);
       if (buildScriptSetting !== undefined) {
-        note(writeBuildScriptSetting(buildScriptSetting, scaffold));
-        scaffold.filesWritten.push(buildScriptSetting.name);
+        const setting = buildScriptSetting;
+        note(reportingRefusal(() => writeBuildScriptSetting(setting, scaffold)));
+        scaffold.filesWritten.push(setting.name);
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -597,7 +607,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         }
         if (probe.fatal !== undefined) {
           return notOk(
-            normalizeError(
+            refusal(
               errorInitProbeFailed({ cause: probe.fatal, filesWritten: scaffold.filesWritten }),
             ),
           );

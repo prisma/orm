@@ -165,7 +165,7 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
  */
 export function errorInitUserAborted(): CliStructuredError {
   return new CliStructuredError('CLI.INIT_USER_ABORTED', 'Init cancelled', {
-    why: 'The interactive prompt was cancelled before all required inputs were supplied. No files were modified.',
+    why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
     fix: 'Re-run `prisma orm init` and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run.',
     severity: 'info',
   });

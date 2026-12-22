@@ -198,13 +198,13 @@ A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"typ
 
 ### CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED
 
-An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script, a script a package runs when it is installed, is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. It also changes and reports nothing when the file sets `strictDepBuilds: false` or `dangerouslyAllowAllBuilds: true`. A run that fails later still carries this diagnostic, because the file stays changed. Payload: none.
+An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script, a script a package runs when it is installed, is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. It also changes and reports nothing when the file sets `strictDepBuilds: false` or `dangerouslyAllowAllBuilds: true`. An error later in the run still carries this diagnostic, because the file stays changed. A cancelled run (`CLI.ABORTED`) carries no diagnostics, so it does not say that the file changed. Payload: none.
 
 ### CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED
 
-A `warn` diagnostic on a `prisma orm init` run under pnpm: init left `pnpm-workspace.yaml` alone, and nothing it could read decides about esbuild's build script (a script a package runs when it is installed) for every version. pnpm 11 and later then fail the install with `ERR_PNPM_IGNORED_BUILDS` if it reaches esbuild, which the `prisma` package brings. The summary gives the reason, one of three:
+A `warn` diagnostic on a `prisma orm init` run under pnpm: init left `pnpm-workspace.yaml` alone without knowing that the project decides about esbuild's build script (a script a package runs when it is installed) for every version. pnpm 11 and later then fail the install with `ERR_PNPM_IGNORED_BUILDS` if it reaches esbuild, which the `prisma` package brings. The summary gives the reason, one of three:
 
-- `pnpm --version` failed or printed no version, so init does not know whether pnpm needs the decision.
+- `pnpm --version` failed or printed no version, so init does not know whether pnpm needs the decision. It does not read the file then, so it warns even when the file already decides, and there is nothing to add.
 - `allowBuilds` decides only for the versions named, such as `esbuild@0.25.11`. `esbuild: false` would override a version the project allows.
 - `allowBuilds` is a YAML alias, or has an anchor another value uses, so an edit would change the other value too.
 
@@ -378,7 +378,7 @@ An `info` diagnostic on a completed `prisma orm init` run: the project already h
 
 ### CLI.INIT_USER_ABORTED
 
-The user cancelled an interactive `prisma orm init` prompt (Ctrl-C, escape, or declining a selection) before all required inputs were supplied. No files were modified. Severity is `info`, not `error`; maps to init exit code 3 (USER_ABORTED). Payload: none.
+The user cancelled an interactive `prisma orm init` prompt (Ctrl-C, escape, or declining a selection) before all required inputs were supplied. Init wrote none of the files it scaffolds. When the prompt came after the first install, the packages stay installed, a next action says how to remove them, and under pnpm 11 and later `pnpm-workspace.yaml` keeps its setting (`CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED`). Severity is `info`, not `error`; maps to init exit code 3 (USER_ABORTED). Payload: none.
 
 Raised by the commander `orm init` (deleted in the S5 cutover). On the engine-hosted `orm init` a cancelled prompt is the engine's own `CLI.PROMPT_CANCELLED`, which exits 3 for every command rather than only this one; the engine-hosted `orm init` keeps this code for a consent the user declines, which settles as an errored envelope at exit 2 like every other structured failure there. Because that command's consent declares a token, the engine answers a wrong or absent answer with `CLI.PROMPT_INVALID` or `CLI.CONSENT_REQUIRED` before a decline can be expressed, so the code is the refusal that runs if a future consent drops its token.
 

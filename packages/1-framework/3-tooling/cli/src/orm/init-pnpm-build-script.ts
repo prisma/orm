@@ -43,7 +43,7 @@ export type BuildScriptSettingLocation =
   /** The `pnpm-workspace.yaml` pnpm reads for the project, whether or not it exists yet. */
   | { readonly kind: 'file'; readonly path: string }
   /**
-   * The project's pnpm is older than 11. It only warns about build scripts, and 9 and 10.0 refuse
+   * The project's pnpm is older than 11. By default it only warns about build scripts, and 9 and 10.0 refuse
    * every command beside a file with no `packages`.
    */
   | { readonly kind: 'not-needed' }

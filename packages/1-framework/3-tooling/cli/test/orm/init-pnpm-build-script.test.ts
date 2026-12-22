@@ -415,6 +415,40 @@ describe('orm init under pnpm 11 and later', () => {
     timeouts.coldTransformImport,
   );
 
+  it.each([
+    {
+      name: 'a tsconfig.json it cannot parse',
+      extra: [],
+      arrange: () => write(join(projectDir, 'tsconfig.json'), '{ "compilerOptions": '),
+      code: 'CLI.INIT_INVALID_TSCONFIG',
+    },
+    {
+      name: 'a scaffold file it cannot write',
+      extra: [],
+      arrange: () => mkdirSync(join(projectDir, '.env.example')),
+      code: 'CLI.INIT_WRITE_FAILED',
+    },
+    {
+      name: 'a failed --strict-probe',
+      extra: ['--probe-db', '--strict-probe'],
+      arrange: () => {},
+      code: 'CLI.INIT_PROBE_FAILED',
+    },
+  ])(
+    'still reports the setting when it stops on $name',
+    async ({ extra, arrange, code }) => {
+      arrange();
+
+      const run = await init(extra);
+
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
+      expect(run.exitCode).toBe(2);
+      expect(settingsIn(projectDir)).toBe(SKIPPED);
+      expect(notes(run)).toBe(1);
+    },
+    timeouts.coldTransformImport,
+  );
+
   it(
     'fails when the file cannot be written',
     async () => {
