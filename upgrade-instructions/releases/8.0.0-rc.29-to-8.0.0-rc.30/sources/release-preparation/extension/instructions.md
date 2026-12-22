@@ -36,6 +36,13 @@ changes:
       matches:
         - '@@index\([^\n]*\bsort\([^\n]*\btype\s*:\s*"(?!btree")'
         - '@@index\([^\n]*\btype\s*:\s*"(?!btree")[^\n]*\bsort\('
+  - id: comparison-methods-takes-the-contract
+    summary: |
+      The fifth type parameter of `ComparisonMethods` from `@prisma/orm-family-sql/orm-client` is the contract, where it was the codec id of the condition its methods return. A codec id such as `'pg/bool@1'` there no longer compiles. The type describes the ORM client's own fields and was never meant to be written by hand: write the field's type, `CodecField`, instead.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\bComparisonMethods\b'
 ---
 
 ## `required-capabilities-beside-schema-takes-the-path`
@@ -66,3 +73,18 @@ await db.transaction(async (tx) => {
 ## `index-type-without-column-order`
 
 Remove the `sort(...)` and write the plain field, or leave out `type:` if a B-tree index is meant, which keeps the order. The error names the index and the column. No database has the index as it was written, so nothing changes in a database that Prisma migrated.
+
+## `comparison-methods-takes-the-contract`
+
+`ComparisonMethods` is exported because other types use it. It was never meant to be written by hand. Where code uses it to type a field that a function takes, write `CodecField<Contract, CodecId, Nullable>`: the contract's type, the field's codec id, and `true` when the field is nullable. It has the same comparison methods, and a field of any model with that codec fits it.
+
+```ts
+import type { CodecField } from '@prisma/orm-family-sql/orm-client';
+
+// before: (views: ComparisonMethods<number, 'equality' | 'order', 'pg/int4@1', never, 'pg/bool@1', false>) => views.gt(100)
+const isPopular = (views: CodecField<Contract, 'pg/int4@1'>) => views.gt(100);
+
+collection.where((p) => isPopular(p.views));
+```
+
+Leave the function's return type to inference. In code generic over the contract, `CodecField` has no comparison methods, because TypeScript does not know the codec's traits there: type the parameter by the method the function calls, as in `<R>(views: { gt(value: number): R }) => views.gt(100)`.

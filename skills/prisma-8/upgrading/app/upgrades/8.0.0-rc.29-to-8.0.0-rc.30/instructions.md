@@ -25,16 +25,62 @@ changes:
         - '"schemaVersion"\s*:\s*"1"[\s\S]*"targetFamily"\s*:|"targetFamily"\s*:[\s\S]*"schemaVersion"\s*:\s*"1"'
         - '(?<![\s\S])(?![\s\S]*"formatVersion"\s*:)[\s\S]*"migrationHash"\s*:'
         - '(?<![\s\S])(?![\s\S]*"formatVersion"\s*:)(?=[\s\S]*"hash"\s*:)[\s\S]*"invariants"\s*:'
+  - id: postgres-schema-lists-capabilities
+    summary: |
+      On PostgreSQL, a Prisma schema that lists its required capabilities neither in a `capabilities` block nor in the config's contract entry is now refused when its contract is loaded, as on MySQL, MariaDB and SQLite. Before, it got the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warned with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Add the block the warning showed, `capabilities { +postgres18 +postgresDriver }`, one member per line, to the schema.
+    detection:
+      glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*,?\s*\})'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*(?::\s*(?:[\w$(]|\{\s*path\s*(?::\s*[\w$(]|[,}]))|,|\})'
+  - id: postgres-define-contract-lists-capabilities
+    summary: |
+      The PostgreSQL `defineContract` now requires `requiredCapabilities`: leaving it out is a type error, and is refused when the contract is built with `CONTRACT.ARGUMENT_INVALID`. Before, such a contract got the newest PostgreSQL version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Add `requiredCapabilities: [...postgres18, ...postgresDriver]`, and import both lists from `@prisma/orm-postgres/contract-builder`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$])defineContract\s*(?:[(<]|as\b))'
+  - id: prisma7-schema-lists-capabilities
+    summary: |
+      `prisma7Schema` now requires its options and their `requiredCapabilities`, since a Prisma 7 schema has no `capabilities` block: a call without them is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID`. Before, it got the newest PostgreSQL version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Write `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`, and import both lists from `@prisma/orm-postgres/config`.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])prisma7Schema\s*(?:\(|as\b)'
+  - id: postgres-built-source-lists-capabilities
+    summary: |
+      A contract source a config builds itself and passes to the PostgreSQL `defineConfig`, `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`, without `requiredCapabilities`, no longer gets PostgreSQL's mixins or the default list. A schema whose `capabilities` block includes `+postgres18` now needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract`, or the inclusion is a mixin that cannot be found. A source with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`. Pass `capabilityMixins`, and list the capabilities in the schema's block or in `requiredCapabilities`.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*@prisma/orm-family-sql/contract-(?:psl|prisma7)/provider[''"])'
+  - id: built-source-lists-capabilities
+    summary: |
+      A contract source a config builds itself with `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` is now refused with `CONTRACT.ARGUMENT_INVALID`, on every SQL database, when its schema has no `capabilities` block and its options have no `requiredCapabilities`. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Add the block to the schema and pass `capabilityMixins`, or pass `requiredCapabilities`. The block and the lists' names are the database package's.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prismaContract\s*\()'
+        - '@prisma/orm-family-sql/contract-psl/provider[''"]'
+  - id: built-prisma7-source-lists-capabilities
+    summary: |
+      `prisma7Contract(path, options)` from `@prisma/orm-family-sql/contract-prisma7/provider` now requires `requiredCapabilities` in its options: leaving it out is a type error, and is refused with `CONTRACT.ARGUMENT_INVALID` when the config loads. Before, it emitted a contract that requires no capabilities, or, given to the `defineConfig` of `@prisma/orm-postgres/config`, the PostgreSQL default list. Pass `requiredCapabilities: [...postgres18, ...postgresDriver]`, imported from `@prisma/orm-postgres/config`.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*(?<![\w$.])prisma7Contract\s*\()'
+        - '@prisma/orm-family-sql/contract-prisma7/provider[''"]'
   - id: capability-lists-gain-outer-joins
     summary: |
-      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
     detection:
       glob: "**/contract.json"
       matches:
         - '"db\.(?:lateral|defaultInInsert)"'
   - id: postgres-lists-gain-index-nulls-order
     summary: |
-      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
     detection:
       glob: "**/contract.json"
       matches:
@@ -127,6 +173,13 @@ changes:
         - '(?<![\w$])[A-Za-z_$][\w$]*\s*\.\s*(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|sql\s*\.\s*String)\s*\('
         - '(?:\[\s*[''"`](?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit)[''"`]\s*\]|sql[''"`]?\s*\]?\s*(?:\.\s*String|\[\s*[''"`]String[''"`]\s*\]))\s*\('
     script: ./scripts/removed-renamed-type-names/rename-removed-type-names.ts
+  - id: postgres-adapter-capabilities-removed
+    summary: |
+      `postgresAdapterCapabilities` is no longer exported from `@prisma/orm-target-postgres/adapter/adapter`. It was an empty list, since the PostgreSQL adapter declares no capabilities. Delete the import and every use. The capabilities of each PostgreSQL version are in `postgresCapabilitiesByVersion` from `@prisma/orm-target-postgres/target/server-version`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])postgresAdapterCapabilities(?![\w$])'
   - id: remove-default-sql
     summary: |
       `.defaultSql('...')` on the TypeScript contract builder is removed; a call to it no longer compiles. Write `.default(now())`, `.default(autoincrement())` or `` .default(sql`...`) `` instead.
@@ -165,7 +218,7 @@ changes:
         - '\bindex\s*\([\s\S]{0,300}?\bunique\s*:\s*true'
   - id: required-variant-field-check
     summary: |
-      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
+      On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (its control policy is `managed`, the default), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
     detection:
       glob: "**/*.prisma"
       matches:
@@ -184,6 +237,105 @@ changes:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: variant-model-collection-is-its-base-narrowed
+    summary: |
+      In the SQL ORM client, the collection of a variant model (declared with `@@base`), such as `db.orm.public.Bug`, is now `db.orm.public.Task.variant('bug')`. It reads and writes only rows of the variant, with the base model's fields and its own, and it writes both tables of a variant with its own `@@map`. Before, `Bug` covered every row of the shared table, and a variant with its own table covered that table alone. Relations to a variant change the same way.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: create-needs-variant
+    summary: |
+      In the SQL ORM client, creating a row of a polymorphic model (one with `@@discriminator`) needs `variant(value)`. `create()`, `createAll()`, `createAndCount()` and `upsert()` on the base model, and a nested `create()` on a relation whose target is the base model, no longer compile without it, and throw the new code `ORM.VARIANT_REQUIRED` at run time, also when the discriminator has a default.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: variant-create-needs-required-fields
+    summary: |
+      In the SQL ORM client, a create through `variant(value)` needs every field the variant declares required, unless the field has a default or a generator. A row without it, or with `null`, no longer compiles, and throws the new code `ORM.FIELD_REQUIRED` at run time; on a variant that shares its base model's table it used to be stored with null.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: variant-is-not-a-filter
+    summary: |
+      In the SQL ORM client, `variant(...)` no longer marks the collection as filtered in the types, so `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` straight after it are a compile error. Write `variant(...).where(...)`, or `variant(...).where(all())` for every row of the variant.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
+  - id: variant-upsert-refuses-other-variant-row
+    summary: |
+      In the SQL ORM client, `upsert()` on a collection narrowed with `variant(value)` to a variant stored in the base table rejects with the new code `ORM.VARIANT_KEY_CONFLICT` when its conflict values are held by a row of another variant, and leaves that row unchanged; it used to update that row and return it. Without `where()` or `whereUnique()`, it checks its row with a `SELECT` after the upsert, in a transaction, and is refused before it writes on a contract that does not require `conn.interactiveTransactions` (`ORM.CAPABILITY_MISSING`), on a queryable that cannot open a transaction (`ORM.OPERATION_UNSUPPORTED`, `reason: 'no-transaction'`), and, without `db.returning`, when a conflict value is null (`reason: 'null-conflict-value'`).
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.upsert\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"]upsert[''"]\]'
+  - id: own-table-create-shared-column-name
+    summary: |
+      In the SQL ORM client, `create()` and `createAll()` after `variant(value)`, on a variant stored in its own table, write each field to its own table when a field of the variant and a field of its base model map to the same column name. They used to write one of the two values, the one given last, to both tables, so either table can hold the wrong value. A nested `r.variant(value).create()` did the same. Rows written before the upgrade are not repaired and need checking.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: own-table-variant-missing-row
+    summary: |
+      Earlier releases could leave a row in a base model's table whose discriminator names a variant stored in its own table, with no row in the variant's table. Deleting through the variant's collection (`db.orm.public.Feature.deleteAll()`) or through a relation to it deleted only the variant's row, and creating on the base model without `variant(value)` wrote only the base row. Adding `@@map` to a variant planned an empty table and did not move its rows. The variant's collection does not show such rows, so check for them once after upgrading.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: shared-table-variant-null-in-required-field
+    summary: |
+      A variant without its own `@@map` stores its fields in its base model's table, in columns that allow null, because the other variants leave them empty. So earlier releases could store a row of the variant with null in a field it declares required. Reads return null for the field, although its type says it cannot be null. On PostgreSQL, `required-variant-field-check` finds these rows, except in a table Prisma does not manage; on SQLite, MySQL and MariaDB nothing does, so check for them once.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: variant-keeps-select-and-include
+    summary: |
+      In the SQL ORM client, `variant(...)` after `select(...)` or `include(...)` keeps the selected fields and the included relations in the result type, as the rows already did. Code that reads a field the selection leaves out no longer compiles, and casts that worked around the old type can be removed.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
+  - id: variant-update-applies-both-tables-defaults
+    summary: |
+      In the SQL ORM client, an update after `variant(...)` that sets a field of either table applies the update defaults of the variant's own table too, such as an `updatedAt` field in it. No code change is needed unless something relied on that field staying as it was.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
+  - id: variant-collection-class-refused
+    summary: |
+      In the SQL ORM client, a custom collection class can no longer be registered for a variant model, a model declared with `@@base`. `postgres({ contract, url, collections: { Bug: BugCollection } })` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Move methods that use only base fields to a class for the base model, and turn methods that use the variant's own fields into fragments made with `db.orm.public.Bug.fragment(...)`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])collections\s*:'
+  - id: fragment-declares-required-variant-field-required
+    summary: |
+      A `db.fragment({ ... }, body)` that declares a required field of a variant sharing its base's table with `.optional()` (or `nullable: true`) no longer applies to that variant's collection. Declare the field as the variant does, without `.optional()`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.fragment\s*\(\s*\{'
+  - id: error-meta-variant-is-the-discriminator-value
+    summary: |
+      In the errors of the SQL and MongoDB ORM clients, `meta.variant` is always the variant's discriminator value, such as `bug`. In `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` it was the name of the variant's model, which is now in `meta.variantModel`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '[''"](?:mti-variant|variant-already-selected)[''"]'
+        - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
+        - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
+        - '\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}\s*(?::[^=;]{0,200})?=\s*[^;=]{0,200}\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}'
   - id: undefined-in-filter-objects
     summary: |
       In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
@@ -243,13 +395,6 @@ changes:
       matches:
         - '\.(?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst)\s*(?:\?\.)?\('
         - '\[[''"](?:updateAll|updateAndCount|deleteAll|deleteAndCount|updateFirst|deleteFirst)[''"]\]'
-  - id: variant-is-not-a-filter
-    summary: |
-      In the SQL ORM client, `variant(...)` no longer marks the collection as filtered in the types, so `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst` and `deleteFirst` straight after it are a compile error. Write `variant(...).where(...)`, or `variant(...).where(all())` for every row of the variant.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
-      matches:
-        - '\.variant\s*\('
   - id: nested-missing-where-code
     summary: |
       A nested `updateFirst` or `deleteFirst` on a to-many relation without a `where` that filters throws `ORM.WHERE_MISSING`, where it threw `ORM.ARGUMENT_INVALID` with `problem: 'missing-where'`.
@@ -273,13 +418,13 @@ changes:
       matches:
         - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
         - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
-  - id: own-table-create-shared-column-name
+  - id: create-needs-foreign-key-or-callback
     summary: |
-      In the SQL ORM client, `create()` and `createAll()` after `variant(value)`, on a variant stored in its own table, write each field to its own table when a field of the variant and a field of its base model map to the same column name. They used to write one of the two values, the one given last, to both tables, so either table can hold the wrong value. A nested `r.variant(value).create()` did the same. Rows written before the upgrade are not repaired and need checking.
+      In the SQL ORM client, `create()` with a row that leaves out a required field a relation uses as its key no longer compiles unless the row has a relation callback. Such a field is a foreign key, as `authorId`, or a field that another model's relation points to, as an `id` without a default. It used to compile, and the database refused the row. This applies to every model, polymorphic or not.
     detection:
-      glob: "**/*.prisma"
+      glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '@@base\s*\('
+        - '\.create\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
   - id: upsert-conflict-on-is-a-list
     summary: |
       In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
@@ -294,14 +439,6 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\bconflictOn\b'
-  - id: variant-upsert-refuses-other-variant-row
-    summary: |
-      In the SQL ORM client, `upsert()` on a collection narrowed with `variant(value)` to a variant stored in the base table rejects with the new code `ORM.VARIANT_KEY_CONFLICT` when its conflict values are held by a row of another variant, and leaves that row unchanged; it used to update that row and return it. Without `where()` or `whereUnique()`, it checks its row with a `SELECT` after the upsert, in a transaction, and is refused before it writes on a contract that does not require `conn.interactiveTransactions` (`ORM.CAPABILITY_MISSING`), on a queryable that cannot open a transaction (`ORM.OPERATION_UNSUPPORTED`, `reason: 'no-transaction'`), and, without `db.returning`, when a conflict value is null (`reason: 'null-conflict-value'`).
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
-      matches:
-        - '\.upsert\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
-        - '\[[''"]upsert[''"]\]'
   - id: upsert-refuses-another-unique-index
     summary: |
       On MySQL and MariaDB, `upsert()` in the SQL ORM client is refused with `ORM.CAPABILITY_MISSING` when the `create` values can also collide on another unique index of the table, as it already was for another unique constraint or primary key. These databases apply the update to a row that collides on any unique key, so such a call could update a row `conflictOn` does not name.
@@ -309,27 +446,6 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\.upsert\s*(?:\?\.)?\('
-  - id: variant-keeps-select-and-include
-    summary: |
-      In the SQL ORM client, `variant(...)` after `select(...)` or `include(...)` keeps the selected fields and the included relations in the result type, as the rows already did. Code that reads a field the selection leaves out no longer compiles, and casts that worked around the old type can be removed.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
-      matches:
-        - '\.variant\s*\('
-  - id: variant-update-applies-both-tables-defaults
-    summary: |
-      In the SQL ORM client, an update after `variant(...)` that sets a field of either table applies the update defaults of the variant's own table too, such as an `updatedAt` field in it. No code change is needed unless something relied on that field staying as it was.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
-      matches:
-        - '\.variant\s*\('
-  - id: variant-collection-class-refused
-    summary: |
-      In the SQL ORM client, a custom collection class can no longer be registered for a variant model, a model declared with `@@base`. `postgres({ contract, url, collections: { Bug: BugCollection } })` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Move methods that use only base fields to a class for the base model, and turn methods that use the variant's own fields into fragments made with `db.orm.public.Bug.fragment(...)`.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
-      matches:
-        - '(?<![\w$])collections\s*:'
   - id: cross-space-relation-not-followed
     summary: |
       A contract built with the TypeScript builder and used without emitting now types a relation into another contract space, such as `rel.belongsTo(AuthUser, …)` with `AuthUser` from `@prisma/orm-extension-supabase/contract`, as `never`, as the emitted `contract.d.ts` already did. So `include`, a relation filter in `where` and a nested write through that relation no longer compile. At run time such calls failed, or, when the application has its own model with the same namespace and name, read that model's table and returned wrong rows. They now fail with `ORM.RELATION_OTHER_SPACE`.
@@ -337,6 +453,14 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
         - '@prisma/orm-extension-supabase/contract'
+  - id: include-saved-over-column
+    summary: |
+      In the SQL ORM client, when an included relation had the name of a column of the model's own table, as `authorId Int @map("author")` beside `author User`, the field of that column held the related rows in place of its value. That is fixed. Code that read such a row and saved the field again may have stored the related rows in the column: in a JSON column on PostgreSQL, SQLite and MariaDB, and in a text or list column on PostgreSQL. The upgrade does not repair those rows.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '\bmodel\s+\w+\s*\{[^}]*?\n[ \t]*(\w+)[ \t][^\n}]*\n[^}]*(?<!@)@map\("\1"\)'
+        - '\bmodel\s+\w+\s*\{[^}]*(?<!@)@map\("(\w+)"\)[^\n}]*\n(?:[^\n}]*\n)*?[ \t]*\1[ \t]'
   - id: sqlite-char-read-as-stored
     summary: |
       On SQLite, a `sql.Char(n)` field, or a field of an alias stored as one (`sql.UuidString`, `sql.Ulid`, `sql.Nanoid`, `sql.Cuid2`, `sql.Ksuid`), is now read with the trailing spaces it was written with, in a row and through `include()`; it used to be read without them. PostgreSQL is unchanged.
@@ -344,6 +468,51 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\bsql\.(?:Char|UuidString|Ulid|Nanoid|Cuid2|Ksuid)\b'
+  - id: predicate-result-has-no-node-methods
+    summary: |
+      A predicate operation called on an ORM field, such as `p.title.ilike('%x%')`, returns a Boolean field instead of a syntax-tree node, so a node method such as `.not()` on it no longer compiles.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox|stDwithin|stContains|stWithin|stIntersects|stIntersectsBbox)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\.(?:not|toExpr|accept|rewrite|fold|collectColumnRefs|collectParamRefs|baseColumnRef)\('
+  - id: predicate-result-is-not-a-node
+    summary: |
+      A predicate operation called on an ORM field no longer returns a syntax-tree node; an annotation as `AnyExpression` no longer compiles, and a cast to a node class such as `OperationExpr` or an `instanceof` check must take the node from `buildAst()` first.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox|stDwithin|stContains|stWithin|stIntersects|stIntersectsBbox)\()[\s\S]*\b(?:AnyExpression|OperationExpr)\b'
+  - id: value-result-comparison-is-a-condition
+    summary: |
+      A comparison on the result of a value operation, such as `p.title.fullTextRank(q).gt(0.1)`, returns a Boolean field instead of a syntax-tree node, so a node method such as `.not()`, a read of a node member, or an annotation as `AnyExpression` no longer compiles.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\.(?:fullTextRank|fullTextHeadline|cosineDistance|cosineSimilarity|distance|distanceSphere|stDistance|stDistanceSphere)\((?:[^()]|\([^()]*\))*\)\s*\.(?:eq|neq|gt|gte|lt|lte|like|in|notIn|isNull|isNotNull)\((?:[^()]|\([^()]*\))*\)\s*\.(?:not\(|kind\b|left\b|right\b|op\b|accept\(|rewrite\()'
+  - id: and-or-not-with-operation-results
+    summary: |
+      `and`, `or` and `not` from the `orm-client` path, called with a predicate result or a comparison on a value result and no operand that is a node, no longer return a node. They return an expression, or for a spread a node or an expression, so a node method or member on the result no longer compiles.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\b(?:and|or|not)\((?:[^()]|\([^()]*\))*\)\s*\.(?:not\(|exprs\b|kind\b|expr\b)'
+  - id: inferred-condition-type
+    summary: |
+      A variable or array whose type TypeScript inferred from one condition refuses a later condition of another type: a node after a predicate result or a comparison on a value result, or an expression without methods after a field comparison or a condition from `fns`.
+  - id: fns-and-or-typed-by-predicate-results
+    summary: |
+      `fns.and` and `fns.or` count a predicate result or a comparison on a value result among their operands with its own nullability, so their result may be typed not nullable.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\bfns\.(?:and|or)\('
+  - id: exact-condition-type-in-type-tests
+    summary: |
+      A type test that asserts the exact type of a condition, such as `expectTypeOf(p.views.gt(1)).toEqualTypeOf<Expression<...>>()`, fails, because a condition is now a Boolean field.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - 'toEqualTypeOf<\s*(?:Expression|FunctionCondition|AnyExpression)\b'
   - id: mongo-undefined-filter-value-is-refused
     summary: |
       The MongoDB ORM's `where` refuses a filter value that is `undefined`, with `ORM.ARGUMENT_INVALID`, where it used to leave the field out or, in a filter expression, send it as `null`. It refuses a key of an embedded document and an item of a list too, and `where({ field })` with a value that may be `undefined` no longer compiles. Write an optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`; to match documents that have no value, pass `null`.
@@ -381,6 +550,20 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
         - '\.returns\('
+  - id: operation-results-can-be-null
+    summary: |
+      On PostgreSQL, the result of a query operation selected in the SQL query builder is now typed `T | null` when a column or value passed to it can be null. PostgreSQL always returned null there; the type said it did not. This covers `ilike` and the full-text operations, and the operations of pgvector, PostGIS, pg_trgm, unaccent, fuzzystrmatch and ltree. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are `number | null` for every column, required or not, because a distance to an empty geometry is null. Code that uses such a result as a non-null value stops compiling. Handle the null where you read the row, for example with `row.distance ?? fallback` or by skipping the row. Do not silence the error with `!`: the value can be null. A filter in the query, such as `fns.ne(f.embedding, null)`, removes those rows but does not change the type. A result that can be null is also refused where a value that is not null is required, in the SQL query builder and in the ORM's `fns`: as the text of a `tsquery` parser, such as `fns.websearchToTsquery(fns.unaccent(f.nullableName))`, as the update value of a required field, or as an argument of your own function that takes `Expression<{ codecId: …; nullable: false }>`; give it a value in SQL, for example ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``. Queries, their SQL and their results are unchanged, and a result over required columns keeps its type, apart from the three distances.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\bfns\.(?:cosineDistance|cosineSimilarity|l2Distance|negativeInnerProduct|innerProduct|l1Distance|vectorDims|vectorNorm|l2Normalize|subvector|binaryQuantize|ilike|fullText(?:Matches|Rank|Headline)|trgm\w+|unaccent|isAncestorOf|isDescendantOf|matchesLquery|matchesLtxtquery|nlevel|subpath|subltree|fuzzy\w+|distance|distanceSphere|dwithin|contains|within|intersects|intersectsBbox|st[A-Z]\w*)\s*\('
+  - id: in-over-a-list-with-nulls-can-be-null
+    summary: |
+      In the SQL query builder and the ORM's `fns`, `fns.in(value, list)` and `fns.notIn(value, list)` are now typed as conditions that can be null when `list` is a list column or parameter whose elements can be null. The database returns null there when the value is not found and the list holds a null. In a `where` nothing changes. A selected result becomes `boolean | null`, so handle the null where you read the row.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\bfns\.(?:in|notIn)\s*\('
   - id: client-runtime-is-queryable
     summary: |
       On the PostgreSQL, MySQL, MariaDB and SQLite clients, `db.runtime()` and `db.connect(...)` now return the runtime as a `ClientRuntime` (from `@prisma/orm-family-sql/runtime`, also re-exported by each database package's `/family-runtime`): it has `query`, `execute` and `connection()`, and no `close()`, `prepare()` or `telemetry()`. The client owns its runtime, so `db.close()` closes it; `db.runtime().close()` used to close the driver while the client still looked open. The restriction is in the type only: the object is still the client's runtime, so JavaScript code or a cast can still call `close()`, `prepare()` and `telemetry()` on it, but `db.close()` and `db.prepare()` are the supported ways. A PostgreSQL serverless connection's `db.runtime()` changes the same way.
@@ -515,7 +698,7 @@ changes:
         - 'Silence this warning with --no-advance-ref'
   - id: contract-infer-lists-capabilities
     summary: |
-      `prisma contract infer` on PostgreSQL now writes a `capabilities` block into the schema it infers, as `prisma orm init` does: the list for the database's own version and the driver's list, such as `+postgres17` and `+postgresDriver`. The next `prisma contract emit` no longer warns `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. When `prisma.config.ts` lists `requiredCapabilities` beside the contract path, infer writes no block, as before. No action is needed.
+      `prisma contract infer` on PostgreSQL now writes a `capabilities` block into the schema it infers, as `prisma orm init` does: the list for the database's own version and the driver's list, such as `+postgres17` and `+postgresDriver`. The next `prisma contract emit` accepts it. When `prisma.config.ts` lists `requiredCapabilities` beside the contract path, infer writes no block, as before. No action is needed.
 ---
 
 # 8.0.0-rc.29 → 8.0.0-rc.30 — User upgrade instructions
@@ -531,7 +714,7 @@ Every project does the steps marked "all". Skip any other step whose condition t
 3. **Stored files**, only if a file lacks its format version (`format-version-0-refused`). Do this before any other `prisma` command.
 4. **Change the contract source**, without emitting yet: "The contract source". All the changes there go into one emit.
 5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
-6. **Application code**, then type-check and test: "ORM client, SQL", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
+6. **Application code**, then type-check and test: with PostGIS, "PostGIS operations" first; if a schema has `@@base`, "Polymorphic models in the SQL ORM client" before the rest, because nothing reports one of its changes; then "ORM client, SQL", "Conditions and operation results in the SQL ORM client", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
 8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
@@ -608,23 +791,179 @@ Make every change this section calls for, then emit once in "Emit and plan".
 
 A contract requires capabilities by naming lists: the database version's, such as `+postgres17`, and the driver's, such as `+postgresDriver`. They stand in the schema's `capabilities` block, in `requiredCapabilities` of `defineContract` or `prisma7Schema(...)`, or in the config's `contract: { path, requiredCapabilities }` entry. This release adds keys to the version lists, and more features check for a key.
 
+## `postgres-schema-lists-capabilities`
+
+This and the next three entries are for PostgreSQL. A PostgreSQL contract that lists no capabilities got the list of the newest version and the driver's by default. That default is gone: until the source has a list, `prisma contract emit` refuses it, so do this first. The list you add is the one the contract already required, so on its own it changes no hash. A project whose schema has a `capabilities` block, or whose `prisma.config.ts` has a `requiredCapabilities` list beside the contract path, needs nothing. Only the source is checked: leave each stored `contract.json` and the snapshots of past migrations alone.
+
+`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It also finds each PostgreSQL config whose contract entry is a name or a call, such as `contract: schema`, `{ contract }` or `contract: prisma7Schema(...)`, because the pattern cannot see what that gives. Look it up. If it is a path to a Prisma schema, or a choice between several, open each schema it can name. If it is a TypeScript contract, a `prisma7Schema(...)` call or a source the config builds itself, this entry does not apply, and the next three cover it. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a glob, open every `.prisma` file it matches. A path that names a folder is refused: change it to a glob such as `./prisma/*.prisma` first. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
+
+```prisma
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+```
+
+Without the block, emit fails with `CONTRACT.SOURCE_LOAD_FAILED` and this finding, at the start of the first schema file:
+
+```text
+State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+```
+
+`+postgres15`, `+postgres16` and `+postgres17` hold the same keys in this release, so you can name the version you run instead.
+
+## `postgres-define-contract-lists-capabilities`
+
+In each `defineContract` call from `@prisma/orm-postgres/contract-builder` that has no `requiredCapabilities`, add the list to its first argument. Before:
+
+```ts
+import { defineContract } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract({ extensions: { pgvector } }, ({ field, model }) => ({
+  // ...
+}));
+```
+
+After:
+
+```ts
+import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { pgvector } },
+  ({ field, model }) => ({
+    // ...
+  }),
+);
+```
+
+`detection` finds every file that calls the PostgreSQL `defineContract`, including one where a call already has the list: check each call. Type-checking the project also reports each call without it. At run time, a call without the list throws `CONTRACT.ARGUMENT_INVALID`:
+
+```text
+State the capabilities your contract requires in requiredCapabilities in defineContract. The list is missing. Write this in defineContract, with its import:
+
+requiredCapabilities: [...postgres18, ...postgresDriver]
+
+import { postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
+```
+
+## `prisma7-schema-lists-capabilities`
+
+Give each `prisma7Schema` call the list as its second argument, and import the lists beside `prisma7Schema`. Before:
+
+```ts
+import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: prisma7Schema('prisma/schema.prisma'),
+  }),
+});
+```
+
+After:
+
+```ts
+import {
+  defineConfig as ormConfig,
+  postgres18,
+  postgresDriver,
+  prisma7Schema,
+} from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: prisma7Schema('prisma/schema.prisma', {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    }),
+  }),
+});
+```
+
+`detection` finds every file that calls `prisma7Schema`, including a call that already has the list: check each one. A call with an empty second argument, `prisma7Schema(path, {})`, or whose path is itself a call, such as `prisma7Schema(join(root, 'schema.prisma'))`, needs the same list. Type-check the project, which reports each call without the list.
+
+## `postgres-built-source-lists-capabilities`
+
+`detection` finds every such config that calls or imports one of the two providers, so a call through a renamed or namespace import is found too. It also finds one that already passes `requiredCapabilities` or `capabilityMixins`: read each call's options, and its schema, to see whether it already lists its capabilities. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
+
+- For `prismaContract`, add `capabilityMixins` to its options, imported from `@prisma/orm-postgres/config`, so the schema's `capabilities` block can include `+postgres18` and `+postgresDriver`. If the schema has no block, add the block from `postgres-schema-lists-capabilities` to it, or add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options instead, not both.
+- For `prisma7Contract`, add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, imported from `@prisma/orm-postgres/config`. Or replace the source with `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`.
+
+Before:
+
+```ts
+import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+    contract: prismaContract('./prisma/contract.prisma', {
+      target: postgresPack,
+      createNamespace: postgresCreateNamespace,
+      defaultControlPolicy: 'external',
+    }),
+```
+
+After:
+
+```ts
+import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
+import { capabilityMixins, defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+    contract: prismaContract('./prisma/contract.prisma', {
+      target: postgresPack,
+      createNamespace: postgresCreateNamespace,
+      capabilityMixins,
+      defaultControlPolicy: 'external',
+    }),
+```
+
+A source left with neither a block nor a list is refused with `CONTRACT.ARGUMENT_INVALID`, which names both places to write the list; `built-source-lists-capabilities` covers the same refusal on MySQL, MariaDB and SQLite. Do not pass `requiredCapabilities: []` to get past it: the contract then requires nothing, so `transaction()` and the other features that need a capability are refused.
+
+## `built-source-lists-capabilities`
+
+This entry is for MySQL, MariaDB and SQLite, where such a source used to emit a contract that requires no capabilities. On PostgreSQL, do `postgres-built-source-lists-capabilities` instead. It applies only to a config that calls `prismaContract` itself; a config that gives `defineConfig` a schema path is not affected.
+
+`detection` finds each file that calls `prismaContract`, even one that also names `requiredCapabilities`; check each call's options. `detection` also finds each file that imports the provider, so a call through a renamed or namespace import is found too. Open the schema the call names; when the path is a glob, open every file it matches. If one of them has a top-level `capabilities` block, leave it as it is, but if the block includes a list by name, such as `+postgres18`, make sure the options have `capabilityMixins` from the database package's `/config`. Otherwise do one of these, not both, with the lists of the project's database:
+
+| Database | Import from | Lists |
+| --- | --- | --- |
+| MySQL | `@prisma/orm-mysql/config` | `mysql8_4`, `mysqlDriver` |
+| MariaDB | `@prisma/orm-mariadb/config` | `mariadb10_11`, `mariadbDriver` |
+| SQLite | `@prisma/orm-sqlite/config` | `sqlite3_39` (`sqlite3_38` for a SQLite library older than 3.39), `sqliteDriver` |
+
+- **In the schema.** Add a `capabilities` block after the `// use prisma-8` line, and pass `capabilityMixins`, imported from the same `/config`, in the options of `prismaContract`:
+
+  ```prisma
+  capabilities {
+    +mysql8_4
+    +mysqlDriver
+  }
+  ```
+
+- **In the config.** Pass the list in the options of `prismaContract`: `requiredCapabilities: [...mysql8_4, ...mysqlDriver]`.
+
+The refusal names both places. To include the lists by name in the block, as `+mysql8_4`, the source also needs `capabilityMixins` from the same `/config`. Without it, the inclusion fails with `Cannot find mixin "mysql8_4"`, and the `PSL_CAPABILITIES_UNKNOWN` error beside it says to pass `capabilityMixins`.
+
+If the emitted `contract.json` listed no capabilities before, it lists them after the emit and has a new `profileHash`, which "Deploy and sign every database" covers. Do not pass `requiredCapabilities: []` to get past the refusal: it is accepted, but the contract then requires nothing, and `transaction()` and the other features that need a capability are refused.
+
+## `built-prisma7-source-lists-capabilities`
+
+PostgreSQL only. `detection` finds each file that calls `prisma7Contract` or imports its provider. Do what `postgres-built-source-lists-capabilities` says for `prisma7Contract`. Then type-check the project, which reports each call without the list, also in a file where another call has it.
+
 ## `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order`
 
 | List | New keys |
 | --- | --- |
-| `postgres15` to `postgres18`, and a PostgreSQL contract that lists no capabilities | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
+| `postgres15` to `postgres18` | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
 | `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
 
-You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the `db sign` in "Deploy and sign every database". An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
-
-A PostgreSQL contract that lists no capabilities gets the default list, so its `profileHash` changes too, and its databases must be signed like the others. It keeps working without a list. We recommend that you write one while you change the source, so that the contract says what it requires: the list for the oldest PostgreSQL version any of your databases runs, and the driver's.
-
-```prisma
-capabilities {
-  +postgres17
-  +postgresDriver
-}
-```
+You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the signing that "Deploy and sign every database" describes. An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
 
 A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
 
@@ -681,7 +1020,7 @@ Search for these calls now, and change the capability list where one of the firs
 
 `detection` finds each Prisma schema with a `sort(...)` that places nulls. At the emit, a schema whose contract lists its capabilities and lacks the key is refused at each such `sort(...)` with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, whose message names the field and `db.indexNullsOrder`:
 
-- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and nothing needs to change.
+- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`): the list has the key, and nothing needs to change.
 - **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`.
 - **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
 
@@ -850,6 +1189,10 @@ The detection cannot tell which target a file is for, so it also matches SQLite'
 
 Last step, once every other contract source change is made: run `prisma contract emit` and the project's TypeScript check, and rewrite by hand, by the table, each old name they report: a schema's with `PSL_UNRESOLVED_REFERENCE`, a TypeScript contract's as a missing property of `type`. The script rewrites a call or name only where it can tell what it names, and leaves any other, with one exception: in a contract whose helpers are changed inside another function they are passed to, it cannot tell, so review that contract's rewritten calls. These checks only see the contracts a config reads and the code the TypeScript check covers: review by hand each file the script reported, and any PSL written inside a string.
 
+## `postgres-adapter-capabilities-removed`
+
+Delete each import of `postgresAdapterCapabilities` and each use of it. It was always empty, so code that spread it or checked it for a key keeps its behavior without it.
+
 ## `remove-default-sql`
 
 Rewrite every `.defaultSql('<expression>')` call by its expression:
@@ -897,6 +1240,10 @@ A field a variant restated exactly as the base declares it needs no change in th
 
 Find each `model()` call of the SQL TypeScript contract builder (imported from the `contract-builder` entry of `@prisma/orm-postgres` or another SQL database package) that passes `discriminator`, `variants` or `base`. Those keys never had an effect. Remove them, and if the models should be polymorphic, declare them in a PSL schema with `@@discriminator` and `@@base`.
 
+## Decide now which fields of a variant are required
+
+From this release, creating a row of a variant needs a value for each field the variant declares required (`variant-create-needs-required-fields`), and on PostgreSQL the database checks it too (`required-variant-field-check`). If rows of the variant may have no value, write the field as optional now, such as `severity String?`, and it goes into the same emit and migration. Look at the code that creates these rows before you decide, and ask the user if you can't tell.
+
 # Emit and plan
 
 1. Run `prisma contract emit` in each Prisma project folder, and correct the source until it reports no error.
@@ -934,7 +1281,7 @@ No database holds the index from such a migration, because applying it failed. I
 
 ## `required-variant-field-check`
 
-Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (the base has no `@@control(external)`, and the project sets no other default control policy), such as:
+Apply this only to a PostgreSQL project whose schema has a variant without `@@map` (it shares its base model's table) with a required field, and whose base model's table Prisma manages (its control policy is `managed`: the default, unless `@@control(...)` or the project's default control policy sets another), such as:
 
 ```prisma
 model Bug {
@@ -973,6 +1320,335 @@ When `prisma migration plan` or `prisma db update` asks about such a field (`CLI
 
 - `--delete Bug.note` clears the old values from the bug rows, and leaves the other variant's values in the column.
 - To keep the values under the new field, write the change as a hand-written migration instead, as the question's advice says: copy the bug rows' values from the shared column into the new field's column in that migration.
+
+# PostGIS operations
+
+Only for code that uses `@prisma/orm-extension-postgis`. Do this before the entries on the ORM client and the SQL query builder, which use the new names.
+
+<!-- TO FILL BEFORE RELEASE: the entry postgis-operations-named-after-st-functions of the PostGIS pull request goes here -->
+
+# Polymorphic models in the SQL ORM client
+
+Skip this section if no schema has `@@base`, and for MongoDB. Do the first entry before the others: it changes which rows existing code reads, updates and deletes, and neither the compiler nor an error reports it. It also makes `db.orm.public.Bug` and `db.orm.public.Task.variant('bug')` the same collection, so what the other entries say about one holds for the other.
+
+## `variant-model-collection-is-its-base-narrowed`
+
+This applies to PostgreSQL, SQLite, MySQL and MariaDB projects. Skip it for a MongoDB contract.
+
+1. In each schema file matched by `detection`, list the variant models: each `model` with `@@base(Base, "value")`. Note its base, its value, and whether it has `@@map`.
+2. Find the code that uses each variant's collection, such as `db.orm.public.Bug` or `orm.Bug`, and every relation whose type is a variant, such as `features Feature[]` on `Person`.
+
+For each use of a variant's collection:
+
+- **Check every read and bulk write of a variant without its own `@@map` first.** Nothing reports these, and they change which rows are read, updated and deleted. The collection used to cover every row of the shared table, and now covers only the variant's. If the code meant every row, use the base model's collection, such as `db.orm.public.Task`. If you can't tell which was meant, ask the user.
+- **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards. The rows earlier deletes left behind are not in the variant's collection: follow `own-table-variant-missing-row` in this upgrade to find them.
+- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB that `create` is not available for a variant with its own `@@map`: insert both rows as `create-needs-variant` in this upgrade describes. An `upsert` is not available there either, and the two inserts do not replace it: the same entry shows what does. On every database, `createAndCount()` is refused on a variant with its own `@@map`: use `createAll()` and count the rows it returns.
+- **Remove a raw SQL condition on the discriminator** that limited the collection to this variant's rows. The collection adds it. If that condition was the only filter before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`, write `.where(all())` in its place, with `all` from the client's `orm-client` entry, such as `@prisma/orm-postgres/orm-client`. Before `updateFirst` or `deleteFirst`, `.where(all())` would pick any one row of the variant, so work out which row the code meant and filter to it; if you can't tell, ask the user.
+- **Remove casts that added the base model's fields to the row.** The row has them, and its type is `Scalars<Models.public_Bug>`.
+
+For each type that names a variant model, where the value is used with the variant's collection:
+
+- `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`, exported from the same `orm-client` entry. The third argument is the variant's namespace.
+- `ShorthandWhereFilter<Contract, 'public', 'Bug'>` becomes `ShorthandWhereFilter<Contract, 'public', 'Task', 'bug'>`: the base model, and the variant's discriminator value as the fourth argument.
+- `DefaultModelRow<Contract, 'Bug'>` has only the variant's own fields. Use `Scalars<Models.public_Bug>` for the row.
+- `CreateInput<Contract, 'Bug'>` and `ModelAccessor<Contract, 'Bug'>` also have only the variant's own fields and relations, and there is no named type yet for the full ones. Write the object in the `create` call, and the callback in the `where` or `orderBy` call, where TypeScript infers them.
+
+For each relation to a variant:
+
+- `include` returns the variant's full row, with the base model's fields. Remove a second query that loaded them.
+- A nested `create` takes the base model's required fields too, such as `features.create({ title, priority })`.
+- A nested `deleteAll` or `deleteFirst` also deletes the base row of a variant with its own `@@map`.
+- A relation filter, a count and an include see only rows of the variant.
+
+Code that compares the `message` or `meta.model` of an ORM error should expect the variant's name (`Bug`) after `.variant('bug')`, where it was the base model's (`Task`). Errors on `db.orm.public.Bug` already named `Bug`. Some errors that give the variant in `meta.variant`, such as `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED`, have the base model in `meta.model`, whichever way you reached the collection.
+
+Type-check the project, and run the tests that cover these calls.
+
+## `create-needs-variant`
+
+This applies only when the contract has a polymorphic model: a model with `@@discriminator` in the schema, or with `discriminator` and `variants` in `contract.json`. In every file matched by `detection`, find the creates and upserts on such a model, and the nested creates on a relation to it, that do not call `variant(...)` first. The compiler reports each one, except in plain JavaScript and where the data is cast or typed `any`; there, the call throws.
+
+Call `variant(...)` with the discriminator value the row had, and take the discriminator out of the data:
+
+```ts
+// Before
+await db.orm.public.Task.create({ title: 'Crash', type: 'bug', severity: 'high' } as never);
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.create({ title: 'Crash', type: 'bug' } as never),
+});
+
+// After
+await db.orm.public.Task.variant('bug').create({ title: 'Crash', severity: 'high' });
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.variant('bug').create({ title: 'Crash', severity: 'high' }),
+});
+```
+
+- Where the data left the discriminator out, the row got the discriminator's default. Use that value.
+- Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
+- Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
+- Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+
+**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because it needs `db.returning`, which Prisma does not list for these databases. Do not add `db.returning` to the contract, although the error suggests it. Two ORM creates, one for each table, no longer work either. To create a new row, insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx.execute(tx.sql.tasks.insert([{ title: 'auto', type: 'feature' }]).build());
+  const [row] = await tx.query(
+    tx.raw.sql`SELECT LAST_INSERT_ID() AS id`.returnsRow({ id: 'mysql/int@1' }).build(),
+  );
+  await tx.execute(tx.sql.features.insert([{ id: row!.id, priority: 7 }]).build());
+});
+```
+
+- Write the discriminator's value yourself, here `type: 'feature'`: the query builder does not fill it in.
+- `'mysql/int@1'` is the codec of an `Int` id. Use the `codecId` that `contract.json` gives for your own id column. This was tried with `Int` ids only.
+- Where the application supplies the id, leave out the `SELECT` and give the same `id` in both inserts.
+
+These inserts do not replace an `upsert()`: they fail when the row exists. In its place, look for the row in the same transaction. If it exists, update its columns in both tables; if not, insert both rows. Here `code` is a unique field of `Task`, the one the `upsert` named in `conflictOn`:
+
+```ts
+await db.transaction(async (tx) => {
+  const found = await tx.orm.Task.variant('feature').where({ code }).select('id').first();
+  if (found !== null) {
+    await tx.execute(tx.sql.tasks.update({ title }).where((f, fns) => fns.eq(f.id, found.id)).build());
+    await tx.execute(tx.sql.features.update({ priority }).where((f, fns) => fns.eq(f.id, found.id)).build());
+    return;
+  }
+  await tx.execute(tx.sql.tasks.insert([{ title, code, type: 'feature' }]).build());
+  const [row] = await tx.query(
+    tx.raw.sql`SELECT LAST_INSERT_ID() AS id`.returnsRow({ id: 'mysql/int@1' }).build(),
+  );
+  await tx.execute(tx.sql.features.insert([{ id: row!.id, priority }]).build());
+});
+```
+
+If another transaction inserts the same `code` in between, this one fails on the unique key and keeps nothing: run it again.
+
+## `variant-create-needs-required-fields`
+
+In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. The compiler reports nothing in plain JavaScript, or where the data is cast or typed `any`, so there compare the row with the variant's required fields in the schema. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), and go back to "Emit and plan": delete the migration you planned for this upgrade, if it is not applied anywhere, emit, and plan it again.
+
+## `variant-is-not-a-filter`
+
+The compiler reports a write whose collection is filtered only by `variant(...)`, such as `db.orm.public.Task.variant('bug').deleteAll()`, with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. A variant names a kind of row; it is not a filter. Such a write used to change every row of the variant, and is now refused when it runs too (see `write-with-an-empty-filter-is-refused`). Decide what was meant: add the `where` that names the rows, or write `.variant('bug').where(all())` when every row of the variant is meant. A function typed to take `Filtered<…>` no longer accepts a collection after `variant(...)` alone, for the same reason. `where(...).variant(...)` keeps the filter, and writes after it compile as before. A nested write's `variant(...)` in a relation callback is unchanged: `tasks.variant('bug').deleteAll()` there still changes every related row of the variant.
+
+## `variant-upsert-refuses-other-variant-row`
+
+The variants of a polymorphic model share its key, so the conflict values of an `upsert()` on a collection narrowed with `variant(value)` can be held by a row of another variant. The call used to update that row and return it. It now rejects with `ORM.VARIANT_KEY_CONFLICT`, and the row is left unchanged. The error's `meta` has `method` (`'upsert()'`), `model`, and `variant`, the variant's discriminator value.
+
+- **Without `where()` or `whereUnique()`**, the upsert runs, then a `SELECT` in the same transaction checks that its row is a row of the variant, and the rejection rolls the upsert back.
+- **With `where()` or `whereUnique()`**, the read before the upsert that finds the row its conflict values match rejects, before anything is written. A row of the variant outside the filter is refused with `ORM.ARGUMENT_INVALID` (`problem: 'existing-row-outside-filter'`), as `creates-honor-where` describes.
+- **`upsert()` on a variant stored in its own table**, which was refused with `ORM.OPERATION_UNSUPPORTED`, now works and writes both tables. It refuses another variant's key in the same way, and needs `db.returning`: without it, it is refused with `ORM.CAPABILITY_MISSING`.
+
+Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant` (with a filter, the filtered collection's refusals apply, without `meta.variant`):
+
+- with `ORM.CAPABILITY_MISSING` on a contract that does not require `conn.interactiveTransactions`; add the driver's list, as `transaction-needs-driver-capabilities` says.
+- with `ORM.OPERATION_UNSUPPORTED` (`reason: 'null-conflict-value'`) on a contract without `db.returning`, when a conflict value is null: the row cannot be read back by a null. Give the conflict column a value.
+
+`detection` matches every file that calls `.upsert(` or reads `['upsert']`, MongoDB ORM calls included. It is that broad because the collection is often narrowed in another file. In each file it matches, find each `upsert()` of the SQL ORM client called on a collection narrowed with `variant(value)`, or on a variant's own collection such as `db.orm.public.Bug`, whether in one chain or through a variable, following the collection back to where it was made. For each such call, decide what it should do when a row of another variant holds its conflict values:
+
+- **Fail.** Leave the call as it is. The error has `code` `ORM.VARIANT_KEY_CONFLICT` and `meta.variant`.
+- **Update that row, as the call did before.** Keep the `upsert()`. When it rejects with that error, apply the same update through the model's collection without `variant()`, keeping every `where()` condition of the original call and adding one on the conflict values, such as `db.orm.public.Task.where({ tenantId }).where({ id: 1 }).updateFirst({ title: 'Dishes' })` for a call made with `where({ tenantId })`. Dropping the call's conditions could update a row the call was not allowed to reach, such as another tenant's. The update returns a row of the base model, or `null` when no row matches.
+
+The MongoDB ORM is unchanged.
+
+## `own-table-create-shared-column-name`
+
+This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, stored in a table of its own, and one of that model's fields has the same column name as a field of its base model. A field's column name is the name in its `@map(...)`, or the field's name without one. In this schema, `Task.title` and `Feature.label` are both stored in a column named `title`, one in `tasks` and one in `features`:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Feature {
+  label String @map("title")
+  @@base(Task, "feature")
+  @@map("features")
+}
+```
+
+Creating a feature used to store one value in both columns: the one whose field came last in the data, or the only one given. This applied to `create()` and `createAll()` after `variant('feature')`, and to a nested `r.variant('feature').create(...)`. So the wrong value can be in either table:
+
+| Data given, in this order | Stored in both columns | Wrong field |
+| --- | --- | --- |
+| `title: 'Dark mode', label: 'ui'` | `'ui'` | `title` |
+| `label: 'ui', title: 'Dark mode'` | `'Dark mode'` | `label` |
+| `title: 'Dark mode'` alone, which is possible when `label` is optional or has a default | `'Dark mode'` | `label`, which should be null or its default |
+
+Each field is now stored in its own table. No code has to change.
+
+The upgrade does not repair rows written before it. For each such pair of columns, list the rows where the two are equal, joining the tables on the base table's primary key:
+
+```sql
+select t.id, t.title as title, f.title as label
+from tasks t
+join features f on f.id = t.id
+where t.type = 'feature' and t.title = f.title;
+```
+
+When both columns are nullable, compare them with `is not distinct from` instead of `=`, so that rows where both are null are listed too.
+
+A row in the result is only a candidate: the two fields may have been given the same value on purpose. In a damaged row the value is right for one of the two fields and wrong for the other, and the database does not say which. A row that was damaged and later updated is not listed. The lost value is not in the database, so do not change these rows yourself. Show the user the list with both fields, and ask which field each value belongs to and where the other value can come from, such as a backup, a log or another system.
+
+## `own-table-variant-missing-row`
+
+This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, which stores its fields in a table of its own. In this schema, a feature is one row in `tasks` and one in `features`:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Feature {
+  priority Int
+  @@base(Task, "feature")
+  @@map("features")
+}
+```
+
+Earlier releases could leave the `tasks` row without its `features` row. The base collection still returns that row, but `Feature`'s collection and `variant('feature')` do not. No code has to change, and the upgrade does not repair these rows.
+
+For each such model, list them. Join on the base table's primary key, and take the discriminator value from `@@base(...)`:
+
+```sql
+select t.*
+from tasks t
+left join features f on f.id = t.id
+where t.type = 'feature' and f.id is null;
+```
+
+If the query returns no rows, there is nothing to do. Otherwise the database does not say which of three things happened to a row, so show the user the list and ask, for each row:
+
+- **The variant gained its own `@@map` on an earlier release.** That plan created an empty table and did not move the rows, so most or all of the variant's older rows are listed. Do not delete them. Look for their values in the base table's old columns, if the migration did not drop them, or in a backup from before that migration, and complete the rows from there, as for a row created without its variant's values. The migration history shows whether this happened: look for the migration that created the variant's table. `variant-storage-move-check` in this upgrade describes how such a change is planned now.
+- **It was deleted, and the base row was left behind.** Delete the base row: `await db.orm.public.Task.where({ id }).deleteAll()`. First check which other tables reference it, because a foreign key with a cascading delete removes those rows too.
+- **It was created without its variant's values.** Ask the user for those values, then add the missing row. An `upsert` keeps the base row as it is and creates only the variant's row:
+
+  ```ts
+  await db.orm.public.Task.variant('feature').upsert({
+    create: { id, title, priority },
+    update: {},
+  });
+  ```
+
+  Take `id` and `title` from the row the query returned, and `priority` from the user, or from where you found the old values.
+
+  On MySQL and MariaDB, `upsert` on a variant with its own table throws `ORM.CAPABILITY_MISSING`. Insert the variant's row with SQL there, with the base row's key:
+
+  ```sql
+  insert into features (id, priority) values (3, 1);
+  ```
+
+Do not delete or complete any of these rows without the user's decision.
+
+## `shared-table-variant-null-in-required-field`
+
+This affects a project only if a model has `@@base(...)`, no `@@map(...)`, and a required field of its own, such as `Bug.severity` here:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+  @@base(Task, "bug")
+}
+```
+
+On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table whose control policy is not `managed`: `managed` is the default, unless `@@control(...)` or the project's default control policy sets another. On SQLite, MySQL and MariaDB, always do it. There, the database accepts a bug with no severity.
+
+Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
+
+List the rows, once for each required field of each such variant. Use the names of the base table, the discriminator column and the field's column in the database, which `@@map` and `@map` give, and the variant's discriminator value from `@@base(...)`:
+
+```sql
+select * from tasks where type = 'bug' and severity is null;
+```
+
+Keep the condition on `type`: other variants may leave the same column empty on purpose. If there are no rows, there is nothing to do. Otherwise show the user the list, and ask which applies:
+
+- **The rows should have a value.** Ask for it. Set it row by row, here on SQLite, MySQL or MariaDB (on PostgreSQL, `db.orm.public.Task`):
+
+  ```ts
+  await db.orm.Task.variant('bug').where({ id: 1 }).updateFirst({ severity: 'low' });
+  ```
+
+  Or, if they all get the same one:
+
+  ```sql
+  update tasks set severity = 'low' where type = 'bug' and severity is null;
+  ```
+
+  Run the query again afterwards.
+- **A bug may have no severity.** Make the field optional, `severity String?`, as "Decide now which fields of a variant are required" says. The type then includes null, and the compiler shows the code that has to handle it.
+
+Do not fill in or delete any of these rows without the user's decision. The upgrade does not change them. Look again each time you add a required field to a variant that has rows.
+
+## `variant-keeps-select-and-include`
+
+In every file matched by `detection`, find chains of the SQL ORM client where `select(...)` or `include(...)` comes before `variant(...)`, such as `db.orm.public.Task.select('id', 'title').variant('bug')` or `db.orm.public.Task.include('comments').variant('bug')`.
+
+The result type used to be the variant's full row, without the included relations, although the query returned only the selected fields and did return the relations. It is now what the query returns: after `select`, the selected fields, with the discriminator (the field that says which variant a row is, such as `Task.type`) narrowed to the variant's value when it is selected; after `include`, the variant's row with the included relations.
+
+- Where the code reads a field the `select` leaves out, the compiler now reports it. The value was `undefined` at run time. Add the field to the `select`, or stop reading it.
+- Where the code cast the result to reach an included relation, such as `as unknown as Bug & { comments: Comment[] }`, remove the cast.
+
+## `variant-update-applies-both-tables-defaults`
+
+This applies only when a variant is stored in its own table and a field in that table has an update default. In the schema, that is a model with `@@base(...)` and its own `@@map(...)`, and a field such as `updatedAt temporal.UpdatedAt`. If no model is like that, there is nothing to do.
+
+For example, `Feature` has `@@base(Task, "feature")` and `@@map("features")`, and both `Task` and `Feature` have a field with an update default. `db.orm.public.Task.variant('feature').where({ id }).updateAll({ title: 'Later' })` sets a field of `tasks`. It used to change only the timestamp in `tasks`. It now changes the one in `features` too, because the two rows are one feature. `updateAndCount` and `updateFirst` do the same.
+
+In every file matched by `detection`, find `updateFirst`, `updateAll` and `updateAndCount` calls after `variant(...)` of such a variant. Then look for code that reads the timestamp in the variant's table, such as a sync job that selects `features` rows changed since its last run.
+
+- Where that code should see these updates, change nothing. It now does. It still misses three kinds of change, which move only the timestamp in the base table, so read that one too if they matter: an update made without `variant(...)`, and, in an `updateFirst` that sets nothing else, `disconnect` with criteria or `deleteFirst` on a relation whose key is in the base table.
+- Where it relied on the timestamp moving only when a field of the variant's own table changed, that no longer holds. Record that change in a field of its own, set by the calls that make it.
+
+## `variant-collection-class-refused`
+
+In every file matched by `detection`, find each `collections` option passed to a SQL client (`postgres()`, `postgresServerless()`, `mysql()`, `mariadb()`, `sqlite()`, `supabase()`) or to `orm()`. For each key, check in the contract source whether the model is a variant: its `model` block in `schema.prisma` has `@@base(Base, "value")`. Skip keys whose model has no `@@base`.
+
+For each key that names a variant:
+
+1. Remove the key from `collections`.
+2. Find the code that calls the class's methods on the variant's collection, such as `db.orm.public.Bug.critical()`, and sort the methods by the fields they use.
+3. A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, `class TaskCollection extends Collection<Contract, 'Task'>`, registered as `collections: { Task: TaskCollection }`. A class's methods are gone after `variant(value)`, so call the method before it, as for a class method `titled(...)` of your own: `db.orm.public.Task.titled('Crash').variant('bug')`.
+4. A method that uses a field only the variant declares, such as `severity` on `Bug`, does not compile on the base model's class. Turn it into a fragment made from the variant's collection, and apply it with `with`:
+
+   ```ts
+   const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }));
+   await db.orm.public.Bug.with(critical).all();
+   ```
+
+   A method that takes arguments becomes a function that returns a fragment: `const bySeverity = (severity: string) => db.orm.public.Bug.fragment((bugs) => bugs.where({ severity }))`.
+
+Run the tests that cover these calls afterwards.
+
+## `fragment-declares-required-variant-field-required`
+
+In every file matched by `detection`, look at the fields each `db.fragment({ ... }, body)` declares. For a field declared with `.optional()`, or with `nullable: true`, check whether the fragment is applied to the collection of a variant that has no `@@map` and declares that field as required, such as `severity String` on `Bug`. TypeScript reports the call to `with`, and at run time it throws `ORM.FIELD_UNKNOWN`.
+
+Remove `.optional()`, or write `nullable: false`. When the same fragment is also applied to a model whose field is optional, define a second fragment for it.
+
+## `error-meta-variant-is-the-discriminator-value`
+
+Where code reads `meta.variant` of an `ORM.OPERATION_UNSUPPORTED` error whose `meta.reason` is `mti-variant` or `variant-already-selected`, and compares or prints it as a model name, read `meta.variantModel` instead. Other codes, such as `ORM.VARIANT_KEY_CONFLICT`, already gave the discriminator value and need no change.
 
 # ORM client, SQL
 
@@ -1130,10 +1806,6 @@ Do not add `where(all())` only to make the error go away: check first that the c
 
 **Nested writes.** In a relation callback of `create` or `updateFirst`, `posts.updateAll(data)` and `posts.deleteAll()` without a `where` still change every row related to the record. After a `where` with no conditions, such as `posts.where(filter).deleteAll()` with an empty `filter`, they are refused. Where every related row was meant, leave the `where` out: `Object.keys(filter).length > 0 ? posts.where(filter).deleteAll() : posts.deleteAll()`.
 
-## `variant-is-not-a-filter`
-
-The compiler reports a write whose collection is filtered only by `variant(...)`, such as `db.orm.public.Task.variant('bug').deleteAll()`, with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. A variant names a kind of row; it is not a filter. Such a write used to change every row of the variant, and is now refused when it runs too (see `write-with-an-empty-filter-is-refused`). Decide what was meant: add the `where` that names the rows, or write `.variant('bug').where(all())` when every row of the variant is meant. A function typed to take `Filtered<…>` no longer accepts a collection after `variant(...)` alone, for the same reason. `where(...).variant(...)` keeps the filter, and writes after it compile as before. A nested write's `variant(...)` in a relation callback is unchanged: `tasks.variant('bug').deleteAll()` there still changes every related row of the variant.
-
 ## `nested-missing-where-code`
 
 Where code catches the error of a nested `updateFirst` or `deleteFirst` on a to-many relation that has no `where`, test `error.code === 'ORM.WHERE_MISSING'` in place of `error.code === 'ORM.ARGUMENT_INVALID'` with `error.meta.problem === 'missing-where'`. The error's `meta` is now `{ model, method, relation }`, where it was `{ kind, relation, problem }`.
@@ -1157,48 +1829,20 @@ The MongoDB ORM is unchanged.
 
 Find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection with `limit()`, `offset()`, `cursor()`, `distinct()` or `distinctOn()`, and remove those calls from the chain before the write: they never changed what it wrote. As above, follow each call's collection back to where it was made, since the paging call may be in another file. Keep `where()`, `orderBy()`, `select()` and `include()`.
 
-## `own-table-create-shared-column-name`
+## `create-needs-foreign-key-or-callback`
 
-This affects a project only if its schema has a model with both `@@base(...)` and `@@map(...)`, stored in a table of its own, and one of that model's fields has the same column name as a field of its base model. A field's column name is the name in its `@map(...)`, or the field's name without one. In this schema, `Task.title` and `Feature.label` are both stored in a column named `title`, one in `tasks` and one in `features`:
+Where the compiler reports a missing key field, such as `authorId` or an `id` without a default, or a missing relation field, in a `create()` of the SQL ORM client, give the field, or for a foreign key a callback that supplies it:
 
-```prisma
-model Task {
-  id    Int    @id
-  title String
-  type  String
-  @@discriminator(type)
-  @@map("tasks")
-}
+```ts
+// Before: compiled, and the database refused the row
+await db.orm.public.Post.create({ title: 'Hello' });
 
-model Feature {
-  label String @map("title")
-  @@base(Task, "feature")
-  @@map("features")
-}
+// After
+await db.orm.public.Post.create({ title: 'Hello', authorId: 1 });
+await db.orm.public.Post.create({ title: 'Hello', author: (author) => author.connect({ id: 1 }) });
 ```
 
-Creating a feature used to store one value in both columns: the one whose field came last in the data, or the only one given. This applied to `create()` and `createAll()` after `variant('feature')`, and to a nested `r.variant('feature').create(...)`. So the wrong value can be in either table:
-
-| Data given, in this order | Stored in both columns | Wrong field |
-| --- | --- | --- |
-| `title: 'Dark mode', label: 'ui'` | `'ui'` | `title` |
-| `label: 'ui', title: 'Dark mode'` | `'Dark mode'` | `label` |
-| `title: 'Dark mode'` alone, which is possible when `label` is optional or has a default | `'Dark mode'` | `label`, which should be null or its default |
-
-Each field is now stored in its own table. No code has to change.
-
-The upgrade does not repair rows written before it. For each such pair of columns, list the rows where the two are equal, joining the tables on the base table's primary key:
-
-```sql
-select t.id, t.title as title, f.title as label
-from tasks t
-join features f on f.id = t.id
-where t.type = 'feature' and t.title = f.title;
-```
-
-When both columns are nullable, compare them with `is not distinct from` instead of `=`, so that rows where both are null are listed too.
-
-A row in the result is only a candidate: the two fields may have been given the same value on purpose. In a damaged row the value is right for one of the two fields and wrong for the other, and the database does not say which. A row that was damaged and later updated is not listed. The lost value is not in the database, so do not change these rows yourself. Show the user the list with both fields, and ask which field each value belongs to and where the other value can come from, such as a backup, a log or another system.
+A relation field given as `undefined`, such as `author: maybeCallback`, does not count as a callback. Where the callback is optional, write one `create()` with it and one with the key.
 
 ## `upsert-conflict-on-is-a-list`
 
@@ -1232,26 +1876,6 @@ Type-check the project, including its tests, and fix each `conflictOn` the compi
 
 If the compiler reports nothing but the call is refused with `ORM.ARGUMENT_INVALID` when it runs, the contract's type is too wide to name its keys, such as a contract typed `Contract<SqlStorage>`, or the list names a field twice: fix the list from the keys the message names.
 
-## `variant-upsert-refuses-other-variant-row`
-
-The variants of a polymorphic model share its key, so the conflict values of an `upsert()` on a collection narrowed with `variant(value)` can be held by a row of another variant. The call used to update that row and return it. It now rejects with `ORM.VARIANT_KEY_CONFLICT`, and the row is left unchanged. The error's `meta` has `method` (`'upsert()'`), `model`, and `variant`, the variant's discriminator value.
-
-- **Without `where()` or `whereUnique()`**, the upsert runs, then a `SELECT` in the same transaction checks that its row is a row of the variant, and the rejection rolls the upsert back.
-- **With `where()` or `whereUnique()`**, the read before the upsert that finds the row its conflict values match rejects, before anything is written. A row of the variant outside the filter is refused with `ORM.ARGUMENT_INVALID` (`problem: 'existing-row-outside-filter'`), as `creates-honor-where` describes.
-- **`upsert()` on a variant stored in its own table**, which was refused with `ORM.OPERATION_UNSUPPORTED`, now works and writes both tables. It refuses another variant's key in the same way, and needs `db.returning`: without it, it is refused with `ORM.CAPABILITY_MISSING`.
-
-Because of the check, an `upsert()` on a variant without a filter now runs one more statement than before, in a transaction the ORM opens, or a savepoint inside `db.transaction(fn)`. It needs that transaction, so it is refused before it writes, with the same `meta.variant` (with a filter, the filtered collection's refusals apply, without `meta.variant`):
-
-- with `ORM.CAPABILITY_MISSING` on a contract that does not require `conn.interactiveTransactions`; add the driver's list, as `transaction-needs-driver-capabilities` says.
-- with `ORM.OPERATION_UNSUPPORTED` (`reason: 'null-conflict-value'`) on a contract without `db.returning`, when a conflict value is null: the row cannot be read back by a null. Give the conflict column a value.
-
-`detection` matches every file that calls `.upsert(` or reads `['upsert']`, MongoDB ORM calls included. It is that broad because the collection is often narrowed in another file. In each file it matches, find each `upsert()` of the SQL ORM client called on a collection narrowed with `variant(value)`, whether in one chain or through a variable, following the collection back to where it was made. For each such call, decide what it should do when a row of another variant holds its conflict values:
-
-- **Fail.** Leave the call as it is. The error has `code` `ORM.VARIANT_KEY_CONFLICT` and `meta.variant`.
-- **Update that row, as the call did before.** Keep the `upsert()`. When it rejects with that error, apply the same update through the model's collection without `variant()`, keeping every `where()` condition of the original call and adding one on the conflict values, such as `db.orm.public.Task.where({ tenantId }).where({ id: 1 }).updateFirst({ title: 'Dishes' })` for a call made with `where({ tenantId })`. Dropping the call's conditions could update a row the call was not allowed to reach, such as another tenant's. The update returns a row of the base model, or `null` when no row matches.
-
-The MongoDB ORM is unchanged.
-
 ## `upsert-refuses-another-unique-index`
 
 MySQL and MariaDB only. The error names the other key. Where a call is refused, find the row by its conflict fields and write it in a transaction, so that only that row can be updated:
@@ -1265,45 +1889,7 @@ await db.transaction(async (tx) => {
 
 `updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
 
-## `variant-keeps-select-and-include`
-
-In every file matched by `detection`, find chains of the SQL ORM client where `select(...)` or `include(...)` comes before `variant(...)`, such as `db.orm.public.Task.select('id', 'title').variant('bug')` or `db.orm.public.Task.include('comments').variant('bug')`.
-
-The result type used to be the variant's full row, without the included relations, although the query returned only the selected fields and did return the relations. It is now what the query returns: after `select`, the selected fields, with the discriminator (the field that says which variant a row is, such as `Task.type`) narrowed to the variant's value when it is selected; after `include`, the variant's row with the included relations.
-
-- Where the code reads a field the `select` leaves out, the compiler now reports it. The value was `undefined` at run time. Add the field to the `select`, or stop reading it.
-- Where the code cast the result to reach an included relation, such as `as unknown as Bug & { comments: Comment[] }`, remove the cast.
-
-## `variant-update-applies-both-tables-defaults`
-
-This applies only when a variant is stored in its own table and a field in that table has an update default. In the schema, that is a model with `@@base(...)` and its own `@@map(...)`, and a field such as `updatedAt temporal.UpdatedAt`. If no model is like that, there is nothing to do.
-
-For example, `Feature` has `@@base(Task, "feature")` and `@@map("features")`, and both `Task` and `Feature` have a field with an update default. `db.orm.public.Task.variant('feature').where({ id }).updateAll({ title: 'Later' })` sets a field of `tasks`. It used to change only the timestamp in `tasks`. It now changes the one in `features` too, because the two rows are one feature. `updateAndCount` and `updateFirst` do the same.
-
-In every file matched by `detection`, find `updateFirst`, `updateAll` and `updateAndCount` calls after `variant(...)` of such a variant. Then look for code that reads the timestamp in the variant's table, such as a sync job that selects `features` rows changed since its last run.
-
-- Where that code should see these updates, change nothing. It now does. It still misses three kinds of change, which move only the timestamp in the base table, so read that one too if they matter: an update made without `variant(...)`, and, in an `updateFirst` that sets nothing else, `disconnect` with criteria or `deleteFirst` on a relation whose key is in the base table.
-- Where it relied on the timestamp moving only when a field of the variant's own table changed, that no longer holds. Record that change in a field of its own, set by the calls that make it.
-
-## `variant-collection-class-refused`
-
-In every file matched by `detection`, find each `collections` option passed to a SQL client (`postgres()`, `postgresServerless()`, `mysql()`, `mariadb()`, `sqlite()`, `supabase()`) or to `orm()`. For each key, check in the contract source whether the model is a variant: its `model` block in `schema.prisma` has `@@base(Base, "value")`. Skip keys whose model has no `@@base`.
-
-For each key that names a variant:
-
-1. Remove the key from `collections`.
-2. Find the code that calls the class's methods on the variant's collection, such as `db.orm.public.Bug.critical()`, and sort the methods by the fields they use.
-3. A method that uses only the base model's fields (those of the model named in `@@base`) moves to a class for the base model, `class TaskCollection extends Collection<Contract, 'Task'>`, registered as `collections: { Task: TaskCollection }`. A class's methods are gone after `variant(value)`, so call the method before it, as for a class method `titled(...)` of your own: `db.orm.public.Task.titled('Crash').variant('bug')`.
-4. A method that uses a field only the variant declares, such as `severity` on `Bug`, does not compile on the base model's class. Turn it into a fragment made from the variant's collection, and apply it with `with`:
-
-   ```ts
-   const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }));
-   await db.orm.public.Bug.with(critical).all();
-   ```
-
-   A method that takes arguments becomes a function that returns a fragment: `const bySeverity = (severity: string) => db.orm.public.Bug.fragment((bugs) => bugs.where({ severity }))`.
-
-Run the tests that cover these calls afterwards.
+On a table with a unique index on an expression, every `upsert()` is refused: the client cannot tell which values collide on the expression. Use the transaction above there.
 
 ## `cross-space-relation-not-followed`
 
@@ -1311,6 +1897,63 @@ For every file matched by `detection`, and the files that query the models it de
 
 1. Find each `include`, relation filter in `where` and nested write that goes through a relation whose target is a model of another contract space, such as Supabase's `AuthUser`.
 2. Remove it. Use the relation's foreign key field, such as `userId`, by value instead.
+
+## `include-saved-over-column`
+
+This affects a project only if a relation has the same name as a column of the model's own table, and code includes that relation:
+
+```prisma
+model User {
+  id     Int    @id
+  legacy Json   @map("posts")
+  posts  Post[]
+}
+```
+
+With `include('posts')`, on a read or on a write that returns the row, `legacy` held the related posts, or a count for `include('posts', (posts) => posts.count())`. There was no error, and the type was still the column's. The field is right now. Saving it again, as in `updateFirst({ legacy: user.legacy })`, stored the related rows in the column. The table shows what `8.0.0-rc.29` did:
+
+| Database | Accepted the save | Refused it |
+| --- | --- | --- |
+| PostgreSQL | JSON, text, lists of JSON or text, and any empty list of related rows into a list column | integers, boolean, float, decimal, date, bytes, UUID |
+| SQLite, MariaDB | JSON | text, integers, boolean, float, decimal, date, bytes |
+| MySQL | Nothing: the read itself failed | |
+
+So an integer foreign key such as `authorId Int @map("author")` was read wrongly, but not overwritten.
+
+1. **Find the columns.** Save this as `find-clashes.cjs`, run it with `node find-clashes.cjs <path to contract.json>`, and delete it afterwards. It also covers a TypeScript contract, which `detection` does not find:
+
+   ```js
+   const contract = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+   for (const { models } of Object.values(contract.domain.namespaces))
+     for (const [name, { relations = {}, storage }] of Object.entries(models)) {
+       const { columns } = contract.storage.namespaces[storage.namespaceId].entries.table[storage.table];
+       for (const relation of Object.keys(relations))
+         if (Object.hasOwn(columns, relation))
+           console.log(`${name}.${relation}: column ${storage.table}.${relation}, ${columns[relation].codecId}`);
+     }
+   ```
+
+   If it prints nothing, or only columns of a type that refused the save, there is nothing more to do. The table lists every type that was tried.
+2. **Look for code** that includes such a relation and writes the field it read. If there is none, and never was, stop here.
+3. **List the suspicious rows,** with your own table, key and column:
+
+   ```sql
+   -- PostgreSQL, a JSON column
+   select id, posts from users where jsonb_typeof(posts::jsonb) = 'array' or posts::jsonb ? 'value';
+   -- PostgreSQL, a text column
+   select id, posts from users where posts = '{}' or posts like '{"%';
+   -- PostgreSQL, a list column
+   select id, posts from users where posts = '{}' or posts[1]::text like '{"%';
+   -- SQLite
+   select id, posts from users where json_type(posts) = 'array' or json_type(posts, '$.value') is not null;
+   -- MariaDB
+   select id, posts from users where posts = '[]' or instr(posts, '__prisma_') > 0;
+   ```
+
+   A damaged value is an array of objects whose keys are column names of the related table, such as `[{"id": 11, "title": "Hello", "author_id": 1}]`, or the count, `{"value": "1"}`. On MariaDB each object also has a key that starts with `__prisma_`. With no related rows, it is an empty array, or `{}` in a text column. The queries also list good values of the same form, so compare each with what the column should hold.
+4. **Show the user the rows.** The lost value is not in the row and cannot be worked out from it. Ask the user where it can come from, such as a backup, and change nothing without their decision.
+
+MongoDB still has a fault of this kind: with such an `include`, the field that is stored under the relation's name is missing from the result. Until that is fixed, read that field in a query without the `include`.
 
 ## `sqlite-char-read-as-stored`
 
@@ -1332,6 +1975,214 @@ This matters only on SQLite, and only for a field whose stored values end in spa
   ```
 
   Filter with the value as stored, not the trimmed one, or the filter does not find the row.
+
+# Conditions and operation results in the SQL ORM client
+
+Type-check first: the compiler reports most of these changes. The entries also say how to find an `instanceof` check or a cast through `unknown`, which it does not report. Code that writes each condition where it is used, as in `where((p) => or(p.title.ilike(a), p.body.ilike(b)))`, needs no change.
+
+## Terms
+
+In the examples:
+
+- `p` is the model accessor a `where` callback receives, as in `db.orm.public.Post.where((p) => p.views.gt(100))` on a Postgres client.
+- `fns` is the member of the callback's second argument, as in `where((p, { fns }) => fns.eq(p.id, 1))`.
+- `CodecField`, `Condition`, `and`, `or`, `not` and `all` come from `@prisma/orm-postgres/orm-client`, or from the same path of `@prisma/orm-mysql`, `@prisma/orm-mariadb` or `@prisma/orm-sqlite`, called the `orm-client` path below.
+- `Contract` is the type of your emitted `contract.d.ts`.
+
+Terms:
+
+- A syntax-tree node, or node, is a value of the type `AnyExpression`, such as `OperationExpr` or `AndExpr`. Relation filters such as `p.comments.some()`, and `all()`, the condition every row meets, as in `where(all())`, return nodes.
+- An expression is a value with `returnType` and `buildAst()`, which returns its node. An expression without methods is one that has nothing else.
+- A predicate operation is one whose declared result is boolean: `ilike`, `fullTextMatches` (Postgres); `stDwithin`, `stContains`, `stWithin`, `stIntersects`, `stIntersectsBbox` (PostGIS, without the `st` prefix in `8.0.0-rc.29`). Its result when it is called as a method on a field, as in `p.title.ilike('%x%')`, is a predicate result: the field of the codec the operation declares, `pg/bool@1` for each of these, which is the Boolean field on Postgres.
+- A value operation is any other: `fullTextRank`, `fullTextHeadline` (Postgres); `cosineDistance`, `cosineSimilarity` (pgvector); `stDistance`, `stDistanceSphere` (PostGIS, `distance` and `distanceSphere` in `8.0.0-rc.29`). Its result when it is called as a method on a field is a value result.
+- An operation another extension registers follows the same rules. The detection patterns name only the operations above: search for calls of other operations on fields too.
+- `CodecField<Contract, CodecId, N>` is the type a model field of the codec `CodecId` has, nullable when `N` is `true`. Which comparison methods it has depends on the traits the codec declares, such as `equality` and `order`.
+- A condition is what `where` accepts: a node, or an expression of the contract's boolean codec.
+- A Boolean field is the `CodecField` of the contract's boolean codec: `CodecField<Contract, 'pg/bool@1', false>` on Postgres, `true` as the third argument when it is nullable. The boolean codec is `mysql/boolean@1` on MySQL and MariaDB and `sqlite/boolean@1` on SQLite.
+
+## What changed
+
+What an ORM callback builds from a field is now a field of the codec of what it built, and a condition built from a field or from `fns` is a Boolean field; relation filters and `all()` are still nodes. A Boolean field is an expression, so `where`, the relation filters, `and`, `or`, `not`, `fns.and` and `fns.or` accept it where they accepted a condition before, and the SQL does not change.
+
+| Written as | In `8.0.0-rc.29` | Now |
+| --- | --- | --- |
+| a predicate operation on a field, `p.title.ilike('%x%')` | a node | a Boolean field |
+| a value operation on a field, `p.title.fullTextRank(q)` | an object with `asc()`, `desc()` and comparison methods that return nodes | the field of the operation's return codec, `CodecField<Contract, 'pg/float4@1', false>` for `fullTextRank` on a field that is not nullable, when the contract has that codec |
+| a comparison on a field, `p.views.gt(10)`, `p.title.isNull()` | an expression without methods | a Boolean field |
+| a comparison on a value result, `p.title.fullTextRank(q).gt(0.1)` | a node | a Boolean field |
+| `fns.eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `exists`, `notExists`, `and`, `or`, and an operation called through `fns` whose result is boolean, such as `fns.ilike(p.title, '%x%')` | an expression without methods | a Boolean field |
+| `fns.raw` with `.returns('pg/bool@1')` | an expression with `asc()` and `desc()` | a Boolean field that also has `asc()` and `desc()` |
+| a relation filter, `p.comments.some()` | a node | a node |
+
+An operation result is nullable when the field it is called on, or a column or value passed to it, can be null, as `operation-results-can-be-null` says for an operation called through `fns`: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and `p.title.ilike(p.subtitle)` with a nullable `subtitle` is `CodecField<Contract, 'pg/bool@1', true>`. A result of PostGIS's `stDistance` and `stDistanceSphere` is always nullable. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except as `operation-results-can-be-null`, `in-over-a-list-with-nulls-can-be-null` and `fns-and-or-typed-by-predicate-results` say.
+
+An operation result and a condition now have what a field of their codec has:
+
+- The comparison methods the codec's traits give. A condition on Postgres has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull`, so `p.views.gt(10).isNull()` and `p.title.ilike('%x%').eq(false)` compile and are sent as written, as in `WHERE ("posts"."views" > $1) IS NULL`. `pg/bool@1` has no `order` trait, so a condition has no `asc()` or `desc()`, except a result of `fns.raw`.
+- The operations registered for the codec, as in `p.title.fullTextHeadline(q).ilike('%<b>%')`.
+- On a nullable result, comparison methods that accept `null`, as a nullable field's do: `p.embedding.cosineDistance(v).eq(null)`.
+
+An annotation of a field comparison or a condition from `fns` as `Expression<{ codecId: 'pg/bool@1'; nullable: false }>` or `Condition<Contract>` keeps compiling, except `nullable: false` on a condition from `fns` that is nullable now. What stops compiling, or fails at run time:
+
+- a node method, a node member or a node type on a value that was a node: a predicate result, a comparison on a value result, and the result of `and`, `or` and `not` when one of these is an operand and no operand is a node (the first four entries below);
+- an `instanceof` check or a cast through `unknown` on such a value, which TypeScript does not report: at run time the check is `false` and a node member read through the cast is `undefined` (the same entries say where);
+- a field method chosen by a variable that names several operations with different parameters, such as `p.path[name](value)`, on a field that cannot be null: TypeScript cannot call a union of methods with two signatures each. Write one call for each name, such as `name === 'ilike' ? p.title.ilike(text) : p.title.fullTextMatches(query)` in place of `p.title[name](value)`;
+- a variable or array whose type TypeScript inferred (`inferred-condition-type`);
+- `nullable: true` on some results of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`);
+- an exact type assertion on a condition (`exact-condition-type-in-type-tests`).
+
+The types of `and`, `or` and `not` from the `orm-client` path do not change. When each operand is written as its own argument and is an expression, they return an expression without methods, so `not(p.views.gt(10)).isNull()` and `and(a, b).eq(false)`, where `a` and `b` are conditions, do not compile, as in `8.0.0-rc.29`. Use `fns.and` and `fns.or` in place of `and` and `or` where the result needs methods: `fns.and(a, b).eq(false)`. `fns` has no `not`.
+
+`Condition<Contract>` may be a node, so a value of that type has no `buildAst()` and no methods. Annotate a value `Condition<Contract>` only where the code passes it on to `where`, a relation filter, `and`, `or`, `not`, `fns.and` or `fns.or`.
+
+## `predicate-result-has-no-node-methods`
+
+Replace `.not()` on a predicate result with `not` from the `orm-client` path; `fns` has no `not`:
+
+```ts
+import { not } from '@prisma/orm-postgres/orm-client';
+
+// before: db.orm.public.Post.where((p) => p.title.ilike('%x%').not());
+db.orm.public.Post.where((p) => not(p.title.ilike('%x%')));
+```
+
+Call any other node method, such as `collectColumnRefs()` or `toExpr()`, on the node: `p.title.ilike('%x%').buildAst().collectColumnRefs()`.
+
+## `predicate-result-is-not-a-node`
+
+- An `instanceof` check on the result is now `false` at run time, and TypeScript does not report it. Check the node instead.
+
+  ```ts
+  // before: result instanceof OperationExpr
+  result.buildAst() instanceof OperationExpr
+  ```
+
+- A cast to a node class, such as `OperationExpr` from `@prisma/orm-postgres/relational-core/ast`, no longer compiles. A cast through `unknown` compiles, and a node member read on it is `undefined` at run time. Cast the node instead.
+
+  ```ts
+  // before: const op = p.title.ilike('%x%') as OperationExpr;
+  const op = p.title.ilike('%x%').buildAst() as OperationExpr;
+  ```
+
+- A variable annotated `AnyExpression` that holds a predicate result: remove the annotation, or annotate it `Condition<Contract>` where the code only passes it on.
+
+  ```ts
+  import type { Condition } from '@prisma/orm-postgres/orm-client';
+
+  // before: const matches: AnyExpression = p.title.ilike('%x%');
+  const matches: Condition<Contract> = p.title.ilike('%x%');
+  ```
+
+- A function whose parameter is typed `AnyExpression` and that receives a predicate result: pass the node, as in `walk(p.title.ilike('%x%').buildAst())`. Or type the parameter `Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`, a type that takes both nullabilities, with `Expression` from `@prisma/orm-postgres/builder/types`, and call `buildAst()` on it where the body needs the node.
+
+Notes on the detection:
+
+- A file may match just because it names `AnyExpression` and calls something unrelated, such as `element.contains(other)`; change only results of operations called on ORM fields. A file also still matches after it is rewritten, because the rewrites keep `OperationExpr` or `AnyExpression`, as in `p.title.ilike('%x%').buildAst() as OperationExpr`; such a match needs no further change.
+- The detection does not find a cast to, or an `instanceof` check against, a node class other than `OperationExpr`. In the files that call a predicate operation, search for `instanceof` and `as` followed by a name ending in `Expr`, such as `BinaryExpr`.
+
+Remove an import that is no longer used.
+
+## `value-result-comparison-is-a-condition`
+
+A comparison on a value result is a Boolean field, nullable when the result or the argument is. Rewrite it as for a predicate result above:
+
+- Replace `.not()` with `not(...)`: `not(p.title.fullTextRank(q).gt(0.1))`.
+- Where code reads the node, such as `.kind`, `.left`, `.right`, `.op`, `.accept(...)` or `.rewrite(...)`, or passes the comparison where a node is expected, call `.buildAst()` on it first.
+- Replace an annotation as `AnyExpression` with `Condition<Contract>` where the code only passes the value on, or leave the type to inference.
+- A cast through `unknown` to a node class, such as `(rank.lt(1) as unknown as BinaryExpr).left` with `const rank = p.title.fullTextRank(q)`, compiles and reads `undefined` at run time; cast the node instead, as in `(rank.lt(1).buildAst() as BinaryExpr).left`.
+
+Notes on the detection:
+
+- It finds a node method or member read directly on such a comparison.
+- It does not find an annotation as `AnyExpression`, a comparison passed to a parameter typed as a node, a cast or an `instanceof` check. In the files that call a value operation, search for `AnyExpression`, `instanceof`, and `as` followed by a name ending in `Expr`.
+
+## `and-or-not-with-operation-results`
+
+What `and`, `or` and `not` from the `orm-client` path return depends on the types of their operands where they are called:
+
+| Operands | Result |
+| --- | --- |
+| an operand typed as a node, such as `p.comments.some()` | a node: `AndExpr`, `OrExpr`, or `AnyExpression` for `not` |
+| each operand written as its own argument and typed as an expression | an expression without methods |
+| a spread of an array, as in `and(...conds)`, or operands typed `Condition<Contract>`, with no operand typed as a node | a node or an expression: TypeScript cannot tell which from these types |
+
+A predicate result and a comparison on a value result were nodes and are now expressions. A call in which every operand that was a node is one of them now gives the second or the third row, where it gave the first:
+
+```ts
+// before: and(p.title.ilike('%a%'), p.views.gt(1)).not()
+not(and(p.title.ilike('%a%'), p.views.gt(1)));
+
+// before: const both: AndExpr = and(p.title.ilike('%a%'), p.views.gt(1));
+const both = and(p.title.ilike('%a%'), p.views.gt(1));
+const node = both.buildAst();
+
+// before: and(...conds).not(), with const conds = [p.title.ilike('%a%'), p.title.ilike('%b%')]
+not(and(...conds));
+```
+
+- Replace `.not()` on the result with `not(...)` around it.
+- For the second row, where code reads the node, such as `.exprs`, `.kind` or `.expr`, call `.buildAst()` on the result first. Where code annotates the result as `AndExpr`, `OrExpr` or `AnyExpression`, leave the type to inference. For the third row neither a node member nor `.buildAst()` compiles. Pass the operands as separate arguments, so the second row applies, and call `.buildAst()`; or, inside a callback, use `fns.and(...conds)` or `fns.or(...conds)`, which take a spread and return a Boolean field, which has `.buildAst()`. Otherwise a node member cannot be read from the result; replace a `.not()` on it with `not(...)` around the call.
+- An `instanceof AndExpr`, `OrExpr` or other node class check on the result is `false` at run time when the call has at least one operand and every operand is an expression when it runs, as in the second row, or a spread of an array that is not empty and holds only expressions; there, check `.buildAst()` instead. With no operand, as for an empty array, or with an operand that is a node, such as a relation filter, the result is still a node and the check does not change.
+
+The detection finds a node method or member read directly on a call of `and`, `or` or `not`, also when an operand is a node and nothing changed; change only calls with a predicate result or a comparison on a value result among the operands. It does not find an annotation such as `const both: AndExpr`, or an `instanceof` check: in files that call `and`, `or` or `not`, search for `AndExpr`, `OrExpr`, `AnyExpression` and `instanceof`.
+
+## `inferred-condition-type`
+
+This change has no detection pattern; the TypeScript compiler reports each place. A variable or array whose type TypeScript inferred from its first condition refuses a later condition of another type:
+
+| Type inferred from | Now refuses |
+| --- | --- |
+| a predicate result, or a comparison on a value result | a node, such as a relation filter or `all()` |
+| a field comparison, or a condition from `fns` | an expression without methods, such as the result of `and`, `or` or `not` from the `orm-client` path |
+| any condition | a condition of the other nullability, which `8.0.0-rc.29` refused too |
+
+Annotate the variable `Condition<Contract>` or the array `Condition<Contract>[]`:
+
+```ts
+// before: const conds = [p.title.ilike('%a%')];
+const conds: Condition<Contract>[] = [p.title.ilike('%a%')];
+conds.push(p.comments.some(), all());
+
+// before: let c = fns.eq(p.id, 1);
+let c: Condition<Contract> = fns.eq(p.id, 1);
+c = not(p.views.gt(1));
+```
+
+These keep compiling without an annotation, because TypeScript infers the type from every condition:
+
+- a list written in one array literal, such as `[p.title.ilike('%a%'), p.comments.some()]`;
+- a ternary, such as `flag ? p.views.gt(1) : and(p.views.gt(1), p.views.lt(5))`;
+- an array that starts empty, `const conds = []`, and is filled with `push` before it is used.
+
+## `fns-and-or-typed-by-predicate-results`
+
+In `8.0.0-rc.29`, `fns.and` and `fns.or` counted an operand that was a node as nullable. A predicate result and a comparison on a value result were nodes; now each counts with its own nullability, as a field comparison does. So on fields that are not nullable, with arguments that cannot be null, the result may now be typed not nullable:
+
+```ts
+// before: const both: Expression<{ codecId: 'pg/bool@1'; nullable: true }> = fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q));
+const both = fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q));
+// CodecField<Contract, 'pg/bool@1', false>
+```
+
+The same holds when such an operand is a call of `and`, `or` or `not` with its operands written as separate arguments, one of them a predicate result or a comparison on a value result. A call with a spread, `and(...conds)`, still counts as nullable.
+
+- Where code annotates or asserts the result with `nullable: true`, change it to the nullability the operands give: `true` when an operand is nullable, where an operand that is a node, such as a relation filter, counts as nullable; otherwise `false`. Or leave the type to inference.
+- The detection finds every call of `fns.and` and `fns.or`. Change only those with such an operand and an annotation or assertion of the result.
+
+## `exact-condition-type-in-type-tests`
+
+A type test that asserts the exact type of a field comparison, a comparison on a value result, a predicate result or a condition from `fns`, with `Expression`, `FunctionCondition` (the type of a built-in condition from `fns` in `8.0.0-rc.29`) or `AnyExpression`, fails. Assert the Boolean field instead, with `true` in place of `false` where the condition is nullable:
+
+```ts
+import type { CodecField } from '@prisma/orm-postgres/orm-client';
+
+// before: expectTypeOf(p.views.gt(1)).toEqualTypeOf<Expression<{ codecId: 'pg/bool@1'; nullable: false }>>();
+expectTypeOf(p.views.gt(1)).toEqualTypeOf<CodecField<Contract, 'pg/bool@1', false>>();
+// before: expectTypeOf(p.title.ilike('%a%')).toEqualTypeOf<AnyExpression>();
+expectTypeOf(p.title.ilike('%a%')).toEqualTypeOf<CodecField<Contract, 'pg/bool@1', false>>();
+```
+
+The detection also finds assertions of other values; change only those whose subject is one of the conditions above.
 
 # ORM client, MongoDB
 
@@ -1387,6 +2238,34 @@ Code that tested a column's presence on `f` needs a change:
 ## `raw-returns-refuses-unregistered-codec`
 
 `fns.raw`…`.returns(<codec id>)` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. Only a single-value projection is checked: a list projection, `.returns({ codecId, many: { … } })`, is not checked when the query is built. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
+
+## `operation-results-can-be-null`
+
+PostgreSQL only. Type-check the project. Where the compiler reports that a selected operation's result can be null, decide what a missing value means, and say it where you read the row:
+
+```ts
+// embedding is an optional field
+const [row] = await db.query(
+  db.sql.public.post.select('distance', (f, fns) => fns.cosineDistance(f.embedding, vector)).build(),
+);
+
+// Before: compiled, and failed on a row with no embedding
+row.distance.toFixed(2);
+
+// After
+row.distance?.toFixed(2) ?? 'no embedding';
+```
+
+- Do not silence the error with `!` or a cast: the value can be null. A filter such as `fns.ne(f.embedding, null)` removes those rows, but does not change the type; there, skip the row or throw when the value is null.
+- PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` can be null for every column, required or not, because a distance to an empty geometry is null.
+- Where such a result goes into a place that takes no null, such as the text of `fns.websearchToTsquery(...)`, the update value of a required field, or your own function that takes a `nullable: false` expression, give it a value in SQL: ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``.
+- A required field of a variant that shares its base's table, such as `severity` of `Bug`, is typed as nullable in a callback, because its column is. So in `Task.variant('bug').where({ id }).updateAll((b, { fns }) => ({ flagged: fns.ilike(b.severity, '%x%') }))`, where `flagged` is a required field, the value is refused now. Write ``flagged: fns.raw`coalesce(${fns.ilike(b.severity, '%x%')}, false)`.returns('pg/bool@1')``, which also compiles when a later release types the field as required.
+
+No query and no result changes. Apart from the three distances and such a variant's fields, a result over required fields keeps its type.
+
+## `in-over-a-list-with-nulls-can-be-null`
+
+Where the compiler reports a selected `fns.in(value, list)` or `fns.notIn(value, list)` over a list whose elements can be null, treat null as "not known": the value was not found, and the list holds a null. In a `where`, nothing changes.
 
 # Clients, runtimes and middleware
 
@@ -1607,7 +2486,7 @@ The new capability keys change what a database's contract signature records (its
 
 Which commands to run depends on how the project changes its databases:
 
-- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section.
+- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section, except the note on Supabase below.
 - **Another tool migrates the database,** such as Prisma 7: run only `prisma db sign --no-advance-ref`, once that tool's migrations have run. Do not run `prisma db update`. The point on `--force` below applies.
 - **It keeps migrations:** in the deploy of the release that upgrades Prisma, run these in this order:
 
@@ -1616,7 +2495,7 @@ prisma db migrate
 prisma db sign --no-advance-ref
 ```
 
-- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails with `MIGRATION.SIGN_SPACES_NOT_SIGNED` and `CONTRACT.SCHEMA_VERIFICATION_FAILED`. Do not run the `prisma db update` it suggests: run `prisma db migrate`, then sign. Where the schema happens to match, it signs the database past a migration that then never runs.
+- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails for `"app"` with `MIGRATION.SIGN_SPACES_NOT_SIGNED` and `CONTRACT.SCHEMA_VERIFICATION_FAILED`. Do not run the `prisma db update` it suggests: run `prisma db migrate`, then sign. Where the schema happens to match, it signs the database past a migration that then never runs.
 - **Sign even when `db migrate` ran.** `db migrate` records the new keys only for a contract it applies a migration to. One `db sign` covers the application, every extension and every entry in this guide. Where there is nothing left to sign, it changes nothing.
 - Add `--force` to `db sign` where the database's change policy permits only migrations (usually production). It overrides only that refusal; the schema is still checked. Ask the user before running it against production yourself.
 - If the deploy names a ref, such as `prisma db migrate --to production`, sign for the same one: `prisma db sign production --no-advance-ref`.
@@ -1624,4 +2503,18 @@ prisma db sign --no-advance-ref
 - **A new, empty database** needs only `db migrate`. The `db sign` after it does no harm, so one script can serve both.
 - Until a database is signed, running clients log one `CONTRACT.SIGNATURE_MISMATCH` warning each; queries still run.
 
-Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes; then remove the `db sign` line.
+**On a Supabase project, `prisma db sign` can end with an error although it did what this upgrade needs.** Supabase's extension for Prisma describes the tables Supabase owns, such as those in `storage`, as an older Supabase version made them, so on a current hosted project some differ. 8.0.0-rc.29 does the same. The command then exits with code 2 and prints, with a number that can differ:
+
+```text
+✘ [MIGRATION.SIGN_SPACES_NOT_SIGNED] Database schema does not satisfy contract for space "supabase"; signed "app"
+✘ [CONTRACT.SCHEMA_VERIFICATION_FAILED] Database schema does not satisfy contract (37 failures)
+```
+
+- **`signed "app"` means that the application's signature is up to date.** That is all this upgrade needs, and running clients stop logging the warning. If the message does not say that `"app"` was signed, or names another space than `"supabase"`, it is a different error: fix that one.
+- **Leave the listed differences alone.** They are in tables Supabase owns. Do not change those tables, and do not run the `prisma db update` the error suggests.
+- **A deploy script that stops on an error** has to allow for this one, and only when the error names no space but `"supabase"` before `signed`, and names `"app"` after it.
+- `prisma db verify` fails with `CONTRACT.SCHEMA_VERIFICATION_FAILED` for the same differences, before and after the upgrade.
+- A project with no migrations does not need `db sign`: `prisma db update` has signed the application.
+- Where the Supabase tables match, there is no error, and the same `prisma db sign --no-advance-ref` also updates the extension's record.
+
+Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes, except for the Supabase differences above; then remove the `db sign` line.
