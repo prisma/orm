@@ -507,4 +507,14 @@ describe('nullability of a result', () => {
       });
     },
   );
+
+  it('a document keeps its columns when the list it was built from changes', () => {
+    const columns = [column(true), column(false)];
+    const document = fullTextDocument([columns] as unknown as FullTextDocumentGroups);
+    columns.pop();
+    expect({
+      document: document.nullable,
+      result: nullableResult('fullTextMatches', document, TSQUERY),
+    }).toEqual({ document: false, result: false });
+  });
 });

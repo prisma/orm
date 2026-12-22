@@ -93,6 +93,14 @@ test('a full-text result is nullable only for one nullable column', () => {
     expectTypeOf(
       fns.fullTextMatches(fullTextDocument([[f.title]]), q).returnType.nullable,
     ).toEqualTypeOf<false>();
+    const requiredColumns = [f.title];
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([requiredColumns]), q).returnType.nullable,
+    ).toEqualTypeOf<false>();
+    const someOptionalColumns = [f.title, f.body];
+    expectTypeOf(
+      fns.fullTextMatches(fullTextDocument([someOptionalColumns]), q).returnType.nullable,
+    ).toEqualTypeOf<true>();
     return fns.fullTextMatches(f.body, q);
   });
 });

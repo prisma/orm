@@ -28,22 +28,25 @@ type ColumnNullable<Column> = Column extends { readonly returnType: { readonly n
   ? false
   : true;
 
+type ColumnOf<Item> = Item extends readonly (infer Column)[] ? Column : Item;
+
+/** Whether the groups are known to hold more than one column. */
+type HasSeveralColumns<Groups extends FullTextDocumentGroups> = Groups extends
+  | readonly [unknown, unknown, ...unknown[]]
+  | readonly [readonly [unknown, unknown, ...unknown[]]]
+  ? true
+  : false;
+
 /**
  * Whether the document of these groups can be null: only one column alone can make it so, as more
- * than one are each wrapped in `coalesce`.
+ * than one are each wrapped in `coalesce`. Groups whose length is not known may hold one column.
  */
 export type FullTextDocumentNullable<Groups extends FullTextDocumentGroups> =
-  Groups extends readonly [unknown, unknown, ...unknown[]]
+  HasSeveralColumns<Groups> extends true
     ? false
-    : Groups extends readonly [infer Group]
-      ? Group extends readonly [unknown, unknown, ...unknown[]]
-        ? false
-        : Group extends readonly [infer Column]
-          ? ColumnNullable<Column>
-          : Group extends readonly unknown[]
-            ? true
-            : ColumnNullable<Group>
-      : true;
+    : true extends ColumnNullable<ColumnOf<Groups[number]>>
+      ? true
+      : false;
 
 /** The columns that make a search document null when they are: see {@link FullTextDocumentNullable}. */
 export function nullSourcesOf<Column>(
@@ -78,7 +81,7 @@ export class FullTextDocument<Nullable extends boolean = boolean> {
     const weightGroups = weightGroupsOf(
       groups,
       (item): item is FullTextDocumentColumn => !Array.isArray(item),
-    );
+    ).map((group) => [...group]);
     let position = 0;
     const [problem] = fullTextIndexProblems({
       weightGroups: weightGroups.map((group) => group.map(() => String(position++))),
