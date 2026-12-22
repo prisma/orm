@@ -98,7 +98,7 @@ A GA extension or `@prisma/orm-better-auth` in such a project gets a tilde too: 
 
 **Then:**
 
-- In a repository with several packages, change every `package.json` that lists a Prisma package. If one keeps the old versions, both sets are installed side by side, and ORM commands stop with `CLI.SECOND_PACKAGE_COPY`.
+- In a repository with several packages, change every `package.json` that lists a Prisma package. If one keeps the old versions, both sets are installed side by side, and ORM commands can stop with `CLI.SECOND_PACKAGE_COPY`.
 - Change the same entries wherever else the project pins them: a pnpm or Yarn catalog, and `overrides` or `resolutions`. Remove an override that only held the packages on one release candidate.
 - Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates.
 - Install. pnpm rewrites the line of a package at Early Access to an exact version when it adds or updates the package; put the tilde back.
