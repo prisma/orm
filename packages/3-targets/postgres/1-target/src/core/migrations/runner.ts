@@ -90,6 +90,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
+import { schemaCreationRefusedWhy } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -779,7 +780,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               ? dependentsSummary(details, operation.label, dependents)
               : `Operation ${operation.id} failed during execution: ${step.description}`,
             {
-              why: error.message,
+              why:
+                schemaCreationRefusedWhy({
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  message: error.message,
+                }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),
                 ...ifDefined('blockingObjects', dependents.length > 0 ? dependents : undefined),
