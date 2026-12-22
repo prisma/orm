@@ -1743,7 +1743,7 @@ type OptionalFiltersHasUnnamedKeys<Given> = Given extends unknown
 type ResultOrMisfit<C, Misfit> = [Misfit] extends [never] ? C | undefined : Misfit;
 
 /**
- * The result the function from `optionalFilters` gives `with` on collection `C`: `C`, or `undefined` when every value is `undefined`. If a field is not a field of the model, or its value does not fit, it is instead a message naming the field, which `with` refuses. So is an object whose keys are not named, such as one typed `any` or with an index signature, and a receiver that is not a collection.
+ * The result the function from `optionalFilters` gives `with` on collection `C`: `C`, or `undefined` when every value is `undefined`. If a field is not a field of the model, or of the variant `C` is narrowed to, or its value does not fit, it is instead a message naming the field, which `with` refuses. So is an object whose keys are not named, such as one typed `any` or with an index signature, and a receiver that is not a collection.
  */
 // The check is in the result, not the parameter: a parameter `C & Check<C>` makes TypeScript compare the whole collection type structurally, about 67,000 instantiations on 10 models and 74,000 on 500.
 export type OptionalFiltersResult<C, Given> = 0 extends 1 & Given
@@ -1752,13 +1752,21 @@ export type OptionalFiltersResult<C, Given> = 0 extends 1 & Given
     ? C extends {
         readonly ctx: CollectionContext<infer TContract>;
         readonly modelName: infer ModelName extends string;
-        readonly [TypeState]: { readonly nsId: infer NsId };
+        readonly [TypeState]: {
+          readonly nsId: infer NsId;
+          readonly variantValue: infer VariantValue;
+        };
       }
       ? ResultOrMisfit<
           C,
           OptionalFiltersMisfit<
             Given,
-            ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>,
+            ShorthandWhereFilter<
+              TContract,
+              NsId & DomainNamespaceId<TContract>,
+              ModelName,
+              VariantValue & (string | undefined)
+            >,
             ModelName
           >
         >
@@ -2395,7 +2403,7 @@ export interface VariantCoordinate {
 /** `T`, or `unknown` when `T` is `never`, so that a surface adds nothing for a collection that is not narrowed to a variant. */
 export type OrUnknown<T> = [T] extends [never] ? unknown : T;
 
-/** The model and namespace of the variant a collection is narrowed to, whose own fields the methods of the collection accept after `variant()`; `optionalFilters` takes the base model's fields only. `never` when it is not narrowed. */
+/** The model and namespace of the variant a collection is narrowed to, whose own fields the methods of the collection accept after `variant()`; `never` when it is not narrowed. */
 export type NarrowedVariant<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
