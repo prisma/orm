@@ -683,14 +683,14 @@ await db.Post.create({ title: 'Hello', comments: (comments) => comments.create([
 - On a variant, the callback of a base model's relation supplies the base model's key, and the callback of the variant's own relation supplies the variant's own key. Neither supplies the other's. `variant(value)` sets the discriminator, also when it is a foreign key.
 - A field that other models' relations point to, such as an `id` without a default, is always required: a callback on such a relation copies the value from this row, and never supplies it.
 
-**Reading the error.** Read the last message the compiler prints. It names the keys that nothing in the row supplies, on a variant too. TypeScript 5.9 prints another message before it, whose list also has the keys a callback supplies. A list that ends in "and 2 more" leaves out the rest, and a row without any key or callback may get only its first missing key, so compile again after each fix.
+**Reading the error.** Read the last message the compiler prints. It names the keys that nothing in the row supplies, or a relation that would supply one, on a variant too. TypeScript 5.9 prints another message before it, whose list also has the keys a callback supplies. A list that ends in "and 2 more" leaves out the rest, and a row without any key or callback may get only its first missing key, so compile again after each fix.
 
 **What the types do not check.** In these cases the row compiles, and the database refuses it when a key is missing:
 
 - A callback that returns an empty array, as in `author: (author) => (id ? author.connect({ id }) : [])`, supplies no key.
 - A row in a nested `create()` may leave out any field that a relation in the contract points to.
 
-**A function that takes the row.** `Parameters<typeof db.Post.create>[0]` is the type of a row that gives each key by its field or by a callback, and `create()` accepts a row of that type. The type lists every combination of the two, up to 1,024, such as ten keys with one relation each. For a model with more, it asks only for all of the key fields or for one callback, so `create()` refuses a row of that type; use a type of your own there.
+**A function that takes the row.** `Parameters<typeof db.Post.create>[0]` is the type of a row that gives each key by its field or by a callback, and `create()` accepts a row of that type. The type lists every combination of the two, up to 1,024, such as ten keys with one relation each. For a model with more, it asks only for all of the key fields or for one callback, so `create()` refuses a row of that type; use a type of your own there. Give the parameter the type itself, as in `(row: Parameters<typeof db.Post.create>[0])`. With a type parameter that extends it, `<T extends Parameters<typeof db.Post.create>[0]>(row: T)`, the call does not compile, because the compiler cannot tell which keys `T` has.
 
 ### Several operations on one relation
 

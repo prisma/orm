@@ -453,6 +453,11 @@ test('a function typed with Parameters of create forwards its row', () => {
   function report(row: Parameters<typeof bugs.create>[0]) {
     return bugs.create(row);
   }
+  function forwardGeneric<Row extends Parameters<typeof assignments.create>[0]>(row: Row) {
+    // @ts-expect-error the keys of a row whose type is a parameter are not known
+    return assignments.create(row);
+  }
   forward({ role: 'lead', projectId: 1, person: (person) => person.connect({ id: 1 }) });
   report({ title: 'Crash', severity: 'high', project: (project) => project.connect({ id: 1 }) });
+  forwardGeneric({ role: 'lead', projectId: 1, personId: 1 });
 });
