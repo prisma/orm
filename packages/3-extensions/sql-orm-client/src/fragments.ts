@@ -26,6 +26,7 @@ import type {
   VariantCoordinate,
   WhereCallbackResult,
 } from './types';
+import { callerFilters } from './write-guards';
 
 type FieldMultiplicity = false | { readonly elementNullable: boolean };
 
@@ -503,7 +504,7 @@ function firstQueryState(state: CollectionState): string | undefined {
     ['a cursor', state.cursor !== undefined],
     ['distinctOn', state.distinctOn !== undefined],
     ['distinct', state.distinct !== undefined],
-    ['a filter', state.filters.some((filter) => filter !== state.variantFilter)],
+    ['a filter', callerFilters(state).length > 0],
     ['an order', state.orderBy !== undefined],
     ['a limit', state.limit !== undefined],
     ['an offset', state.offset !== undefined],

@@ -30,6 +30,7 @@ import {
 import {
   type CollectionTables,
   requireVariantTable,
+  tableOfColumnRef,
   variantColumnLabel,
 } from './collection-tables';
 import { assertCursorCompatibleOrder } from './order-by-guards';
@@ -104,16 +105,14 @@ function buildCursorWhere(
   }
 
   assertCursorCompatibleOrder(orderBy);
-  const tablesByAlias = new Map(
-    [tables.root, ...tables.variants.values()].map((table) => [table.alias, table]),
-  );
   const entries: CursorOrderEntry[] = [];
   for (const order of orderBy) {
     if (order.expr.kind !== 'column-ref') {
       throw new InvariantError('assertCursorCompatibleOrder admits only column orders');
     }
     const column = order.expr.column;
-    const value = Object.hasOwn(cursor, column) ? cursor[column] : undefined;
+    const key = aggregateInputAlias(tables.root, order.expr);
+    const value = Object.hasOwn(cursor, key) ? cursor[key] : undefined;
     if (value === undefined) {
       throw ormError(
         'ORM.CURSOR_VALUE_MISSING',
@@ -124,7 +123,7 @@ function buildCursorWhere(
       );
     }
     entries.push({
-      table: tablesByAlias.get(order.expr.table) ?? tables.root,
+      table: tableOfColumnRef(tables, order.expr),
       column,
       direction: order.dir,
       value,

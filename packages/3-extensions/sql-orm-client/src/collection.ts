@@ -1512,6 +1512,7 @@ export class CollectionBase<
       this.contract,
       this.namespaceId,
       this.modelName,
+      this.state.tables,
       this.state.variantValue,
       cursorValues,
     );

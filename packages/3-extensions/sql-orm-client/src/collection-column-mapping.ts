@@ -5,6 +5,7 @@ import {
   addressedModel,
   callerFieldUnknown,
   columnOfCallerField,
+  type FieldColumn,
   getModelAndEveryVariantFieldColumns,
   getModelAndVariantFieldColumns,
   getModelFieldColumns,
@@ -12,6 +13,7 @@ import {
 } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
+import { aggregateInputAlias } from './query-plan-source';
 import type { AliasedTable } from './table-scope';
 import { describeGiven, isFilterObject, isPromise } from './undefined-values';
 
@@ -31,6 +33,23 @@ export function callerColumn(
   variantValue: string | undefined,
   fieldName: string,
 ): CollectionColumn {
+  const field = callerField(contract, namespaceId, modelName, variantValue, fieldName);
+  const variantTable = variantValue === undefined ? undefined : tables.variants.get(variantValue);
+  const inVariantTable =
+    variantTable !== undefined &&
+    variantTable.storage.namespaceId === field.namespaceId &&
+    variantTable.storage.tableName === field.table;
+  return { table: inVariantTable ? variantTable : tables.root, column: field.column };
+}
+
+/** The table and column of a field a caller named, as `callerColumn` resolves it, without the collection's aliased tables. */
+export function callerField(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+  variantValue: string | undefined,
+  fieldName: string,
+): FieldColumn {
   const [addressedNamespaceId, addressed] = addressedModel(
     contract,
     namespaceId,
@@ -48,12 +67,7 @@ export function callerColumn(
       fieldName,
     );
   }
-  const variantTable = variantValue === undefined ? undefined : tables.variants.get(variantValue);
-  const inVariantTable =
-    variantTable !== undefined &&
-    variantTable.storage.namespaceId === field.namespaceId &&
-    variantTable.storage.tableName === field.table;
-  return { table: inVariantTable ? variantTable : tables.root, column: field.column };
+  return field;
 }
 
 /** The columns of the fields `groupBy`, `distinct` and `distinctOn` name, each on the table that holds it. */
@@ -112,10 +126,14 @@ export function mapSelectedFieldsToColumns(
   });
 }
 
+/**
+ * The cursor's values, keyed by the column each field maps, named as `aggregateInputAlias` names it: a column of the root table by its name, and a column of a variant's own table with that table's alias, so that two tables' columns of one name stay apart.
+ */
 export function mapCursorValuesToColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
   variantValue: string | undefined,
   cursorValues: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -136,26 +154,15 @@ export function mapCursorValuesToColumns(
       },
     );
   }
-  const [addressedNamespaceId, addressed] = addressedModel(
-    contract,
-    namespaceId,
-    modelName,
-    variantValue,
-  );
-  const fieldColumns = getModelAndVariantFieldColumns(
-    contract,
-    namespaceId,
-    modelName,
-    variantValue,
-  );
   const mappedCursor: Record<string, unknown> = {};
 
   for (const [fieldName, value] of Object.entries(cursorValues)) {
-    const column = columnOfCallerField(
+    const { table, column } = callerColumn(
       contract,
-      addressedNamespaceId,
-      fieldColumns,
-      addressed,
+      namespaceId,
+      modelName,
+      tables,
+      variantValue,
       fieldName,
     );
     if (value === undefined) {
@@ -169,7 +176,7 @@ export function mapCursorValuesToColumns(
         },
       );
     }
-    mappedCursor[column] = value;
+    mappedCursor[aggregateInputAlias(tables.root, table.column(column))] = value;
   }
 
   return mappedCursor;
