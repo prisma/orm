@@ -1,4 +1,5 @@
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import pgTrgm from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -79,5 +80,45 @@ describe('the SQL each pg_trgm operation renders', () => {
       sql: 'SELECT "post"."id" AS "id" FROM "public"."post" WHERE (similarity("post"."body", "post"."title")) > $1',
       params: [0.5],
     });
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    trgmSimilarity: 2,
+    trgmWordSimilarity: 2,
+    trgmStrictWordSimilarity: 2,
+    trgmSimilar: 2,
+    trgmWordSimilar: 2,
+    trgmStrictWordSimilar: 2,
+    trgmDistance: 2,
+    trgmWordDistance: 2,
+    trgmStrictWordDistance: 2,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/text@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/text@1' } }),
+  });
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(pgTrgm.queryOperations?.() ?? {}).sort()).toEqual(
+      Object.keys(operandCounts).sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    const impl = pgTrgm.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    const resultNullable = (nullableIndex: number) =>
+      Reflect.apply(
+        impl,
+        undefined,
+        Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+      ).returnType.nullable;
+
+    expect({
+      noneNullable: resultNullable(-1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
   });
 });

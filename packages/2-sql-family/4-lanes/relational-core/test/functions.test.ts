@@ -797,6 +797,7 @@ describe('the returnType of a condition', () => {
   const intList = list(false, false);
   const maybeIntList = list(true, false);
   const listOfMaybeInts = list(false, true);
+  const listOfUnknown = topLevel('ints', { ...int4, nullable: false, many: true } as const);
 
   it.each([
     ['eq(id, null)', () => fns.eq(id, null), false],
@@ -818,7 +819,9 @@ describe('the returnType of a condition', () => {
     ['in(id, intList)', () => fns.in(id, intList), false],
     ['in(maybeId, intList)', () => fns.in(maybeId, intList), true],
     ['notIn(id, maybeIntList)', () => fns.notIn(id, maybeIntList), true],
-    ['in(id, listOfMaybeInts)', () => fns.in(id, listOfMaybeInts), false],
+    ['in(id, listOfMaybeInts)', () => fns.in(id, listOfMaybeInts), true],
+    ['notIn(id, listOfMaybeInts)', () => fns.notIn(id, listOfMaybeInts), true],
+    ['in(id, listOfUnknown)', () => fns.in(id, listOfUnknown), true],
     ['eq(intList, intList)', () => fns.eq(intList, intList), false],
     ['ne(intList, maybeIntList)', () => fns.ne(intList, maybeIntList), true],
     ['eq(intList, [1, null])', () => fns.eq(intList, [1, null]), false],

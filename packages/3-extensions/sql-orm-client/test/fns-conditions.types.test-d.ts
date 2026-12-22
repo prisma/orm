@@ -46,7 +46,7 @@ describe('a condition from fns in an ORM callback is a field of the boolean code
 
   test('a registered operation with a boolean result has the nullability it declares', () => {
     expectTypeOf(fns.ilike(user.name, '%a%')).toEqualTypeOf<BooleanField<false>>();
-    expectTypeOf(fns.fullTextMatches(userTag.note, q)).toEqualTypeOf<BooleanField<false>>();
+    expectTypeOf(fns.fullTextMatches(userTag.note, q)).toEqualTypeOf<BooleanField<true>>();
   });
 
   test('a comparison on a condition from fns is a field of the boolean codec', () => {

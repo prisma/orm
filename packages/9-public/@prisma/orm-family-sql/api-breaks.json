@@ -14090,8 +14090,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1795e96c6ab7e38a",
-    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `groupByColumns` and `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields."
+    "fingerprint": "5414a5bab21f30f1",
+    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `groupByColumns` and `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./runtime",
@@ -14360,7 +14360,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c16d4c86f59cd9b3",
+    "fingerprint": "5c6281b6de956b55",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
@@ -14369,7 +14369,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "fc2921d51c5a0c02",
+    "fingerprint": "cbcd4c11bb523994",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
@@ -14405,7 +14405,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c16d4c86f59cd9b3",
+    "fingerprint": "5c6281b6de956b55",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
@@ -14450,8 +14450,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3ebd8168a003aa77",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It also reaches `ShorthandWhereFilter`, which gains a type parameter for the variant a collection is narrowed to, which defaults to none; see upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields."
+    "fingerprint": "e9c0fe8b79c0144b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It also reaches `ShorthandWhereFilter`, which gains a type parameter for the variant a collection is narrowed to, which defaults to none; see upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -14477,7 +14477,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "bd104025b7c96000",
+    "fingerprint": "7ac47750120de511",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
@@ -14486,7 +14486,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "921aed652a6f5bc5",
+    "fingerprint": "f8a58ffecbe7611e",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Conditions are Boolean fields."
   },
   {
@@ -18302,8 +18302,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "5715a7ca511eebaa",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C."
+    "fingerprint": "4ffcf5ca00f47ea1",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -18311,8 +18311,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "63500889fa46771f",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C."
+    "fingerprint": "6c787072a063b04d",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -18320,8 +18320,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "00d7d310f7e0f9d5",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C."
+    "fingerprint": "2b80e9792aa00973",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -18329,8 +18329,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "46a6c748459a165f",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C."
+    "fingerprint": "a9dd6d6d961e578e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./builder/types",
@@ -18338,8 +18338,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9a1dca0d29183694",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C."
+    "fingerprint": "8e68d4f5cc6b6ede",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -18347,8 +18347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1795e96c6ab7e38a",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields."
+    "fingerprint": "5414a5bab21f30f1",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/pending/undefined-filter-values and upgrade-instructions/pending/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -18356,8 +18356,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d2fa394dcab881c6",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches `AggregateBuilder` and `AggregateSpec` through `aggregate`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields."
+    "fingerprint": "5706c1520147467e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches `AggregateBuilder` and `AggregateSpec` through `aggregate`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -18365,8 +18365,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b60e7561f420ca9c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `create` takes no row for a polymorphic model without `variant()`, and requires the fields a variant declares required. See upgrade-instructions/pending/create-through-variant. Conditions are Boolean fields."
+    "fingerprint": "dbf267ee4e82c075",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `create` takes no row for a polymorphic model without `variant()`, and requires the fields a variant declares required. See upgrade-instructions/pending/create-through-variant. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -18374,8 +18374,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b60e7561f420ca9c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `create` takes no row for a polymorphic model without `variant()`, and requires the fields a variant declares required. See upgrade-instructions/pending/create-through-variant. Conditions are Boolean fields."
+    "fingerprint": "dbf267ee4e82c075",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/pending/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `create` takes no row for a polymorphic model without `variant()`, and requires the fields a variant declares required. See upgrade-instructions/pending/create-through-variant. Conditions are Boolean fields. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./orm-client",
@@ -18419,8 +18419,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7b9a12ed2b29c294",
-    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C."
+    "fingerprint": "6b5e1d415f2106c3",
+    "reason": "It reaches `IndexConstraint`, whose `fields` may now hold a column written with `sort(...)`, as `{ field, direction?, nulls? }`, beside a field name, and `constraints.index`, whose first type parameter is now the tuple of the column references it is given rather than of their field names. Read a field's name with `typeof field === 'string' ? field : field.field`. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/pending/remove-default-sql. BuiltinFunctions gains C. `fns.in` and `fns.notIn` over a list whose elements can be null are typed nullable, as the database returns null for a value it does not find in a list that holds a null."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -18518,7 +18518,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ba88d780304ecfe0",
+    "fingerprint": "40162d55b9816241",
     "reason": "It reaches `IncludeScalar`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. BuiltinFunctions gains C."
   },
   {
@@ -18527,7 +18527,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1795e96c6ab7e38a",
+    "fingerprint": "5414a5bab21f30f1",
     "reason": "`GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/pending/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. Conditions are Boolean fields."
   },
   {
@@ -18581,7 +18581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "40a4c3391fc4922b",
+    "fingerprint": "14165f57df8da534",
     "reason": "It reaches the `AggregateSelector` its methods return. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields. BuiltinFunctions gains C."
   }
 ]
