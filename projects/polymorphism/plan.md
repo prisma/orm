@@ -15,7 +15,9 @@ The spec and this plan go into the first slice pull request to open. The new ADR
 | Step 0 | Merged (#31105, #31117, #31118) |
 | 1 | Merged (#31520) |
 | 2 | Merged (#31552) |
-| 2b, 4, 3 | Not started (after step 0) |
+| 2b | Merged (#31553) |
+| 4 | Merged (#31555) |
+| 3 | Not started (after step 0) |
 | 3a | Merged (#31516) |
 | 5 | Merged (#31521) |
 | 6 | Merged (#31541) |
@@ -63,6 +65,7 @@ Will approves each slice pull request when its four checks hold on the latest co
 - **Acceptance criteria:** spec 12's own-table half through `variant()`.
 - **Validation:** PGlite integration tests for update, create, the refusal, and rollback when the variant write fails; statement-graph unit tests.
 - **Notes:** today `upsertGraph` in `collection-graphs.ts` is one `INSERT … ON CONFLICT` on one table. The new graph upserts the base row, refuses a key another variant holds, then upserts the variant row. State the concurrency behaviour in the pull request (two concurrent upserts of the same new key; an upsert racing a create of another variant) and test what can be tested.
+- **As built:** four statements in one transaction: the base row's upsert, which locks the row and returns its key; the check that the row is of the variant, which reads the base table alone; the variant row's upsert under that key; and a read of the row from both tables. With `where()`, the read of the row the conflict values match comes first, and the filter is checked after both tables are written. It needs `db.returning`, as `create()` on such a variant does. Without `where()`, a base row whose variant row is missing gets one from the `create` values; with `where()`, that row is outside the collection and the upsert is refused. Create values are split between the two tables by field, which also fixes `create()` and `createAll()`: they wrote one value to both tables when a variant's own table had a column name its base also used.
 
 ### 3a. `variant-collection-classes` — a custom collection class for a variant model is refused
 
@@ -121,7 +124,7 @@ Each slice records upgrade instructions (the `record-upgrade-instructions` skill
 | 2b | — | README (upsert on own-table variants) |
 | 2 | `variant()` bulk writes need a `where`; `select`/`include` before `variant()` | ADR 265 amendment; ADR 259 fragment change |
 | 3a | Custom class for a variant | README note |
-| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED` | Error reference |
+| 4 | `ORM.VARIANT_REQUIRED`; `ORM.FIELD_REQUIRED`; `create` on any model needs its required key fields or a relation callback; `meta.variant` is always the discriminator value | Error reference; ADR 265 amendment |
 | 3 | `db.Bug` scope and fields; `include` through an own-table variant relation; `db.fragment` declaring a shared-table variant's required own field `.optional()` stops matching `db.Bug` | New ADR; pointers from ADR 173, 174, 259 |
 | 5 | Four contract shapes; `defineContract` keys | Error reference |
 | 6 | `@@map` move; shared-column rename | `migrations.md` |
@@ -166,6 +169,7 @@ Before each slice opens, check these for overlap and merge `main` in after any o
 
 ## Revisions
 
+- 2026-12-22: slice 4 decisions. The refusal of a create without `variant()` is on the data in the types, not on the receiver, so generic classes and functions that create rows keep compiling; data typed `any` compiles, and `ORM.VARIANT_REQUIRED` catches it. The run-time check is also where rows are mapped to columns, so a hand-built relation mutation is refused. `null` counts as missing for `ORM.FIELD_REQUIRED`, `createAll([])` on the base is refused at run time, an unknown field is reported before a missing one, `meta.method` has no parentheses, and `meta.variant` is the discriminator value in every ORM error of both clients, with the model's name in `meta.variantModel` where a refusal needs it. For every model, `create` takes a row without a required foreign key only with a relation callback; a row with neither used to compile. The same holds for a required field another relation points to, such as an `id` without a default. Type cost, against slice 2's branch: `prisma-8-demo` 1,246,206 to 1,250,855 instantiations (+0.4%); eight creates on the polymorphism fixture, with the client's source, 690,719 to 712,630 (+3.2%). For slice 3: `assertRequiredVariantFields` reads only the row's scalar data, so when a variant's own relation callback or a parent supplies a required foreign key of the variant, that key must count as given, or `ORM.FIELD_REQUIRED` refuses a correct create.
 - 2026-12-22: after `variant()`, an update value that reads the other table of a variant stored in its own table (such as `priority: f.id`) is refused with `ORM.OPERATION_UNSUPPORTED` before any statement, because each table is written by its own statement; a value that reads its own table works. Support can come later without breaking anyone; the owner of orm-update-expressions, whose decision 6 assumed update data takes the base model's fields only, is told by the coordinator. An update that sets a field or a foreign key in either table of a variant's row applies the update defaults of both tables; an `updateFirst` whose callbacks only write related rows applies none. Aggregate selectors and include reducers hold a `ColumnRef`, like `distinct` and `groupBy`.
 - 2026-12-22: a fragment for any model matches a narrowed variant's own field on the field's declared nullability, not its shared column's. A required variant field is required in the types, the client and the database (on PostgreSQL slice 1's check keeps it non-null), so the body sees it as never null; matching the column made a user declare `.optional()` for a field that is never null. Slice 4 moves create input to the domain field for the same reason.
 - 2026-12-22: slice 2 also covers include reducers, `orderByField`, the declared fields of `db.fragment` and a variant's own relations in `updateFirst` data after `variant()`, found by its review; the own relations because `db.Feature.updateFirst` with one compiles on main.

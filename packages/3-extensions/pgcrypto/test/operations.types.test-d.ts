@@ -28,13 +28,66 @@ describe('pgcrypto operation types', () => {
 
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
       digest: Uint8Array;
+      hmac: Uint8Array | null;
+      crypt: string | null;
+      salt: string;
+      encrypted: Uint8Array | null;
+      decrypted: string | null;
+      random: Uint8Array;
+    }>();
+  });
+
+  test('a result is not null when no argument can be', () => {
+    const plan = db.sql.public.account
+      .select((f, fns) => ({
+        digest: fns.pgcryptoDigest(f.email, 'sha256'),
+        hmac: fns.pgcryptoHmac(f.email, 'key', 'sha256'),
+        crypt: fns.pgcryptoCrypt('password', f.email),
+        salt: fns.pgcryptoGenSalt(f.email),
+        encrypted: fns.pgcryptoPgpSymEncrypt(f.email, 'phrase'),
+        decrypted: fns.pgcryptoPgpSymDecrypt(new Uint8Array(), 'phrase'),
+      }))
+      .build();
+
+    expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
+      digest: Uint8Array;
       hmac: Uint8Array;
       crypt: string;
       salt: string;
       encrypted: Uint8Array;
       decrypted: string;
-      random: Uint8Array;
     }>();
+  });
+
+  test('a result is nullable when any argument is, whichever it is', () => {
+    const plan = db.sql.public.account
+      .select((f, fns) => ({
+        digest: fns.pgcryptoDigest('value', f.note),
+        hmac: fns.pgcryptoHmac('value', 'key', f.note),
+        crypt: fns.pgcryptoCrypt(f.note, 'salt'),
+        salt: fns.pgcryptoGenSalt(f.note, 12),
+        encrypted: fns.pgcryptoPgpSymEncrypt('value', 'phrase', f.note),
+        decrypted: fns.pgcryptoPgpSymDecrypt(new Uint8Array(), f.note),
+      }))
+      .build();
+
+    expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
+      digest: Uint8Array | null;
+      hmac: Uint8Array | null;
+      crypt: string | null;
+      salt: string | null;
+      encrypted: Uint8Array | null;
+      decrypted: string | null;
+    }>();
+  });
+
+  test('a method of a nullable field compares its result with null too', () => {
+    accounts
+      .where((a) => a.note.pgcryptoDigest('sha256').eq(null))
+      .where((a) => a.note.pgcryptoHmac('key', 'sha256').eq(null))
+      .where((a) => a.note.pgcryptoCrypt('salt').eq(null))
+      .where((a) => a.note.pgcryptoPgpSymEncrypt('phrase').eq(null))
+      .where((a) => a.secret.pgcryptoPgpSymDecrypt('phrase').eq(null));
   });
 
   test('the ORM offers the operations as methods of text fields and of Bytes fields, and in fns', () => {

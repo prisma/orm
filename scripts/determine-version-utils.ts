@@ -117,12 +117,12 @@ export function planDispatchPublish(
 }
 
 /**
- * The version of a development build of `baseVersion`, given the version the anchor package has
- * under the `dev` dist-tag. Every package is published at it. From Prisma 8 it is the upcoming
+ * The version of a development build of `baseVersion`, given the newest one published so
+ * far (`latestDevVersionOf`). Every package is published at it. From Prisma 8 it is the upcoming
  * release's root version followed by `-dev.N`, so it sorts below every version of that release and
  * above `baseVersion`: no range a user writes on a release accepts it. The counter goes up by one
- * for each build of one upcoming release and starts again at 1 for the next. A development build
- * with a suffix the repository does not publish stops here, naming it.
+ * for each build of one upcoming release and starts again at 1 for the next. It refuses a
+ * `latestDevVersion` with a suffix the repository does not publish, naming it.
  */
 export function composeDevVersion(
   baseVersion: string,
@@ -135,6 +135,24 @@ export function composeDevVersion(
       ? latest.dev + 1
       : 1;
   return { version: `${upcoming}-dev.${buildNumber}`, tag: 'dev' };
+}
+
+/**
+ * The newest development build towards the release after `baseVersion`. The registry shows a build
+ * only minutes after accepting it, so `versions` has to include the git tags as well as the `dev`
+ * dist-tag: a number read from the dist-tag alone can already belong to another commit.
+ */
+export function latestDevVersionOf(
+  baseVersion: string,
+  versions: readonly string[],
+): string | undefined {
+  const prefix = `${upcomingRootVersion(baseVersion)}-dev.`;
+  const numbers = versions
+    .filter((version) => version.startsWith(prefix))
+    .map((version) => version.slice(prefix.length))
+    .filter((number) => /^\d+$/.test(number))
+    .map(Number);
+  return numbers.length === 0 ? undefined : `${prefix}${Math.max(...numbers)}`;
 }
 
 /**

@@ -101,7 +101,7 @@ describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
 
     // distanceSphere returns metres on the WGS84 sphere; values must
     // be monotonic non-negative.
-    const meters = rows.map((r) => r.meters);
+    const meters = rows.map((r) => r.meters ?? Number.NaN);
     expect(meters.every((m) => m >= 0)).toBe(true);
     expect(meters).toEqual([...meters].sort((a, b) => a - b));
   });

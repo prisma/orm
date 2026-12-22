@@ -1,6 +1,7 @@
 import {
   buildOperation,
   type CodecTypesBase,
+  returnsNullOnNullInput,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import {
@@ -45,7 +46,10 @@ function call<Result extends string>(
   return buildOperation({
     method,
     args: [toSqlExpression(first), ...rest.map(toSqlExpression)],
-    returns: { codecId: result, nullable: false },
+    returns: returnsNullOnNullInput(
+      result,
+      args.map(({ value }) => value),
+    ),
     lowering: { targetFamily: 'sql', template: `${sqlFunction}(${placeholders.join(', ')})` },
   });
 }
@@ -56,21 +60,21 @@ export function pgcryptoQueryOperations<CT extends CodecTypesBase>(): QueryOpera
   return {
     pgcryptoDigest: {
       self: TEXTUAL,
-      impl: (data, algorithm) =>
+      impl: (data: unknown, algorithm: unknown) =>
         call('pgcryptoDigest', 'digest', PG_BYTEA_CODEC_ID, text(data), text(algorithm)),
     },
     pgcryptoHmac: {
       self: TEXTUAL,
-      impl: (data, key, algorithm) =>
+      impl: (data: unknown, key: unknown, algorithm: unknown) =>
         call('pgcryptoHmac', 'hmac', PG_BYTEA_CODEC_ID, text(data), text(key), text(algorithm)),
     },
     pgcryptoCrypt: {
       self: TEXTUAL,
-      impl: (password, salt) =>
+      impl: (password: unknown, salt: unknown) =>
         call('pgcryptoCrypt', 'crypt', PG_TEXT_CODEC_ID, text(password), text(salt)),
     },
     pgcryptoGenSalt: {
-      impl: (type, ...iterationCount) =>
+      impl: (type: unknown, ...iterationCount: readonly unknown[]) =>
         call(
           'pgcryptoGenSalt',
           'gen_salt',
@@ -81,7 +85,7 @@ export function pgcryptoQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     },
     pgcryptoPgpSymEncrypt: {
       self: TEXTUAL,
-      impl: (data, passphrase, ...options) =>
+      impl: (data: unknown, passphrase: unknown, ...options: readonly unknown[]) =>
         call(
           'pgcryptoPgpSymEncrypt',
           'pgp_sym_encrypt',
@@ -93,7 +97,7 @@ export function pgcryptoQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     },
     pgcryptoPgpSymDecrypt: {
       self: BYTEA_REF,
-      impl: (message, passphrase, ...options) =>
+      impl: (message: unknown, passphrase: unknown, ...options: readonly unknown[]) =>
         call(
           'pgcryptoPgpSymDecrypt',
           'pgp_sym_decrypt',
@@ -104,7 +108,7 @@ export function pgcryptoQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         ),
     },
     pgcryptoGenRandomBytes: {
-      impl: (count) =>
+      impl: (count: unknown) =>
         call('pgcryptoGenRandomBytes', 'gen_random_bytes', PG_BYTEA_CODEC_ID, int4(count)),
     },
   };

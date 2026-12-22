@@ -29,6 +29,9 @@ beforeEach(() => {
   database.exec(
     'create table tasks (id integer primary key, title text not null, kind text not null, code text unique, severity text, effort integer)',
   );
+  database.exec(
+    'create table features (id integer primary key references tasks(id), priority integer not null)',
+  );
   database.exec("insert into tasks (id, title, kind, severity) values (1, 'Crash', 'bug', 'high')");
   database.close();
 });
@@ -88,5 +91,58 @@ describe('upsert() on a variant without RETURNING', () => {
       meta: { method: 'upsert()', model: 'Task', variant: 'chore', reason: 'null-conflict-value' },
     });
     expect(await db.orm.Task.select('id', 'kind').all()).toEqual([{ id: 1, kind: 'bug' }]);
+  });
+});
+
+describe('upsert() on a variant stored in its own table', () => {
+  it('writes both tables with RETURNING, and is refused when a row of another variant holds its key', async () => {
+    await using db = sqlite({
+      contract: contracts['with RETURNING'],
+      path,
+      verifyContractSignature: false,
+    });
+    const features = db.orm.Task.variant('feature').select('id', 'title', 'priority');
+    const upsert = (id: number, title: string, priority: number) =>
+      features.upsert({ create: { id, title, priority }, update: { title, priority } });
+
+    expect({
+      created: await upsert(2, 'Dark mode', 1),
+      updated: await upsert(2, 'Dark theme', 2),
+    }).toEqual({
+      created: { id: 2, title: 'Dark mode', priority: 1 },
+      updated: { id: 2, title: 'Dark theme', priority: 2 },
+    });
+    await expect(upsert(1, 'Export', 3)).rejects.toMatchObject({
+      code: 'ORM.VARIANT_KEY_CONFLICT',
+    });
+    expect({
+      tasks: await db.orm.Task.select('id', 'title', 'kind').all(),
+      features: await features.all(),
+    }).toEqual({
+      tasks: [
+        { id: 1, title: 'Crash', kind: 'bug' },
+        { id: 2, title: 'Dark theme', kind: 'feature' },
+      ],
+      features: [{ id: 2, title: 'Dark theme', priority: 2 }],
+    });
+  });
+
+  it('is refused without RETURNING, as create() is, before it writes', async () => {
+    await using db = sqlite({
+      contract: contracts['without RETURNING'],
+      path,
+      verifyContractSignature: false,
+    });
+
+    await expect(
+      db.orm.Task.variant('feature').upsert({
+        create: { id: 2, title: 'Dark mode', priority: 1 },
+        update: {},
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      meta: { capability: 'returning', method: 'upsert()', model: 'Task', variant: 'feature' },
+    });
+    expect(await db.orm.Task.select('id').all()).toEqual([{ id: 1 }]);
   });
 });

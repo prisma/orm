@@ -159,7 +159,7 @@ import { resolveConflict, variantInOwnTableOf } from './statement-graph/conflict
 import { Graph } from './statement-graph/graph';
 import { describeCollectionRead } from './statement-graph/read-graph';
 import { executeGraph, queryGraph } from './statement-graph/run-graph';
-import { mtiCreateContextOf, updatesNothing, updateValuesOf } from './statement-graph/storage-rows';
+import { ownTableVariantOf, updatesNothing, updateValuesOf } from './statement-graph/storage-rows';
 import {
   type AggregateBuilder,
   type AggregateIncludeReducers,
@@ -188,11 +188,11 @@ import {
   type InferRootRow,
   type ModelCallbackTools,
   type MutationCreateInput,
-  type MutationCreateInputWithRelations,
   type MutationUpdateInput,
   type RelatedModelName,
   type RelationTargetNamespace,
   type ResolvedCreateInput,
+  type ResolvedCreateInputWithRelations,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
   type ScalarUpdateValues,
@@ -218,8 +218,10 @@ import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './
 import {
   assertBulkWriteIgnoresNothing,
   assertCreateIgnoresNothing,
+  assertCreatesThroughVariant,
   assertRelationUpdateIgnoresNothing,
   assertWriteHasCondition,
+  type CreateMethod,
 } from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
@@ -846,7 +848,8 @@ export class CollectionBase<
           meta: {
             method: 'variant',
             model: this.modelName,
-            variant: polyInfo?.variants.get(selectedVariantValue)?.modelName,
+            variant: selectedVariantValue,
+            variantModel: polyInfo?.variants.get(selectedVariantValue)?.modelName,
             selectedValue: selectedVariantValue,
             reason: 'variant-already-selected',
           },
@@ -2275,20 +2278,38 @@ export class CollectionBase<
   ): Promise<CollectionRowOf<Self>>;
   async create<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
-    data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+    data: ResolvedCreateInputWithRelations<
+      TContract,
+      ModelName,
+      State['variantValue'],
+      State['nsId']
+    >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+    data:
+      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
   async create(
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('create');
     assertCreateIgnoresNothing(this.state, this.modelName, 'create()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'create');
     return runOrmCall(
@@ -2302,7 +2323,12 @@ export class CollectionBase<
     queryable: CollectionQueryable,
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
   ): Promise<Row> {
     const parsed = parseMutationInput(
       this.contract,
@@ -2403,6 +2429,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('createAll');
     assertCreateIgnoresNothing(this.state, this.modelName, 'createAll()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAll()');
@@ -2432,11 +2459,11 @@ export class CollectionBase<
       readonly Record<string, unknown>[],
       'resolved create inputs are model-field records for storage mapping'
     >(data);
-    const mtiContext = mtiCreateContextOf(this.#descriptionOptions());
-    if (mtiContext) {
+    const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
+    if (ownTableVariant) {
       const graph = createVariantGraph(
         this.#descriptionOptions(),
-        mtiContext,
+        ownTableVariant,
         rows.map((scalarData) => ({ scalarData, relationMutations: [] })),
         'createAll',
       );
@@ -2474,6 +2501,12 @@ export class CollectionBase<
     return { columns };
   }
 
+  #assertCreatesThroughVariant(method: CreateMethod): void {
+    const { contract, modelName, namespaceId, state } = this;
+    const { variantValue } = state;
+    assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
+  }
+
   #assertNotMtiVariant(method: string): void {
     this.#refuseOnMtiVariant(
       method,
@@ -2482,12 +2515,13 @@ export class CollectionBase<
   }
 
   #refuseOnMtiVariant(method: string, message: string): void {
-    if (!mtiCreateContextOf(this.#descriptionOptions())) return;
+    if (!ownTableVariantOf(this.#descriptionOptions())) return;
     throw ormError('ORM.OPERATION_UNSUPPORTED', message, {
       meta: {
         method,
         model: this.modelName,
-        variant: this.#variantModelName(),
+        variant: this.state.variantValue,
+        variantModel: this.#variantModelName(),
         reason: 'mti-variant',
       },
     });
@@ -2540,6 +2574,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): Promise<number> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('createAndCount');
     assertCreateIgnoresNothing(this.state, this.modelName, 'createAndCount()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAndCount()');
@@ -2590,10 +2625,11 @@ export class CollectionBase<
    *
    * // Conditional create: with `update: {}` the row is returned whether it
    * // was inserted or already existed. When it already exists, the conflict
-   * // clause assigns the first conflict column its own value, which is an
-   * // update: update triggers fire, the row is locked until the transaction
-   * // ends, the caller needs UPDATE privilege on the table, and the call
-   * // fails if that column is generated. `conflictOn` must reference the
+   * // clause assigns the first conflict column (on a polymorphic model, the
+   * // discriminator) its own value, which is an update: update triggers
+   * // fire, the row is locked until the transaction ends, the caller needs
+   * // UPDATE privilege on the table, and the call fails if that column is
+   * // generated. `conflictOn` must reference the
    * // constraint that makes the row "already exist"; omit it only when the
    * // conflict is on the primary key.
    * await db.orm.User.upsert({
@@ -2603,7 +2639,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
+   * After `variant(...)`, a key a row of another variant holds is refused with `ORM.VARIANT_KEY_CONFLICT`, and a variant stored in its own table is written in both tables. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2631,7 +2667,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    this.#assertNotMtiVariant('upsert()');
+    this.#assertCreatesThroughVariant('upsert');
     assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 

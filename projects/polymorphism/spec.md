@@ -141,6 +141,8 @@ Each has upgrade instructions and a release-note entry.
 | A custom class registered for a variant model | Refused when the client is created | Register the class for the base; call `variant()` |
 | `db.Task.create({ type, ... })`, base create with a discriminator default, base `createAll`, nested `r.create(...)` on a polymorphic target | Type error and `ORM.VARIANT_REQUIRED` | Use `variant('bug').create(...)` |
 | `variant('bug').create({ title })` without a required own field | Type error and `ORM.FIELD_REQUIRED` | Supply the field |
+| `create` on any model without a required foreign key or a relation callback compiled, and the database refused it | Type error | Supply the key or a callback |
+| `meta.variant` of `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` was the name of the variant's model | The discriminator value, as in every other ORM error; the model's name is in `meta.variantModel` | Read `meta.variantModel` |
 | `select`/`include` before `variant()` | Result type is the selection or keeps the include | Remove casts that worked around it |
 | `include` through a relation to an own-table variant returned own fields only; nested `deleteAll` left the base row | Full rows; deletes both | None |
 | No check on required shared-table variant fields | Derived check; storage hash changes | Run `db update` or `migration plan`; backfill existing nulls when asked |
@@ -148,7 +150,7 @@ Each has upgrade instructions and a release-note entry.
 | Renaming a shared-column variant field planned a new column | Asks | Answer, or write the migration by hand |
 | Four contract shapes accepted; `defineContract` ignored polymorphism keys | Refused at emit | Change the schema as the diagnostic says |
 
-The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, and base rows whose discriminator names an own-table variant with no variant row, with what to do about each.
+The upgrade instructions also give queries that find rows damaged by the defects on earlier release candidates: shared-table variant rows with null in a required field, base rows whose discriminator names an own-table variant with no variant row, and rows of an own-table variant where a base field and a variant field map to the same column name, where an earlier `create()`, `createAll()` or nested `r.variant(value).create()` wrote one of the two values, the one given last, to both tables, with what to do about each. For the last kind a query can only find rows where the two columns are equal; it cannot prove that they are wrong.
 
 ## Non-goals
 
