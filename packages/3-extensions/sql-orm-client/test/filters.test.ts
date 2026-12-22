@@ -8,6 +8,7 @@ import {
   OrExpr,
   ParamRef,
 } from '@internal/sql-relational-core/ast';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { all, and, isAll, not, or, shorthandToWhereExpr } from '../src/filters';
@@ -79,7 +80,7 @@ describe('filters', () => {
     expect(all()).toEqual(AndExpr.true());
   });
 
-  describe('and, or and not of typed conditions', () => {
+  describe('and, or and not of Boolean fields', () => {
     const user = createModelAccessor(
       context,
       'public',
@@ -88,20 +89,23 @@ describe('filters', () => {
     );
     const notNull = user.id.eq(1);
     const nullable = user.invitedById.eq(1);
+    const plain = new ExpressionImpl(BinaryExpr.eq(ColumnRef.of('users', 'id'), ParamRef.of(2)), {
+      codecId: 'pg/bool@1',
+      nullable: false,
+    });
+    const expressionKeys = ['ast', 'projectionAst', 'returnType'];
+    const condition = (isNullable: boolean) => ({ codecId: 'pg/bool@1', nullable: isNullable });
 
-    it('return a condition of the operands codec, nullable when an operand is', () => {
-      expect(and(notNull, user.name.eq('a')).returnType).toEqual({
-        codecId: 'pg/bool@1',
-        nullable: false,
-      });
-      expect(and(notNull, nullable).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
-      expect(or(notNull, user.name.eq('a')).returnType).toEqual({
-        codecId: 'pg/bool@1',
-        nullable: false,
-      });
-      expect(or(nullable, notNull).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
-      expect(not(notNull).returnType).toEqual({ codecId: 'pg/bool@1', nullable: false });
-      expect(not(nullable).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
+    it('return an expression without methods, nullable when an operand is', () => {
+      expect(and(notNull, user.name.eq('a')).returnType).toEqual(condition(false));
+      expect(and(notNull, nullable).returnType).toEqual(condition(true));
+      expect(or(notNull, user.name.eq('a')).returnType).toEqual(condition(false));
+      expect(or(nullable, notNull).returnType).toEqual(condition(true));
+      expect(not(notNull).returnType).toEqual(condition(false));
+      expect(not(nullable).returnType).toEqual(condition(true));
+      expect(Object.keys(and(notNull, nullable)).sort()).toEqual(expressionKeys);
+      expect(Object.keys(or(notNull, nullable)).sort()).toEqual(expressionKeys);
+      expect(Object.keys(not(notNull)).sort()).toEqual(expressionKeys);
     });
 
     it('build the node of the combination', () => {
@@ -112,6 +116,25 @@ describe('filters', () => {
         OrExpr.of([notNull.buildAst(), nullable.buildAst()]),
       );
       expect(not(notNull).buildAst()).toEqual(new NotExpr(notNull.buildAst()));
+    });
+
+    it('return an expression without methods with a typed operand that is not a field first', () => {
+      const combined = and(plain, nullable);
+      expect(combined.returnType).toEqual(condition(true));
+      expect(Object.keys(combined).sort()).toEqual(expressionKeys);
+      expect(combined.buildAst()).toEqual(AndExpr.of([plain.buildAst(), nullable.buildAst()]));
+    });
+
+    it('return an expression without methods when no operand is a field', () => {
+      const combined = and(plain, plain);
+      expect(combined.returnType).toEqual(condition(false));
+      expect(Object.keys(combined).sort()).toEqual(expressionKeys);
+      expect(not(plain).returnType).toEqual(condition(false));
+    });
+
+    it('take fields that carry no symbol property', () => {
+      expect(Object.getOwnPropertySymbols(notNull)).toEqual([]);
+      expect(Object.getOwnPropertySymbols(user.id)).toEqual([]);
     });
 
     it('return a node with a node operand or no operand', () => {

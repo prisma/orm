@@ -2,7 +2,9 @@ import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import {
   BinaryExpr,
   ColumnRef,
+  EqColJoinOn,
   type ExistsExpr,
+  JoinAst,
   LiteralExpr,
   ParamRef,
   TableSource,
@@ -129,7 +131,7 @@ describe('aliased tables in collection state', () => {
     expect(plan.params).toEqual(['Queued', 'feature']);
   });
 
-  it('aliases a relation filter that targets one of the base model MTI variant tables', () => {
+  it('reads a relation filter to a variant with its own table from the base table joined to it, each under its own alias', () => {
     const contract = withPatchedDomainModels(buildMixedPolyContract(), (models) => {
       const task = blindCast<{ relations: Record<string, unknown> }, 'Task model entry'>(
         models['Task'],
@@ -163,9 +165,19 @@ describe('aliased tables in collection state', () => {
 
     const exists = blindCast<ExistsExpr, 'some() builds an EXISTS'>(accessor['features']?.some());
 
-    expect(exists.subquery.from).toEqual(TableSource.named('features', 'features_2', 'public'));
-    expect(exists.subquery.where).toEqual(
-      BinaryExpr.eq(ColumnRef.of('features_2', 'assignee_id'), ColumnRef.of('tasks', 'id')),
-    );
+    expect(exists.subquery.from).toEqual(TableSource.named('tasks', 'tasks_2', 'public'));
+    expect(exists.subquery.joins).toEqual([
+      JoinAst.inner(
+        TableSource.named('features', 'features_2', 'public'),
+        EqColJoinOn.of(ColumnRef.of('tasks_2', 'id'), ColumnRef.of('features_2', 'id')),
+      ),
+    ]);
+    expect(exists.subquery.where).toMatchObject({
+      kind: 'and',
+      exprs: [
+        BinaryExpr.eq(ColumnRef.of('features_2', 'assignee_id'), ColumnRef.of('tasks', 'id')),
+        { op: 'eq', left: ColumnRef.of('tasks_2', 'type'), right: { value: 'feature' } },
+      ],
+    });
   });
 });

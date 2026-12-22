@@ -106,7 +106,6 @@ export function defineConfig<const Path extends string>(
           ),
           capabilityMixins,
           missingRequiredCapabilities: {
-            kind: 'refuse',
             message: capabilitiesBlockMissing(requiredCapabilityLists),
           },
         });

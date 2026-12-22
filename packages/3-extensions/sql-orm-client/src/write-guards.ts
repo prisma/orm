@@ -1,4 +1,11 @@
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression, ColumnRef } from '@internal/sql-relational-core/ast';
+import {
+  getOwnRequiredFields,
+  type PolymorphismVariantInfo,
+  resolvePolymorphismInfo,
+} from './collection-contract';
 import { ormError } from './orm-errors';
 import type { CollectionState } from './types';
 
@@ -196,6 +203,73 @@ export function assertCreateIgnoresNothing(
         distinct: columnsOf(distinct),
         distinctOn: columnsOf(distinctOn),
       },
+    },
+  );
+}
+
+/** The methods that write new rows. */
+export type CreateMethod = 'create' | 'createAll' | 'createAndCount' | 'upsert';
+
+interface CreateTarget {
+  readonly modelName: string;
+  readonly namespaceId: string;
+  readonly variantValue: string | undefined;
+}
+
+/** Throws `ORM.VARIANT_REQUIRED` when `method` would write new rows of a polymorphic model without `variant()`, which sets the discriminator and writes the variant's own row. */
+export function assertCreatesThroughVariant(
+  contract: Contract<SqlStorage>,
+  { modelName, namespaceId, variantValue }: CreateTarget,
+  method: CreateMethod,
+): void {
+  if (variantValue !== undefined) {
+    return;
+  }
+  const polymorphism = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  if (polymorphism === undefined) {
+    return;
+  }
+  const variants = [...polymorphism.variants.keys()];
+  throw ormError(
+    'ORM.VARIANT_REQUIRED',
+    `${method}() on polymorphic model "${modelName}" needs a variant: call variant(value) first`,
+    {
+      why: `Every row of model "${modelName}" is a row of one of its variants, and only a write through variant(value) sets the discriminator "${polymorphism.discriminatorField}" and writes the variant's own fields. A default on the discriminator does not choose a variant.`,
+      fix: `Call variant(value) before ${method}(). The values are ${listed(
+        variants.map((value) => `"${value}"`),
+        'and',
+      )}.`,
+      meta: { method, model: modelName, namespaceId, variants },
+    },
+  );
+}
+
+/** Throws `ORM.FIELD_REQUIRED` when a new row of `variant` has no value for a field the variant declares required. `columnsFromRelations` are the columns of the variant's table that a relation callback or the parent of a nested create fills. The database does not refuse such a row on every target, because the column of a variant that shares its base's table is nullable. */
+export function assertRequiredVariantFields(
+  contract: Contract<SqlStorage>,
+  modelName: string,
+  variant: PolymorphismVariantInfo,
+  row: Readonly<Record<string, unknown>>,
+  method: CreateMethod,
+  columnsFromRelations: readonly string[],
+): void {
+  const missing = getOwnRequiredFields(contract, variant.namespaceId, variant.modelName).find(
+    ({ name, column, hasDefault }) => {
+      if (columnsFromRelations.includes(column)) return false;
+      const value = Object.hasOwn(row, name) ? row[name] : undefined;
+      return value === null || (value === undefined && !hasDefault);
+    },
+  );
+  if (missing === undefined) {
+    return;
+  }
+  throw ormError(
+    'ORM.FIELD_REQUIRED',
+    `${method}() on variant "${variant.modelName}" of model "${modelName}" has no value for the required field "${missing.name}"`,
+    {
+      why: `The contract declares "${missing.name}" required on "${variant.modelName}".`,
+      fix: `Give "${missing.name}" a value that is not null or undefined.`,
+      meta: { method, model: modelName, field: missing.name, variant: variant.value },
     },
   );
 }

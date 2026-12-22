@@ -27,7 +27,8 @@ import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
 import { ormError } from './orm-errors';
-import type { ModelCallbackTools, ModelIndexReferences, OrderOptions, OrmFunctions } from './types';
+import { fieldOf } from './scalar-field';
+import type { ModelCallbackTools, OrderOptions, OrmFunctions } from './types';
 import {
   assertBoundOperands,
   assertConditionPart,
@@ -73,19 +74,36 @@ function orderable(expression: Expression<ScopeField>): unknown {
   });
 }
 
-function orderableValue(context: ExecutionContext, result: unknown): unknown {
+function isBooleanScalar(context: ExecutionContext, expression: Expression<ScopeField>): boolean {
+  return (
+    expression.returnType.many !== true &&
+    codecTraits(context, expression.returnType.codecId).includes('boolean')
+  );
+}
+
+function orderableValue(
+  context: ExecutionContext,
+  result: unknown,
+  place: ComparisonPlace,
+): unknown {
   if (!isExpression(result)) return result;
-  if (codecTraits(context, result.returnType.codecId).includes('boolean')) return result;
-  return orderable(result);
+  return isBooleanScalar(context, result) ? fieldOf(result, context, place) : orderable(result);
 }
 
 function orderableRaw(
   raw: (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) => RawSqlBuilder,
+  context: ExecutionContext,
+  place: ComparisonPlace,
 ) {
   return (strings: TemplateStringsArray, ...values: RawSqlInterpolation[]) => {
     const builder = raw(strings, ...values);
     return {
-      returns: (spec: Parameters<RawSqlBuilder['returns']>[0]) => orderable(builder.returns(spec)),
+      returns: (spec: Parameters<RawSqlBuilder['returns']>[0]) => {
+        const expression = builder.returns(spec);
+        return orderable(
+          isBooleanScalar(context, expression) ? fieldOf(expression, context, place) : expression,
+        );
+      },
     };
   };
 }
@@ -129,15 +147,17 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
     readonly codecTypes: CT;
     readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
   }>(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable, booleanCodecId);
-  const raw = orderableRaw(fns.raw);
+  const raw = orderableRaw(fns.raw, context, place);
   return new Proxy(
     blindCast<OrmFunctions<TContract>, 'the handler answers every function name'>({}),
     {
       get(_target, prop) {
         if (typeof prop !== 'string') return undefined;
         if (prop === 'raw') return raw;
-        if (prop === 'and' || prop === 'or') return logical(prop, fns[prop], booleanCodecId);
-        const fn: unknown = Reflect.get(fns, prop);
+        const fn: unknown =
+          prop === 'and' || prop === 'or'
+            ? logical(prop, fns[prop], booleanCodecId)
+            : Reflect.get(fns, prop);
         if (typeof fn !== 'function') return fn;
         if (operations.byName.has(prop)) {
           return (...args: unknown[]) => {
@@ -145,14 +165,17 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
             if (isExpression(result)) {
               assertBoundOperands(result.buildAst(), prop, place);
             }
-            return orderableValue(context, result);
+            return orderableValue(context, result, place);
           };
         }
-        if (!isBuiltinComparison(prop)) return fn;
+        if (!isBuiltinComparison(prop)) {
+          return (...args: unknown[]) =>
+            orderableValue(context, Reflect.apply(fn, undefined, args), place);
+        }
         return (left: unknown, right: unknown) => {
           assertOperand(left, prop, place);
           assertOperand(right, prop, place);
-          return Reflect.apply(fn, undefined, [left, right]);
+          return orderableValue(context, Reflect.apply(fn, undefined, [left, right]), place);
         };
       },
     },
@@ -166,18 +189,19 @@ export function createCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string,
+  VariantValue extends string | undefined,
 >(
   context: ExecutionContext<TContract>,
   indexes: () => Readonly<Record<string, IndexReference>>,
   place: ComparisonPlace = {},
-): ModelCallbackTools<TContract, ModelName, NsId> {
+): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
   let resolved: Readonly<Record<string, IndexReference>> | undefined;
   return Object.freeze({
     fns: createOrmFunctions(context, place),
     get indexes() {
       resolved ??= indexes();
       return blindCast<
-        ModelIndexReferences<TContract, ModelName, NsId>,
+        ModelCallbackTools<TContract, ModelName, NsId, VariantValue>['indexes'],
         "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
       >(resolved);
     },

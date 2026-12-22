@@ -15,9 +15,9 @@ import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { prisma7Contract } from '../src/provider';
-import { postgresSourceContext } from './support';
+import { postgresSourceContext, requiredCapabilities } from './support';
 
-const postgres = { binding: prisma7PostgresBinding };
+const postgres = { binding: prisma7PostgresBinding, requiredCapabilities };
 
 /**
  * A stack whose text columns store a null default: their descriptor names a data type whose cast
@@ -101,7 +101,7 @@ describe('prisma7Contract', () => {
     ).toBe('out/c.json');
   });
 
-  it('lists none of the capabilities of the stack it is loaded with, and the profile hash of the empty list', async () => {
+  it('lists the capabilities it is given and none of the stack it is loaded with, with their profile hash', async () => {
     const schemaPath = join(scratchDir('capabilities'), 'schema.prisma');
     writeFileSync(
       schemaPath,
@@ -118,8 +118,8 @@ describe('prisma7Contract', () => {
           }
         : result.failure,
     ).toEqual({
-      requiredCapabilities: [],
-      profileHash: computeProfileHash({ requiredCapabilities: [] }),
+      requiredCapabilities,
+      profileHash: computeProfileHash({ requiredCapabilities }),
     });
   });
 
@@ -293,6 +293,7 @@ describe('prisma7Contract', () => {
       'datasource db {\n  provider = "postgresql"\n}\n\nmodel A {\n  id Int @id\n}\n',
     );
     const config = prisma7Contract('prisma/schema.prisma', {
+      requiredCapabilities,
       binding: {
         ...prisma7PostgresBinding,
         createNamespace: () => {
@@ -352,6 +353,7 @@ describe('prisma7Contract', () => {
       'datasource db {\n  provider = "postgresql"\n}\n\nmodel A {\n  id Int @id\n}\n',
     );
     const config = prisma7Contract('prisma/schema.prisma', {
+      requiredCapabilities,
       binding: {
         ...prisma7PostgresBinding,
         createNamespace: () => {

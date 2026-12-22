@@ -11,7 +11,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import { type Expression, isExpression } from '@internal/sql-relational-core/expression';
 import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import { callerColumn } from './collection-column-mapping';
-import { addressedModel, modelOf } from './collection-contract';
+import { addressedModel, addressedName, modelOf } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { hasTrait } from './column-codec';
 import { ormError } from './orm-errors';
@@ -132,8 +132,11 @@ export function shorthandToWhereExpr<
   method: FilterPlace['method'] = 'where',
   variantValue?: string,
 ): AnyExpression | undefined {
-  assertFilter(filters, { model: modelName, method });
   const contract = context.contract;
+  assertFilter(filters, {
+    model: addressedName(contract, namespaceId, modelName, variantValue),
+    method,
+  });
   const [addressedNamespaceId, addressed] = addressedModel(
     contract,
     namespaceId,

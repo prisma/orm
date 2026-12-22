@@ -272,6 +272,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     { reason: 'many-to-many relation', meta: { model: 'User', field: 'roles' } },
   ],
   [
+    'packages/3-extensions/sql-orm-client/test/fixtures/polymorphism-namespaces/generated/contract.json',
+    {
+      reason: 'is declared in more than one namespace',
+      meta: { modelName: 'Doc', namespaces: ['b', 'c'] },
+    },
+  ],
+  [
     'packages/3-extensions/supabase/test/fixtures/example-app/contract.json',
     {
       reason: 'in contract space "supabase"',

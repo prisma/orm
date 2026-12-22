@@ -109,10 +109,9 @@ export class Graph {
   }
 
   stateEdgesFor(node: StatementNode, links: readonly JunctionFilterData[] = []): StateEdge[] {
-    return uniqueTables([
-      ...tablesReadBy(node.statements),
-      ...links.map(({ junction }) => storageOf(junction)),
-    ]).map((table) => new StateEdge(this.#stateOf(table), table));
+    return uniqueTables(
+      tablesReadBy([...node.statements, ...links.map(({ linkedRows }) => linkedRows)]),
+    ).map((table) => new StateEdge(this.#stateOf(table), table));
   }
 
   nodeAt(id: NodeId): Node | undefined {

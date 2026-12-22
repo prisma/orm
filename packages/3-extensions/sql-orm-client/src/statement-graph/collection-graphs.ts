@@ -14,7 +14,7 @@ import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
 import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
-  addressedModel,
+  addressedName,
   hasContractCapability,
   isAutoIncrementColumn,
   resolvePolymorphismInfo,
@@ -77,6 +77,7 @@ import {
   addCreateWithRelations,
   addVariantCreates,
   type BeforeWrite,
+  noKeysFromParent,
   type ParentRow,
   rejectForeignKeyWithRelationMutation,
   type VariantInserts,
@@ -98,6 +99,7 @@ import {
   updatesNothing,
   updateValuesOf,
   variantCreateRowOf,
+  variantModelOf,
 } from './storage-rows';
 import { UnionAll } from './union-all';
 import { pinsUniqueKey } from './unique-condition';
@@ -158,7 +160,7 @@ export function addUpdateAll(
   returns: Returns,
   where: AnyExpression | undefined,
 ): NodeId {
-  const owner = { operation: 'updateAll', modelName: collection.modelName };
+  const owner = { operation: 'updateAll', modelName: nameOf(collection) };
   if (set.variantTable === undefined) {
     return updateRows(b, modelOf(collection), set.base, {
       where,
@@ -354,7 +356,7 @@ export function addUpdateFirst(
   set: UpdateValues,
   keyFilters: KeyFilters,
 ): void {
-  const owner = { operation: 'updateFirst', modelName: collection.modelName };
+  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
   if (set.variantTable !== undefined) {
     const locked = addFindOfFirstRelated(
       b,
@@ -467,11 +469,11 @@ export function updateFirstGraph(
 
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
-  const before = addBeforeWrite(b, model, parent, relationMutations);
+  const before = addBeforeWrite(b, model, parent, relationMutations, state.variantValue);
   const variantModel =
     state.variantValue === undefined
       ? undefined
-      : narrowedVariantModel(collection, state.variantValue, ownTable);
+      : variantModelOf(context.contract, model, state.variantValue);
   const variantParent: ParentRow = {
     rowBeforeWrite: row,
     setValues: ownTable === undefined ? set : variant,
@@ -479,7 +481,13 @@ export function updateFirstGraph(
   const variantBefore =
     variantModel === undefined || variantRelationMutations.length === 0
       ? nothingBefore
-      : addBeforeWrite(b, variantModel, variantParent, variantRelationMutations);
+      : addBeforeWrite(
+          b,
+          variantModel,
+          variantParent,
+          variantRelationMutations,
+          state.variantValue,
+        );
   const baseBefore: BeforeWrite =
     ownTable === undefined
       ? {
@@ -488,7 +496,7 @@ export function updateFirstGraph(
           unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
         }
       : before;
-  const owner = { operation: 'updateFirst', modelName: collection.modelName };
+  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
   const defaults = rowDefaults(context, [set, variant], [before, variantBefore]);
   const values = defaults.withDefaults(model, set, baseBefore);
   const variantValues =
@@ -548,26 +556,6 @@ export function updateFirstGraph(
     }),
   );
   return b.graph;
-}
-
-/** The variant the collection is narrowed to, as the model its own fields and relations belong to: on its own table when it has one. */
-function narrowedVariantModel(
-  collection: DescribeCollectionRowsOptions,
-  variantValue: string,
-  ownTable: AliasedTable | undefined,
-): Model {
-  const { context, namespaceId, modelName, state } = collection;
-  const [variantNamespaceId, variantModelName] = addressedModel(
-    context.contract,
-    namespaceId,
-    modelName,
-    variantValue,
-  );
-  return {
-    namespaceId: variantNamespaceId,
-    modelName: variantModelName,
-    tables: ownTable === undefined ? state.tables : { ...state.tables, root: ownTable },
-  };
 }
 
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
@@ -641,7 +629,7 @@ export function createAllGraph(
   if (data.length === 0) {
     return b.graph;
   }
-  const rows = createRowsOf(collection, data);
+  const rows = createRowsOf(collection, data, returns === 'rows' ? 'createAll' : 'createAndCount');
   if (conflict !== undefined) {
     const method = returns === 'rows' ? 'createAll()' : 'createAndCount()';
     const { modelName, state } = collection;
@@ -668,7 +656,7 @@ export function createAllGraph(
       requires: [],
       owner: {
         operation: rows.length === 1 ? 'create' : 'createAll',
-        modelName: collection.modelName,
+        modelName: nameOf(collection),
       },
       returns,
       shape: shapeOf(collection),
@@ -681,7 +669,7 @@ export function createAllGraph(
           returns === 'rows' ? 'createAll()' : 'createAndCount()',
           {
             operation: rows.length === 1 ? 'create' : 'createAll',
-            modelName: collection.modelName,
+            modelName: nameOf(collection),
           },
           undefined,
         ),
@@ -718,7 +706,7 @@ export function createGraph(
             inserted,
             identityColumnsOf(collection),
             'create()',
-            { operation: 'create', modelName: collection.modelName },
+            { operation: 'create', modelName: nameOf(collection) },
             undefined,
           ),
       },
@@ -744,7 +732,7 @@ export function createVariantGraph(
     { rowBeforeWrite: undefined, setValues: {} },
     { collection, ownTableVariant, operation },
     rows,
-    [],
+    noKeysFromParent,
     (inserted) => inserts.push(inserted),
   );
   const [first, ...others] = inserts;
@@ -756,11 +744,14 @@ export function createVariantGraph(
     root.storage.namespaceId,
     root.storage.tableName,
   );
-  const owner = { operation, modelName };
+  const owner = { operation, modelName: nameOf(collection) };
   for (const { base } of inserts) {
     addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner, undefined);
   }
-  const callbacksMayChangeRows = rows.some(({ relationMutations }) => relationMutations.length > 0);
+  const callbacksMayChangeRows = rows.some(
+    ({ relationMutations, variantRelationMutations }) =>
+      relationMutations.length > 0 || variantRelationMutations.length > 0,
+  );
   if (state.selectedFields !== undefined || state.includes.length > 0 || callbacksMayChangeRows) {
     const key = sameColumns(projectTableColumns(contract, root, keyColumns));
     const written =
@@ -816,7 +807,7 @@ export function upsertGraph(
   const model = modelOf(collection);
   const b = builderOf(collection);
   const update = updateValuesOf(collection, updateData);
-  const owner = { operation: 'upsert', modelName: collection.modelName };
+  const owner = { operation: 'upsert', modelName: nameOf(collection) };
   const ownTableVariant = ownTableVariantOf(collection);
   requireIdentityColumnsForIncludes(collection);
   if (ownTableVariant !== undefined) {
@@ -830,7 +821,15 @@ export function upsertGraph(
       owner,
     );
   }
-  const create = createRowOf(context, model, state.variantValue, createData, new Map());
+  const create = createRowOf(
+    context,
+    model,
+    state.variantValue,
+    createData,
+    new Map(),
+    'upsert',
+    [],
+  );
   addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upserted = addUpsert(b, model, create, update.base, conflictColumns, [], owner);
   const readKey = upsertReadKey(collection, create, conflictColumns);
@@ -876,13 +875,15 @@ function upsertVariantGraph(
     variantTable,
     createData,
     new Map(),
+    'upsert',
+    [],
   );
   addExistingRowCheck(b, collection, create.base, conflictColumns, owner);
   const upserted = addUpsert(b, model, create.base, update.base, conflictColumns, [], owner);
   addVariantRowCheck(b, collection, variant, upserted, key, conflictColumns, owner);
   addUpsert(
     b,
-    narrowedVariantModel(collection, variant.value, variantTable),
+    variantModelOf(contract, model, variant.value),
     create.variant,
     update.variant,
     key,
@@ -937,6 +938,11 @@ function addUpsert(
 
 const noInputs = { filter: [], requires: [] };
 
+/** The name of the collection's model for messages: the variant's, on a collection narrowed to one. */
+function nameOf({ context, namespaceId, modelName, state }: DescribeCollectionRowsOptions): string {
+  return addressedName(context.contract, namespaceId, modelName, state.variantValue);
+}
+
 /**
  * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
  */
@@ -985,7 +991,7 @@ function upsertCheckRefusals(
   conflictColumns: readonly string[],
 ): CheckRefusals | undefined {
   if (hasCallerCondition(collection.state)) {
-    return filterRefusals('upsert()', collection.modelName);
+    return filterRefusals('upsert()', nameOf(collection));
   }
   const variant = checkedVariantOf(collection);
   return variant === undefined
@@ -1043,7 +1049,7 @@ function addFilterCheck(
         'identity',
       ).withProjection(keys),
     { written, keyColumns, owner },
-    filterRefusals(method, modelName),
+    filterRefusals(method, nameOf(collection)),
     otherVariantConflictColumns === undefined || variant === undefined
       ? undefined
       : {
@@ -1145,7 +1151,7 @@ function addExistingRowCheck(
   }
   const { contract } = context;
   if (!interactiveTransactionsAvailable(contract)) {
-    throw filterRefusals('upsert()', collection.modelName).capabilityMissing();
+    throw filterRefusals('upsert()', nameOf(collection)).capabilityMissing();
   }
   const model = modelOf(collection);
   const { root } = model.tables;

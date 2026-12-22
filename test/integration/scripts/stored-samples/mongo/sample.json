@@ -1,0 +1,9 @@
+{
+  "roles": [],
+  "deployTo": "production",
+  "holds": {
+    "contracts": 3,
+    "migrations": 2,
+    "refs": 3
+  }
+}

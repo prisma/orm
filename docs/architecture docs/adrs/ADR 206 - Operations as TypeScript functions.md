@@ -89,6 +89,33 @@ The parsers set two patterns. First, an operation registered without `self` atta
 
 Anchors: [`query-operations.ts`](../../../packages/3-targets/postgres/1-target/src/core/query-operations.ts) and [`full-text-options.ts`](../../../packages/3-targets/postgres/1-target/src/core/full-text-options.ts) for the operations and their option checks; [`full-text-parsers.ts`](../../../packages/3-targets/postgres/1-target/src/core/full-text-parsers.ts) and [`tsquery-tag.ts`](../../../packages/3-targets/postgres/1-target/src/core/tsquery-tag.ts) for the ways to build a query; [`descriptor-meta.ts`](../../../packages/3-targets/postgres/1-target/src/core/descriptor-meta.ts) for the import spec the emitter writes.
 
+## Amendment: an operation's overloads say when its result is null
+
+Until 8.0 every operation typed its result `nullable: false`, whatever it was called on. PostgreSQL returns null when an argument is null, so `fns.cosineDistance(f.embedding, v)` on a nullable `embedding` was typed `number` and gave `null` at run time.
+
+An operation's signature now says when its result is null. No rule applies to every operation, because operations differ:
+
+| The result is null | Signature | Example |
+| --- | --- | --- |
+| when an operand is null, as for a PostgreSQL function declared `STRICT` | two overloads: operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true` | `ilike`, `cosineDistance`, `stContains` |
+| even when no operand is | one signature with `nullable: true` | PostGIS `stDistance`, which is null for an empty geometry |
+| when a search document of one nullable column is | overloads that tell the documents apart | `fullTextMatches`: a document of several columns wraps each in `coalesce`, so it is never null |
+
+```ts
+readonly impl: {
+  (self: Vector<false>, other: Vector<false>): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+  (self: Vector<boolean>, other: Vector<boolean>): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+};
+```
+
+The implementation passes the same operands to `returnsNullOnNullInput(codecId, operands)`, which gives the `returns` of the AST node, so an expression built from the result has the right nullability too. Its `nullable` is typed `never`, so that one implementation fits both overloads. The compiler therefore does not check that an operation has both, which is an exception to the first design principle above. A type test should call the operation with operands that cannot be null and with ones that can. Decoding does not read it: a null cell is always read as `null`.
+
+**The overload for operands of any nullability comes last, directly after the one for operands that cannot be null.** The ORM's column methods read an operation's last two overloads. On a field that cannot be null the method has both, so its result is nullable only when an argument can be; on a nullable field the result is always nullable. Both overloads return the same codec: the method reads it from the last one.
+
+**A search index over one required column is typed as never null, even after an outer join.** The index reference reads its column from the table, not from the join, so `fns.fullTextRank(posts.indexes.body_search, q)` is null for a row with no post while its type is `number`. Passing the joined column, `f.posts.body`, gives the right type; pass the index's `language` with it, as a column does not carry one.
+
+**Why not one generic signature?** `<Self extends VectorArg>(self: Self, …) => Expression<{ …; nullable: NullableOf<Self> }>` gives the right types in the SQL query builder. The ORM maps each operation's signatures, and a mapped generic signature reads its type parameters at their constraints ([ADR 270](ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md)), so `fns` gave a nullable result for a required column, and a column method lost the result's type altogether. Overloads survive that mapping, up to four for each operation.
+
 ## Open questions
 
 - Where exactly the factory boundary sits in the contributor SPI. Target, adapter and extension runtime descriptors expose a `queryOperations` slot whose shape is `() => SqlOperationDescriptors`; today each contributor's thunk (the Postgres target's included) calls its `QueryOperations<CT>()` factory internally with an unconstrained `CT`, and the runtime's `createSqlExecutionStack` calls the slot with no type argument, so the binding described under Decision is nominal at runtime and concrete only in the emitted `contract.d.ts`, where the emitter instantiates each `QueryOperationTypes` alias with the contract's `CodecTypes`. Threading the contract's concrete codec-types map through the runtime slot remains an open design question.

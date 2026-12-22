@@ -52,7 +52,7 @@ describe('collection.fragment refuses a collection with query state', () => {
     });
     expect(fragmentFrom(client.public.Task.variant('bug'))).toBeTypeOf('function');
     expect(() => fragmentFrom(client.public.Task.variant('bug').where({ id: 1 }))).toThrow(
-      refusal('Task', 'a filter'),
+      refusal('Bug', 'a filter'),
     );
   });
 

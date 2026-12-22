@@ -94,7 +94,7 @@ A representative sample (the source of truth is each directory's `package.json`;
 
 ## Workspace dependencies
 
-Every import from another workspace package requires an explicit dependency in `package.json`. An internal package lists another as `workspace:*`. A published package lists another published package with the version or range the release plan gives it, behind the `workspace:` prefix: `workspace:8.0.0-rc.N` until release 8.0, and a range such as `workspace:~8.1.0` after it. `pnpm publish` removes the prefix when it packs a package. That is why only `pnpm publish` may pack these packages, never another tool that talks to the registry directly.
+Every import from another workspace package requires an explicit dependency in `package.json`. An internal package lists another as `workspace:*`. A published package lists another published package with the range the release plan gives it, behind the `workspace:` prefix, such as `workspace:~8.1.0`. `pnpm publish` removes the prefix when it packs a package. That is why only `pnpm publish` may pack these packages, never another tool that talks to the registry directly.
 
 ```bash
 # From the package directory

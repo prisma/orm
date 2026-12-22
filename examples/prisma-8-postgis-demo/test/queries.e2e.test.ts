@@ -83,7 +83,7 @@ describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
     ]);
   });
 
-  it('findCafesNearPoint orders by distanceSphere ascending and returns metres', async () => {
+  it('findCafesNearPoint orders by stDistanceSphere ascending and returns metres', async () => {
     const ferryBuilding = point(-122.3937, 37.7955, 4326);
     const rows = await findCafesNearPoint(ferryBuilding, 5);
 
@@ -99,9 +99,9 @@ describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
       'Sightglass Coffee',
     ]);
 
-    // distanceSphere returns metres on the WGS84 sphere; values must
+    // stDistanceSphere returns metres on the WGS84 sphere; values must
     // be monotonic non-negative.
-    const meters = rows.map((r) => r.meters);
+    const meters = rows.map((r) => r.meters ?? Number.NaN);
     expect(meters.every((m) => m >= 0)).toBe(true);
     expect(meters).toEqual([...meters].sort((a, b) => a - b));
   });

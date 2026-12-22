@@ -54,7 +54,8 @@ test('a list typed as RequiredCapabilities names no capability in the type, and 
   postgres({ contract, url: 'postgres://localhost/db' });
 });
 
-test('the list may be left out, as a release candidate wrote it, and its entries are strings', () => {
+test('the list is required, and its entries are strings', () => {
+  // @ts-expect-error the list of required capabilities is required
   defineContract({});
   defineContract({ requiredCapabilities: ['returning'] });
   // @ts-expect-error a capability is a key, a string

@@ -285,9 +285,11 @@ describe('a comparison with an undefined operand', () => {
         return built;
       }),
     ).not.toThrow();
-    const values = blindCast<AnyExpression, 'a predicate operation returns a syntax-tree node'>(
-      built,
-    )
+    const values = blindCast<
+      { buildAst(): AnyExpression },
+      'a predicate operation returns the Boolean field of its result'
+    >(built)
+      .buildAst()
       .collectParamRefs()
       .flatMap((ref) => (ref.kind === 'param-ref' ? [ref.value] : []));
     expect(values).toEqual(['alice']);
@@ -298,6 +300,44 @@ describe('a comparison with an undefined operand', () => {
     await Post.where((post: Row) => post['title']?.['eq']?.(null)).all();
     const ast = runtime.executions[0]?.plan.ast;
     expect(isSelectAst(ast) && ast.where).toBeInstanceOf(NullCheckExpr);
+  });
+});
+
+describe('a comparison on a Boolean field built from a node', () => {
+  it('a comparison on a condition is refused as one on the field it came from', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row) =>
+          blindCast<FieldConditions, 'a condition is a Boolean field'>(post['views']?.['gt']?.(10))[
+            'eq'
+          ]?.(undefined),
+        ),
+      ),
+    ).toEqual(undefinedComparison({ model: 'Post', field: 'views', operator: 'eq' }));
+  });
+
+  it('a comparison on an operation result is refused as one on the field it came from', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row) =>
+          blindCast<FieldConditions, 'an operation result is a field of its return codec'>(
+            post['title']?.['fullTextRank']?.(websearchToTsquery('alice')),
+          )['gt']?.(undefined),
+        ),
+      ),
+    ).toEqual(undefinedComparison({ model: 'Post', field: 'title', operator: 'gt' }));
+  });
+
+  it('a comparison on a condition from fns is refused as one in fns', async () => {
+    expect(
+      await refusal(({ Post }) =>
+        Post.where((post: Row, { fns }: Tools) =>
+          blindCast<FieldConditions, 'a condition from fns is a Boolean field'>(
+            fns['eq']?.(post['title'], 'x'),
+          )['eq']?.(undefined),
+        ),
+      ),
+    ).toEqual(undefinedComparison({ model: 'Post', operator: 'eq' }));
   });
 });
 

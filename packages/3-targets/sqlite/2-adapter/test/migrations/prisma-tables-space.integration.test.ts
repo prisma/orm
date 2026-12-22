@@ -17,7 +17,6 @@ const headHash = contractSpace.headRef.hash;
 const firstMigration = contractSpace.migrations[0]!;
 const releaseCandidateContractHash =
   '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507';
-const migrationNames = contractSpace.migrations.map((migration) => migration.dirName);
 
 const migrateOnly = {
   change: ['migrate'],
@@ -124,19 +123,19 @@ describe("applying the SQLite target's _prisma contract space", {
       tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
       signatures: [{ space: '_prisma', core_hash: headHash, invariants: '[]' }],
       config: [],
-      ledger: migrationNames.map((name) => ({ space: '_prisma', migration_name: name })),
+      ledger: [{ space: '_prisma', migration_name: firstMigration.dirName }],
     });
   });
 
-  it('brings a database at the contract 8.0.0-rc.27 and rc.28 left it at to its head', async () => {
+  it('brings a database at the contract 8.0.0-rc.26 to rc.28 left it at to its head, without running the first migration again', async () => {
     const driver = await emptyDatabase();
     (await apply(driver)).assertOk();
     driver.db
       .prepare("UPDATE prisma_signatures SET core_hash = ? WHERE space = '_prisma'")
       .run(releaseCandidateContractHash);
     driver.db
-      .prepare("DELETE FROM prisma_ledger WHERE space = '_prisma' AND migration_name <> ?")
-      .run(firstMigration.dirName);
+      .prepare("UPDATE prisma_ledger SET destination_core_hash = ? WHERE space = '_prisma'")
+      .run(releaseCandidateContractHash);
 
     const result = await apply(driver);
 
@@ -145,12 +144,23 @@ describe("applying the SQLite target's _prisma contract space", {
       signatures: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
       ledger: rows(
         driver,
-        "SELECT migration_name FROM prisma_ledger WHERE space = '_prisma' ORDER BY id",
+        "SELECT migration_name, origin_core_hash, destination_core_hash FROM prisma_ledger WHERE space = '_prisma' ORDER BY id",
       ),
     }).toEqual({
       outcome: 'applied',
       signatures: [{ core_hash: headHash }],
-      ledger: migrationNames.map((name) => ({ migration_name: name })),
+      ledger: [
+        {
+          migration_name: firstMigration.dirName,
+          origin_core_hash: 'empty',
+          destination_core_hash: releaseCandidateContractHash,
+        },
+        {
+          migration_name: '20261214T1419_rename_unbound_namespace',
+          origin_core_hash: releaseCandidateContractHash,
+          destination_core_hash: headHash,
+        },
+      ],
     });
   });
 
@@ -193,9 +203,9 @@ describe("applying the SQLite target's _prisma contract space", {
           ),
         })),
         config: after.config,
-        ledger: after.ledger.slice(0, -migrationNames.length),
+        ledger: after.ledger.slice(0, -1),
         ownLedger: after.ledger
-          .slice(-migrationNames.length)
+          .slice(-1)
           .map((row) => [
             (row as Record<string, unknown>)['space'],
             (row as Record<string, unknown>)['migration_name'],
@@ -227,7 +237,7 @@ describe("applying the SQLite target's _prisma contract space", {
         ],
         config: [{ id: 1, policies: JSON.stringify(migrateOnly) }],
         ledger: ledgerBefore,
-        ownLedger: migrationNames.map((name) => ['_prisma', name]),
+        ownLedger: [['_prisma', firstMigration.dirName]],
       });
       await expect(familyInstance.readDatabaseConfig({ driver })).resolves.toEqual({
         policies: migrateOnly,
@@ -523,7 +533,7 @@ describe("applying the SQLite target's _prisma contract space", {
       await expectStoppedNaming(driver, {
         message:
           'Table "prisma_signatures" has columns id and name, which Prisma did not create and does not keep.',
-        why: 'Table "prisma_signatures" must have no columns but Prisma\'s',
+        why: 'If no model maps to the table, rename it with ALTER TABLE "prisma_signatures" RENAME TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand',
         blockingObjects: [
           { kind: 'table column', name: 'prisma_signatures.id' },
           { kind: 'table column', name: 'prisma_signatures.name' },
