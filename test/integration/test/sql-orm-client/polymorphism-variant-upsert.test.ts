@@ -319,10 +319,20 @@ describe('integration/polymorphism-variant-upsert on a variant with its own tabl
   );
 
   it(
-    'gives a base row whose variant row is missing one from the create values',
+    'gives a base row whose variant row is missing one from the create values, and refuses that row after where()',
     async () => {
       await withFeatures(async (runtime) => {
         await runtime.query('delete from features');
+        await expect(
+          featuresOf(runtime)
+            .where({ title: 'Dark mode' })
+            .upsert({ create: { id: 2, ...exportFeature }, update: { priority: 9 } }),
+        ).rejects.toMatchObject({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: { problem: 'existing-row-outside-filter' },
+        });
+        expect(await storedRows(runtime)).toEqual({ tasks: [crash, darkMode], features: [] });
+
         await featuresOf(runtime).upsert({
           create: { id: 2, ...exportFeature },
           update: { title: 'Dark theme', priority: 9 },

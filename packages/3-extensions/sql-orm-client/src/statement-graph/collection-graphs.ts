@@ -1024,7 +1024,7 @@ function variantRowsAst(
 }
 
 /**
- * Adds the check that the row an upsert on a variant wrote is a row of the variant. The variants share the model's key, so the upsert's conflict values can be held by a row of another variant, which the upsert would otherwise update.
+ * Adds the check that the row an upsert on a variant wrote is a row of the variant. The variants share the model's key, so the upsert's conflict values can be held by a row of another variant, which the upsert would otherwise update. With a caller's filter, the upsert's other refusals are the filtered collection's.
  */
 function addVariantRowCheck(
   b: Builder,
@@ -1034,16 +1034,20 @@ function addVariantRowCheck(
   conflictColumns: readonly string[],
   owner: { readonly operation: string; readonly modelName: string },
 ): void {
+  const { modelName, state } = collection;
   const variant = checkedVariantOf(collection);
   if (variant === undefined) {
     return;
   }
+  const refusals = variantRefusals(variant, modelName, conflictColumns);
   addCheck(
     b,
     collection,
     (keys) => variantRowsAst(b, collection, variant, keys),
     { written, keyColumns, owner },
-    variantRefusals(variant, collection.modelName, conflictColumns),
+    hasCallerCondition(state)
+      ? { ...filterRefusals('upsert()', modelName), outside: refusals.outside }
+      : refusals,
     undefined,
   );
 }

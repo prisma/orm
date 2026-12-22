@@ -687,6 +687,25 @@ describe('variant upsert', () => {
     expect(runtime.executions).toEqual([]);
   });
 
+  it("on a variant with its own table, gives the filter's refusal when a filtered upsert cannot open a transaction", async () => {
+    const { collection, runtime } = createReturningMixedPolyCollection();
+    const features = collection.variant('feature' as never) as typeof collection;
+
+    await expect(
+      features.where({ title: 'Dark mode' } as never).upsert({
+        create: { title: 'Dark mode', priority: 1 } as never,
+        update: { priority: 2 } as never,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        message: expect.stringContaining('through a filtered collection needs a transaction'),
+        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
   it('checks a filter besides the variant itself, so it needs a transaction', async () => {
     const { collection, runtime } = createReturningMixedPolyCollection();
     const narrowed = collection.variant('bug' as never) as typeof collection;
