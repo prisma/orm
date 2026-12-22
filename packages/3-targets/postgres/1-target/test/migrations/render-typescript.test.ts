@@ -23,6 +23,7 @@ import {
   AddRequiredColumnToEmptyTableCall,
   AddUniqueCall,
   AlterColumnTypeCall,
+  ClearVariantColumnCall,
   CreateExtensionCall,
   CreateIndexCall,
   CreateNativeEnumTypeCall,
@@ -291,6 +292,10 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
       { discriminatorColumn: 'type', values: ['bug'] },
       'x',
     ),
+    new ClearVariantColumnCall('public', 'note', 'kind', {
+      discriminatorColumn: 'type',
+      values: ['bug'],
+    }),
     new DeleteRowsCall('public', 'note', 'kind', 'a'),
     new CreateNativeEnumTypeCall('public', 'mood', ['happy']),
     new DropNativeEnumTypeCall('public', 'mood'),

@@ -347,6 +347,8 @@ prisma contract emit -v
 
 Verify that a database instance matches the emitted contract by checking the contract signature first and, by default, the live schema second.
 
+The schema check does not compare the expression or the `where` condition of an index not declared with `map:`. The hash at the end of its name covers them, so a change in the contract, other than to the amount of whitespace, gives a new name and a rebuild. A change made by hand to the expression or the `where` condition in the database is not detected. The index's type, options and uniqueness are still compared, and so are the columns of an index over a field list.
+
 **Command:**
 ```bash
 prisma db verify [--db <url>] [--config <path>] [--signature-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
@@ -527,7 +529,7 @@ The SQL family provides this via `@internal/family-sql/control`. The `verify()` 
 
 Inspect the live database schema and display it as a human-readable tree or machine-consumable JSON. This command is read-only and never writes files.
 
-On PostgreSQL, SQLite, MySQL and MariaDB it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
+On PostgreSQL, SQLite, MySQL and MariaDB it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in. On PostgreSQL it also leaves out a table or native enum type that an extension owns, such as PostGIS's `spatial_ref_sys`.
 
 **Command:**
 ```bash
@@ -645,7 +647,7 @@ For a project leaving a Prisma 7 schema, these steps start the cutover. The rest
 
 Inspect the live database schema and write an inferred PSL contract to disk. Use this for brownfield adoption when you want a starting `contract.prisma` before running `contract emit` and `db sign`.
 
-On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
+On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in, and no model or enum for a table or native enum type that an extension owns, such as PostGIS's `spatial_ref_sys`.
 
 The written schema lists the capabilities it requires in a `capabilities` block, in the form `orm init` writes: the list your target package supplies for the database's version and the package's driver list, such as `+postgres17` and `+postgresDriver` for a PostgreSQL 17 server. A server newer than the newest supported version gets the newest version's list. So `contract emit` needs no list added, and `db sign` accepts the database the schema was read from. The block is written only when the config's Prisma schema source supplies these lists, as the target package's `defineConfig` does. When the config lists the capabilities beside the contract path, the schema has no block, since `contract emit` refuses a contract that lists them in both places.
 

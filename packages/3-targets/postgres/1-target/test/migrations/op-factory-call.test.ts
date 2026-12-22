@@ -19,6 +19,7 @@ import {
   AddPrimaryKeyCall,
   AddRequiredColumnToEmptyTableCall,
   AddUniqueCall,
+  ClearVariantColumnCall,
   CreateTableCall,
   DropCheckConstraintCall,
   DropConstraintCall,
@@ -303,6 +304,39 @@ describe('AddCheckConstraintCall for a column required in the rows of variants',
         '} })',
       ].join('\n'),
     );
+  });
+});
+
+describe('ClearVariantColumnCall', () => {
+  const variants = { discriminatorColumn: 'type', values: ['bug'] };
+
+  it('renders as this.clearVariantColumn, and sets the column to NULL in the variant rows only', () => {
+    const call = new ClearVariantColumnCall('public', 'task', 'note', variants);
+    expect(call.renderTypeScript()).toBe(
+      'this.clearVariantColumn({ schema: "public", table: "task", column: "note", variants: { discriminatorColumn: "type", values: ["bug"] } })',
+    );
+    expect(call.operationClass).toBe('destructive');
+    expect(call.toOp()).toMatchObject({
+      id: 'clearVariantColumn.task.note.bug',
+      label: `Clear "note" in the rows of "task" whose "type" is 'bug'`,
+      operationClass: 'destructive',
+      execute: [
+        {
+          description: `set "note" to NULL in the rows of "task" whose "type" is 'bug'`,
+          sql: `UPDATE "public"."task" SET "note" = NULL WHERE "type" IN ('bug')`,
+        },
+      ],
+    });
+  });
+
+  it('refuses rows that name no discriminator value', () => {
+    expect(
+      () =>
+        new ClearVariantColumnCall('public', 'task', 'note', {
+          discriminatorColumn: 'type',
+          values: [],
+        }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID' }));
   });
 });
 

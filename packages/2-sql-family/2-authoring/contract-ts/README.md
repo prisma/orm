@@ -137,7 +137,7 @@ const owner = sql`"userId"::uuid = auth.uid()`;
 const ownerAlive = sql`${owner} AND "deletedAt" IS NULL`;
 ```
 
-Anything else inside `${…}` is a type error, and `CONTRACT.SQL_EXPRESSION_INTERPOLATION` for JavaScript that is not type-checked. A text holding a NUL character or larger than 65536 bytes is `CONTRACT.SQL_EXPRESSION_INVALID`. The tag checks nothing else. `.default()` refuses `` sql`now()` `` and `` sql`autoincrement()` `` with `CONTRACT.DEFAULT_INVALID` (write `.default(now())` or `.default(autoincrement())`), and a text that holds `;`, a comment token, `$$` or `SELECT`, as PSL's `@default` does. `.defaultSql('...')` still works but is deprecated and is removed in 8.0.0.
+Anything else inside `${…}` is a type error, and `CONTRACT.SQL_EXPRESSION_INTERPOLATION` for JavaScript that is not type-checked. A text holding a NUL character or larger than 65536 bytes is `CONTRACT.SQL_EXPRESSION_INVALID`. The tag checks nothing else. `.default()` refuses `` sql`now()` `` and `` sql`autoincrement()` `` with `CONTRACT.DEFAULT_INVALID` (write `.default(now())` or `.default(autoincrement())`), and a text that holds `;`, a comment token, `$$` or `SELECT`, as PSL's `@default` does.
 
 ### Callback Helper Vocabulary
 

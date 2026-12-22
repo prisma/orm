@@ -27,6 +27,8 @@ import {
   runnerFailure,
   runnerSuccess,
   unconvertedFieldOf,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import type {
   BlockingObject,
@@ -510,6 +512,18 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
         const failed = `Operation ${operation.id} failed during ${phase}: ${step.description}`;
+        const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+        const schema = operation.target.details?.schema;
+        if (notMoved !== undefined && schema !== undefined) {
+          const counted = await driver.query<{ rows: number }>(
+            `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+          );
+          return runnerFailure(
+            code,
+            variantRowsNotMovedSummary(notMoved, counted.rows[0]?.rows ?? 0, step.description),
+            { meta: { variantRowsNotMoved: notMoved } },
+          );
+        }
         const blockedSchema = schemaContentsOf(step);
         const objects =
           blockedSchema === undefined
