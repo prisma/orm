@@ -234,19 +234,19 @@ For *unstructured* unions (no discriminator, no shared fields), see [ADR 179 —
 
 When variants share a storage unit (STI in SQL, single collection in Mongo), variant-specific fields are absent from rows/documents of other variants. This has direct consequences for indexing:
 
-- **Unique indexes fail.** A unique index on Bug's `severity` column sees NULL (SQL) or missing (Mongo) for every Feature row/document. In MongoDB, multiple missing values violate uniqueness. In SQL, most engines allow multiple NULLs in a unique index, but the semantics are still wrong — you want uniqueness among Bugs only, not across the whole table.
+- **Unique indexes mean the wrong thing.** A unique index on a field only Bug has, such as `externalRef`, sees NULL (SQL) or missing (Mongo) for every Feature row/document. In MongoDB, multiple missing values violate uniqueness. In SQL, most engines allow multiple NULLs in a unique index, but the semantics are still wrong — you want uniqueness among Bugs only, not across the whole table.
 - **Index waste.** A non-unique index on a variant-specific field indexes every row/document in the storage unit, including the ones where the field is irrelevant.
 
 The solution is **partial indexes** — indexes scoped to documents/rows matching a discriminator condition:
 
 ```sql
 -- Postgres
-CREATE UNIQUE INDEX idx_bug_severity ON tasks (severity) WHERE type = 'bug';
+CREATE UNIQUE INDEX idx_bug_external_ref ON tasks ("externalRef") WHERE type = 'bug';
 ```
 
 ```javascript
 // MongoDB
-db.tasks.createIndex({ severity: 1 }, {
+db.tasks.createIndex({ externalRef: 1 }, {
   unique: true,
   partialFilterExpression: { type: "bug" }
 })
@@ -257,12 +257,12 @@ db.tasks.createIndex({ severity: 1 }, {
 | Target | Who writes the condition | How |
 |---|---|---|
 | MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. |
-| Postgres, SQLite | The user | ``@@index([severity], unique: true, where: sql`type = 'bug'`)`` on the variant. |
-| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Give the variant its own table, or keep uniqueness in the application. |
+| Postgres, SQLite | The user | ``@@index([externalRef], unique: true, where: sql`type = 'bug'`)`` on the variant. |
+| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Declare the index on the base model, or give the variant its own table. The ORM client cannot create rows of such a variant there, so they are inserted with SQL. |
 
-On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
+On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal usually writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
 
-The SQL condition is an opaque expression ([ADR 244](ADR%20244%20-%20Check%20constraints%20are%20opaque%20wire-named%20expressions.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition, as MongoDB does, would only add something, so it can come later.
+The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)), so nothing checks that it names the right variant. When the variant's discriminator value changes, the condition still names the old value until the user edits it. Deriving the condition on SQL, as MongoDB does, would not change what an existing schema means, so it can be added later.
 
 ### Open questions
 

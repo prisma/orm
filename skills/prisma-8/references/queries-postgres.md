@@ -491,7 +491,7 @@ await Feature.where({ id }).deleteAll(); // deletes the row in both tables
 **Reading**
 
 - Do not add a filter on the discriminator to `Bug`, and do not call `.variant(...)` on it: that is a compile error.
-- The variant's own fields work wherever a field does, also in `groupBy`, `cursor`, aggregates and update data.
+- The variant's own fields work wherever a field does: `where`, `select`, `orderBy`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates, include reducers, `orderByField`, `optionalFilters`, update data and the declared fields of `db.fragment`. `updateFirst` also takes the variant's own relations.
 - `.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
 - A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
 
@@ -506,14 +506,27 @@ await Feature.where({ id }).deleteAll(); // deletes the row in both tables
 
 **Updating and deleting**
 
-- A variant is not a filter: `Bug.deleteAll()` does not compile. Add a `.where(...)`, or `.where(all())` for every bug.
+- A variant is not a filter: `Bug.deleteAll()` does not compile. Add a `.where(...)`, or `.where(all())` for every bug, with `all` from `@prisma/orm-postgres/orm-client`. In a nested write, `tasks.variant('bug').deleteAll()` needs none, because it changes only the parent's rows.
+- On `Task`, an update takes only `Task`'s own fields. A delete removes the whole row, also in a variant's own table, through that table's cascading foreign key.
 - In an update on a variant with its own table, a value can read only fields of the table it is written to. `Feature.where({ id }).updateAll((f) => ({ priority: f.id }))` throws `ORM.OPERATION_UNSUPPORTED`, because `priority` is in `features` and `id` is in `tasks`. Read the value first and pass it.
-- Setting a field of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. The ORM client's README, section [Updating rows of a variant](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-rows-of-a-variant), has the one exception.
+- Setting a field of either table applies the update defaults of both, the values the contract generates on update, such as a `temporal.UpdatedAt` field in each. The ORM client's README, section [Updating rows of a variant](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-rows-of-a-variant), has the one exception.
 
 **Changing a row's variant.** The client does not do this: update data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Do one of these in a `db.transaction(...)`:
 
 - **Delete the row and create it again** through the new variant, with the same key. Check first which rows reference it: a cascading foreign key deletes them, and a restricting one refuses the delete.
-- **Write SQL with `tx.raw`**, which keeps the row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set the old variant's columns there to NULL. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key.
+- **Write SQL with `tx.raw`**, which keeps the base row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set the old variant's columns there to NULL. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key. Rows that reference the old variant's own table are affected when you delete its row, so check them first.
+
+```typescript
+// A bug becomes a feature.
+await db.transaction(async (tx) => {
+  await tx.execute(
+    tx.raw.sql`UPDATE tasks SET type = 'feature', severity = NULL WHERE id = ${id} AND type = 'bug'`.affectedCount().build(),
+  );
+  await tx.execute(
+    tx.raw.sql`INSERT INTO features (id, priority) VALUES (${id}, ${priority})`.affectedCount().build(),
+  );
+});
+```
 
 ## Workflow — Custom collection classes
 

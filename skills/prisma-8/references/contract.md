@@ -454,7 +454,7 @@ On SQL, only a Prisma schema can declare polymorphism. The SQL TypeScript builde
 
 A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing.
 
-**A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to a base table whose control policy is `managed` (the default):
+**A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to the base table, when Prisma manages that table (see *Workflow — `@@control`*; it does by default):
 
 ```sql
 "type" NOT IN ('bug') OR "severity" IS NOT NULL
@@ -464,18 +464,20 @@ A variant lists only its own fields. It inherits the base's fields and relations
 - Adding the check to a database where bug rows hold NULL stops the migration, which names `Bug.severity`. See *A required field of a variant that shares its base model's table* in `references/migrations.md`.
 - SQLite, MySQL and MariaDB get no check. There only the ORM client requires the value.
 
+A relation of a variant is declared as on any model. With `assigneeId Int?` and `assignee Person? @relation(fields: [assigneeId], references: [id])` on `Feature`, `Person` can declare `features Feature[]`.
+
 **`contract emit` refuses these shapes:**
 
 | Shape | Code | Do instead |
 | --- | --- | --- |
 | A variant field or relation with the name of a base field or relation, declared differently | `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE` | Remove it, or give it another name. |
-| An STI variant field `@map`ped to the column of a base field; an MTI variant field of another name stored in the column of the base's key | `PSL_DUPLICATE_STORED_NAME` | Give the field its own column, or use the base's field. |
+| An STI variant field `@map`ped to the column of a base field; an MTI variant field of another name stored in the column of the base's key, such as `key Int @map("id")` | `PSL_DUPLICATE_STORED_NAME` | Give the field its own column, or use the base's field. |
 | Two STI variants that give one column different types | `PSL_VARIANT_COLUMN_TYPE_CONFLICT` | Give one field its own column with `@map`. Two variants may share a column of one type, required or optional. |
 | `@default(autoincrement())` on a field of an STI variant | `PSL_VARIANT_SHARED_AUTOINCREMENT` | Declare the field on the base, or give the variant a table with `@@map`. |
 | `@@map` on a variant whose base has no `@id` or `@@id` | `PSL_VARIANT_TABLE_NEEDS_BASE_KEY` | Give the base a primary key. |
-| A field an MTI variant restates exactly, used in the variant's `@id`, `@unique`, `@@unique`, `@@index` or relation; the base's key is allowed in all but a relation | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Declare the constraint, index or relation on the base. |
-| Another model's relation that references a field the variant restates, such as `bug Bug @relation(fields: [bugId], references: [id])` | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Point the relation at the base, here `Task`. |
-| `@unique`, `@@unique`, or `@@index` without `where:`, on an STI variant | `PSL_UNSCOPED_INDEX_ON_STI_VARIANT` | Add the condition, as below. |
+| A field an MTI variant restates exactly, used in the variant's `@id`, `@unique`, `@@unique`, `@@index` or relation, such as a repeated `title String` with `@@index([title])`. A constraint or index may use the base's key; a relation may not. An STI variant is refused only for a relation the base declares too | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Declare the constraint, index or relation on the base. |
+| Another model's relation that references a field the variant restates, such as `bug Bug @relation(fields: [bugId], references: [id])` when `Bug` repeats `id` | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Point the relation at the base, here `Task`. |
+| `@unique`, `@@unique`, or `@@index` without `where:`, on an STI variant, except the index of one of its own relations | `PSL_UNSCOPED_INDEX_ON_STI_VARIANT` | Write an `@@index` with a condition, as below. |
 | A relation of an STI variant on a column that the base or another variant maps without the same relation, or that has a `@default` | `PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT` | Give the field its own column with `@map`, or remove the default. |
 | `@@check` on an STI variant | `PSL_CHECK_ON_STI_VARIANT` | Declare it on the base. |
 | `@@base(ns.Model, "value")` without `@@map`, when the base is in another namespace | `PSL_BASE_IN_OTHER_NAMESPACE_WITHOUT_MAP` | Add `@@map`: a variant can only share a table in its own namespace. |
@@ -484,18 +486,19 @@ A variant lists only its own fields. It inherits the base's fields and relations
 
 ```prisma
 model Bug {
-  severity String
+  severity    String
+  externalRef String?
 
   @@base(Task, "bug")
-  @@index([severity], unique: true, where: sql`type = 'bug'`)
+  @@index([externalRef], unique: true, where: sql`type = 'bug'`)
 }
 ```
 
-- Prisma does not read the condition. When you change the variant's value in `@@base`, change the condition too: it still names the old value, also after `--convert Bug`, and nothing reports it.
-- Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted. A one-to-one relation from an STI variant needs a unique on its key, so it is not supported yet.
-- MySQL and MariaDB have no indexes with a condition here. Give the variant its own table if it needs a unique field.
+- Prisma does not read the condition. When you change the variant's value in `@@base`, change the condition too, or it keeps naming the old value. Planning the change with `--convert Bug`, which rewrites the stored values, does not rewrite the condition.
+- Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted: the index its foreign key creates anyway, or the one its `index:` argument names. A one-to-one relation from an STI variant needs a unique constraint on its key, and a unique index with a condition does not replace one, so it is not supported yet.
+- Prisma does not support indexes with a condition on MySQL and MariaDB. Declare the field and its index on the base if it can hold for every variant. Giving the variant its own table also works, but on these databases the ORM client cannot create rows of such a variant (`ORM.CAPABILITY_MISSING`), so the application has to insert both rows with the SQL query builder.
 
-**Not supported yet on an STI variant:** a required relation (`contact Contact` with `contactId String`) is refused with `CONTRACT.VALIDATION_FAILED`, which says that a local FK column is nullable. Make the relation and its key optional, or give the variant its own table. A relation of another model that references a field of an STI variant does not work either: reference the base model.
+**Not supported yet on an STI variant:** a required relation (`contact Contact` with `contactId String`) is refused with `CONTRACT.VALIDATION_FAILED`, which says that a local FK column is nullable. Make the relation and its key optional, or give the variant its own table. A relation of another model whose foreign key references an STI variant is not supported either: reference the base model.
 
 **Changing where a variant is stored.** Adding or removing `@@map` on a variant that has rows needs a hand-written migration. See *A variant that gains or loses a table of its own* in `references/migrations.md`.
 
