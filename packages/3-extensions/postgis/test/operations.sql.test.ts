@@ -45,14 +45,16 @@ const sqlOf = (plan: Parameters<typeof db.toSql>[0]): string => db.toSql(plan).s
 const selecting = (expression: string) => `SELECT ${expression} AS "value" FROM "public"."place"`;
 
 describe('the SQL of the PostGIS operations', () => {
-  it.each([
-    ['setSrid', 'ST_SetSRID("place"."location", $1)'],
-    ['transform', 'ST_Transform("place"."location", ($1)::int4)'],
-    ['buffer', 'ST_Buffer("place"."location", $1)'],
-  ] as const)('%s takes the geometry and a number', (name, rendered) => {
-    expect(sqlOf(place.select('value', (f, fns) => fns[name](f.location, 3857)).build())).toBe(
-      `SELECT ${rendered} AS "value" FROM "public"."place"`,
-    );
+  it('setSrid, transform and buffer take the geometry and a number', () => {
+    expect([
+      sqlOf(place.select('value', (f, fns) => fns.setSrid(f.location, 3857)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.transform(f.location, 3857)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.buffer(f.location, 3857)).build()),
+    ]).toEqual([
+      selecting('ST_SetSRID("place"."location", $1)'),
+      selecting('ST_Transform("place"."location", ($1)::int4)'),
+      selecting('ST_Buffer("place"."location", $1)'),
+    ]);
   });
 
   it('area, length, perimeter and centroid take the geometry alone', () => {

@@ -27,11 +27,11 @@ describe('fuzzystrmatch operation types', () => {
 
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
       levenshtein: number;
-      levenshteinLessEqual: number;
+      levenshteinLessEqual: number | null;
       soundex: string;
       difference: number;
       metaphone: string;
-      dmetaphone: string;
+      dmetaphone: string | null;
       dmetaphoneAlt: string;
     }>();
   });

@@ -1,5 +1,10 @@
 import type { CodecRef } from '@internal/framework-components/codec';
-import { buildOperation, codecOf, toExpr } from '@internal/sql-relational-core/expression';
+import {
+  buildOperation,
+  codecOf,
+  returnsNullWithOperands,
+  toExpr,
+} from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
 import type {
   QueryOperationTypes,
@@ -13,7 +18,6 @@ import { shownValue } from './shown-value';
 
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
-const FLOAT8 = { codecId: 'pg/float8@1', nullable: false } as const;
 const INT4_REF = { codecId: 'pg/int4@1' } as const;
 const VECTOR_REF = { codecId: VECTOR_CODEC_ID } as const;
 
@@ -61,7 +65,7 @@ function distance<CT extends CodecTypesBase>(
 ): VectorDistance<CT> {
   return {
     self: { codecId: VECTOR_CODEC_ID },
-    impl: (self, other, options) => {
+    impl: (self: unknown, other: unknown, options?: VectorDistanceOptions) => {
       const selfCodec = vectorCodecOf(self);
       const cast = halfPrecisionType(method, selfCodec, options);
       const operand = (placeholder: string) =>
@@ -69,7 +73,7 @@ function distance<CT extends CodecTypesBase>(
       return buildOperation({
         method,
         args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-        returns: FLOAT8,
+        returns: returnsNullWithOperands('pg/float8@1', [self, other]),
         lowering: {
           targetFamily: 'sql',
           template: template(operand('{{self}}'), operand('{{arg0}}')),
@@ -86,11 +90,11 @@ function vectorFunction<CT extends CodecTypesBase, Result extends string>(
 ): VectorFunction<CT, Result> {
   return {
     self: { codecId: VECTOR_CODEC_ID },
-    impl: (self) =>
+    impl: (self: unknown) =>
       buildOperation({
         method,
         args: [toExpr(self, vectorCodecOf(self))],
-        returns: { codecId, nullable: false },
+        returns: returnsNullWithOperands(codecId, [self]),
         lowering: { targetFamily: 'sql', template: `${sqlFunction}({{self}})` },
       }),
   };
@@ -108,19 +112,22 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     vectorNorm: vectorFunction('vectorNorm', 'vector_norm', 'pg/float8@1'),
     l2Normalize: {
       self: { codecId: VECTOR_CODEC_ID },
-      impl: (self) => {
+      impl: (self: unknown) => {
         const selfCodec = vectorCodecOf(self);
         return buildOperation({
           method: 'l2Normalize',
           args: [toExpr(self, selfCodec)],
-          returns: { codecId: VECTOR_CODEC_ID, nullable: false, ...ifDefined('codec', selfCodec) },
+          returns: {
+            ...returnsNullWithOperands(VECTOR_CODEC_ID, [self]),
+            ...ifDefined('codec', selfCodec),
+          },
           lowering: { targetFamily: 'sql', template: 'l2_normalize({{self}})' },
         });
       },
     },
     subvector: {
       self: { codecId: VECTOR_CODEC_ID },
-      impl: (self, start, count) =>
+      impl: (self: unknown, start: unknown, count: unknown) =>
         buildOperation({
           method: 'subvector',
           args: [
@@ -128,7 +135,7 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
             toExpr(start, INT4_REF),
             toExpr(count, INT4_REF),
           ],
-          returns: { codecId: VECTOR_CODEC_ID, nullable: false },
+          returns: returnsNullWithOperands(VECTOR_CODEC_ID, [self, start, count]),
           lowering: { targetFamily: 'sql', template: 'subvector({{self}}, {{arg0}}, {{arg1}})' },
         }),
     },

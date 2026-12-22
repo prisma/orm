@@ -26,6 +26,7 @@ export {
   codecOf,
   isExpression,
   param,
+  returnsNullWithOperands,
   toExpr,
 } from '../expression';
 export * from '../row-returning-statement-marker';

@@ -1,6 +1,7 @@
 import {
   buildOperation,
   type CodecTypesBase,
+  returnsNullWithOperands,
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import {
@@ -26,7 +27,7 @@ function textualOperation<Result extends string>(method: string, template: strin
       buildOperation({
         method,
         args: [toExpr(self, TEXT_REF), toExpr(other, TEXT_REF)],
-        returns: { codecId: result, nullable: false },
+        returns: returnsNullWithOperands(result, [self, other]),
         lowering: { targetFamily: 'sql', template },
       }),
   } as const;

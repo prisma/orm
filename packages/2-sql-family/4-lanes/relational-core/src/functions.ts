@@ -27,6 +27,7 @@ import {
 } from './ast/types';
 import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
+  anyNullable,
   type CodecExpression,
   type CodecTypesBase,
   type ComparisonOperand,
@@ -34,6 +35,7 @@ import {
   createRawSql,
   type Expression,
   isExpression,
+  isNullableOperand,
   type RawCodecInferer,
   type RawSqlTag,
   type ScopeField,
@@ -241,14 +243,6 @@ function toLiteralExpr(value: unknown): AstExpression {
     return value.buildAst();
   }
   return new LiteralExpr(value);
-}
-
-function isNullableOperand(operand: unknown): boolean {
-  return operand === null || (isExpression(operand) && operand.returnType.nullable);
-}
-
-function anyNullable(operands: readonly unknown[]): boolean {
-  return operands.some(isNullableOperand);
 }
 
 type MembershipOperand =
