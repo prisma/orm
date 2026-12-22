@@ -91,6 +91,20 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
   ['arktype-json', new Set()],
   ['citext', new Set()],
   [
+    'pg_trgm',
+    new Set([
+      'trgmDistance',
+      'trgmSimilar',
+      'trgmSimilarity',
+      'trgmStrictWordDistance',
+      'trgmStrictWordSimilar',
+      'trgmStrictWordSimilarity',
+      'trgmWordDistance',
+      'trgmWordSimilar',
+      'trgmWordSimilarity',
+    ]),
+  ],
+  [
     'pgvector',
     new Set([
       'binaryQuantize',

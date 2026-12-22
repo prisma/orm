@@ -95,8 +95,10 @@ function graphIsEmpty(space: AggregateContractSpace): boolean {
   return space.packages.length === 0;
 }
 
+/** The contracts migrations from `hash` lead to; a data-only migration, which ends where it starts, leads nowhere. */
 function outgoingDestinations(graph: MigrationGraph, hash: string): readonly string[] {
-  return [...new Set((graph.forwardChain.get(hash) ?? []).map((edge) => edge.to))].sort();
+  const leaving = (graph.forwardChain.get(hash) ?? []).filter((edge) => edge.to !== hash);
+  return [...new Set(leaving.map((edge) => edge.to))].sort();
 }
 
 export function assertFromIsGraphNode(

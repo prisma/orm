@@ -51,14 +51,37 @@ Choose where the extension goes:
 - `namespace extensions { extension citext {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "citext" does not exist`; declare the extension at the top level instead.
 - `namespace unbound { extension citext {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
-In a TypeScript contract, list the declaration in `entities`:
+In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `citext()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/citext@1" is registered`:
 
 ```typescript
-import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
+import { citext } from '@prisma/orm-postgres-contrib/citext/column-types';
+import citextPack from '@prisma/orm-postgres-contrib/citext/pack';
 
-// entities: [extension('citext')]                              schema public
-// entities: [extension('citext', { namespace: 'extensions' })] schema extensions
-// entities: [extension('citext', { namespace: unbound })]      wherever the search path finds it
+export const contract = defineContract(
+  {
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+    extensions: { citext: citextPack },
+    entities: [extension('citext')],
+  },
+  ({ field, model, type }) => ({
+    models: {
+      User: model('User', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          email: field.column(citext()),
+        },
+      }),
+    },
+  }),
+);
 ```
+
+To choose the schema, write `extension('citext', { namespace: 'extensions' })`, or `extension('citext', { namespace: unbound })` with `unbound` imported from the same module.
 
 At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in `extensions`.

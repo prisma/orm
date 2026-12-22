@@ -123,7 +123,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
   }
   if (outcome.kind === 'unsatisfiable') {
     throw new InvariantError(
-      `No path through the installed contract space "${spaceId}" provides the invariants ${outcome.missing.join(', ')}.`,
+      `No path through the installed contract space "${spaceId}" provides every invariant its head requires; the path it would take lacks ${outcome.providedBy.map(({ invariantId }) => invariantId).join(', ')}.`,
     );
   }
   if (outcome.kind !== 'ok') {

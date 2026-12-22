@@ -239,8 +239,9 @@ function plannedAt(operationIndexes: readonly number[]): StatementOperations {
 
 export interface PlannedStatements<TCall extends CallWithCompanions> {
   /**
-   * The calls, which a target puts first in its plan: each planned statement's `operationIndexes`
-   * count from the first operation of the first call.
+   * The calls, which a target puts first in its plan, after any checks it starts the plan with:
+   * each planned statement's `operationIndexes` count from the first operation of the first call,
+   * and {@link plannedStatementsAfter} moves them past those checks.
    */
   readonly calls: readonly TCall[];
   readonly tableRenames: readonly TableRename[];
@@ -1144,6 +1145,22 @@ function operationsOfDataStatement(
       );
     }
   }
+}
+
+/** The planned statements of `planned` when a target puts `count` operations before the statements' calls, whose operation indexes then count from those operations. */
+export function plannedStatementsAfter(
+  planned: readonly PlannedStatement[],
+  count: number,
+): readonly PlannedStatement[] {
+  if (count === 0) return planned;
+  return planned.map((entry) =>
+    entry.operations.kind === 'planned'
+      ? {
+          ...entry,
+          operations: plannedAt(entry.operations.operationIndexes.map((index) => index + count)),
+        }
+      : entry,
+  );
 }
 
 /**

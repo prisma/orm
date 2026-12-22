@@ -1,12 +1,10 @@
 import { resolve } from 'node:path';
-import type { MigrationEdge } from '@internal/migration-tools/graph';
 import { describe, expect, it } from 'vitest';
 import {
   maskConnectionUrl,
   resolveContractPath,
   resolveMigrationPaths,
   sanitizeErrorMessage,
-  toStructuralEdge,
 } from '../../src/utils/command-helpers';
 
 describe('maskConnectionUrl', () => {
@@ -296,36 +294,5 @@ describe('resolveMigrationPaths', () => {
         migrationsRelative: 'migrations',
       });
     });
-  });
-});
-
-describe('toStructuralEdge', () => {
-  function edge(overrides: Partial<MigrationEdge> = {}): MigrationEdge {
-    return {
-      from: 'from',
-      to: 'to',
-      migrationHash: 'mh:1',
-      dirName: 'm1',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      invariants: [],
-      ...overrides,
-    };
-  }
-
-  it('extracts the wire-shape fields and drops authoring metadata', () => {
-    const result = toStructuralEdge(
-      edge({
-        createdAt: '2026-02-01T00:00:00.000Z',
-        invariants: ['X', 'Y'],
-      }),
-    );
-    expect(Object.keys(result).sort()).toEqual([
-      'dirName',
-      'from',
-      'invariants',
-      'migrationHash',
-      'to',
-    ]);
-    expect(result.invariants).toEqual(['X', 'Y']);
   });
 });
