@@ -1,5 +1,5 @@
 export type { ContractSignatureRecordLike } from '../aggregate/signature-types';
-export { contractHashAtSignature } from '../aggregate/signature-types';
+export { contractHashAtSignature, lackedInvariants } from '../aggregate/signature-types';
 export type {
   OrphanSignature,
   SignaturesOutsideAggregate,

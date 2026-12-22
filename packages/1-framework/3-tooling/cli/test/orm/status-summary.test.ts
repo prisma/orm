@@ -192,6 +192,23 @@ describe('buildStatusHeadline', () => {
     );
   });
 
+  it('names the data changes the pending migrations provide', () => {
+    expect(
+      buildStatusHeadline({
+        pendingCount: 2,
+        requiredInvariants: ['backfill-phone', 'normalize-email'],
+        targetHash: 'deadbeef',
+        refName: 'production',
+        signatureDiverged: false,
+        signatureHash: 'deadbeef',
+        unsigned: false,
+        invocation: undefined,
+      }),
+    ).toBe(
+      '2 pending, providing data changes "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
+    );
+  });
+
   it('reports divergence when the signature is not in the on-disk graph', () => {
     expect(
       buildStatusHeadline({

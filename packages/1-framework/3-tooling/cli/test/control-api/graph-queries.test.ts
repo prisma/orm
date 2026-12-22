@@ -103,6 +103,23 @@ describe('migrationsToTarget', () => {
     ]);
   });
 
+  it('names the --from of migration new at a contract a migration only starts from, and none at a contract no migration starts or ends at', () => {
+    const startsAtB = buildGraph([entry(HASH_B, HASH_A, 'down')]);
+    const target = { hash: HASH_B, invariants: ['seeded'] };
+    expect(
+      [startsAtB, buildGraph([])].map((each) =>
+        migrationsToTarget({ graph: each, emittedHash: HASH_B }, signature(HASH_B), target),
+      ),
+    ).toEqual([
+      {
+        kind: 'at-target-missing-invariants',
+        missingInvariants: ['seeded'],
+        newMigration: { from: HASH_B, emitFirst: false },
+      },
+      { kind: 'at-target-missing-invariants', missingInvariants: ['seeded'] },
+    ]);
+  });
+
   it('is not on disk when no path from elsewhere provides an invariant the target requires', () => {
     expect(
       migrationsToTarget({ graph }, signature(HASH_A), {

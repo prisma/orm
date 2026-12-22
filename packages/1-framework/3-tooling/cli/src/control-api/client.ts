@@ -706,6 +706,7 @@ class ControlClientImpl implements ControlClient {
     if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
     return executeMigrate({
       driver,
+      ...ifDefined('emittedContractHash', options.emittedContractHash),
       prismaContractSpaceApplied:
         options.prismaContractSpaceApplied === true || appliedNow(prismaContractSpace.value),
       invocation: options.invocation,
