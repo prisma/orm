@@ -11,7 +11,7 @@ import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
 import ltree from '../src/exports/control';
-import { contract } from './fixtures/contract';
+import { contract } from './fixtures/readme-contract';
 
 const schemaPath = fileURLToPath(new URL('./fixtures/schema.prisma', import.meta.url));
 const serializer = new PostgresContractSerializer();

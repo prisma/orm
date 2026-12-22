@@ -101,11 +101,11 @@ describe('the SQL each ltree function renders', () => {
       ),
     }).toEqual({
       one: {
-        sql: 'SELECT lca(ARRAY["category"."path", $1::ltree]) AS "value" FROM "public"."category"',
+        sql: 'SELECT lca("category"."path", $1::ltree) AS "value" FROM "public"."category"',
         params: ['Top.Science'],
       },
       several: {
-        sql: 'SELECT lca(ARRAY["category"."path", "category"."movedFrom", $1::ltree]) AS "value" FROM "public"."category"',
+        sql: 'SELECT lca("category"."path", "category"."movedFrom", $1::ltree) AS "value" FROM "public"."category"',
         params: ['Top.Science'],
       },
     });

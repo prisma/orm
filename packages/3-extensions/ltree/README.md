@@ -6,7 +6,7 @@ PostgreSQL `ltree` extension pack for Prisma 8. Published as the `/ltree` entryp
 
 `ltree` is a contrib module that ships with PostgreSQL. It stores a path in a tree, such as `Top.Science.Astronomy`, in one column, and asks about ancestors, descendants and patterns of a path. A GiST index makes those questions fast on a large table.
 
-The pack adds the `ltree` column type, query operations on ltree fields, and you declare its index in your contract.
+The pack adds the `ltree` column type and query operations on ltree fields. You declare its index in your contract.
 
 ## Responsibilities
 
@@ -18,7 +18,7 @@ The pack adds the `ltree` column type, query operations on ltree fields, and you
 
 ## Declare the extension
 
-The package does not create the `ltree` extension. Your contract declares it:
+Your contract declares the extension:
 
 ```prisma
 extension ltree {}
@@ -51,17 +51,16 @@ capabilities {
 extension ltree {}
 
 model Category {
-  id        Int          @id
-  name      String
-  path      ltree.Ltree
-  movedFrom ltree.Ltree?
+  id   Int         @id
+  name String
+  path ltree.Ltree
 
   @@index([path], type: "gist", name: "category_path")
   @@map("category")
 }
 ```
 
-In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `ltree()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/ltree@1" is registered`, and the operations are not typed:
+In a TypeScript contract, register the pack in `extensions`, list the declaration in `entities`, and declare the column with `ltree()`. Without the pack in `extensions`, the contract fails to build with `No codec "pg/ltree@1" is registered`, and the operations are not typed. An index with `type:` also requires `options`; `{}` means none:
 
 ```typescript
 import {
@@ -86,7 +85,6 @@ export const contract = defineContract(
           id: field.column(type.Int()).id(),
           name: field.column(type.String()),
           path: field.column(ltree()),
-          movedFrom: field.column(ltree()).optional(),
         },
       }).sql(({ cols, constraints }) => ({
         table: 'category',
@@ -139,7 +137,7 @@ A path is a string of labels separated by dots: `'Top.Science.Astronomy'`. A lab
 
 An ltree field has the comparison methods (`eq`, `lt`, `in` and the others). Paths order label by label, so a parent comes before its children.
 
-`lquery` and `ltxtquery` are the types of the patterns `matchesLquery` and `matchesLtxtquery` take. You pass them as strings; they are not column types.
+Adding a required ltree column to a table with rows gives those rows the empty path. The empty path is an ancestor of every path, so set real paths before you query with `isAncestorOf`, or make the field optional.
 
 ## Operations
 
@@ -149,38 +147,16 @@ Every operation applies to ltree fields. A path argument is a string or another 
 | --- | --- | --- |
 | `isAncestorOf(path)` | `field @> path` | whether the field is an ancestor of `path`, or equal to it |
 | `isDescendantOf(path)` | `field <@ path` | whether the field is a descendant of `path`, or equal to it |
-| `matchesLquery(pattern)` | `field ~ pattern` | whether the field matches an `lquery` pattern, such as `'*.Astronomy.*'` |
-| `matchesLtxtquery(query)` | `field @ query` | whether the field's labels match an `ltxtquery`, such as `'Astronomy & !Cosmology'` |
+| `matchesLquery(pattern)` | `field ~ pattern` | whether the field matches an `lquery` pattern, see "Patterns" |
+| `matchesLtxtquery(query)` | `field @ query` | whether the field's labels match an `ltxtquery`, see "Patterns" |
 | `nlevel()` | `nlevel(field)` | the number of labels |
-| `subpath(offset, length?)` | `subpath(field, offset, length)` | the labels from `offset` (from 0; a negative offset counts from the end), `length` of them or all the rest |
-| `subltree(start, end)` | `subltree(field, start, end)` | the labels from `start` up to but not including `end` |
-| `lca(path, ...paths)` | `lca(ARRAY[field, path, ...])` | the longest common ancestor of all the paths; a path is not its own ancestor here, so `lca` of `Top.Science` and `Top.Science.Astronomy` is `Top` |
+| `subpath(offset, length?)` | `subpath(field, offset, length)` | the labels from `offset` (from 0; a negative offset counts from the end), `length` of them or all the rest. PostgreSQL fails the query with `invalid positions` when `offset` is outside the path, as `subpath(1)` is for a one-label path |
+| `subltree(start, end)` | `subltree(field, start, end)` | the labels from `start` up to but not including `end`. Fails like `subpath` when `start` is past the last label |
+| `lca(path, ...paths)` | `lca(field, path, ...)` | the longest common ancestor of the field and one to seven paths, or `null` when any of them is empty or null. A path is not its own ancestor here, so `lca` of `Top.Science` and `Top.Science.Astronomy` is `Top`. More paths need raw SQL |
 
-The [ltree documentation](https://www.postgresql.org/docs/current/ltree.html) describes the `lquery` and `ltxtquery` syntax.
+In the ORM, each operation is a method of an ltree field and is also in `fns`, in `where` and `orderBy`. A number a method returns has the comparison methods, such as `c.path.nlevel().gt(1)`; a number from `fns` is compared through `fns`: `fns.lte(fns.nlevel(c.path), 2)`.
 
-In the ORM, each operation is a method of an ltree field and is also in `fns`, in `where` and `orderBy`:
-
-```typescript
-const science = await db.orm.public.Category.where((c) => c.path.isDescendantOf('Top.Science'))
-  .select('id')
-  .orderBy((c) => c.id.asc())
-  .all();
-
-const astronomy = await db.orm.public.Category.where((c) =>
-  c.path.matchesLquery('*.Astronomy.*'),
-)
-  .select('id')
-  .all();
-
-const deepestFirst = await db.orm.public.Category.select('id')
-  .orderBy([(c) => c.path.nlevel().desc(), (c) => c.id.asc()])
-  .limit(3)
-  .all();
-```
-
-A number a method returns has the comparison methods, such as `c.path.nlevel().gt(1)`. A number from `fns` is compared through `fns`: `fns.lte(fns.nlevel(c.path), 2)`.
-
-In the SQL query builder, the operations are in `fns`:
+In the SQL query builder, the operations are in `fns`. The `where` keeps out the paths too short for `subpath` and `subltree`:
 
 ```typescript
 const plan = db.sql.public.category
@@ -188,53 +164,78 @@ const plan = db.sql.public.category
   .select((f, fns) => ({
     level: fns.nlevel(f.path),
     tail: fns.subpath(f.path, 1),
-    head: fns.subpath(f.path, 0, 2),
     middle: fns.subltree(f.path, 1, 2),
     common: fns.lca(f.path, 'Top.Science.Physics'),
   }))
+  .where((f, fns) => fns.gte(fns.nlevel(f.path), 3))
   .orderBy('id')
   .build();
 const rows = await db.query(plan).toArray();
 ```
 
-## Indexes
+### Children, descendants and breadcrumbs
 
-A GiST index with ltree's default operator class serves `isAncestorOf`, `isDescendantOf`, `matchesLquery` and `matchesLtxtquery`. Declare it on the column with `type: "gist"`:
-
-```prisma
-@@index([path], type: "gist", name: "category_path")
-```
-
-In a TypeScript contract, the same index is as follows. With `type:`, the builder also requires `options`; `{}` means none:
+`isDescendantOf('Top.Science')` includes `Top.Science` itself. For the rows below it only, match a pattern; `parent` and `path` are paths:
 
 ```typescript
-constraints.index([cols.path], { name: 'category_path', type: 'gist', options: {} })
+const children = await db.orm.public.Category.where((c) => c.path.matchesLquery(`${parent}.*{1}`))
+  .orderBy((c) => c.path.asc())
+  .all();
+
+const below = await db.orm.public.Category.where((c) => c.path.matchesLquery(`${parent}.*{1,}`))
+  .orderBy((c) => c.path.asc())
+  .all();
+
+const breadcrumb = await db.orm.public.Category.where((c) => c.path.isAncestorOf(path))
+  .orderBy((c) => c.path.nlevel().asc())
+  .all();
 ```
 
-The migration creates `CREATE INDEX category_path_<hash> ON category USING gist (path)`. The name you give gains a hash suffix, which changes when the index changes. On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
+The breadcrumb runs from the root down and ends with the row at `path` itself.
+
+### Moving a branch
+
+One update moves a node, with its own label, and everything below it:
+
+```typescript
+async function moveBranch(branch: string, newParent: string) {
+  if (newParent === branch || newParent.startsWith(`${branch}.`)) {
+    throw new Error(`${branch} cannot move under itself`);
+  }
+  const labelsAbove = branch.split('.').length - 1;
+  await db.orm.public.Category.where((c) => c.path.isDescendantOf(branch)).updateAll(
+    (c, { fns }) => ({
+      path: fns.raw`${newParent}::ltree || ${fns.subpath(c.path, labelsAbove)}`.returns(
+        'pg/ltree@1',
+      ),
+    }),
+  );
+}
+```
+
+`moveBranch('Top.Science', 'Top.Hobbies')` turns `Top.Science.Astronomy` into `Top.Hobbies.Science.Astronomy`. PostgreSQL does not refuse a move under itself, so keep the check.
+
+### Patterns
+
+An `lquery` must match the whole path. An `ltxtquery` looks for labels anywhere in it.
+
+| Pattern | Matches |
+| --- | --- |
+| `matchesLquery('*.Astronomy.*')` | paths with the label `Astronomy` at any depth |
+| `matchesLquery('*.Astro*.*')` | paths with a label that starts with `Astro` at any depth; `'Astro*'` alone matches only one-label paths |
+| `matchesLtxtquery('Astronomy & !Cosmology')` | paths with the label `Astronomy` and without `Cosmology` |
+
+A pattern that is not valid, such as `'*..*'`, fails the query with a `SqlQueryError` whose `sqlState` is `42601`. Text a user types is read as pattern syntax: `*`, `|`, `!` and `.` change what matches. To look for typed text as one label, check first that it holds only letters, digits and underscores. The [ltree documentation](https://www.postgresql.org/docs/current/ltree.html) has the full syntax.
+
+## Indexes
+
+A GiST index with ltree's default operator class serves `isAncestorOf`, `isDescendantOf`, `matchesLquery` and `matchesLtxtquery`. The contracts above declare it: `@@index([path], type: "gist", name: "category_path")`. The name gains a hash suffix, which changes when the index changes. The table is locked against writes while the index builds, so plan for that on a large table.
 
 ## Prisma 7 projects
 
-Prisma 7 had no ltree type, so a Prisma 7 schema writes the column as `Unsupported("ltree")` and lists the extension:
+A Prisma 7 schema writes the column as `Unsupported("ltree")` and lists the extension (`extensions = [ltree]`). Read through `prisma7Schema(...)`, it declares the extension and keeps the column and its GiST index, but gives the model no field for the column, so queries cannot use it.
 
-```prisma
-datasource db {
-  provider   = "postgresql"
-  extensions = [ltree]
-}
-
-model Category {
-  id   Int                  @id
-  name String
-  path Unsupported("ltree")
-
-  @@index([path], type: Gist)
-}
-```
-
-Read through the Prisma 7 contract source, this declares the extension, keeps the column and its GiST index, and gives the model no field for the column, so queries cannot use it. This is the same with or without the pack composed.
-
-To use the column, move the contract to Prisma 8's own schema. `contract infer` on the database writes the column with its type and the index with its existing name:
+To use the column, move the contract to Prisma 8's own schema. Add the pack to `extensions` in `prisma.config.ts` and point `contract` at the new file, then follow the existing-database workflow from `contract infer` on: [Brownfield-DB](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/quickstart.md#workflow--brownfield-db-existing-database-no-contract). `contract infer` writes the column with its type and the index with its existing name:
 
 ```prisma
 path ltree.Ltree
@@ -242,12 +243,13 @@ path ltree.Ltree
 @@index([path], map: "Category_path_idx", type: "gist")
 ```
 
-Add the pack to `prisma.config.ts` before you run `contract infer`; without it, `contract infer` fails and names each ltree column. Keep `map:` to adopt the index as it is: the next plan is empty. Or replace it with `name:` (`name: "category_path"`), and the next plan renames the index to that name with a hash suffix, without rebuilding it.
+Without the pack, `contract infer` fails and names each ltree column. It reads only the database, so copy what only the Prisma 7 schema holds, such as `cuid()` defaults, by hand. Keep `map:` to adopt the index as it is: the next plan is empty. Or replace it with `name:` (`name: "category_path"`), and the next plan renames the index to that name with a hash suffix, without rebuilding it.
 
 ## What this package does not cover
 
-- **`lquery` and `ltxtquery` columns.** They are argument types only.
-- **The `?` operators that match one of several patterns, `||` concatenation, `index`, `text2ltree` and `ltree2text`.** Use raw SQL.
+- **`lquery` and `ltxtquery` columns.** They are argument types only. Declare such a column as ``Raw(sql`lquery`)``.
+- **The `?` operators that match one of several patterns, `||` concatenation (except as under "Moving a branch"), `index`, `text2ltree` and `ltree2text`.** Use raw SQL.
+- **`like`, `ilike`, `min` and `max`.** A path is not text: use `matchesLquery`. PostgreSQL has no `min` or `max` for ltree: order by the path and take the first row.
 - **Operations on `ltree[]` lists.** The operations apply to a single path.
 - **The GiST operator class's `siglen` parameter.**
 

@@ -20,7 +20,7 @@ import { introspectedColumn } from '../../../2-sql-family/1-core/contract/test/i
 import { createTestPostgresControlAdapter } from '../../../3-targets/postgres/2-adapter/test/helpers/test-control-adapter';
 import ltreeExtensionDescriptor from '../src/exports/control';
 
-async function planAddingNotNullEmailToPopulatedUserTable() {
+async function planAddingNotNullPathToPopulatedTable() {
   const planner = createPostgresMigrationPlanner(
     createTestPostgresControlAdapter(
       createPostgresBuiltinCodecLookup(),
@@ -108,18 +108,18 @@ async function planAddingNotNullEmailToPopulatedUserTable() {
   });
   if (result.kind !== 'success') throw new Error('expected planner success');
   const operations = await Promise.all(result.plan.operations);
-  const addEmail = operations.find((operation) => operation.id === 'column.user.path');
-  if (addEmail === undefined) throw new Error('expected an operation adding user.path');
-  return addEmail;
+  const addPath = operations.find((operation) => operation.id === 'column.user.path');
+  if (addPath === undefined) throw new Error('expected an operation adding user.path');
+  return addPath;
 }
 
 describe('adding a NOT NULL ltree column with no default to an existing table', () => {
   it('fills existing rows with the empty path', async () => {
-    const addEmail = await planAddingNotNullEmailToPopulatedUserTable();
+    const addPath = await planAddingNotNullPathToPopulatedTable();
 
     expect({
-      precheck: addEmail.precheck.map((check) => check.sql),
-      execute: addEmail.execute.map((step) => step.sql),
+      precheck: addPath.precheck.map((check) => check.sql),
+      execute: addPath.execute.map((step) => step.sql),
     }).toEqual({
       precheck: [
         'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "information_schema"."columns" WHERE ("table_schema" = current_schema() AND "table_name" = $1 AND "column_name" = $2)) AS "result"',
