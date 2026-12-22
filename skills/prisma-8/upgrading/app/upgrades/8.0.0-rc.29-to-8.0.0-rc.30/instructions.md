@@ -2249,8 +2249,9 @@ row.distance?.toFixed(2) ?? 'no embedding';
 - Do not silence the error with `!` or a cast: the value can be null. A filter such as `fns.ne(f.embedding, null)` removes those rows, but does not change the type; there, skip the row or throw when the value is null.
 - PostGIS's `distance`, `distanceSphere` and `distanceMeters` can be null for every column, required or not, because a distance to an empty geometry is null.
 - Where such a result goes into a place that takes no null, such as the text of `fns.websearchToTsquery(...)`, the update value of a required field, or your own function that takes a `nullable: false` expression, give it a value in SQL: ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``.
+- A required field of a variant that shares its base's table, such as `severity` of `Bug`, is typed as nullable in a callback, because its column is. So in `Task.variant('bug').where({ id }).updateAll((b, { fns }) => ({ flagged: fns.ilike(b.severity, '%x%') }))`, where `flagged` is a required field, the value is refused now. Write ``flagged: fns.raw`coalesce(${fns.ilike(b.severity, '%x%')}, false)`.returns('pg/bool@1')``, which also compiles when a later release types the field as required.
 
-No query and no result changes. A result over required columns keeps its type, apart from the three distances.
+No query and no result changes. Apart from the three distances and such a variant's fields, a result over required fields keeps its type.
 
 ## `in-over-a-list-with-nulls-can-be-null`
 
