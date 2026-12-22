@@ -315,6 +315,10 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
             create: await refusalOf(() => features.create({ title: 'Export' })),
             // @ts-expect-error priority is required
             createAll: await refusalOf(() => features.createAll([{ title: 'Export' }])),
+            upsert: await refusalOf(() =>
+              // @ts-expect-error priority is required
+              features.upsert({ create: { id: 1, title: 'Export' }, update: { title: 'Export' } }),
+            ),
             nested: await refusalOf(() =>
               projects.create({
                 name: 'Launch',
@@ -325,6 +329,7 @@ describe('integration/polymorphism-writes-through-a-variant', () => {
           }).toEqual({
             create: fieldRequired('create', 'priority', 'feature'),
             createAll: fieldRequired('createAll', 'priority', 'feature'),
+            upsert: fieldRequired('upsert', 'priority', 'feature'),
             nested: fieldRequired('create', 'priority', 'feature'),
           });
           expect(await countsOf(runtime, ['projects_tbl', 'tasks', 'features'])).toEqual({
