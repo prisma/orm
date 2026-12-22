@@ -19,6 +19,7 @@ import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { noPnpmSettingsFile } from '../utils/pnpm-settings';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -88,6 +89,7 @@ function harness(
       emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
       importFromProject: loadModule,
       lookUpRegistryKeywords,
+      findPnpmSettingsFile: noPnpmSettingsFile,
       lookUpRegistryPeers: noRegistryPeersLookup,
       releaseVersions: RELEASE_VERSIONS,
     }),

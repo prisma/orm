@@ -241,6 +241,26 @@ export function errorInitInvalidTsconfig(options: {
 }
 
 /**
+ * The `pnpm-workspace.yaml` pnpm reads for the project cannot be edited. pnpm refuses to run beside
+ * such a file too, so init stops before it installs or writes anything.
+ */
+export function errorInitInvalidPnpmWorkspace(options: {
+  readonly path: string;
+  readonly cause: string;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CLI.INIT_INVALID_PNPM_WORKSPACE',
+    `Failed to parse ${options.path}`,
+    {
+      why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
+      fix: `Fix \`${options.path}\` and re-run \`prisma orm init\`.`,
+      docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
+      meta: { path: options.path, cause: options.cause },
+    },
+  );
+}
+
+/**
  * `--probe-db` was supplied along with `--strict-probe` and the probe
  * could not complete (no `DATABASE_URL`, network/auth error, the target
  * driver was not installed, …). Without `--strict-probe` the probe

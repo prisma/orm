@@ -40,10 +40,17 @@ import {
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
-import { catalogWarnings, type InitWarning } from './init-warnings';
+import { catalogWarnings, type InitNote, type InitWarning } from './init-warnings';
 import { isCliError, normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
+import {
+  type FindPnpmSettingsFile,
+  findPnpmSettingsFile,
+  type PnpmSettingsWrite,
+  planEsbuildScriptSkipped,
+  writePnpmSettings,
+} from './pnpm-settings';
 import { type ImportFromProject, importFromProject } from './project-modules';
 import {
   type LookUpRegistryKeywords,
@@ -164,6 +171,7 @@ function causeMessage(error: unknown): string {
 export interface InitCommandDependencies {
   readonly emitScaffoldedContract: typeof emitScaffoldedContract;
   readonly importFromProject: ImportFromProject;
+  readonly findPnpmSettingsFile: FindPnpmSettingsFile;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
   /** The versions released with this toolchain, which init installs our packages at. */
@@ -242,9 +250,18 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       const warn = ({ code, summary }: InitWarning): void => {
         run.add({ code, severity: 'warn', summary, nextActions: [] });
       };
+      const note = ({ code, summary }: InitNote): void => {
+        run.add({ code, severity: 'info', summary, nextActions: [] });
+      };
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       const runningCli = `prisma@${ctx.cli.version}`;
+      const planPnpmSettings = async (): Promise<PnpmSettingsWrite | undefined> => {
+        if (packageManager !== 'pnpm') return undefined;
+        const path = await injected.findPnpmSettingsFile(ctx.cwd, ctx.signal);
+        return path === undefined ? undefined : planEsbuildScriptSkipped(ctx.cwd, path);
+      };
+      const filesWrittenBefore: string[] = [];
       let inputs: ResolvedInitInputs;
       try {
         inputs = await resolveInitInputs({
@@ -257,6 +274,12 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             packages: ctx.packages,
             packageManager,
             install: !args.flags.skipInstall,
+            beforeInstall: async () => {
+              const settings = await planPnpmSettings();
+              if (settings === undefined) return;
+              note(writePnpmSettings(settings, NO_FILES_CHANGED));
+              filesWrittenBefore.push(settings.name);
+            },
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             signal: ctx.signal,
@@ -287,15 +310,31 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
-        return notOk(run.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
+        return notOk(
+          run.failure(
+            installFailedError(
+              error.failure,
+              { ...NO_FILES_CHANGED, filesWritten: filesWrittenBefore },
+              'not-written',
+            ),
+          ),
+        );
       }
 
-      const scaffold = scaffoldProject({ cwd: ctx.cwd, inputs, packageManager });
+      const pnpmSettings = inputs.install ? undefined : await planPnpmSettings();
+      const scaffold = scaffoldProject({
+        cwd: ctx.cwd,
+        inputs,
+        packageManager,
+        filesWrittenBefore,
+      });
       for (const warning of scaffold.warnings) {
         warn(warning);
       }
-      for (const { code, summary } of scaffold.notes) {
-        run.add({ code, severity: 'info', summary, nextActions: [] });
+      for (const scaffoldNote of scaffold.notes) note(scaffoldNote);
+      if (pnpmSettings !== undefined) {
+        note(writePnpmSettings(pnpmSettings, scaffold));
+        scaffold.filesWritten.push(pnpmSettings.name);
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -427,7 +466,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          return notOk(run.failure(installFailedError(installFailure, scaffold)));
+          return notOk(run.failure(installFailedError(installFailure, scaffold, 'written')));
         }
         const declared = declaredPackages(ctx.cwd);
         const cliVersion = installedCliVersion(ctx.cwd);
@@ -489,6 +528,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
+                  'written',
                   linesStillWritten(ctx.cwd, writes.written) ? wanted : undefined,
                 ),
               ),
@@ -568,6 +608,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
 export const initCommand = createInitCommand({
   emitScaffoldedContract,
   importFromProject,
+  findPnpmSettingsFile,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
   releaseVersions: RELEASE_VERSIONS,

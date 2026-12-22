@@ -31,7 +31,10 @@ export const INIT_WARNING_CODES = [
 export type InitWarningCode = (typeof INIT_WARNING_CODES)[number];
 
 /** The code of each note `orm init` reports: something it did that a person may want to know. */
-export const INIT_NOTE_CODES = ['CLI.INIT_TSCONFIG_UPDATED'] as const;
+export const INIT_NOTE_CODES = [
+  'CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED',
+  'CLI.INIT_TSCONFIG_UPDATED',
+] as const;
 
 /** Something init did that a person may want to know. */
 export interface InitNote {

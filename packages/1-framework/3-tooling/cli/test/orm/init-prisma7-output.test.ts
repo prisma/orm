@@ -10,6 +10,7 @@ import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
+import { noPnpmSettingsFile } from '../utils/pnpm-settings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -21,6 +22,7 @@ const commands: MountedTree = {
     emitScaffoldedContract: emit,
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    findPnpmSettingsFile: noPnpmSettingsFile,
     lookUpRegistryPeers: noRegistryPeersLookup,
     releaseVersions: RELEASE_VERSIONS,
   }),

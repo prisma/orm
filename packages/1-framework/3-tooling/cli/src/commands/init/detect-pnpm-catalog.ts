@@ -74,7 +74,7 @@ export function detectPnpmCatalogOverrides(
   return { workspaceFile, catalogMode, entries };
 }
 
-function findNearestPnpmWorkspaceFile(baseDir: string): string | null {
+export function findNearestPnpmWorkspaceFile(baseDir: string): string | null {
   let dir = baseDir;
   let prev = '';
   while (dir !== prev) {

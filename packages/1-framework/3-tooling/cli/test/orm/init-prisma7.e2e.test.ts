@@ -23,6 +23,7 @@ import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
+import { noPnpmSettingsFile } from '../utils/pnpm-settings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -44,6 +45,7 @@ const commands: MountedTree = {
       emitScaffoldedContract(ctx, { resolveFromBaseDir: () => CLI_PACKAGE_MANIFEST }),
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    findPnpmSettingsFile: noPnpmSettingsFile,
     lookUpRegistryPeers: noRegistryPeersLookup,
     releaseVersions: RELEASE_VERSIONS,
   }),

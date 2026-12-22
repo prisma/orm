@@ -168,6 +168,8 @@ export function createTargetPackagePreparation(ctx: {
   readonly packages: PackageOperations;
   readonly packageManager: PackageManager;
   readonly install: boolean;
+  /** Runs once init is about to install, after every refusal that needs no install. */
+  readonly beforeInstall: () => Promise<void>;
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly signal: AbortSignal;
@@ -195,6 +197,7 @@ export function createTargetPackagePreparation(ctx: {
     let ranCommand: string | undefined;
 
     if (ctx.install) {
+      await ctx.beforeInstall();
       const deps = [
         ...(installsTarget ? [targetSpecifier(packageName, ctx.releaseVersions)] : []),
         ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),

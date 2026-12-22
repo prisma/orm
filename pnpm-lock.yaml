@@ -1761,6 +1761,9 @@ importers:
       wrap-ansi:
         specifier: ^10.0.2
         version: 10.0.2
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.29
@@ -6897,6 +6900,9 @@ importers:
       wrap-ansi:
         specifier: ^10.0.2
         version: 10.0.2
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@internal/cli':
         specifier: workspace:8.0.0-rc.29

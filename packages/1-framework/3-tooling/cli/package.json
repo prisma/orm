@@ -44,7 +44,8 @@
     "strip-ansi": "^7.2.0",
     "typanion": "^3.14.0",
     "validate-npm-package-name": "^7.0.2",
-    "wrap-ansi": "^10.0.2"
+    "wrap-ansi": "^10.0.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@internal/sql-contract": "workspace:8.0.0-rc.29",

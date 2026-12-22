@@ -31,7 +31,8 @@
     "validate-npm-package-name": "^7.0.2",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:",
-    "wrap-ansi": "^10.0.2"
+    "wrap-ansi": "^10.0.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@internal/cli": "workspace:8.0.0-rc.29",

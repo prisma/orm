@@ -166,7 +166,7 @@ A `warn` diagnostic on a `prisma orm init --write-env` run: `.env` already exist
 
 ### CLI.INIT_INSTALL_FAILED
 
-During `prisma orm init`, dependency installation failed. The first install, of the database package and `dotenv`, runs before anything is written, because init writes the project from the database package; when that install fails, `filesWritten` is empty and the next action is to run `orm init` again once the dependencies install. When a later install fails, the scaffold is already on disk, and the next actions carry the install command that was attempted and the emit that was waiting on it. The run fails with this error at exit `2`; warnings it found before are in the envelope's `diagnostics`. Payload: what init changed before it failed, `filesWritten`, `filesDeleted` and `filesRenamed` (each `{ from, to }`), plus `install` (the attempted command, the manager, its exit code and the tail of its stderr). When the last install fails, the one that installs `package.json` as init wrote it, init reads `package.json` again. If it still holds every Prisma line init wrote, in every field that lists it, the error says so, `linesWritten` lists them (name to line), and running the install command it gives finishes the job. If a line has changed, for example because a `postinstall` script rewrote it, or the file cannot be read, the error makes no such claim and has no `linesWritten`.
+During `prisma orm init`, dependency installation failed. The first install, of the database package and `dotenv`, runs before the scaffold is written, because init writes the project from the database package; when that install fails, `filesWritten` holds at most `pnpm-workspace.yaml` (see `CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED`) and the next action is to run `orm init` again once the dependencies install. When a later install fails, the scaffold is already on disk, and the next actions carry the install command that was attempted and the emit that was waiting on it. The run fails with this error at exit `2`; warnings it found before are in the envelope's `diagnostics`. Payload: what init changed before it failed, `filesWritten`, `filesDeleted` and `filesRenamed` (each `{ from, to }`), plus `install` (the attempted command, the manager, its exit code and the tail of its stderr). When the last install fails, the one that installs `package.json` as init wrote it, init reads `package.json` again. If it still holds every Prisma line init wrote, in every field that lists it, the error says so, `linesWritten` lists them (name to line), and running the install command it gives finishes the job. If a line has changed, for example because a `postinstall` script rewrote it, or the file cannot be read, the error makes no such claim and has no `linesWritten`.
 
 ### CLI.INIT_INVALID_FLAG_VALUE
 
@@ -175,6 +175,10 @@ A flag passed to `prisma orm init` has a value outside its allowed set (for exam
 ### CLI.INIT_INVALID_MANIFEST
 
 `prisma orm init` could not parse the project's `package.json` as JSON. Init reads the manifest to merge scripts and to skip `@types/node` when already declared, so a malformed file is a hard precondition failure the user can fix and re-run. Maps to init exit code 2 (PRECONDITION). Payload: `path`, `cause`.
+
+### CLI.INIT_INVALID_PNPM_WORKSPACE
+
+`prisma orm init` ran under pnpm 11 or later and could not edit the `pnpm-workspace.yaml` pnpm reads for the project: it is not valid YAML, its top level is not a mapping, or its `allowBuilds` is not one. Init sets `allowBuilds.esbuild` there, so it stops before it installs or writes anything. Fix the file, then run init again. Maps to init exit code 2 (PRECONDITION). Payload: `path`, relative to the project, and `cause`.
 
 ### CLI.INIT_INVALID_TSCONFIG
 
@@ -191,6 +195,10 @@ A `warn` diagnostic on a `prisma orm init` run: the directory had no `package.js
 ### CLI.INIT_MODULE_TYPE_KEPT
 
 A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"type"` in a project that already has dependencies, or declares a type other than `module`. Init keeps it, and says how the scaffolded `db.ts`, an ES module, loads under it. Set `"type": "module"` when the project is ready for it. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED
+
+An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. A run that fails later still carries this diagnostic, because the file stays changed. Payload: none.
 
 ### CLI.INIT_PNPM_CATALOG_OVERRIDE
 
