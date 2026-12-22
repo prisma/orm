@@ -29,6 +29,7 @@ export function mergeMigrationEdgeAnnotations(
     merged.set(migrationHash, {
       ...listAnnotation,
       ...(statusAnnotation?.status !== undefined ? { status: statusAnnotation.status } : {}),
+      ...(statusAnnotation?.runsAgain === true ? { runsAgain: true } : {}),
     });
   }
   return merged;

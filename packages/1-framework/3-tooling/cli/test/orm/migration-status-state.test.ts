@@ -1,9 +1,18 @@
+import { writeRef } from '@internal/migration-tools/refs';
+import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MigrationStatusOutput } from '../../src/orm/output/migration';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
-import { removeOfflineProjects } from './fixtures/offline-project';
 import {
+  dataOp,
+  type OfflineProject,
+  removeOfflineProjects,
+  seedMigrationPackage,
+} from './fixtures/offline-project';
+import {
+  addAllExternalSpace,
   driverConfig,
+  EXTERNAL_SPACE,
   fakeDatabase,
   HASH_BASE,
   HASH_HEAD,
@@ -12,9 +21,26 @@ import {
   projectWithOneMigration,
   projectWithTwoMigrations,
   signaturesAt,
+  signaturesWithExternalAtHead,
+  withAllExternalExtension,
 } from './fixtures/status-database';
 
 afterEach(removeOfflineProjects);
+
+/** Adds a data-only migration at HASH_HEAD that provides `backfill`, and a `prod` ref at HASH_HEAD that requires it. */
+async function requireBackfillAtHead(project: OfflineProject): Promise<void> {
+  await seedMigrationPackage({
+    appMigrationsDir: project.appMigrationsDir,
+    dirName: '20260103T0000_backfill',
+    from: HASH_HEAD,
+    to: HASH_HEAD,
+    ops: [dataOp('backfill')],
+  });
+  await writeRef(join(project.appMigrationsDir, 'refs'), 'prod', {
+    hash: HASH_HEAD,
+    invariants: ['backfill'],
+  });
+}
 
 async function spaceOf(
   spaceId: string,
@@ -77,5 +103,31 @@ describe('migration status origin and state', () => {
       state: 'no-path',
       currentContract: HASH_UNKNOWN,
     });
+  });
+
+  it('is pending when the database is behind the ref and also lacks a data change it requires', async () => {
+    const project = await projectWithTwoMigrations();
+    await requireBackfillAtHead(project);
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
+
+    expect(await spaceOf('app', driverConfig(project, db), ['--to', 'prod'], project.dir)).toEqual({
+      origin: 'signed',
+      state: 'pending',
+      currentContract: HASH_BASE,
+    });
+  });
+
+  it('keeps an extension space at its head up to date while the application space has a data change pending', async () => {
+    const project = await projectWithOneMigration();
+    await requireBackfillAtHead(project);
+    await addAllExternalSpace(project);
+    const config = withAllExternalExtension(
+      driverConfig(project, fakeDatabase({ signatures: signaturesWithExternalAtHead(HASH_HEAD) })),
+    );
+
+    expect({
+      app: (await spaceOf('app', config, ['--to', 'prod'], project.dir)).state,
+      extension: (await spaceOf(EXTERNAL_SPACE, config, ['--to', 'prod'], project.dir)).state,
+    }).toEqual({ app: 'pending', extension: 'up-to-date' });
   });
 });
