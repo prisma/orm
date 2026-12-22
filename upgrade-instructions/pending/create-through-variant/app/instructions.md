@@ -22,6 +22,14 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
         - '\.create\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+  - id: error-meta-variant-is-the-discriminator-value
+    summary: |
+      In the errors of the SQL and MongoDB ORM clients, `meta.variant` is always the variant's discriminator value, such as `bug`. In `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` it was the name of the variant's model, which is now in `meta.variantModel`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '[''"](?:mti-variant|variant-already-selected)[''"]'
+        - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
 ---
 
 ## `create-needs-variant`
@@ -68,3 +76,7 @@ await db.orm.public.Post.create({ title: 'Hello', author: (author) => author.con
 ```
 
 A relation field given as `undefined`, such as `author: maybeCallback`, does not count as a callback. Where the callback is optional, write one `create()` with it and one with the key.
+
+## `error-meta-variant-is-the-discriminator-value`
+
+Where code reads `meta.variant` of an `ORM.OPERATION_UNSUPPORTED` error whose `meta.reason` is `mti-variant` or `variant-already-selected`, and compares or prints it as a model name, read `meta.variantModel` instead. Other codes, such as `ORM.VARIANT_KEY_CONFLICT`, already gave the discriminator value and need no change.

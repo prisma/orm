@@ -144,7 +144,8 @@ describe('Collection.variant()', () => {
         meta: {
           method: 'variant',
           model: 'User',
-          variant: 'Admin',
+          variant: 'admin',
+          variantModel: 'Admin',
           selectedValue: 'admin',
           reason: 'variant-already-selected',
         },
@@ -609,9 +610,18 @@ describe('MTI variant mutation guards', () => {
   it('createAndCount() throws for MTI variants', async () => {
     const { collection } = createReturningMixedPolyCollection();
     const narrowed = collection.variant('feature' as never) as typeof collection;
-    await expect(narrowed.createAndCount([{ title: 'X', priority: 1 } as never])).rejects.toThrow(
-      /createAndCount\(\) is not supported for MTI variant/,
-    );
+    await expect(
+      narrowed.createAndCount([{ title: 'X', priority: 1 } as never]),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/createAndCount\(\) is not supported for MTI variant/),
+      meta: {
+        method: 'createAndCount()',
+        model: 'Task',
+        variant: 'feature',
+        variantModel: 'Feature',
+        reason: 'mti-variant',
+      },
+    });
   });
 
   it('create() and createAll() of a variant stored in its own table name themselves without returning', async () => {

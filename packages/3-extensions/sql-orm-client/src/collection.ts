@@ -848,7 +848,8 @@ export class CollectionBase<
           meta: {
             method: 'variant',
             model: this.modelName,
-            variant: polyInfo?.variants.get(selectedVariantValue)?.modelName,
+            variant: selectedVariantValue,
+            variantModel: polyInfo?.variants.get(selectedVariantValue)?.modelName,
             selectedValue: selectedVariantValue,
             reason: 'variant-already-selected',
           },
@@ -2517,7 +2518,8 @@ export class CollectionBase<
       meta: {
         method,
         model: this.modelName,
-        variant: this.#variantModelName(),
+        variant: this.state.variantValue,
+        variantModel: this.#variantModelName(),
         reason: 'mti-variant',
       },
     });

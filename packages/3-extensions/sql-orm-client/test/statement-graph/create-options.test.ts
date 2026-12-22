@@ -526,7 +526,8 @@ describe('create options on a relation', () => {
             kind: 'create',
             relation: 'features',
             reason: 'mti-variant',
-            variant: 'Feature',
+            variant: 'feature',
+            variantModel: 'Feature',
           },
         }),
       );
@@ -826,7 +827,13 @@ describe('onConflict on a create through variant()', () => {
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
           'The onConflict option is not supported on variant "Feature" of model "Task" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.',
-        meta: { kind: 'create', relation: 'tasks', reason: 'mti-variant', variant: 'Feature' },
+        meta: {
+          kind: 'create',
+          relation: 'tasks',
+          reason: 'mti-variant',
+          variant: 'feature',
+          variantModel: 'Feature',
+        },
       }),
     );
   });
