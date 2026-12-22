@@ -8,6 +8,7 @@ import { errorInitProbeFailed } from '../commands/init/errors';
 import { versionMajor } from '../commands/init/prisma7-detect';
 import { type ProbeOutcome, probeServerVersion } from '../commands/init/probe-db';
 import {
+  driverSpecifier,
   KNOWN_TARGET_PACKAGES,
   TARGET_FLAG_PLACEHOLDER,
   TARGET_SHORT_NAMES,
@@ -41,6 +42,7 @@ import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliDependencies,
   installedCliVersion,
+  installedFacadePeers,
   installedManifests,
   requestedPeerSpecifier,
   requiredPeersForSetup,
@@ -366,9 +368,19 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       );
       const ormPeers = peers.filter((peer) => peer.name.startsWith('@prisma/orm-'));
       const otherPeers = peers.filter((peer) => !peer.name.startsWith('@prisma/orm-'));
-      const drivers = inputs.contribution.peerPackages.filter(
-        (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
-      );
+      const facadePeers = installedFacadePeers(ctx.cwd, inputs.target.packageName);
+      const projectLines = declaredPackages(ctx.cwd);
+      const installedByLine = declaredPackages(ctx.cwd, [
+        'devDependencies',
+        'dependencies',
+        'optionalDependencies',
+      ]);
+      const driverRanges = new Map([...facadePeers, ...projectLines]);
+      const drivers = inputs.contribution.peerPackages
+        .filter((name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name))
+        .map((name) =>
+          installedByLine.has(name) ? name : driverSpecifier(inputs.target, name, driverRanges),
+        );
       const deps = [
         inputs.requiredPeers.facade,
         ...ormPeers.map((peer) => requestedPeerSpecifier(peer, injected.releaseVersions)),
@@ -381,7 +393,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         ),
         ...(moveClient ? ['@prisma/client@7'] : []),
       ];
-      const depsToInstall = deps.filter((dep) => !inputs.preinstalled.includes(dep));
+      // Yarn and Bun move a listed package to its latest version when asked for it by name, and any
+      // install puts a listed driver in place from its line, so init does not ask for one.
+      const depsToInstall = deps.filter(
+        (dep) =>
+          !inputs.preinstalled.includes(dep) &&
+          !(drivers.includes(dep) && installedByLine.has(dep)),
+      );
       // The CLI the scaffolded scripts run is `prisma`, which carries the
       // `prisma` binary and the `prisma/config` entry the config file imports
       // `definePrismaConfig` from. Under moduleResolution 'bundler' the
@@ -533,7 +551,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             else wanted.set('prisma', cliLine);
           }
         }
-        const writes = writeDependencyLines(ctx.cwd, wanted, new Set(['prisma']));
+        const writes = reportingRefusal(() =>
+          writeDependencyLines(ctx.cwd, wanted, new Set(['prisma'])),
+        );
         if (writes.changed) {
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
@@ -587,9 +607,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           );
         }
       } else {
+        const depsAtTheirLines = deps.map((dep) => {
+          const line = projectLines.get(dep);
+          return line === undefined ? dep : `${dep}@${line}`;
+        });
         extraActions.push(
           chooseAction(
-            `Install the project dependencies with your package manager: ${deps.map(quoteSpec).join(', ')} (and ${devDeps.map(quoteSpec).join(', ')} as development dependencies)`,
+            `Install the project dependencies with your package manager: ${depsAtTheirLines.map(quoteSpec).join(', ')} (and ${devDeps.map(quoteSpec).join(', ')} as development dependencies)`,
           ),
         );
       }

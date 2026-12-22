@@ -24,6 +24,7 @@ import {
 } from '../commands/init/errors';
 import type { InitContribution } from '../commands/init/init-contribution';
 import {
+  driverSpecifier,
   firstInstallDrivers,
   PRISMA_ORM_PACKAGE_KEYWORD,
   type TargetPackage,
@@ -31,6 +32,7 @@ import {
 import { chooseAction } from '../utils/next-actions';
 import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import {
+  installedFacadePeers,
   installedManifests,
   type RequiredPeer,
   type RequiredPeers,
@@ -179,7 +181,6 @@ export function createTargetPackagePreparation(ctx: {
 }): PrepareTargetPackage {
   return async (target) => {
     const { packageName } = target;
-    const drivers = firstInstallDrivers(target);
     rejectUnparseableManifest(ctx.cwd);
     const declaredBefore = declaredPackages(ctx.cwd);
     const existingProject = declaredPackages(ctx.cwd, ['dependencies']).size > 0;
@@ -198,9 +199,16 @@ export function createTargetPackagePreparation(ctx: {
 
     if (ctx.install) {
       await ctx.beforeInstall();
+      const drivers = Object.keys(firstInstallDrivers(target)).filter(
+        (driver) => !declaredBefore.has(driver),
+      );
+      // The install replaces a facade on disk that the project does not declare, so only one that
+      // stays says which drivers it accepts.
+      const facadePeers = installsTarget ? undefined : installedFacadePeers(ctx.cwd, packageName);
       const deps = [
         ...(installsTarget ? [targetSpecifier(packageName, ctx.releaseVersions)] : []),
-        ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),
+        ...(declaredBefore.has('dotenv') ? [] : ['dotenv']),
+        ...drivers.map((driver) => driverSpecifier(target, driver, facadePeers)),
       ];
       const installFailure = await installProjectDependencies({
         packages: ctx.packages,
@@ -216,7 +224,7 @@ export function createTargetPackagePreparation(ctx: {
       }
       // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.
-      installed = installsTarget ? deps : [packageName, ...deps];
+      installed = [...(installsTarget ? [] : [packageName]), ...deps, ...drivers];
       ranCommand = deps.length === 0 ? undefined : installCommand(ctx.packageManager, deps);
     }
 
@@ -451,6 +459,7 @@ async function loadContribution(
     readonly packageManager: PackageManager;
     readonly install: boolean;
     readonly importFromProject: ImportFromProject;
+    readonly releaseVersions: ReleaseVersions;
   },
   target: TargetPackage,
   /** The install command init ran and that exited successfully; `undefined` under `--skip-install`. */
@@ -462,17 +471,21 @@ async function loadContribution(
   const unlisted = target.listed === undefined;
   const entrypoint = await ctx.importFromProject(ctx.cwd, `${packageName}/init`);
   switch (entrypoint.kind) {
-    case 'not-installed':
+    case 'not-installed': {
+      const declared = declaredPackages(ctx.cwd);
       throw errorInitTargetPackageNotInstalled({
         packageName,
         installCommand: installCommand(ctx.packageManager, [
-          packageName,
-          ...firstInstallDrivers(target),
+          targetSpecifier(packageName, ctx.releaseVersions),
+          ...Object.keys(firstInstallDrivers(target))
+            .filter((driver) => !declared.has(driver))
+            .map((driver) => driverSpecifier(target, driver)),
         ]),
         ranCommand,
         unlisted,
         packageManager: ctx.packageManager,
       });
+    }
     case 'not-exported':
       throw errorInitContributionUnavailable({
         packageName,
