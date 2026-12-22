@@ -3810,12 +3810,13 @@ type InboundRelationsByModel<TContract extends Contract<SqlStorage>> = {
   > as Relation['to']['model']]: Relation;
 };
 
+// Reads the model as a property. `keyof` of a mapped type with an `as` clause is computed again at each use, so its cost would grow with the schema for every model.
 type ChildForeignKeyFieldNames<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = ModelName extends keyof InboundRelationsByModel<TContract>
-  ? InboundRelationsByModel<TContract>[ModelName] extends infer Relation
+> = ModelName extends unknown
+  ? InboundRelationsByModel<TContract> extends { readonly [M in ModelName]: infer Relation }
     ? Relation extends {
         readonly on: {
           readonly targetFields: infer Fields extends readonly string[];
