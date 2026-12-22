@@ -2,13 +2,16 @@
 
 Geospatial data for Prisma 8 on PostgreSQL, powered by [PostGIS](https://postgis.net).
 
-Model points, lines, and polygons as first-class columns, query them with a type-safe DSL (`distance`, `containment`, `intersection`, `bounding-box`), and let the framework handle the wire format and SRID metadata. Your contract declares the `postgis` extension, and the planner creates it.
+Model points, lines, and polygons as first-class columns, query them with typed spatial functions, predicates, aggregates and nearest-first ordering, and let the framework handle the wire format and SRID metadata. Your contract declares the `postgis` extension, and the planner creates it.
 
 ## What you get
 
 - **`Geometry` column type** — store Points, LineStrings, Polygons, and their Multi-\* variants as a single `geometry` column. Optional SRID parameter (e.g. `Geometry(4326)` for WGS84 lng/lat) flows through to `contract.d.ts` and DDL.
 - **GeoJSON-shaped runtime values** — read and write geometries as plain `{ type, coordinates }` objects. No PostGIS-specific client APIs to learn.
-- **Seven query operations** on geometry columns: `distance`, `distanceSphere`, `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`.
+- **Query operations** on geometry columns: constructors and conversions, measures, distance in metres, spatial predicates, `buffer` and `centroid`. See [Operations reference](#operations-reference).
+- **Aggregates**: `postgisExtent`, `postgisUnion` and `postgisCollect`.
+- **Nearest first**: `<field>_nearest(geometry, { maxDistance })`, ordered by `distance`, the `<->` operator, so a GiST index serves it.
+- **Indexes**: GiST, SP-GiST and BRIN on a geometry column, and a GiST index on the column cast to `geography` for distances in metres. See [Indexes](#indexes).
 - **`CREATE EXTENSION` from your contract** — declare `postgis` in your contract and `prisma db init` and `prisma db migrate` create it before the tables that use `geometry`; `prisma db sign` and `prisma db verify` check it is where the contract says.
 - **Both authoring paths** — works with PSL schemas and the TypeScript contract builder.
 
@@ -16,25 +19,29 @@ Model points, lines, and polygons as first-class columns, query them with a type
 
 The PostGIS extension must be installable on your PostgreSQL server. Most managed providers (RDS, Cloud SQL, Supabase, Neon, …) include it; for local development the easiest route is the `postgis/postgis` Docker image, or a multi-arch fork like `imresamu/postgis` on Apple Silicon hosts.
 
+On Azure Database for PostgreSQL, add `POSTGIS` to the server parameter `azure.extensions` first. Until it is on that allow-list, `CREATE EXTENSION postgis` fails, and so does `prisma db init`.
+
 ## Installation
 
 ```bash
-pnpm add @internal/extension-postgis
+pnpm add @prisma/orm-extension-postgis
 ```
 
 ## Quick start
 
-A complete five-step example — see [`examples/prisma-8-postgis-demo`](../../../examples/prisma-8-postgis-demo) for the full version with a seeded database, a Next.js UI, and e2e tests.
-
 **1. Register the extension in `prisma.config.ts`:**
 
 ```typescript
-import { defineConfig } from '@internal/postgres/config';
-import postgis from '@internal/extension-postgis/control';
+import { definePrismaConfig } from 'prisma/config';
+import postgis from '@prisma/orm-extension-postgis/control';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
-export default defineConfig({
-  contract: './prisma/schema.prisma',
-  extensions: [postgis],
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [postgis],
+    db: { connection: process.env['DATABASE_URL']! },
+  }),
 });
 ```
 
@@ -72,7 +79,7 @@ pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
 The package brings the `geometry` type; your contract declares the PostgreSQL extension. Choose where the extension goes:
 
 - `extension postgis {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
+- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
 - `namespace unbound { extension postgis {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
 In a TypeScript contract, list the declaration in `entities`:
@@ -89,9 +96,9 @@ import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
 
 ```typescript
 // src/prisma/db.ts
-import postgres from '@internal/postgres/runtime';
-import { contractFromJson } from '@internal/postgres/static';
-import postgis from '@internal/extension-postgis/runtime';
+import postgis from '@prisma/orm-extension-postgis/runtime';
+import postgres from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { Contract } from './contract.d';
 import contractJson from './contract.json' with { type: 'json' };
 
@@ -104,20 +111,25 @@ export const db = postgres({
 });
 ```
 
+The client must register the runtime extension, as `extensions: [postgis]` does here. Without it, the geometry codec, the field methods, the `fns` functions, the aggregates and `<field>_nearest` are missing.
+
 **5. Query:**
 
 ```typescript
-import { point } from '@internal/extension-postgis/geojson';
+import { point } from '@prisma/orm-extension-postgis/geojson';
 import { db } from './prisma/db';
 
 const ferryBuilding = point(-122.3937, 37.7955, 4326);
 
-// Five nearest cafes, with their distance in metres.
-const closest = await db.query(
-  db.sql.cafe
+// The five nearest cafes, nearest first. With a GiST index on location, the index serves the order; see "Indexes" below.
+const closest = await db.orm.public.Cafe.using.location_nearest(ferryBuilding).limit(5).all();
+
+// The same, with each cafe's distance in metres.
+const withMetres = await db.query(
+  db.sql.public.cafe
     .select('id', 'name')
-    .select('meters', (f, fns) => fns.distanceSphere(f.location, ferryBuilding))
-    .orderBy((f, fns) => fns.distanceSphere(f.location, ferryBuilding), { direction: 'asc' })
+    .select('meters', (f, fns) => fns.distanceMeters(f.location, ferryBuilding))
+    .orderBy((f, fns) => fns.distance(f.location, ferryBuilding), { direction: 'asc' })
     .limit(5)
     .build(),
 );
@@ -147,42 +159,45 @@ model Route {
 ### TypeScript contract builder
 
 ```typescript
-import { textColumn, varcharColumn } from '@internal/adapter-postgres/column-types';
-import sqlFamily from '@internal/family-sql/pack';
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
-import { geometry, geometryColumn } from '@internal/extension-postgis/column-types';
-import postgis from '@internal/extension-postgis/pack';
-import postgres from '@internal/target-postgres/pack';
+import { geometry } from '@prisma/orm-extension-postgis/column-types';
+import postgis from '@prisma/orm-extension-postgis/pack';
+import {
+  defineContract,
+  extension,
+  postgres18,
+  postgresDriver,
+} from '@prisma/orm-postgres/contract-builder';
 
-export const contract = defineContract({
-  family: sqlFamily,
-  target: postgres,
-  extensions: { postgis },
-  models: {
-    Cafe: model('Cafe', {
-      fields: {
-        id: field.column(varcharColumn).id(),
-        name: field.column(textColumn),
-        location: field.column(geometry({ srid: 4326 })), // SRID-constrained
-      },
-    }).sql({ table: 'cafe' }),
-  },
-});
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { postgis } },
+  ({ field, model, type }) => ({
+    entities: [extension('postgis')],
+    models: {
+      Cafe: model('Cafe', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          name: field.column(type.String()),
+          location: field.column(geometry({ srid: 4326 })), // SRID-constrained
+        },
+      }).sql({ table: 'cafe' }),
+    },
+  }),
+);
 ```
 
-`geometry({ srid })` is the dimensioned form (emits `geometry(Geometry, 4326)` in DDL). `geometryColumn` is the unconstrained form for schemas that need flexibility.
+`geometry({ srid })` is the dimensioned form (emits `geometry(Geometry, 4326)` in DDL). `geometryColumn`, from the same module, is the unconstrained form for schemas that need flexibility.
 
 ## Geometry values
 
-Runtime geometries are GeoJSON-shaped objects: `{ type, coordinates, srid? }`. Build them with the constructors from `@internal/extension-postgis/geojson` rather than constructing the literals by hand — the constructors keep the coordinate ordering straight (`[lng, lat]`) and attach SRID metadata in one place.
+Runtime geometries are GeoJSON-shaped objects: `{ type, coordinates, srid? }`. Build them with the constructors from `@prisma/orm-extension-postgis/geojson` rather than constructing the literals by hand — the constructors keep the coordinate ordering straight (`[lng, lat]`) and attach SRID metadata in one place.
 
 ```typescript
-import { bboxPolygon, point, polygon } from '@internal/extension-postgis/geojson';
+import { bboxPolygon, point, polygon } from '@prisma/orm-extension-postgis/geojson';
 
 // Point — note: longitude first, latitude second.
 const sightglass = point(-122.4106, 37.7765, 4326);
 
-// Polygon — outer ring, optionally followed by holes. First point must equal last.
+// Polygon — one outer ring. An open ring is closed for you. For holes, write the polygon literally, with one ring per hole after the outer ring.
 const soma = polygon(
   [
     [-122.418, 37.77],
@@ -201,6 +216,8 @@ const downtownViewport = bboxPolygon([-122.425, 37.775, -122.4, 37.8], 4326);
 For `LineString`, `MultiPoint`, `MultiLineString`, and `MultiPolygon`, build the object literally:
 
 ```typescript
+import type { Geometry } from '@prisma/orm-extension-postgis/geojson';
+
 const route: Geometry = {
   type: 'LineString',
   coordinates: [[-122.4194, 37.7749], [-122.4106, 37.7765]],
@@ -210,57 +227,170 @@ const route: Geometry = {
 
 ## Querying
 
-All seven operations are available on any `geometry` column inside the SQL DSL's `.where()`, `.select()`, and `.orderBy()` callbacks via the `fns` argument:
+Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
 
 ```typescript
-// Within radius — uses ST_DistanceSphere for sphere-accurate metres.
-db.sql.cafe
-  .select('id', 'name')
-  .where((f, fns) => fns.distanceSphere(f.location, ferryBuilding) <= 2_000)
-  .build();
+// Places inside a polygon, boundary included.
+await db.orm.public.Place.where((p) => p.location.coveredBy(tenSquare)).all();
 
-// Point-in-polygon — "which neighborhood contains this point?"
-db.sql.neighborhood
-  .select('id', 'name')
-  .where((f, fns) => fns.contains(f.boundary, sightglass))
-  .build();
+// Places within 111 km of a point, measured on the spheroid.
+await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(0, 1, 4326), 111_000)).all();
 
-// Index-friendly bounding-box filter for map viewport queries.
-db.sql.cafe
-  .select('id', 'name')
-  .where((f, fns) => fns.intersectsBbox(f.location, downtownViewport))
-  .build();
+// Places less than 2 units of the SRID from a point.
+await db.orm.public.Place.where((p) => p.location.distance(point(3, 3, 4326)).lt(2)).all();
 
-// Routes that cross an arbitrary geometry (e.g. a road-closure polygon).
-db.sql.route
-  .select('id', 'name')
-  .where((f, fns) => fns.intersects(f.path, closurePolygon))
+// Places that touch a polygon's boundary.
+await db.orm.public.Place.where((p) => p.location.touches(tenSquare)).all();
+
+// Places nearest a point first, only those within 3 units of the SRID.
+await db.orm.public.Place.using.location_nearest(point(2, 2, 4326), { maxDistance: 3 }).all();
+```
+
+An operation that returns a geometry or a number can be passed to another through `fns`:
+
+```typescript
+db.sql.public.region
+  .select('centroid', (f, fns) => fns.centroid(f.boundary))
+  .select('bufferedArea', (_f, fns) => fns.area(fns.buffer(point(0, 0, 4326), 1)))
+  .select('mercator', (_f, fns) => fns.transform(fns.postgisMakePoint(1, 0, 4326), 3857))
   .build();
 ```
 
-User-supplied geometries (the second argument to each operation) are bound as parameters, not interpolated. The codec encodes them as EWKT on the wire — see [Wire format](#wire-format) below.
+User-supplied geometries are bound as parameters, not interpolated. The codec encodes them as EWKT on the wire; see [Wire format](#wire-format).
 
 ## Operations reference
 
-| Method | SQL | Returns | Use when |
-| --- | --- | --- | --- |
-| `distance(other)` | `ST_Distance(self, other)` | `float8` | Cartesian distance in the geometry's native units (degrees for SRID 4326). |
-| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8` | Sphere-accurate metres between two lng/lat geometries. |
-| `dwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` | Index-friendly "are these within X of each other?" — `distance` is in the geometry's native units. |
-| `contains(other)` | `ST_Contains(self, other)` | `boolean` | Point-in-polygon and polygon-contains-polygon checks. |
-| `within(other)` | `ST_Within(self, other)` | `boolean` | The inverse of `contains` — `A within B` ⇔ `B contains A`. |
-| `intersects(other)` | `ST_Intersects(self, other)` | `boolean` | Any kind of overlap between two geometries. |
-| `intersectsBbox(other)` | `self && other` | `boolean` | Cheap 2-D bounding-box overlap — fast viewport filtering. |
+On a field and in `fns`, the field is the first argument of the `fns` form.
 
-### Picking the right distance op
+| Method | SQL | Returns |
+| --- | --- | --- |
+| `setSrid(srid)` | `ST_SetSRID(self, srid)` | geometry |
+| `transform(srid)` | `ST_Transform(self, srid)` | geometry |
+| `area()` | `ST_Area(self)` | `float8` |
+| `length()` | `ST_Length(self)` | `float8` |
+| `perimeter()` | `ST_Perimeter(self)` | `float8` |
+| `distance(other)` | `self <-> other` | `float8`, in the SRID's units; the same value as `ST_Distance`, and a GiST index serves an order by it |
+| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere |
+| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid |
+| `dwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` |
+| `dwithinMeters(other, metres)` | `ST_DWithin(self::geography, other::geography, metres)` | `boolean` |
+| `contains(other)` | `ST_Contains(self, other)` | `boolean` |
+| `within(other)` | `ST_Within(self, other)` | `boolean` |
+| `covers(other)` | `ST_Covers(self, other)` | `boolean` |
+| `coveredBy(other)` | `ST_CoveredBy(self, other)` | `boolean` |
+| `intersects(other)` | `ST_Intersects(self, other)` | `boolean` |
+| `intersectsBbox(other)` | `self && other` | `boolean` |
+| `touches(other)` | `ST_Touches(self, other)` | `boolean` |
+| `crosses(other)` | `ST_Crosses(self, other)` | `boolean` |
+| `overlaps(other)` | `ST_Overlaps(self, other)` | `boolean` |
+| `disjoint(other)` | `ST_Disjoint(self, other)` | `boolean` |
+| `equals(other)` | `ST_Equals(self, other)` | `boolean` |
+| `buffer(radius)` | `ST_Buffer(self, radius)` | geometry |
+| `centroid()` | `ST_Centroid(self)` | geometry |
 
-For SRID 4326 (WGS84) lng/lat data, `distance` returns **degrees**, which is rarely what you want. Use `distanceSphere` for human-friendly metres, or cast to `geography` upstream if you need ellipsoidal accuracy. `dwithin` interprets its `distance` argument in whatever units the inputs use — pair it with a projected SRS (or use `geography`) if you want metres directly.
+In `fns` only:
+
+| Function | SQL | Returns |
+| --- | --- | --- |
+| `postgisMakePoint(x, y, srid?)` | `ST_MakePoint(x, y)`, in `ST_SetSRID(..., srid)` when `srid` is given | geometry |
+| `postgisMakeEnvelope(xmin, ymin, xmax, ymax, srid)` | `ST_MakeEnvelope(...)` | geometry |
+
+In `postgisMakePoint`, `x` is the longitude and `y` the latitude. Without `srid` the point has SRID 0, and PostGIS refuses to compare it with a column of SRID 4326 ("Operation on mixed SRID geometries"), so pass `4326` when you compare with such a column.
+
+`contains` is false for a point on the boundary; `covers` is true. `within` and `coveredBy` are the same pair the other way round.
+
+### Distance in metres
+
+`distanceMeters` and `dwithinMeters` cast both sides to `geography`, so they measure in metres on the spheroid whatever the SRID's units. The geometries must be longitude and latitude (SRID 4326). An index on the column cast to `geography` serves `dwithinMeters`; see [Indexes](#indexes). `distanceSphere` measures on a sphere, which is faster and less exact.
+
+### Nearest first
+
+`<field>_nearest(geometry, maxDistanceOrOptions?)` is a collection method for each `geometry` field. It orders by `distance`, the `<->` operator, nearest first. Its second argument is `maxDistance` as a bare number, as in pgvector, or an options object `{ maxDistance }`. Without `maxDistance`, a GiST index on the field serves the order, and rows whose field is null come last.
+
+`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN`, negative or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
+
+```typescript
+await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
+  .using.location_nearest(point(2, 2, 4326))
+  .all();
+```
+
+That example filters in metres but orders by planar distance in degrees. Away from the equator a degree of longitude is shorter than a degree of latitude, so this order can differ from the order in metres. For the exact order in metres, sort by `distanceMeters`, which no index serves:
+
+```typescript
+await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
+  .orderBy((p) => p.location.distanceMeters(point(2, 2, 4326)).asc())
+  .all();
+```
+
+### Aggregates
+
+| Aggregate | SQL | Returns |
+| --- | --- | --- |
+| `postgisExtent` | `ST_SetSRID(ST_Extent(x)::geometry, MAX(ST_SRID(x)))` | the bounding box, as a polygon (a point or line when the input is degenerate), with the column's SRID |
+| `postgisUnion` | `ST_Union(x)` | the union of the geometries |
+| `postgisCollect` | `ST_Collect(x)` | a Multi-\* geometry of the inputs |
+
+They are ORM aggregates, include reducers and `fns` in an aggregate position of the SQL query builder. Every collection gets them, whatever its fields, so they take the package's name as a prefix. They are available in a projection only, not in `having` or `orderBy`. An aggregate cannot be passed to another function either: `fns.area(fns.postgisCollect(f.location))` throws when the query is built.
+
+```typescript
+await db.orm.public.Region.aggregate((aggregate) => ({ union: aggregate.postgisUnion('boundary') }));
+await db.orm.public.Region.select('id').include('places', (places) => places.postgisCollect('location')).all();
+await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent: aggregate.postgisExtent('location') }));
+```
+
+- `postgisExtent` over zero rows is `null`. It keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs. On a column declared without an SRID, every row must have the same SRID: rows of different SRIDs give a box labelled with the largest one, with no error.
+- `postgisCollect` of geometries of different types, and `postgisUnion` of some mixes, return a GeometryCollection, which the codec does not read yet: the query fails with a decode error.
+
+## Indexes
+
+GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. In PSL:
+
+```prisma
+model Place {
+  id       Int                    @id
+  location postgis.Geometry(4326)
+
+  @@index([location], type: "gist", name: "place_location")
+  @@index([location], type: "spgist", name: "place_location_spgist")
+  @@index([location], type: "brin", name: "place_location_brin")
+  @@index(expression: sql`("location"::geography)`, type: "gist", name: "place_location_geography")
+  @@map("place")
+}
+```
+
+In a TypeScript contract:
+
+```typescript
+Place: model('Place', {
+  fields: {
+    id: field.column(type.Int()).id(),
+    location: field.column(geometry({ srid: 4326 })),
+  },
+}).sql(({ cols, constraints }) => ({
+  table: 'place',
+  indexes: [
+    constraints.index([cols.location], { type: 'gist', options: {}, name: 'place_location' }),
+    constraints.index({
+      expression: sql`("location"::geography)`,
+      type: 'gist',
+      options: {},
+      name: 'place_location_geography',
+    }),
+  ],
+})),
+```
+
+- In the expression, the column is the database column name, quoted.
+- The index's name gains a hash suffix, as every named index does.
+- `db verify` checks an expression index by its name only, so a change made by hand to the expression in the database is not detected.
+- BRIN suits large tables whose rows are inserted roughly in spatial order; it serves bounding-box filters, not `<field>_nearest`.
 
 ## SRID and units
 
 - Declare an SRID at the column level (`postgis.Geometry(4326)` / `geometry({ srid: 4326 })`) to constrain the column and have the runtime preserve the SRID through writes.
-- `point(lng, lat, srid)`, `polygon(rings, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
-- `distance` and `dwithin` are not unit-aware — they return whatever the SRS uses. If you need metres on WGS84 data, prefer `distanceSphere`.
+- `point(lng, lat, srid)`, `polygon(ring, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
+- `distance`, `dwithin`, `length`, `perimeter`, `buffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. `area` uses their square: square degrees for SRID 4326, square metres for a projected SRID in metres. For metres on longitude and latitude, use `distanceMeters`, `dwithinMeters` or `distanceSphere`, or `transform` to a projected SRID first.
 
 ## Wire format
 
@@ -269,23 +399,40 @@ For SRID 4326 (WGS84) lng/lat data, `distance` returns **degrees**, which is rar
 
 ## Capabilities
 
-The extension declares no capabilities. The `geometry` codec and the seven operations are available wherever the contract lists the extension. See [`docs/reference/capabilities.md`](../../../docs/reference/capabilities.md).
+The extension declares no capabilities. The `geometry` codec, the operations and the aggregates are available wherever the contract lists the extension and the client registers its runtime.
 
 ## Types
 
 For consumers that need to reference the value or operation shapes directly:
 
 ```typescript
-import type { CodecTypes, Geometry } from '@internal/extension-postgis/codec-types';
-import type { OperationTypes, QueryOperationTypes } from '@internal/extension-postgis/operation-types';
+import type { CodecTypes, Geometry } from '@prisma/orm-extension-postgis/codec-types';
+import type { OperationTypes, QueryOperationTypes } from '@prisma/orm-extension-postgis/operation-types';
 
 // CodecTypes['pg/geometry@1']['output'] = Geometry (the GeoJSON union)
-// Geometry<4326> is the SRID-branded form rendered into contract.d.ts.
+// Geometry<4326> is the form contract.d.ts names for an SRID 4326 column. It is the same type as Geometry<3857>, so it does not stop mixing SRIDs.
 ```
+
+## Moving from Prisma 7
+
+Prisma 7 has no geometry type, so a PostGIS column is an `Unsupported` field there, read and written through raw SQL. In Prisma 8, declare `extension postgis {}` and give the field the PostGIS type with the same SRID:
+
+```prisma
+// Prisma 7
+location Unsupported("geometry(Geometry, 4326)")
+
+// Prisma 8
+location postgis.Geometry(4326)
+```
+
+A column declared as plain `geometry` becomes `postgis.Geometry()`. The field then reads and writes GeoJSON-shaped values, and raw `ST_*` calls become the field methods above. A column of a subtype such as `geometry(Point, 4326)` is not supported yet.
 
 ## Not supported yet
 
 - Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype.
+- `geography` columns. Use a `geometry` column with `distanceMeters` and `dwithinMeters`.
+- 3D coordinates and GeometryCollection values.
+- Nearest-first ordering in metres. `<field>_nearest` orders by planar distance in the SRID's units.
 - List columns of geometries (`geometry[]`). PostGIS separates the elements of a geometry array with a colon, and the Postgres target writes and reads arrays with commas.
 
 ## Testing
@@ -301,6 +448,8 @@ Then run the package's tests:
 ```bash
 POSTGIS_URL=postgres://postgres:postgres@127.0.0.1:5439/postgres pnpm --filter @internal/extension-postgis test
 ```
+
+The ORM examples under Querying come from `test/functions.live.test.ts`, and the index examples from `test/indexes.live.test.ts`. `test/published-readme.test.ts` checks that the published package's README repeats this README's user sections; edit both together.
 
 ## Demo
 

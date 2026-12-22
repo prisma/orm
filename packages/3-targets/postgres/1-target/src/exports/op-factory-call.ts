@@ -8,6 +8,7 @@ export {
   AddRequiredColumnToEmptyTableCall,
   AddUniqueCall,
   AlterColumnTypeCall,
+  ClearVariantColumnCall,
   CreateExtensionCall,
   CreateIndexCall,
   CreateNativeEnumTypeCall,

@@ -524,16 +524,6 @@ export class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFie
     >(new ScalarFieldBuilder(withGeneratorCall(this.state, 'onUpdate', call)));
   }
 
-  /**
-   * @deprecated Write `.default(now())` or `.default(autoincrement())`, or `` .default(sql`...`) `` for any other SQL. Removed in 8.0.0.
-   */
-  defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>> {
-    return blindCast<
-      ScalarFieldBuilder<WithColumnDefault<State>>,
-      'object spread does not narrow the generic State conditional; runtime shape is correct'
-    >(new ScalarFieldBuilder(withColumnDefault(this.state, { kind: 'function', expression })));
-  }
-
   id<const Name extends string | undefined = undefined>(
     options?: NamedConstraintSpec<Name>,
   ): ScalarFieldBuilder<
@@ -712,14 +702,6 @@ export class EnumScalarFieldBuilder<
         withColumnDefault(this.build(), { kind: 'literal', value }),
         this.#handle,
       ),
-    );
-  }
-
-  override defaultSql(_expression: never): never {
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      'defaultSql is not available on an enum field; use .default(members.X) instead',
-      { meta: { reason: 'defaultSql-on-enum-field' } },
     );
   }
 }
@@ -2478,12 +2460,31 @@ export function model<
     );
   }
 
+  refusePolymorphismKeys(
+    input,
+    typeof modelNameOrInput === 'string' ? modelNameOrInput : undefined,
+  );
+
   return new ContractModelBuilder({
     ...(typeof modelNameOrInput === 'string' ? { modelName: modelNameOrInput } : {}),
     ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
     fields: input.fields,
     relations: (input.relations ?? {}) as Relations,
   });
+}
+
+const polymorphismKeys = ['discriminator', 'variants', 'base'] as const;
+
+/** A JavaScript or cast caller can pass the keys a PSL model's polymorphism lowers to; the SQL builder would ignore them and give each variant a table of its own. */
+function refusePolymorphismKeys(input: object, modelName: string | undefined): void {
+  const key = polymorphismKeys.find((candidate) => Object.hasOwn(input, candidate));
+  if (key === undefined) return;
+  const call = modelName === undefined ? 'model(...)' : `model("${modelName}")`;
+  throw contractError(
+    'CONTRACT.VALIDATION_FAILED',
+    `${call} was given "${key}", but the SQL TypeScript contract builder cannot declare polymorphism. Declare the model's variants in a PSL schema instead.`,
+    { meta: { ...(modelName === undefined ? {} : { modelName }), key } },
+  );
 }
 
 /**

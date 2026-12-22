@@ -483,10 +483,12 @@ export function scaffoldProject(ctx: {
   readonly cwd: string;
   readonly inputs: ResolvedInitInputs;
   readonly packageManager: PackageManager;
+  /** What the run wrote before the scaffold, which its outcome and its errors list first. */
+  readonly filesWrittenBefore: readonly string[];
 }): ScaffoldOutcome {
   const plan = planScaffold(ctx);
 
-  const filesWritten: string[] = [];
+  const filesWritten: string[] = [...ctx.filesWrittenBefore];
   const filesDeleted: string[] = [];
   const filesRenamed: { readonly from: string; readonly to: string }[] = [];
   const notes: InitNote[] = [];

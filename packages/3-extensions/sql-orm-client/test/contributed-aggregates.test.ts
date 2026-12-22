@@ -1,3 +1,4 @@
+import { createCollectionTables } from '../src/collection-tables';
 /**
  * The ORM's aggregate surfaces are derived, not spelled out: the callable set
  * comes from the operations the composed registry contributes. A contributed
@@ -89,7 +90,7 @@ describe('derived include reducers', () => {
     expect(dynamic['median']?.('views')).toEqual({
       kind: 'includeScalar',
       fn: 'median',
-      column: 'views',
+      column: posts.state.tables.root.column('views'),
       state: posts.state,
     });
     expect(dynamic['tally']?.()).toEqual({
@@ -124,17 +125,19 @@ describe('derived include reducers', () => {
 describe('derived aggregate builder', () => {
   it('surfaces contributed operations with their call shapes and no others', () => {
     const context = contextWith([countAny, medianOverNumeric, tallyWithoutInput]);
+    const postTables = createCollectionTables(context.contract, 'public', 'Post');
     const builder = createAggregateBuilder(
       context.contract,
       context.aggregateDescriptors,
       'public',
       'Post',
+      { tables: postTables, variantValue: undefined },
     ) as unknown as DynamicAggregateMethods;
 
     expect(builder['median']?.('views')).toEqual({
       kind: 'aggregate',
       fn: 'median',
-      column: 'views',
+      column: postTables.root.column('views'),
     });
     expect(builder['tally']?.()).toEqual({ kind: 'aggregate', fn: 'tally' });
     expect(builder['sum']).toBeUndefined();

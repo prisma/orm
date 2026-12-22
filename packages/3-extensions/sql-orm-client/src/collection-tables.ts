@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveModelTableName, resolvePolymorphismInfo } from './collection-contract';
 import {
@@ -91,6 +92,38 @@ export function requireVariantTable(tables: CollectionTables, variantValue: stri
     throw new InvariantError(`Collection state has no aliased table for variant "${variantValue}"`);
   }
   return variantTable;
+}
+
+/** The table of `tables` a column reference names by its alias. */
+export function tableOfColumnRef(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string },
+): AliasedTable {
+  const table = [tables.root, ...tables.variants.values()].find(({ alias }) => alias === ref.table);
+  if (table === undefined) {
+    throw new InvariantError(
+      `Column reference names table alias "${ref.table}", which the collection does not have`,
+    );
+  }
+  return table;
+}
+
+/**
+ * One name for a column of any of the collection's tables: its own name on the root table, and on another table, such as a variant's own table, a name prefixed with that table's alias, so that two tables' columns of one name stay apart.
+ */
+export function columnKey(root: Pick<AliasedTable, 'alias'>, ref: ColumnRef): string {
+  return ref.table === root.alias ? ref.column : `${ref.table}__${ref.column}`;
+}
+
+/** The namespace and table name of the table that holds `ref`, or of the root table when there is no column. */
+export function storageOfColumn(
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+  ref: { readonly table: string } | undefined,
+): { readonly namespaceId: string; readonly tableName: string } {
+  const { namespaceId, tableName } = (
+    ref === undefined ? tables.root : tableOfColumnRef(tables, ref)
+  ).storage;
+  return { namespaceId, tableName };
 }
 
 export function tableAliases(

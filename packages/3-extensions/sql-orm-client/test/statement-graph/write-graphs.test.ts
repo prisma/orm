@@ -14,6 +14,7 @@ import {
 } from '../../src/statement-graph/collection-graphs';
 import type { Graph } from '../../src/statement-graph/graph';
 import { executeGraph, queryGraph } from '../../src/statement-graph/run-graph';
+import { updateValuesOf } from '../../src/statement-graph/storage-rows';
 import { emptyState, type RelationMutator } from '../../src/types';
 import {
   baseContract,
@@ -22,9 +23,18 @@ import {
   withoutCapabilityKeys,
   withReturningCapability,
 } from '../collection-fixtures';
-import { buildMixedPolyContract, createMockRuntime, getTestContext } from '../helpers';
+import {
+  buildMixedPolyContract,
+  createMockRuntime,
+  getTestContext,
+  withCapabilities,
+} from '../helpers';
 import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
+
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
 
 type Mutator = RelationMutator<Contract<SqlStorage>, string>;
 
@@ -171,8 +181,8 @@ describe('write graphs as they run, on a contract with returning', () => {
 
   it('updateAll() is one Update, and updateAndCount() too', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
       count: lines("n1 Update users set name = 'Grace' where name = 'Ada'", 'result: n1'),
@@ -206,6 +216,21 @@ describe('write graphs as they run, on a contract with returning', () => {
         'result: n2',
       ),
     );
+  });
+
+  it('updateFirst() after distinct with only a relation callback takes no lock', () => {
+    const users = createCollectionFor('User', context.contract)
+      .collection.where({ name: 'Ada' })
+      .orderBy((user) => user.id.asc())
+      .distinct('email');
+    const target = { context, state: users.state, modelName: 'User', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(target, {}, parsed(context, nestedUpdate).relationMutations)),
+    ).toMatchInlineSnapshot(`
+      "n1 Find users where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Update posts set nothing where id = 10 <- PayloadData n1 (id->user_id)
+      result: n1"
+    `);
   });
 
   it('deleteAll() is one Delete, and deleteAndCount() too', () => {
@@ -418,8 +443,8 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('updateAll() finds the keys, updates and reads the rows back, and updateAndCount() only updates', () => {
     expect({
-      rows: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'rows')),
-      count: asRun(updateAllGraph(usersOf(context), { name: 'Grace' }, 'count')),
+      rows: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'rows')),
+      count: asRun(updateAllGraph(usersOf(context), baseOnly({ name: 'Grace' }), 'count')),
     }).toEqual({
       rows: lines(
         "n1 Find users where name = 'Ada'",
@@ -489,12 +514,132 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
   const target = { context, state: tasks.state, modelName: 'Task', namespaceId: 'public' };
 
   it('reads the rows back with the variant joins after updateAll()', () => {
-    expect(asRun(updateAllGraph(target, { title: 'Crash!' }, 'rows'))).toBe(
+    expect(asRun(updateAllGraph(target, baseOnly({ title: 'Crash!' }), 'rows'))).toBe(
       lines(
         "n1 Update tasks set title = 'Crash!' where title = 'Crash'",
         'n2 Find tasks <- FilterData n1 (id->id)',
         'result: n2',
       ),
     );
+  });
+
+  it('updateFirst() after distinct finds the rows again, locked, before writing both tables', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(narrowed, { title: 'Dark theme', priority: 2 })),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update tasks set title = 'Dark theme' <- FilterData n2 (id->id)
+      n4 Update features set priority = 2 <- FilterData n3 (id->id)
+      n5 Find tasks <- FilterData n3 (id->id)
+      result: n5"
+    `);
+  });
+
+  it('updateFirst() after distinct writes related rows by the row found again, when only the variant table changes', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    const { relationMutations } = parseMutationInput(
+      contract,
+      'public',
+      'Task',
+      { subtasks: (subtasks: Mutator) => subtasks.connect({ id: 2 }) } as never,
+      relatedCollectionOf(context),
+    );
+    expect(
+      asRun(updateFirstGraph(narrowed, { priority: 2 }, relationMutations)),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Update tasks set nothing where id = 2 <- PayloadData n2 (id->parent_id)
+      n5 Find tasks <- FilterData n2 (id->id)
+      result: n5"
+    `);
+  });
+
+  it('without db.forUpdate, keeps the filter on the base UPDATE and writes the variant table by its keys', () => {
+    const unlocking = withCapabilities(
+      contract,
+      contract.requiredCapabilities.filter((capability) => capability !== 'db.forUpdate'),
+    );
+    const features = createCollectionFor('Task' as never, unlocking)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = {
+      context: { ...context, contract: unlocking },
+      state: features.state,
+      modelName: 'Task',
+      namespaceId: 'public',
+    };
+    expect(
+      asRun(
+        updateAllGraph(
+          narrowed,
+          updateValuesOf(narrowed, { title: 'Dark theme', priority: 2 }),
+          'count',
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      "n1 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
+      n2 Update features set priority = 2 <- FilterData n1 (id->id)
+      result: n1"
+    `);
+  });
+
+  it('after distinct, which cannot carry a lock, finds the rows again with the filter and locks them', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(asRun(updateFirstGraph(narrowed, { priority: 2 }))).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
+      result: n4"
+    `);
+  });
+
+  it('updates the base table and the variant table by the keys it found, then reads the rows back', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    const set = updateValuesOf(narrowed, { title: 'Dark theme', priority: 2 });
+    expect({
+      rows: asRun(updateAllGraph(narrowed, set, 'rows')),
+      count: asRun(updateAllGraph(narrowed, set, 'count')),
+      variantOnly: asRun(
+        updateAllGraph(narrowed, updateValuesOf(narrowed, { priority: 2 }), 'count'),
+      ),
+    }).toMatchInlineSnapshot(`
+      {
+        "count": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      result: n2",
+        "rows": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
+      result: n4",
+        "variantOnly": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update features set priority = 2 <- FilterData n1 (id->id)
+      result: n2",
+      }
+    `);
   });
 });

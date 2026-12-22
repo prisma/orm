@@ -484,7 +484,10 @@ describe('planMigration', () => {
     expect(failure.kind).toBe('extensionPathUnsatisfiable');
     if (failure.kind !== 'extensionPathUnsatisfiable') return;
     expect(failure.spaceId).toBe('cipherstash');
-    expect(failure.missingInvariants).toEqual(['cipher:create-v1']);
+    expect({ required: failure.required, missing: failure.unsatisfied.missing }).toEqual({
+      required: ['cipher:create-v1'],
+      missing: ['cipher:create-v1'],
+    });
   });
 
   it('rejects with extensionPathUnreachable when an empty-graph space declares a managed element', async () => {

@@ -2,7 +2,8 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   errorNoInvariantPath,
   type MigrationToolsError,
-  type NoInvariantPathStructuralEdge,
+  type NoInvariantPathInput,
+  noInvariantPathOf,
 } from '@internal/migration-tools/errors';
 import {
   type ActionableCliError,
@@ -10,7 +11,12 @@ import {
   type PathUnreachableAdvice,
 } from './cli-errors';
 import { chooseAction, runCommandAction } from './next-actions';
-import { type CliInvocation, cliCommand, dbMigrateRerun } from './printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  dbMigrateRerun,
+  quotedInvariants,
+} from './printed-command';
 
 /** An extension space a command could not bring to its head, and the command that tried. */
 export interface UnplannableExtensionSpace {
@@ -30,6 +36,8 @@ function startText(fromHash: string): string {
 
 const INSTALL_MATCHING =
   'Install a version of the extension whose migrations start from the contract the database is at';
+const INSTALL_PROVIDING =
+  'Install a version of the extension whose migrations provide these data changes';
 const INSTALL_WITH_MIGRATIONS = 'Install a version of the extension that ships its migrations';
 
 /** The way out for an extension space: only another version of the extension changes its migrations. */
@@ -90,21 +98,21 @@ export function errorExtensionNeverPlanned(
  * from where the database is, but not through the ones that provide the invariants its head requires.
  */
 export function errorExtensionNoInvariantPath(
-  space: UnplannableExtensionSpace & {
-    readonly required: readonly string[];
-    readonly missing: readonly string[];
-    readonly structuralPath: readonly NoInvariantPathStructuralEdge[];
-  },
+  space: UnplannableExtensionSpace & Pick<NoInvariantPathInput, 'required' | 'unsatisfied'>,
 ): MigrationToolsError {
-  const missing = space.missing.map((id) => JSON.stringify(id)).join(', ');
-  return errorNoInvariantPath({
-    required: space.required,
-    missing: space.missing,
-    structuralPath: space.structuralPath,
-    extensionSpace: {
-      spaceId: space.spaceId,
-      why: `The head of extension space "${space.spaceId}" requires invariants that no path of its migrations from ${startText(space.fromHash)} provides: ${missing}.`,
-      ...extensionAdvice(space),
-    },
+  const path = noInvariantPathOf(space);
+  const start =
+    space.fromHash === EMPTY_CONTRACT_HASH
+      ? startText(space.fromHash)
+      : `the contract its signature names ("${space.fromHash}")`;
+  const requires = `Extension space "${space.spaceId}" requires data changes its contract signature does not record`;
+  const from = `through its migrations from ${start}`;
+  const why =
+    path.missing.length > 0
+      ? `${requires}: ${quotedInvariants(path.missing)}. No path ${from} provides them.`
+      : `${requires}: ${quotedInvariants(path.required)}. Each one is on some path ${from}, but no single path has them all.`;
+  return errorNoInvariantPath(path, {
+    extension: { why },
+    ...extensionAdvice(space, INSTALL_PROVIDING),
   });
 }

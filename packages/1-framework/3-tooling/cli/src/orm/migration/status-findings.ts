@@ -2,7 +2,13 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { runCommandAction } from '../../utils/next-actions';
-import { adoptFirstAction, type CliInvocation, cliCommand } from '../../utils/printed-command';
+import {
+  adoptFirstAction,
+  type CliInvocation,
+  cliCommand,
+  dbMigrateTo,
+  quotedInvariants,
+} from '../../utils/printed-command';
 import {
   type ContractSignatureOutsideGraph,
   errorSignatureOutsideGraph,
@@ -84,27 +90,32 @@ export function policiesUnreadableFinding(unreadable: CliStructuredError): Statu
 }
 
 export function missingInvariantsFinding(inputs: {
-  readonly missing: readonly string[];
+  /** The invariants the target requires that the signature does not record. */
+  readonly required: readonly string[];
   readonly refName: string | undefined;
+  /** Whether a migration that provides one of them is pending and in the ledger, marked `pending, runs again`. */
+  readonly runsAgain: boolean;
   readonly invocation: CliInvocation | undefined;
 }): StatusFinding {
-  const message = `missing invariant(s): ${inputs.missing.join(', ')}`;
+  const subject = inputs.refName === undefined ? 'The target' : `Ref \`${inputs.refName}\``;
+  const migrate = dbMigrateTo(inputs.invocation, inputs.refName);
+  const why = [
+    `${subject} requires data changes that the database's contract signature does not record.`,
+    `\`${migrate}\` runs the migrations that provide them, and the signature then records them.`,
+    ...(inputs.runsAgain
+      ? [
+          'If a migration that provides one is marked `pending, runs again`, the ledger already records it as applied. It runs again because the signature does not record its data change.',
+        ]
+      : []),
+  ].join(' ');
   return {
     code: 'MIGRATION.MISSING_INVARIANTS',
     severity: 'warn',
-    summary: message,
-    why:
-      inputs.refName === undefined
-        ? "The database's contract signature does not carry every invariant the target requires."
-        : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`,
-    nextActions: [
-      runCommandAction(
-        'Apply the migrations that provide them',
-        cliCommand(inputs.invocation, 'db migrate'),
-      ),
-    ],
+    summary: `The database's contract signature does not record data changes: ${quotedInvariants(inputs.required)}`,
+    why,
+    nextActions: [runCommandAction('Apply the migrations that provide them', migrate)],
     meta: {
-      invariants: [...inputs.missing],
+      invariants: [...inputs.required],
       ...ifDefined('ref', inputs.refName === undefined ? undefined : { name: inputs.refName }),
     },
   };

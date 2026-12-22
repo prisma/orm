@@ -27,6 +27,8 @@ import {
   runnerFailure,
   runnerSuccess,
   unconvertedFieldOf,
+  variantRowsNotMovedOf,
+  variantRowsNotMovedSummary,
 } from '@internal/family-sql/control';
 import type {
   BlockingObject,
@@ -88,6 +90,7 @@ import {
   unexpectedObjectsSummary,
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
+import { schemaCreationRefusedWhy } from './schema-creation-refused';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from './signature-lock';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 import {
@@ -509,6 +512,18 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
         const failed = `Operation ${operation.id} failed during ${phase}: ${step.description}`;
+        const notMoved = phase === 'precheck' ? variantRowsNotMovedOf(step) : undefined;
+        const schema = operation.target.details?.schema;
+        if (notMoved !== undefined && schema !== undefined) {
+          const counted = await driver.query<{ rows: number }>(
+            `SELECT COUNT(*)::int AS rows FROM ${qualifyTableName(schema, notMoved.table)} WHERE ${variantRowsCondition(notMoved.rows)}`,
+          );
+          return runnerFailure(
+            code,
+            variantRowsNotMovedSummary(notMoved, counted.rows[0]?.rows ?? 0, step.description),
+            { meta: { variantRowsNotMoved: notMoved } },
+          );
+        }
         const blockedSchema = schemaContentsOf(step);
         const objects =
           blockedSchema === undefined
@@ -765,7 +780,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               ? dependentsSummary(details, operation.label, dependents)
               : `Operation ${operation.id} failed during execution: ${step.description}`,
             {
-              why: error.message,
+              why:
+                schemaCreationRefusedWhy({
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  message: error.message,
+                }) ?? error.message,
               meta: {
                 ...ifDefined('failedTypeChange', failedTypeChangeOf(step, error.sqlState, plan)),
                 ...ifDefined('blockingObjects', dependents.length > 0 ? dependents : undefined),

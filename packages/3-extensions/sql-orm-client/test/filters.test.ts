@@ -210,7 +210,7 @@ describe('filters', () => {
         id: 1,
         userId: null,
       },
-      createCollectionTables(context.contract, 'public', 'Post').root,
+      createCollectionTables(context.contract, 'public', 'Post'),
     );
 
     expect(expr).toEqual(
@@ -248,7 +248,7 @@ describe('filters', () => {
         'public',
         'User',
         { email: 'a@b.com' },
-        createCollectionTables(stubbedContext.contract, 'public', 'User').root,
+        createCollectionTables(stubbedContext.contract, 'public', 'User'),
       ),
     ).toThrow(/does not support equality comparisons/);
   });
@@ -260,7 +260,7 @@ describe('filters', () => {
         'public',
         'User',
         { posts: 'oops' } as never,
-        createCollectionTables(context.contract, 'public', 'User').root,
+        createCollectionTables(context.contract, 'public', 'User'),
       ),
     ).toThrow(fieldUnknown('User', 'posts'));
   });
@@ -281,7 +281,7 @@ describe('filters', () => {
         'public',
         'User',
         { email: 'a@b.com' },
-        createCollectionTables(stubbedContext.contract, 'public', 'User').root,
+        createCollectionTables(stubbedContext.contract, 'public', 'User'),
       ),
     ).toThrow(/does not support equality comparisons/);
   });
@@ -293,7 +293,7 @@ describe('filters', () => {
         'public',
         'User',
         {},
-        createCollectionTables(context.contract, 'public', 'User').root,
+        createCollectionTables(context.contract, 'public', 'User'),
       ),
     ).toBeUndefined();
 
@@ -305,7 +305,7 @@ describe('filters', () => {
         {
           email: 'alice@example.com',
         },
-        createCollectionTables(context.contract, 'public', 'User').root,
+        createCollectionTables(context.contract, 'public', 'User'),
       ),
     ).toEqual(
       BinaryExpr.eq(
@@ -320,7 +320,7 @@ describe('filters', () => {
         'public',
         'User',
         { invited_by_id: null } as never,
-        createCollectionTables(context.contract, 'public', 'User').root,
+        createCollectionTables(context.contract, 'public', 'User'),
       ),
     ).toThrow(columnPassedForField('User', 'invited_by_id', 'invitedById'));
   });

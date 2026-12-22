@@ -347,22 +347,67 @@ export interface PathDecision {
  * - `unreachable` — `from`→`to` has no structural path. Mapped by callers
  *   to the no-path diagnostic (`MIGRATION.PATH_UNREACHABLE`).
  * - `unsatisfiable` — `from`→`to` is structurally reachable but no path
- *   covers every required invariant. `structuralPath` is the
- *   `findPath(graph, from, to)` result, included so callers don't have to
- *   recompute it when raising `MIGRATION.NO_INVARIANT_PATH`. `missing` is
- *   the subset of `required` that the structural path does *not* cover —
- *   correctly accounts for partial coverage when some required invariants
- *   are met by the fallback path. Only emitted when `required` is
- *   non-empty.
+ *   covers every required invariant; it carries {@link UnsatisfiedInvariants},
+ *   so callers raising `MIGRATION.NO_INVARIANT_PATH` don't search again.
+ *   Only emitted when `required` is non-empty.
  */
 export type FindPathOutcome =
   | { readonly kind: 'ok'; readonly decision: PathDecision }
   | { readonly kind: 'unreachable' }
-  | {
-      readonly kind: 'unsatisfiable';
-      readonly structuralPath: readonly MigrationEdge[];
-      readonly missing: readonly string[];
-    };
+  | ({ readonly kind: 'unsatisfiable' } & UnsatisfiedInvariants);
+
+/**
+ * Why no route from one contract to another provides every required invariant.
+ *
+ * - `structuralPath`: the route taken when invariants are ignored (`findPath`), empty when there is none.
+ * - `missing`: the required ids no route provides; empty when each is on some route but no one
+ *   route provides them all.
+ * - `providedBy`: the ids a migration added on every route, such as one from the target to
+ *   itself, must provide, sorted, each with the migrations that provide it, on a route or not:
+ *   `missing` when one route provides all the others, otherwise every required id the structural
+ *   path does not provide.
+ */
+export interface UnsatisfiedInvariants {
+  readonly structuralPath: readonly MigrationEdge[];
+  readonly missing: readonly string[];
+  readonly providedBy: readonly {
+    readonly invariantId: string;
+    readonly edges: readonly MigrationEdge[];
+  }[];
+}
+
+/** {@link UnsatisfiedInvariants} for `required` on the routes from `fromHash` to `toHash`. */
+export function unsatisfiedInvariants(
+  graph: MigrationGraph,
+  fromHash: string,
+  toHash: string,
+  required: ReadonlySet<string>,
+  structuralPath: readonly MigrationEdge[] = findPath(graph, fromHash, toHash) ?? [],
+): UnsatisfiedInvariants {
+  const onStructuralPath = new Set(structuralPath.flatMap((edge) => edge.invariants));
+  const reachesTarget = collectNodesReaching(graph, [toHash]);
+  const afterOrigin = new Set<string>();
+  for (const step of bfs([fromHash], (n) => forwardNeighbours(graph, n))) {
+    afterOrigin.add(step.state);
+  }
+  const edges = [...graph.forwardChain.values()].flat();
+  const providers = (id: string) =>
+    sortedNeighbors(edges.filter((edge) => edge.invariants.includes(id)));
+  const onSomeRoute = (edge: MigrationEdge) =>
+    afterOrigin.has(edge.from) && reachesTarget.has(edge.to);
+  const ids = [...required].sort();
+  const missing = ids.filter((id) => !providers(id).some(onSomeRoute));
+  const rest = new Set(ids.filter((id) => !missing.includes(id)));
+  const toProvide =
+    findPathWithInvariants(graph, fromHash, toHash, rest) !== null
+      ? missing
+      : ids.filter((id) => !onStructuralPath.has(id));
+  return {
+    structuralPath,
+    missing,
+    providedBy: toProvide.map((invariantId) => ({ invariantId, edges: providers(invariantId) })),
+  };
+}
 
 /**
  * Routing context for {@link findPathWithDecision}. Both fields are optional;
@@ -416,18 +461,14 @@ export function findPathWithDecision(
     if (required.size === 0) {
       return { kind: 'unreachable' };
     }
-    const structural = findPath(graph, fromHash, toHash);
-    if (structural === null) {
+    const structuralPath = findPath(graph, fromHash, toHash);
+    if (structuralPath === null) {
       return { kind: 'unreachable' };
     }
-    const coveredByStructural = new Set<string>();
-    for (const edge of structural) {
-      for (const inv of edge.invariants) {
-        if (required.has(inv)) coveredByStructural.add(inv);
-      }
-    }
-    const missing = requiredInvariants.filter((id) => !coveredByStructural.has(id));
-    return { kind: 'unsatisfiable', structuralPath: structural, missing };
+    return {
+      kind: 'unsatisfiable',
+      ...unsatisfiedInvariants(graph, fromHash, toHash, required, structuralPath),
+    };
   }
 
   const satisfiedInvariants = computeSatisfiedInvariants(required, path);

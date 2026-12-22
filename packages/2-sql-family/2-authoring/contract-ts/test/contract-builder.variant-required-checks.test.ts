@@ -79,6 +79,13 @@ function taskModels(variants: readonly Variant[], control?: 'external'): readonl
                 ...fields,
               ],
               id: { columns: ['id'] },
+              foreignKeys: [
+                {
+                  columns: ['id'],
+                  references: { model: 'Task', table: 'task', columns: ['id'] },
+                  constraint: true,
+                },
+              ],
               base: crossRef('Task', 'public'),
             }
           : {

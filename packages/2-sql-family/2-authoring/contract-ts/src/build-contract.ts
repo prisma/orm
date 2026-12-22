@@ -50,10 +50,10 @@ import {
   type StorageValueSetInput,
   toStorageTypeInstance,
 } from '@internal/sql-contract/types';
-import { validateStorageSemantics } from '@internal/sql-contract/validators';
+import { missingBaseKeyLink, validateStorageSemantics } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import type { ContractDefinition } from './contract-definition';
+import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
 import { describeTableNode } from './describe-table-node';
@@ -86,6 +86,7 @@ import {
   resolveColumnTypeQualifier,
 } from './target-authoring-hooks';
 import { requiredUnmappedColumnWarnings } from './unmapped-column-warnings';
+import { modelsWithoutRestatedBaseFields } from './variant-refusals';
 
 function assertStorageSemantics(
   contract: Contract<SqlStorage>,
@@ -105,6 +106,75 @@ function assertStorageSemantics(
     indexTypeRegistry,
     (codecId) => codecLookup.descriptorFor(codecId)?.traits,
   );
+}
+
+function columnKey(namespaceId: string, tableName: string, columnName: string): string {
+  return JSON.stringify([namespaceId, tableName, columnName]);
+}
+
+/** The columns single-table variants map, by namespace, table and column: on the base's table they are the variants' fields, not the base's. */
+function columnsSingleTableVariantsMap(definition: ContractDefinition): ReadonlySet<string> {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  return new Set(
+    definition.models
+      .filter((model) => model.sharesBaseTable === true)
+      .flatMap((model) =>
+        model.fields.map((field) =>
+          columnKey(modelNamespaceId(model, defaultNamespaceId), model.tableName, field.columnName),
+        ),
+      ),
+  );
+}
+
+/** A model's description with the named fields left out of its domain; its table keeps their columns. */
+function withoutDomainFields(
+  description: ModelDescription,
+  fieldNames: readonly string[],
+): ModelDescription {
+  if (fieldNames.length === 0) return description;
+  const { model } = description.domain;
+  const storage = blindCast<
+    { readonly fields: Readonly<Record<string, unknown>> },
+    'describeModel writes SQL model storage, which maps each field to its column'
+  >(model.storage);
+  const without = <Entry>(entries: Readonly<Record<string, Entry>>) =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => !fieldNames.includes(name)));
+  return {
+    ...description,
+    domain: {
+      ...description.domain,
+      model: {
+        ...model,
+        fields: without(model.fields),
+        storage: { ...model.storage, fields: without(storage.fields) },
+      },
+    },
+  };
+}
+
+/** A variant's description without the execution defaults of the base key fields its table holds to join on: their values come from the base's row, so the base's defaults fill them. */
+function withoutJoinKeyExecutionDefaults(
+  description: ModelDescription,
+  model: ContractDefinition['models'][number],
+  joinKeyFields: readonly string[],
+): ModelDescription {
+  if (joinKeyFields.length === 0) return description;
+  const joinKeyColumns = new Set(
+    model.fields
+      .filter((field) => joinKeyFields.includes(field.fieldName))
+      .map((field) => field.columnName),
+  );
+  return {
+    ...description,
+    domain: {
+      ...description.domain,
+      executionDefaults: description.domain.executionDefaults.filter(
+        (executionDefault) =>
+          executionDefault.ref.entry !== model.tableName ||
+          !joinKeyColumns.has(executionDefault.ref.field),
+      ),
+    },
+  };
 }
 
 function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): Set<string> {
@@ -397,6 +467,60 @@ function writeVariantRequiredChecks(
   }
 }
 
+/**
+ * Refuses a variant with a table of its own that is not joined to its base's table: one without the base's key columns as its primary key, or without a foreign key on them to the base's key. The PSL source adds both; a definition built by hand declares them.
+ */
+function assertVariantTablesJoinTheirBase(
+  definition: ContractDefinition,
+  tablesByNamespace: Record<string, Record<string, StorageTableInput>>,
+): void {
+  const defaultNamespaceId = definition.target.defaultNamespaceId;
+  const tableOf = (model: ModelNode) => {
+    const tables = readNamedEntry(tablesByNamespace, modelNamespaceId(model, defaultNamespaceId));
+    return tables === undefined ? undefined : readNamedEntry(tables, model.tableName);
+  };
+  for (const variant of definition.models) {
+    const { base: baseRef } = variant;
+    if (baseRef === undefined || variant.sharesBaseTable === true) continue;
+    const base = definition.models.find(
+      (candidate) =>
+        candidate.modelName === baseRef.model &&
+        modelNamespaceId(candidate, defaultNamespaceId) === baseRef.namespace,
+    );
+    const table = tableOf(variant);
+    const keyColumns = base === undefined ? undefined : tableOf(base)?.primaryKey?.columns;
+    if (base === undefined || table === undefined || keyColumns === undefined) continue;
+    const missing = missingBaseKeyLink(table, {
+      namespaceId: baseRef.namespace,
+      tableName: base.tableName,
+      keyColumns,
+    });
+    if (missing === undefined) continue;
+    const columns = keyColumns.map((column) => `"${column}"`).join(', ');
+    const [lacks, fix] =
+      missing === 'primaryKey'
+        ? [
+            'its primary key is not that key',
+            `Give it the primary key ${columns}, and a foreign key on it to table "${base.tableName}"`,
+          ]
+        : [
+            'it has no foreign key to that key',
+            `Give it a foreign key on ${columns} to the same columns of table "${base.tableName}"`,
+          ];
+    throw contractError(
+      'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
+      `Model "${variant.modelName}" has table "${variant.tableName}" of its own, joined to its base model "${base.modelName}" by the primary key of "${base.modelName}", but ${lacks}. ${fix}, or store "${variant.modelName}" in the table of "${base.modelName}".`,
+      {
+        meta: {
+          modelName: variant.modelName,
+          baseModelName: base.modelName,
+          namespaceId: modelNamespaceId(variant, defaultNamespaceId),
+        },
+      },
+    );
+  }
+}
+
 export function buildSqlContractFromDefinition(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
@@ -448,15 +572,32 @@ export function buildSqlContractFromDefinition(
     );
   }
 
+  const models = modelsWithoutRestatedBaseFields(definition);
   const modelDescriptionContext = {
     ...modelLookupsOf(definition),
     declaredTables: declaredTableKeys(definition),
     foreignKeyDefaults: definition.foreignKeyDefaults,
     qualifyColumnType,
   };
-  const components = definition.models.map((model) =>
-    describeModel(model, modelDescriptionContext),
-  );
+  const sharedColumns = columnsSingleTableVariantsMap(definition);
+  const components = models.map(({ model, joinKeyFields }) => {
+    const variantFields = model.fields
+      .filter((field) =>
+        sharedColumns.has(
+          columnKey(modelNamespaceId(model, defaultNamespaceId), model.tableName, field.columnName),
+        ),
+      )
+      .map((field) => field.fieldName);
+    const described = withoutJoinKeyExecutionDefaults(
+      describeModel(model, modelDescriptionContext),
+      model,
+      joinKeyFields,
+    );
+    return withoutDomainFields(described, [
+      ...joinKeyFields,
+      ...(model.sharesBaseTable === true ? [] : variantFields),
+    ]);
+  });
   const tableNodes = (definition.tables ?? []).map((table) =>
     describeTableNode(table, modelDescriptionContext),
   );
@@ -496,6 +637,7 @@ export function buildSqlContractFromDefinition(
       { kind: 'table', namespaceId: table.namespaceId },
     );
   }
+  assertVariantTablesJoinTheirBase(definition, tablesByNamespace);
   const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
     effectiveControlPolicy(table.control, definition.defaultControlPolicy) === 'managed'

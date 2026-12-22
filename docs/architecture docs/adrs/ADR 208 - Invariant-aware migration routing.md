@@ -49,7 +49,7 @@ Production declares which data invariants it requires by listing them on the ref
 
 `migrate --to prod` then routes through a path that provides the named invariant — applying the schema change *and* the backfill — and records `backfill-user-phone` on the contract signature on success. A second `migrate --to prod` against the same database short-circuits to a structural BFS, because signature subtraction empties the effective required set.
 
-If the ref names an invariant that no migration in the graph provides *and* the signature has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH` and shows the structural fallback path so the author can see why.
+If the ref names an invariant that no migration in the graph provides *and* the signature has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH`, names the migrations that provide each id no route provides, and shows the structural fallback path so the author can see why. Its advice is to add a migration on the route that provides the id, never to change the ref: the ref names what the author wants.
 
 ## Decision
 
@@ -82,9 +82,9 @@ The aggregate is part of the manifest's content-addressed hash ([ADR 169](./ADR%
 |---|---|
 | `ok` | Path exists covering `required`; the decision carries selection metadata. |
 | `unreachable` | No structural path `from → to` exists in the graph. |
-| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics) and `missing` (required ids not covered on that fallback). |
+| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics), `missing` (required ids no route provides) and `providedBy`. |
 
-The pathfinder owns the structural-fallback BFS for the unsatisfiable case. Callers consume `outcome.missing` and `outcome.structuralPath` directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second BFS.
+The pathfinder owns the structural-fallback BFS for the unsatisfiable case. The outcome carries `structuralPath`, `missing` (the required ids no route from `from` to `to` provides; empty when each is on some route but no one route provides them all) and `providedBy` (the ids a migration added on every route must provide, each with the migrations that provide it). Callers consume them directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second search.
 
 ### Contract signature: applied-at-least-once, not currently true
 
@@ -120,9 +120,9 @@ effectiveRequired = ref.invariants − signature.invariants
 
 The pathfinder receives `effectiveRequired`, not `ref.invariants`. When all of a ref's invariants are already in the signature, `effectiveRequired` is empty and routing falls through to the structural BFS — second applies are byte-identical to non-invariant-aware behaviour.
 
-### `MIGRATION.INVARIANTS_PENDING` covers the in-between
+### `MIGRATION.MISSING_INVARIANTS` covers the in-between
 
-A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to` surfaces this as an info diagnostic with code `MIGRATION.INVARIANTS_PENDING` rather than reporting "up to date" — the user is not at the desired state.
+A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to <ref>` surfaces this as a `warn` diagnostic with code `MIGRATION.MISSING_INVARIANTS`, whose next action is `db migrate --to <ref>`, and it marks pending the migrations of the route that command takes, the data-only migrations that provide the missing ids included, so its headline counts them, names the data changes and gives the same command rather than reporting "up to date" — the user is not at the desired state. (An earlier version of this record called it an info diagnostic named `MIGRATION.INVARIANTS_PENDING`; the code is `MIGRATION.MISSING_INVARIANTS`, and until December 2026 the headline still said "Up to date".)
 
 ### `providedInvariants` flows through the plan envelope
 

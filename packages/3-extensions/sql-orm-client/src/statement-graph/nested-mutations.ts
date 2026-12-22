@@ -95,10 +95,11 @@ import { Requires } from './requires';
 import { Rows } from './rows';
 import {
   createRowOf,
-  type MtiCreateContext,
   modelOf,
-  mtiCreateContextOf,
+  type OwnTableVariant,
+  ownTableVariantOf,
   updateDefaultsOf,
+  updatesNothing,
   updateValuesOf,
   variantCreateRowsOf,
   withCreateDefaults,
@@ -271,7 +272,7 @@ function addLinkedCreates(
 
 export interface VariantCreate {
   readonly collection: DescribeCollectionRowsOptions;
-  readonly mti: MtiCreateContext;
+  readonly ownTableVariant: OwnTableVariant;
   readonly operation: 'create' | 'createAll';
 }
 
@@ -283,7 +284,7 @@ export interface VariantInserts {
 export function addVariantCreates(
   b: Builder,
   parent: ParentRow,
-  { collection, mti, operation }: VariantCreate,
+  { collection, ownTableVariant, operation }: VariantCreate,
   rows: readonly ParsedMutationInput[],
   keysFromParent: readonly KeyFilter[],
   added: (inserts: VariantInserts) => void,
@@ -297,14 +298,14 @@ export function addVariantCreates(
   }
   const model = modelOf(collection);
   const { root } = model.tables;
-  const variantTable = requireVariantTable(model.tables, mti.variant.value);
+  const variantTable = requireVariantTable(model.tables, ownTableVariant.variant.value);
   const keyColumns = resolvePrimaryKeyColumns(
     contract,
     root.storage.namespaceId,
     root.storage.tableName,
   );
   const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
-  for (const row of variantCreateRowsOf(collection, mti, variantTable, rows)) {
+  for (const row of variantCreateRowsOf(collection, ownTableVariant, variantTable, rows)) {
     const { relationMutations } = row;
     const before = addBeforeWrite(b, model, parent, relationMutations);
     const base = addInsert(b, root, [row.base], {
@@ -319,7 +320,7 @@ export function addVariantCreates(
       keys: [{ from: base, columns: baseKey }],
       junction: undefined,
       requires: [],
-      owner: { operation, modelName: mti.variant.modelName },
+      owner: { operation, modelName: ownTableVariant.variant.modelName },
     });
     added({ base, variant });
     addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
@@ -343,13 +344,18 @@ function addVariantInOwnTable(
     modelName: relation.to,
     namespaceId: relation.toNamespace,
   };
-  const mti = mtiCreateContextOf(collection);
-  if (mti === undefined) {
+  const ownTableVariant = ownTableVariantOf(collection);
+  if (ownTableVariant === undefined) {
     return false;
   }
   const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
-  addVariantCreates(b, parent, { collection, mti, operation: 'create' }, rows, keys, ({ base }) =>
-    added(base),
+  addVariantCreates(
+    b,
+    parent,
+    { collection, ownTableVariant, operation: 'create' },
+    rows,
+    keys,
+    ({ base }) => added(base),
   );
   return true;
 }
@@ -675,7 +681,7 @@ function addLinkedRowWrite(
     return;
   }
   const set = updateValuesOf(related, mutation.data);
-  if (Object.keys(set).length > 0) {
+  if (!updatesNothing(set)) {
     addUpdateFirst(
       b,
       related,
@@ -1051,7 +1057,7 @@ function addFilteredWrite(
   const linkFields = relation.through === undefined ? relation.on.targetFields : [];
   const linking = linkFields.filter((field) =>
     Object.hasOwn(
-      set,
+      set.base,
       columnOfContractField(b.context.contract, relation.toNamespace, relation.to, field),
     ),
   );
@@ -1069,7 +1075,7 @@ function addFilteredWrite(
       },
     );
   }
-  if (Object.keys(set).length === 0) {
+  if (updatesNothing(set)) {
     return;
   }
   if (mutation.kind === 'updateFirst') {
@@ -1370,7 +1376,7 @@ function criterionWhere(
     model.namespaceId,
     model.modelName,
     castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
-    model.tables.root,
+    model.tables,
     method,
   );
 }

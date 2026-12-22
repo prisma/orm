@@ -1857,6 +1857,32 @@
       "id": "pgvector",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "avg",
+            "output": {
+              "kind": "self"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "sum",
+            "output": {
+              "kind": "self"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     },
     "postgis": {
@@ -1864,6 +1890,46 @@
       "id": "postgis",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "postgisExtent",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "postgisUnion",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "postgisCollect",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     }
   },

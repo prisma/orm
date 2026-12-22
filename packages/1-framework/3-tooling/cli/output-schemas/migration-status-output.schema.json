@@ -45,7 +45,7 @@
                 },
                 "status": {
                   "enum": ["applied", "pending"],
-                  "description": "Absent when the migration is on neither side of the path"
+                  "description": "`pending`: `db migrate` would run this migration on its path to `targetContract`, even if the ledger records it as applied (the human output marks that case `pending, runs again`). `applied`: the ledger records this migration, and `db migrate` would not run it. Absent when neither applies"
                 }
               },
               "required": [
@@ -68,7 +68,7 @@
           },
           "state": {
             "enum": ["no-path", "pending", "up-to-date"],
-            "description": "Where the space stands against `targetContract`. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`"
+            "description": "Where the space stands against `targetContract`. `pending`: `db migrate` would run migrations, marked in `migrations[].status`. They include any data-only migration that provides a data change the target requires and the database's contract signature does not record. `no-path`: no migrations lead from where the space starts to the target. That is always so when `origin` is `signature-not-in-graph`"
           },
           "targetContract": {
             "type": "string"
