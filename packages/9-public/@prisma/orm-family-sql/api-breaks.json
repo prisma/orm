@@ -14090,8 +14090,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f18753d47da61547",
-    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "3af30ba6ee26b17a",
+    "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. `groupByColumns` and `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./runtime",
@@ -14387,8 +14387,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3a2f9b209e5c449c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition."
+    "fingerprint": "294339b9375b3809",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -14432,8 +14432,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3a2f9b209e5c449c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition."
+    "fingerprint": "294339b9375b3809",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It reaches the state of the included collection, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -14441,8 +14441,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "3a2f9b209e5c449c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition."
+    "fingerprint": "294339b9375b3809",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It reaches the state of the reduced collection, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -14450,8 +14450,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "4082bbaca5b1fd26",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "3590d5c0202046c6",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. Its relation filters (`some`, `every`, `none`, `count`) take the fields of the related model in place of any record, so a misspelled field is an error, and refuse a value that may be `undefined`. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. It also reaches `ShorthandWhereFilter`, which gains a type parameter for the variant a collection is narrowed to, which defaults to none; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -18347,8 +18347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f18753d47da61547",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "3af30ba6ee26b17a",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `CollectionState` gains the required properties `whereAll`, which is `true` after `where(all())`, and `whereCalled`, which is `true` once `where` was called; code that builds a state by hand must set them. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values and upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/writes-need-a-condition. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -18356,8 +18356,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1e6b2fa79e87329e",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "8f501855e846444b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `first` and `firstOrThrow` refuse a filter that may be `undefined`, and a value in one that may be. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. It reaches `AggregateBuilder` and `AggregateSpec` through `aggregate`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -18365,8 +18365,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "47ea2a8c6a8cf606",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "9a5cc91deccd5f66",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -18374,8 +18374,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "47ea2a8c6a8cf606",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql."
+    "fingerprint": "9a5cc91deccd5f66",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-lints-and-budgets-middleware. `where` refuses a value that may be `undefined`, which used to drop the condition from a nested write; and two mutators with different type arguments are no longer assignable to each other, which makes type-checking cheaper. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/undefined-filter-values. It also reaches the type that gives a TypeScript contract's index columns, which now types a column written with `sort(...)` as `{ name, direction?, nulls? }` with only the keys written, as the emitted `contract.d.ts` does. It also reaches `ScalarFieldBuilder`, which loses the deprecated `defaultSql()`; see upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/remove-default-sql. It reaches the descriptors its methods return, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   },
   {
     "path": "./orm-client",
@@ -18511,5 +18511,77 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e1d4d85a840842c1",
     "reason": "`subjectsOfCalls` takes `movedVariants` in its context: the variants of the origin that gain or lose a table of their own, whose storage only they use the plan does not ask about, since a check stops it while they have rows."
+  },
+  {
+    "path": "./orm-client",
+    "export": "AggregateIncludeReducers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cd5f063573523d73",
+    "reason": "It reaches `IncludeScalar`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3af30ba6ee26b17a",
+    "reason": "`GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. It reaches the state before the group, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dcb3c1ef561098b1",
+    "reason": "It reaches its `state`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dcb3c1ef561098b1",
+    "reason": "It reaches its `state`, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "orm",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2836acc85861b042",
+    "reason": "It reaches the collections it returns, and through it `CollectionState`. `CollectionState.distinct` and `distinctOn` hold column references (`ColumnRef`) with their table, where they held column names, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `GroupedCollection.groupByColumns` holds column references (`ColumnRef`) with their table, where it held column names; `ref.column` gives the old name. It also gains a type parameter for the variant the collection is narrowed to, which defaults to none. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "AggregateSelector",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "03668bdfee95ccdf",
+    "reason": "`AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "AggregateSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9c9865d400890e40",
+    "reason": "It reaches `AggregateSelector`. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
+  },
+  {
+    "path": "./orm-client",
+    "export": "AggregateBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "6b2f934cc558f2a0",
+    "reason": "It reaches the `AggregateSelector` its methods return. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/variant-own-fields."
   }
 ]

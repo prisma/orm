@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { CollectionTypeState, DefaultModelRow } from './types';
+import type { CollectionFieldsRow, CollectionTypeState } from './types';
 
 export declare const RowType: unique symbol;
 
@@ -60,16 +60,17 @@ export type Including<C extends HasRow, Added> = C & HasRow<CollectionRowOf<C> &
 /** A query fragment: a function from one collection to another. `collection.with(fragment)` runs it. A fragment that only adds conditions is also called a scope. */
 export type QueryFragment<In, Out> = (collection: In) => Out;
 
-/** What a fragment made by `collection.fragment` accepts: a collection of the model, in the same namespace when the fragment's collection names one, whose rows have every field of the model and that is not narrowed to a variant. */
+/** What a fragment made by `collection.fragment` accepts: a collection of the model, in the same namespace when the fragment's collection names one, narrowed to the same variant as that collection or to none, whose rows have every field of the model or of that variant. */
 export type ModelFragmentReceiver<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = HasRow<DefaultModelRow<TContract, ModelName, NsId>> &
+  VariantValue extends string | undefined = undefined,
+> = HasRow<CollectionFieldsRow<TContract, ModelName, VariantValue, NsId>> &
   HasTypeState<
     [NsId] extends [never]
-      ? { readonly variantValue: undefined }
-      : { readonly variantValue: undefined; readonly nsId: NsId }
+      ? { readonly variantValue: VariantValue }
+      : { readonly variantValue: VariantValue; readonly nsId: NsId }
   > & { readonly modelName: ModelName };
 
 /** The type state of a collection. */

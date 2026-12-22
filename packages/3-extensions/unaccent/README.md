@@ -17,7 +17,7 @@ The pack adds no type. It adds one query operation on every text field.
 
 ## Declare the extension
 
-The package does not create the `unaccent` extension. Your contract declares it:
+Your contract declares the extension:
 
 ```prisma
 extension unaccent {}

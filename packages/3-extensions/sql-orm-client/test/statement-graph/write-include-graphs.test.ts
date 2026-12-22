@@ -18,6 +18,10 @@ import {
 import { getTestContext } from '../helpers';
 import { printGraph } from './print-graph';
 
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
+
 const perRelation = ['outerReferencesInDerivedTables', 'jsonAggWithoutTruncation'];
 const withReturning = {
   ...getTestContext(),
@@ -94,7 +98,9 @@ describe('writes that return rows with includes, one query per relation', () => 
     });
 
     it('updateAll() with nothing to set reads the rows and their posts', () => {
-      expect(asRun(updateAllGraph(usersWithPosts(context), {}, 'rows'))).toMatchInlineSnapshot(`
+      expect(
+        asRun(updateAllGraph(usersWithPosts(context), baseOnly({}), 'rows')),
+      ).toMatchInlineSnapshot(`
         "n1 Find users where name = 'Ada'
         n2 FindRelated posts by (id) <- Rows n1
         n3 NestJoin posts <- WholeRows n1, WholeRows n2
@@ -155,7 +161,7 @@ describe('writes that return rows with includes, one query per relation', () => 
 
     it('updateAll() reads the rows back after the Update, then their posts', () => {
       expect(
-        asRun(updateAllGraph(usersWithPosts(context), { email: 'a@b.c' }, 'rows')),
+        asRun(updateAllGraph(usersWithPosts(context), baseOnly({ email: 'a@b.c' }), 'rows')),
       ).toMatchInlineSnapshot(`
         "n1 Find users where name = 'Ada'
         n2 Update users set email = 'a@b.c' where name = 'Ada' <- FilterData n1 (id->id)

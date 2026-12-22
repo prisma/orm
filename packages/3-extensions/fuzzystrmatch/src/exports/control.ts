@@ -11,5 +11,4 @@ const fuzzystrmatchExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'
   }),
 };
 
-export { fuzzystrmatchExtensionDescriptor };
 export default fuzzystrmatchExtensionDescriptor;

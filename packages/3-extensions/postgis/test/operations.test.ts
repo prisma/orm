@@ -19,18 +19,43 @@ describe('postgis operations', () => {
     expect(codecs.some((c) => c.codecId === 'pg/geometry@1')).toBe(true);
   });
 
-  it('exposes the seven geospatial operations', () => {
+  it('exposes the geospatial operations', () => {
     const operations = postgisDescriptor.queryOperations!();
     expect(Object.keys(operations).sort()).toEqual(
       [
+        'area',
+        'buffer',
+        'centroid',
         'contains',
+        'coveredBy',
+        'covers',
+        'crosses',
+        'disjoint',
         'distance',
+        'distanceMeters',
         'distanceSphere',
         'dwithin',
+        'dwithinMeters',
+        'equals',
         'intersects',
         'intersectsBbox',
+        'length',
+        'overlaps',
+        'perimeter',
+        'postgisMakeEnvelope',
+        'postgisMakePoint',
+        'setSrid',
+        'touches',
+        'transform',
         'within',
       ].sort(),
+    );
+  });
+
+  it('postgisMakePoint and postgisMakeEnvelope apply to no field, so they are called through fns', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    expect([operations['postgisMakePoint']?.self, operations['postgisMakeEnvelope']?.self]).toEqual(
+      [undefined, undefined],
     );
   });
 
@@ -38,12 +63,12 @@ describe('postgis operations', () => {
     const operations = postgisDescriptor.queryOperations!();
 
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ['distance', 'ST_Distance({{self}}, {{arg0}})'],
+      ['distance', '(({{self}}) <-> ({{arg0}}))'],
       ['distanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'],
       ['contains', 'ST_Contains({{self}}, {{arg0}})'],
       ['within', 'ST_Within({{self}}, {{arg0}})'],
       ['intersects', 'ST_Intersects({{self}}, {{arg0}})'],
-      ['intersectsBbox', '({{self}} && {{arg0}})'],
+      ['intersectsBbox', '(({{self}}) && ({{arg0}}))'],
     ];
 
     for (const [method, template] of cases) {
