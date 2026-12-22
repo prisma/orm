@@ -79,10 +79,10 @@ describe('cube against a database', {
     const plan = db.sql.public.place
       .select('id')
       .select((f, fns) => ({
-        distance: fns.distance(f.area, [2, 2]),
-        contains: fns.contains(f.area, [1, 1]),
-        containedIn: fns.containedIn(f.area, { from: [0, 0], to: [3, 3] }),
-        overlaps: fns.overlaps(f.area, { from: [2, 2], to: [9, 9] }),
+        distance: fns.cubeDistance(f.area, [2, 2]),
+        contains: fns.cubeContains(f.area, [1, 1]),
+        containedIn: fns.cubeContainedIn(f.area, { from: [0, 0], to: [3, 3] }),
+        overlaps: fns.cubeOverlaps(f.area, { from: [2, 2], to: [9, 9] }),
         dim: fns.cubeDim(f.area),
         low: fns.cubeLl(f.area, 1),
         high: fns.cubeUr(f.area, 1),
@@ -146,16 +146,16 @@ describe('cube against a database', {
       .select((f, fns) => {
         const noCoordinate = fns.raw`NULL::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
         return {
-          distanceToNull: fns.distance(f.position, null),
-          containsNull: fns.contains(f.position, null),
-          containedInNull: fns.containedIn(f.position, null),
-          overlapsNull: fns.overlaps(f.position, null),
+          distanceToNull: fns.cubeDistance(f.position, null),
+          containsNull: fns.cubeContains(f.position, null),
+          containedInNull: fns.cubeContainedIn(f.position, null),
+          overlapsNull: fns.cubeOverlaps(f.position, null),
           lowNull: fns.cubeLl(f.position, noCoordinate),
           highNull: fns.cubeUr(f.position, noCoordinate),
-          distanceToEmpty: fns.distance(f.position, []),
-          containsEmpty: fns.contains(f.position, []),
-          containedInEmpty: fns.containedIn(f.position, []),
-          overlapsEmpty: fns.overlaps(f.position, []),
+          distanceToEmpty: fns.cubeDistance(f.position, []),
+          containsEmpty: fns.cubeContains(f.position, []),
+          containedInEmpty: fns.cubeContainedIn(f.position, []),
+          overlapsEmpty: fns.cubeOverlaps(f.position, []),
           coordinateZero: fns.cubeLl(f.position, 0),
           negativeCoordinate: fns.cubeUr(f.position, -1),
         };
@@ -214,15 +214,15 @@ describe('cube against a database', {
       greater: await ids(
         place.where((c) => c.position.gt([1, 1])).where((c, { fns }) => fns.lte(c.id, 3)),
       ),
-      contains: await ids(place.where((c) => c.area.contains([1, 1]))),
+      contains: await ids(place.where((c) => c.area.cubeContains([1, 1]))),
       containedIn: await ids(
-        place.where((c) => c.position.containedIn({ from: [0, 0], to: [4, 4] })),
+        place.where((c) => c.position.cubeContainedIn({ from: [0, 0], to: [4, 4] })),
       ),
-      overlaps: await ids(place.where((c) => c.area.overlaps(c.position))),
+      overlaps: await ids(place.where((c) => c.area.cubeOverlaps(c.position))),
       nearest: await place
         .select('id')
         .where((c, { fns }) => fns.lte(c.id, 3))
-        .orderBy((c) => c.position.distance([4, 4]).asc())
+        .orderBy((c) => c.position.cubeDistance([4, 4]).asc())
         .all(),
     }).toEqual({
       equal: [{ id: 3 }],
@@ -238,7 +238,7 @@ describe('cube against a database', {
 
   it('refuses a box whose corners have different numbers of dimensions when the query runs', async () => {
     await expect(
-      db.orm.public.Place.where((c) => c.position.overlaps({ from: [1], to: [1, 2] })).all(),
+      db.orm.public.Place.where((c) => c.position.cubeOverlaps({ from: [1], to: [1, 2] })).all(),
     ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
   });
 
@@ -246,8 +246,8 @@ describe('cube against a database', {
     const plan = db.sql.public.place
       .select('id')
       .select((f, fns) => ({
-        extraOne: fns.containedIn(f.position, { from: [0], to: [2] }),
-        extraZero: fns.containedIn(fns.raw`'(1, 0)'::cube`.returns('pg/cube@1'), {
+        extraOne: fns.cubeContainedIn(f.position, { from: [0], to: [2] }),
+        extraZero: fns.cubeContainedIn(fns.raw`'(1, 0)'::cube`.returns('pg/cube@1'), {
           from: [0],
           to: [2],
         }),
@@ -264,11 +264,11 @@ describe('cube against a database', {
       .select((f, fns) => {
         const subquery = fns.raw`SELECT ${f.position}`.returns('pg/cube@1');
         return {
-          distance: fns.distance(subquery, subquery),
-          contains: fns.contains(subquery, subquery),
-          containedIn: fns.containedIn(subquery, subquery),
-          overlaps: fns.overlaps(subquery, subquery),
-          text: fns.raw`${fns.contains(f.position, [1, 1])}::text`.returns('pg/text@1'),
+          distance: fns.cubeDistance(subquery, subquery),
+          contains: fns.cubeContains(subquery, subquery),
+          containedIn: fns.cubeContainedIn(subquery, subquery),
+          overlaps: fns.cubeOverlaps(subquery, subquery),
+          text: fns.raw`${fns.cubeContains(f.position, [1, 1])}::text`.returns('pg/text@1'),
         };
       })
       .where((f, fns) => fns.eq(f.id, 1))
@@ -298,13 +298,13 @@ describe('cube against a database', {
 
     const positionIndex = expect.stringMatching(/^place_position_[0-9a-f]{8}$/);
 
-    it('uses the GiST index for contains and for ordering by distance', async () => {
+    it('uses the GiST index for cubeContains and for ordering by distance', async () => {
       const select = db.orm.public.Place.select('id');
-      const contains = select.where((c) => c.position.contains([1, 1]));
-      const nearest = select.orderBy((c) => c.position.distance([0, 0]).asc()).limit(2);
+      const contains = select.where((c) => c.position.cubeContains([1, 1]));
+      const nearest = select.orderBy((c) => c.position.cubeDistance([0, 0]).asc()).limit(2);
 
-      const containedIn = select.where((c) => c.position.containedIn([1, 1]));
-      const overlaps = select.where((c) => c.position.overlaps([1, 1]));
+      const containedIn = select.where((c) => c.position.cubeContainedIn([1, 1]));
+      const overlaps = select.where((c) => c.position.cubeOverlaps([1, 1]));
       const equal = select.where((c) => c.position.eq([1, 1]));
       const explained = (query: {
         prepared: { all(): { plan: Parameters<typeof db.toSql>[0] } };

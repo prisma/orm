@@ -70,12 +70,12 @@ describe('the cube README', {
       { id: 3, position: [5, 5], area: null },
     ]);
 
-    const nearest = await db.orm.public.Place.orderBy((p) => p.position.distance([4, 4]).asc())
+    const nearest = await db.orm.public.Place.orderBy((p) => p.position.cubeDistance([4, 4]).asc())
       .limit(2)
       .select('id')
       .all();
     const inBox = await db.orm.public.Place.where((p) =>
-      p.position.containedIn({ from: [0.5, 0.5], to: [6, 6] }),
+      p.position.cubeContainedIn({ from: [0.5, 0.5], to: [6, 6] }),
     )
       .select('id')
       .orderBy((p) => p.id.asc())
@@ -83,7 +83,7 @@ describe('the cube README', {
     const plan = db.sql.public.place
       .select('id')
       .select((f, fns) => ({
-        distance: fns.distance(f.position, [1, 1]),
+        distance: fns.cubeDistance(f.position, [1, 1]),
         dimensions: fns.cubeDim(f.position),
         x: fns.cubeLl(f.position, 1),
       }))

@@ -9,7 +9,7 @@ import type {
  * The cube operations. An operand is a column or other cube expression, or a value: a point as its coordinates, or a box as two corners.
  */
 export type QueryOperationTypes<CT extends CodecTypesBase> = {
-  readonly distance: {
+  readonly cubeDistance: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (
@@ -22,7 +22,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
     };
   };
-  readonly contains: {
+  readonly cubeContains: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (
@@ -35,7 +35,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly containedIn: {
+  readonly cubeContainedIn: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (
@@ -48,7 +48,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = {
       ): Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
     };
   };
-  readonly overlaps: {
+  readonly cubeOverlaps: {
     readonly self: { readonly codecId: 'pg/cube@1' };
     readonly impl: {
       (

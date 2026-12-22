@@ -19,7 +19,7 @@ Every trusted contrib module gets its pack here, as one group of entrypoints nam
 | `unaccent` | `/unaccent/control`, `/unaccent/runtime`, `/unaccent/pack`, `/unaccent/operation-types` | `unaccent` on every text field, which removes accents, for search without regard to accents with `ilike` |
 | `fuzzystrmatch` | `/fuzzystrmatch/control`, `/fuzzystrmatch/runtime`, `/fuzzystrmatch/pack`, `/fuzzystrmatch/operation-types` | Fuzzy matching on every text field: the Levenshtein distance (`fuzzyLevenshtein`), and Soundex, Metaphone and Double Metaphone codes (`fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`) |
 | `ltree` | `/ltree/control`, `/ltree/runtime`, `/ltree/pack`, `/ltree/column-types`, `/ltree/codec-types`, `/ltree/operation-types` | Paths in a tree, such as `Top.Science.Astronomy`: the `ltree.Ltree` PSL type, the `ltree()` column type and the `pg/ltree@1` codec (a `string`); `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree` and `lca`; and a GiST index |
-| `cube` | `/cube/control`, `/cube/runtime`, `/cube/pack`, `/cube/column-types`, `/cube/codec-types`, `/cube/operation-types` | Points and boxes in several dimensions: the `cube.Cube` PSL type, the `cube()` column type and the `pg/cube@1` codec (a `number[]` or `{ from, to }`); `distance`, `contains`, `containedIn`, `overlaps`, `cubeDim`, `cubeLl` and `cubeUr`; and a GiST index |
+| `cube` | `/cube/control`, `/cube/runtime`, `/cube/pack`, `/cube/column-types`, `/cube/codec-types`, `/cube/operation-types` | Points and boxes in several dimensions: the `cube.Cube` PSL type, the `cube()` column type and the `pg/cube@1` codec (a `number[]` or `{ from, to }`); `cubeDistance`, `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLl` and `cubeUr`; and a GiST index |
 
 There is no pack for `intarray`: once it is installed, a plain GIN index on an integer array column no longer serves `@>` and `&&`, and the ORM's types cannot take its operations. Use PostgreSQL's built-in array operators, such as `@>` and `&&` through raw SQL, with a plain GIN index.
 
@@ -1019,7 +1019,7 @@ The type of a field is `Cube`, exported from `@prisma/orm-postgres-contrib/cube/
 
 PostgreSQL keeps a box's corners as you wrote them, and compares and measures the box by its lower and upper coordinates, so `from` need not be the lower corner. A box whose corners are equal is a point, and reads back as one. Both corners need the same number of dimensions, and a cube has at most 100. Numbers are double precision and read back exactly, including `-0`, `NaN` and `Infinity`. Avoid `NaN`: PostgreSQL treats it as equal to any number when it compares cubes.
 
-A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `distance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
+A cube field has `eq`, `neq`, `in`, `notIn`, `lt`, `gt` and the other comparisons. They compare lower coordinates and then upper ones, so `eq` is true for a box written with its corners the other way round. That order is rarely what you want to sort by; sort by `cubeDistance` instead. There is no `like`, and PostgreSQL has no `min` or `max` for cube. A cube cannot back an enum.
 
 A required cube column cannot be added to a table that has rows, because no cube is a safe value for them: `db update` and `db migrate` fail the precheck and change nothing. Add the field as optional, set the values, then make it required; or, with migrations, plan with `--backfill Place.position` and write the value.
 
@@ -1031,28 +1031,28 @@ Every operation applies to cube fields. An `other` argument is a cube value or a
 
 | Operation | SQL | Returns |
 | --- | --- | --- |
-| `distance(other)` | `field <-> other` | the straight-line distance. A coordinate one side lacks counts as 0 |
-| `contains(other)` | `field @> other` | whether the field contains `other` |
-| `containedIn(other)` | `field <@ other` | whether `other` contains the field |
-| `overlaps(other)` | `field && other` | whether the two share any point |
+| `cubeDistance(other)` | `field <-> other` | the straight-line distance. A coordinate one side lacks counts as 0 |
+| `cubeContains(other)` | `field @> other` | whether the field contains `other` |
+| `cubeContainedIn(other)` | `field <@ other` | whether `other` contains the field |
+| `cubeOverlaps(other)` | `field && other` | whether the two share any point |
 | `cubeDim()` | `cube_dim(field)` | the number of dimensions |
 | `cubeLl(n)` | `cube_ll_coord(field, n)` | coordinate `n`, from 1, of the lower corner; 0 when the cube has no such coordinate |
 | `cubeUr(n)` | `cube_ur_coord(field, n)` | coordinate `n` of the upper corner, likewise |
 
 An operation on a `null` column, or with a `null` argument, gives `null`; a filter then drops the row. Through `fns`, the result's type includes `null` only when an operand can be null. The result of a field method is always typed as if it could be null.
 
-Give every value in a column the same number of dimensions. When the two sides of `contains` or `containedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `overlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `containedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
+Give every value in a column the same number of dimensions. When the two sides of `cubeContains` or `cubeContainedIn` differ, the inner value's missing dimensions are not checked: `[1]` is inside every box whose first dimension includes 1. Its extra coordinates must all be 0: `[1, 5]` is not inside `{ from: [0], to: [2] }`. `cubeOverlaps` instead counts a missing dimension as 0 on either side, so `[]` overlaps only cubes that include the origin. `cubeContainedIn` also treats a value with fewer dimensions than the box differently with and without the index, which can skip it.
 
 In the ORM, each operation is a method of a cube field and is also in `fns`, in `where` and `orderBy`:
 
 ```typescript
-const nearest = await db.orm.public.Place.orderBy((p) => p.position.distance([4, 4]).asc())
+const nearest = await db.orm.public.Place.orderBy((p) => p.position.cubeDistance([4, 4]).asc())
   .limit(2)
   .select('id')
   .all();
 
 const inBox = await db.orm.public.Place.where((p) =>
-  p.position.containedIn({ from: [0.5, 0.5], to: [6, 6] }),
+  p.position.cubeContainedIn({ from: [0.5, 0.5], to: [6, 6] }),
 )
   .select('id')
   .orderBy((p) => p.id.asc())
@@ -1065,7 +1065,7 @@ In the SQL query builder, the operations are in `fns`:
 const plan = db.sql.public.place
   .select('id')
   .select((f, fns) => ({
-    distance: fns.distance(f.position, [1, 1]),
+    distance: fns.cubeDistance(f.position, [1, 1]),
     dimensions: fns.cubeDim(f.position),
     x: fns.cubeLl(f.position, 1),
   }))
@@ -1076,7 +1076,7 @@ const rows = await db.query(plan).toArray();
 
 ### Indexes
 
-A GiST index with cube's default operator class serves `contains`, `containedIn`, `overlaps`, equality and ordering by `distance` ascending with a limit. The contracts above declare it: `@@index([position], type: "gist", name: "place_position")`. The name gains a hash suffix, which changes when the index changes. The table is locked against writes while the index builds, so plan for that on a large table.
+A GiST index with cube's default operator class serves `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, equality and ordering by `cubeDistance` ascending with a limit. The contracts above declare it: `@@index([position], type: "gist", name: "place_position")`. The name gains a hash suffix, which changes when the index changes. The table is locked against writes while the index builds, so plan for that on a large table.
 
 ### Prisma 7 projects
 

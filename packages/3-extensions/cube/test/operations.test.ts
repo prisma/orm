@@ -13,26 +13,29 @@ const places = db.orm.public.Place;
 type CT = ExtractCodecTypes<typeof contract>;
 type Position = CodecExpression<'pg/cube@1', false, CT>;
 type Fns = {
-  readonly [Name in 'contains' | 'containedIn' | 'overlaps']: QueryOperationTypes<CT>[Name]['impl'];
+  readonly [Name in
+    | 'cubeContains'
+    | 'cubeContainedIn'
+    | 'cubeOverlaps']: QueryOperationTypes<CT>[Name]['impl'];
 };
 
 const box = { from: [0, 0], to: [1, 1] };
 
 const predicates = [
   [
-    'contains',
+    'cubeContains',
     '(("place"."position") @> ($1::cube))',
-    (fns: Fns, position: Position) => fns.contains(position, box),
+    (fns: Fns, position: Position) => fns.cubeContains(position, box),
   ],
   [
-    'containedIn',
+    'cubeContainedIn',
     '(("place"."position") <@ ($1::cube))',
-    (fns: Fns, position: Position) => fns.containedIn(position, box),
+    (fns: Fns, position: Position) => fns.cubeContainedIn(position, box),
   ],
   [
-    'overlaps',
+    'cubeOverlaps',
     '(("place"."position") && ($1::cube))',
-    (fns: Fns, position: Position) => fns.overlaps(position, box),
+    (fns: Fns, position: Position) => fns.cubeOverlaps(position, box),
   ],
 ] as const;
 
@@ -63,11 +66,11 @@ describe('the SQL each cube predicate renders', () => {
 });
 
 describe('the SQL each cube function renders', () => {
-  it('distance, in the SQL query builder and ordering in the ORM', () => {
+  it('cubeDistance, in the SQL query builder and ordering in the ORM', () => {
     const plan = db.sql.public.place
-      .select('value', (f, fns) => fns.distance(f.position, [0, 0]))
+      .select('value', (f, fns) => fns.cubeDistance(f.position, [0, 0]))
       .build();
-    const ordered = places.select('id').orderBy((c) => c.position.distance([0, 0]).asc());
+    const ordered = places.select('id').orderBy((c) => c.position.cubeDistance([0, 0]).asc());
 
     expect([db.toSql(plan), db.toSql(ordered.prepared.all().plan)]).toEqual([
       {
@@ -99,10 +102,10 @@ describe('the SQL each cube function renders', () => {
 
 describe('the nullability of a result', () => {
   const operandCounts = {
-    distance: 2,
-    contains: 2,
-    containedIn: 2,
-    overlaps: 2,
+    cubeDistance: 2,
+    cubeContains: 2,
+    cubeContainedIn: 2,
+    cubeOverlaps: 2,
     cubeDim: 1,
     cubeLl: 2,
     cubeUr: 2,

@@ -62,10 +62,10 @@ function corner(method: string, sqlName: string) {
 
 export function cubeQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
-    distance: infix('distance', '<->', PG_FLOAT8_CODEC_ID),
-    contains: infix('contains', '@>', PG_BOOL_CODEC_ID),
-    containedIn: infix('containedIn', '<@', PG_BOOL_CODEC_ID),
-    overlaps: infix('overlaps', '&&', PG_BOOL_CODEC_ID),
+    cubeDistance: infix('cubeDistance', '<->', PG_FLOAT8_CODEC_ID),
+    cubeContains: infix('cubeContains', '@>', PG_BOOL_CODEC_ID),
+    cubeContainedIn: infix('cubeContainedIn', '<@', PG_BOOL_CODEC_ID),
+    cubeOverlaps: infix('cubeOverlaps', '&&', PG_BOOL_CODEC_ID),
     cubeDim: {
       self: SELF,
       impl: (self: unknown) =>
