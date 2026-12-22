@@ -667,13 +667,13 @@ Every project does the steps marked "all". Skip any other step whose condition t
 5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
 6. **Application code**, then type-check and test: if a schema has `@@base`, "Polymorphic models in the SQL ORM client" first, because nothing reports one of its changes; then "ORM client, SQL", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
-8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
+8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead, and signs after it only if it uses an extension with its own tables, such as Supabase; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
 Which databases need what:
 
 | Project | Migration | `db sign` after the deploy |
 | --- | --- | --- |
-| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs by itself), unless the emit changed no `profileHash` and no extension has a contract of its own |
+| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs the application by itself, but not an extension with its own tables, such as Supabase: sign after it), unless the emit changed no `profileHash` and no extension has a contract of its own |
 | MySQL, MariaDB | As above | As above |
 | SQLite | As above | As for PostgreSQL, but only if you changed the capability list |
 | MongoDB | None | No |
@@ -2202,7 +2202,7 @@ The new capability keys change what a database's contract signature records (its
 
 Which commands to run depends on how the project changes its databases:
 
-- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section.
+- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. If the project uses an extension with its own tables, such as Supabase, run `prisma db sign --no-advance-ref` after `prisma db update`: it also updates the extension's record, which `db update` leaves with the old keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section.
 - **Another tool migrates the database,** such as Prisma 7: run only `prisma db sign --no-advance-ref`, once that tool's migrations have run. Do not run `prisma db update`. The point on `--force` below applies.
 - **It keeps migrations:** in the deploy of the release that upgrades Prisma, run these in this order:
 
