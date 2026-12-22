@@ -1,12 +1,12 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Contract } from '@internal/contract/types';
 import { createControlStack } from '@internal/framework-components/control';
 import { defineConfig } from '@internal/postgres/config';
 import { postgres18, postgresDriver } from '@internal/postgres/contract-builder';
 import { contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { join } from 'pathe';
 import pgvectorControl from '../../src/exports/control';
 
 /** Loads a Prisma schema the way `prisma.config.ts` does, with pgvector in its extensions. */

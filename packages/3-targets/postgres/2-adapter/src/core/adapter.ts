@@ -1,8 +1,4 @@
-import {
-  assembleDataTypes,
-  type DataType,
-  type DataTypeLookup,
-} from '@internal/framework-components/codec';
+import { assembleDataTypes, type DataTypeLookup } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type {
   Adapter,
@@ -18,9 +14,10 @@ import { createPostgresCodecRegistryWithBuiltins } from '@internal/target-postgr
 import type { PostgresCodecRegistry } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import type { PostgresDdlNode } from '@internal/target-postgres/ddl';
+import { blindCast } from '@internal/utils/casts';
 import { adapterError } from './adapter-errors';
 import { postgresAdapterCapabilities } from './capabilities';
-import { PostgresControlAdapter } from './control-adapter';
+import { readPostgresSignature } from './signature-read';
 import { renderLoweredSql } from './sql-renderer';
 import type { PostgresAdapterOptions, PostgresContract, PostgresLoweredStatement } from './types';
 
@@ -38,25 +35,27 @@ class PostgresAdapterImpl
   constructor(
     codecRegistry: PostgresCodecRegistry,
     dataTypeLookup: DataTypeLookup,
-    declaredDataTypes: readonly DataType[],
     profileId?: string,
   ) {
     this.codecRegistry = codecRegistry;
     this.dataTypeLookup = dataTypeLookup;
-    const controlAdapter = new PostgresControlAdapter(
-      codecRegistry,
-      dataTypeLookup,
-      declaredDataTypes,
-    );
+    const lowerContractFree = (query: AnyQueryAst) =>
+      renderLoweredSql(
+        query,
+        blindCast<
+          PostgresContract,
+          'Prisma tables are contract-free: their queries lower without a contract'
+        >(undefined),
+        codecRegistry,
+        dataTypeLookup,
+      );
     this.profile = Object.freeze({
       id: profileId ?? 'postgres/default@1',
       target: 'postgres',
       capabilities: postgresAdapterCapabilities,
       readSignature: (queryable: SqlQueryable) =>
-        controlAdapter.readSignatureDiscriminated(
+        readPostgresSignature(
           {
-            familyId: 'sql',
-            targetId: 'postgres',
             query: async <Row = Record<string, unknown>>(
               sql: string,
               params?: readonly unknown[],
@@ -70,8 +69,8 @@ class PostgresAdapterImpl
               }
               return { rows };
             },
-            close: async () => {},
           },
+          lowerContractFree,
           APP_SPACE_ID,
         ),
     });
@@ -145,19 +144,13 @@ export function createPostgresAdapter(options?: PostgresAdapterOptions) {
     dataTypes.lookup,
   );
   return Object.freeze(
-    new PostgresAdapterImpl(
-      codecRegistry,
-      dataTypes.lookup,
-      dataTypes.declared.map(({ type }) => type),
-      options?.profileId,
-    ),
+    new PostgresAdapterImpl(codecRegistry, dataTypes.lookup, options?.profileId),
   );
 }
 
 export function createPostgresAdapterWithCodecRegistry(
   codecRegistry: PostgresCodecRegistry,
   dataTypeLookup: DataTypeLookup,
-  declaredDataTypes: readonly DataType[],
 ) {
-  return Object.freeze(new PostgresAdapterImpl(codecRegistry, dataTypeLookup, declaredDataTypes));
+  return Object.freeze(new PostgresAdapterImpl(codecRegistry, dataTypeLookup));
 }

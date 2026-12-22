@@ -101,7 +101,7 @@ export function renderMigrateShowGraph(
 
   const sections: string[] = [];
   for (const { space, isApp, rowModel, grid, edgeAnnotations } of spaceLayouts) {
-    const databaseSignatureHash = plan.databaseSignatureHashBySpace?.get(space.spaceId);
+    const databaseSignatureHash = plan.databaseSignatureHashBySpace.get(space.spaceId);
     const tree = renderMigrationGraphCommand({
       grid,
       rowModel,

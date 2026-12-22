@@ -11,25 +11,39 @@ import { StatementNode } from './statement-node';
 
 type Inputs = { state: StateEdge[]; requires: Requires[] };
 
+export interface OfVariant {
+  readonly rows: SelectAst;
+  readonly refusal: (outside: number, written: number) => Error;
+}
+
 /**
- * Before an `upsert()` through a filtered collection, reads the row its conflict values match, if one exists, and fails with `ORM.ARGUMENT_INVALID` when that row is outside the collection's filter, so the upsert cannot update a row outside it. `existing` reads the row by its conflict values, locking it where the database can; `inside` reads it by the same values with the filter.
+ * Before an `upsert()` through a filtered collection, reads the row its conflict values match, if one exists, and fails when that row is outside the collection's filter, so the upsert cannot update a row outside it. `existing` reads the row by its conflict values, locking it where the database can; `inside` reads it by the same values with the filter. On a collection narrowed to a variant, `ofVariant.rows` reads it with the variant's condition alone, and a row of another variant fails with `ofVariant.refusal` instead of `ORM.ARGUMENT_INVALID`.
  */
 export class ExistingRowCheck extends StatementNode<Inputs> {
   readonly slots = { state: 'list', requires: 'list' } as const;
   readonly existing: SelectAst;
   readonly inside: SelectAst;
   readonly owner: WrittenRowOwner;
+  readonly ofVariant: OfVariant | undefined;
 
-  constructor(existing: SelectAst, inside: SelectAst, owner: WrittenRowOwner) {
+  constructor(
+    existing: SelectAst,
+    inside: SelectAst,
+    owner: WrittenRowOwner,
+    ofVariant: OfVariant | undefined,
+  ) {
     super();
     this.existing = existing;
     this.inside = inside;
     this.owner = owner;
+    this.ofVariant = ofVariant;
     Object.freeze(this);
   }
 
   get statements(): readonly StatementAst[] {
-    return [this.existing, this.inside];
+    return this.ofVariant === undefined
+      ? [this.existing, this.inside]
+      : [this.existing, this.inside, this.ofVariant.rows];
   }
 
   get returns(): readonly ProjectionItem[] {
@@ -40,13 +54,19 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
     if (requirementUnmet(inputs.requires)) {
       return rowsResult([]);
     }
-    const { existing, inside, owner } = this;
+    const { existing, inside, owner, ofVariant } = this;
     const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
       const found = await run.query(existing).toArray();
       if (found.length === 0) {
         return;
       }
       if ((await run.query(inside).toArray()).length < found.length) {
+        if (
+          ofVariant !== undefined &&
+          (await run.query(ofVariant.rows).toArray()).length < found.length
+        ) {
+          throw ofVariant.refusal(1, 1);
+        }
         throw ormError(
           'ORM.ARGUMENT_INVALID',
           `upsert() on model "${owner.modelName}" would update a row outside the collection's filter, so it wrote nothing`,

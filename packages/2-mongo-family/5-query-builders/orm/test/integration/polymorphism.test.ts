@@ -14,6 +14,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Contract } from '../../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
 import ormContractJson from '../../../../1-foundation/mongo-contract/test/fixtures/orm-contract.json';
+import { all } from '../../src/all';
 import { mongoOrm } from '../../src/mongo-orm';
 
 const contract = ormContractJson as unknown as Contract;
@@ -260,5 +261,33 @@ describe('Mongo ORM polymorphism integration', {
 
     const allTasks = await orm.tasks.all();
     expect(allTasks).toHaveLength(2);
+  });
+  it('a variant is no filter for a write, and where(all()) after it changes every document of the variant', async () => {
+    const orm = mongoOrm({ context, runtime });
+    const user = await orm.users.create({
+      name: 'Alice',
+      email: 'alice@test.com',
+      loginCount: 0,
+      tags: [] as string[],
+      homeAddress: null,
+    });
+    for (const type of ['bug', 'bug', 'feature']) {
+      await orm.tasks.create({ title: type, type, assigneeId: user._id as string } as never);
+    }
+
+    expect(() => orm.tasks.variant('bug').deleteAll()).toThrow(
+      expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
+    );
+    await expect(
+      orm.tasks.variant('bug').upsert({
+        create: { title: 'new', assigneeId: user._id as string } as never,
+        update: { title: 'changed' },
+      }),
+    ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
+    expect(await orm.tasks.all()).toHaveLength(3);
+
+    const deleted = await orm.tasks.variant('bug').where(all()).deleteAll().toArray();
+    expect(deleted.map((task) => task.type)).toEqual(['bug', 'bug']);
+    expect((await orm.tasks.all()).map((task) => task.type)).toEqual(['feature']);
   });
 });

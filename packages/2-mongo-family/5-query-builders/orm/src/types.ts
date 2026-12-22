@@ -243,6 +243,35 @@ type WherePlaceholderNullable<Field> = Field extends {
     ? boolean
     : false;
 
+type KeysThatMayBeUndefined<Given> = Given extends unknown
+  ? {
+      [K in keyof Given]-?: Record<never, never> extends Pick<Given, K>
+        ? never
+        : [Given[K]] extends [NonNullable<unknown> | null]
+          ? never
+          : K;
+    }[keyof Given]
+  : never;
+
+/**
+ * A filter object of type `Filter` that has no `undefined` value where `Given`, the type of the object given, may hold one. The keys of the error name what to do.
+ */
+// `Given` is inferred from the last branch, which is never taken. `where` leaves `Given` unconstrained, so that a filter that may be `undefined` reaches the hint above instead of a constraint error, and no constraint resolves every field of the model.
+export type CheckedWhereFilter<Given, Filter> = [Given] extends [unknown]
+  ? [undefined] extends [Given]
+    ? 'the filter may be undefined; if it is required, check it before the query; if it is optional, use with(), which then matches more documents'
+    : [Given] extends [readonly unknown[]]
+      ? 'pass one object; for several conditions use MongoOrExpr.of([...]) or MongoAndExpr.of([...])'
+      : [Given] extends [object]
+        ? [KeysThatMayBeUndefined<Given>] extends [never]
+          ? Filter
+          : {
+              [K in KeysThatMayBeUndefined<Given> &
+                keyof Filter]: 'this value may be undefined; if it is required, check it before the query; if the filter is optional, use with(), which then matches more documents; to match documents that have no value, pass null';
+            } & Omit<Filter, KeysThatMayBeUndefined<Given> & string>
+        : 'pass a filter object or a filter expression'
+  : Given;
+
 export type MongoIncludeSpec<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,

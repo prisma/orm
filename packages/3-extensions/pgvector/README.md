@@ -203,16 +203,17 @@ constraints.index({
 
 ### Options
 
-| Type | Options |
-| --- | --- |
-| `hnsw` | `m`, `ef_construction` |
-| `ivfflat` | `lists` |
+| Type | Option | Allowed values |
+| --- | --- | --- |
+| `hnsw` | `m` | 2 to 100 |
+| `hnsw` | `ef_construction` | 4 to 1000 |
+| `ivfflat` | `lists` | 1 to 32768 |
 
-Each option is a positive whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. Any other option is refused when the contract is built. Leave an option out to use pgvector's default.
+Each option is a whole number. PSL writes every option as a string, `m: "16"`; TypeScript takes a number or a string. A value out of range, or an option the type does not have, is refused when the contract is built. Leave an option out to use pgvector's default. pgvector also requires `ef_construction` to be at least twice `m`; Postgres checks that when it creates the index.
 
 ### Pick the operator class of the distance you query
 
-Postgres uses the index only for a query that orders by the distance of its operator class, with a `LIMIT`. Each distance of this package, and each `distance` of `<field>_nearest`, has its operator class:
+Postgres uses the index only for a query that orders by the distance of its operator class, ascending, with a `LIMIT`. Each distance of this package, and each `distance` of `<field>_nearest`, has its operator class:
 
 | Operation | `_nearest` distance | Operator | Operator class | Half-precision operator class | `hnsw` | `ivfflat` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -246,11 +247,11 @@ The column keeps full precision; only the comparison is rounded. The dimension c
 
 - **Use `name:`, not `map:`.** The stored name is the `name:` with a hash of the index definition added, such as `item_embedding_cosine_cf62a0a1`. With `map:`, the schema check after the migration fails and the migration rolls back: Postgres stores the operator class on a plain column, and Prisma reads the index back without it, so it never matches the expression.
 - **The expression names the database column, quoted.** Write `"embedding"`, the column's name in the database (after `@map`), not the field's name. Renaming the column means editing the expression by hand. In TypeScript you can avoid that: an expression rendered from the field follows the column's name (see below).
-- **`db verify` checks the index by its name only.** A change to the expression, type or options in the contract changes the name, and the planner rebuilds the index. A change made by hand to the index in the database is not detected.
-- **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
+- **`db verify` does not compare the expression of an index declared with `name:`.** The hash at the end of its name covers the expression, so a change in the contract gives a new name and a rebuild. A change made by hand to the expression in the database is not detected. The index's type and options are still compared.
+- **An index over the field list does not work.** `@@index([embedding], type: "hnsw")` passes the contract build, but the migration fails with `MIGRATION.EXECUTION_FAILED`, because pgvector has no default operator class for `hnsw`. For `ivfflat` the default is `vector_l2_ops`, which serves only Euclidean distance.
 - **This is the current form.** A way to give an index column its own operator class is planned, and will come with upgrade instructions from this form.
 
-In TypeScript, an expression can be rendered from the fields it covers, so it always names the right column:
+In TypeScript, an expression can be rendered from the fields it covers, so it always names the right column, here `item_embedding` if the field is mapped to it:
 
 ```typescript
 constraints.index({
@@ -260,9 +261,11 @@ constraints.index({
   },
   type: 'ivfflat',
   options: { lists: 100 },
-  name: 'post_embedding_l2',
+  name: 'item_embedding_l2',
 })
 ```
+
+For `lists`, pgvector suggests the number of rows divided by 1000, up to a million rows. The small values in these examples suit only a test table.
 
 ### Adopting an existing index
 
@@ -272,7 +275,16 @@ constraints.index({
 @@index([embedding], map: "item_embedding_cosine_cfc363e6", type: "hnsw", options: { m: "16" })
 ```
 
-That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses and a `name:`. The next migration drops the old index and creates the new one, once.
+That contract matches the database it was read from, and migrations plan nothing for it. But it cannot rebuild the index on a new database: an `hnsw` index fails to create, and an `ivfflat` index is created with `vector_l2_ops`. Replace the line with the expression form, with the operator class the index uses. What happens next depends on who created the index:
+
+- **Prisma created it.** Its name ends in an 8-character hash, `cfc363e6` above. Write the expression form with the name before the hash as `name:`, and the same type and options:
+
+  ```prisma
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  ```
+
+  That gives the same name, so nothing is rebuilt and the next plan is empty.
+- **It was created by hand**, with a name that has no such hash. The new index gets a new name. `db update` and a planned migration drop the old index and create the new one, once. `db init` only adds: it creates the new index and leaves the old one, which you then drop yourself.
 
 ## Types
 

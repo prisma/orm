@@ -324,7 +324,12 @@ describe('integration/polymorphism-variant-create', () => {
             update: { title: 'Taken' },
             conflictOn: ['id'],
           }),
-        ).rejects.toThrow(outside('existing-row-outside-filter'));
+        ).rejects.toThrow(
+          expect.objectContaining({
+            code: 'ORM.VARIANT_KEY_CONFLICT',
+            meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+          }),
+        );
 
         expect({ afterRefusal, after: await storedRows(runtime) }).toEqual({
           afterRefusal: { tasks: [], features: [] },

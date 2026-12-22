@@ -23,7 +23,7 @@ export const controlStack = createControlStack({
 });
 export const familyInstance = sqlFamilyDescriptor.create(controlStack);
 const controlAdapter = postgresAdapterDescriptor.create(controlStack);
-const frameworkComponents = [
+export const frameworkComponents = [
   postgresTargetDescriptor,
   postgresAdapterDescriptor,
   postgresDriverDescriptor,
@@ -83,7 +83,11 @@ export function migrations(driver: ControlDriver) {
   }
 
   /** Plans the contract against the database and applies it; the runner verifies the schema after it. */
-  async function apply(contract: Contract<SqlStorage>, policy = INIT_ADDITIVE_POLICY) {
+  async function apply(
+    contract: Contract<SqlStorage>,
+    policy = INIT_ADDITIVE_POLICY,
+    strictVerification = true,
+  ) {
     const planned = await plan(contract, policy);
     return postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
@@ -102,6 +106,7 @@ export function migrations(driver: ControlDriver) {
           destinationContract: contract,
           policy,
           frameworkComponents,
+          strictVerification,
         },
       ],
     });

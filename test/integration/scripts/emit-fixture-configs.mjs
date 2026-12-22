@@ -26,12 +26,14 @@ const fixtureRoots = [
   'test/contract-parity/fixtures',
   'test/mongo/bson-scalars',
   'test/mongo/list-filters',
+  'test/mongo/optional-filters',
   'test/mongo/temporal-generators',
   'test/mongo/convenience-date-time-types',
   'test/mongo/prisma6-source',
   'test/mongo/recursive-value-objects',
   'test/value-objects/fixtures',
   'test/orm-known-failures/fixtures',
+  'test/sql-orm-client/fixtures/polymorphism-sqlite',
 ];
 
 function findConfigs(dir) {

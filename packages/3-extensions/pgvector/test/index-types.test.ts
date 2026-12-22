@@ -47,6 +47,10 @@ describe('pgvector index types', () => {
     ['ivfflat', {}],
     ['ivfflat', { lists: 100 }],
     ['ivfflat', { lists: '100' }],
+    ['hnsw', { m: 2, ef_construction: 4 }],
+    ['hnsw', { m: '100', ef_construction: '1000' }],
+    ['ivfflat', { lists: 1 }],
+    ['ivfflat', { lists: '32768' }],
   ])('%s accepts %j', (type, options) => {
     expect(accepts(type, options)).toBe(true);
   });
@@ -61,6 +65,13 @@ describe('pgvector index types', () => {
     ['ivfflat', { m: 16 }],
     ['ivfflat', { lists: '-1' }],
     ['ivfflat', { lists: true }],
+    ['hnsw', { m: 1 }],
+    ['hnsw', { m: '101' }],
+    ['hnsw', { ef_construction: 3 }],
+    ['hnsw', { ef_construction: '1001' }],
+    ['ivfflat', { lists: 0 }],
+    ['ivfflat', { lists: 32769 }],
+    ['ivfflat', { lists: '100000' }],
   ])('%s refuses %j', (type, options) => {
     expect(accepts(type, options)).toBe(false);
   });

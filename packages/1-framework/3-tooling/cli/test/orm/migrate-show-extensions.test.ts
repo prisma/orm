@@ -3,9 +3,7 @@ import {
   addExtensionSpace,
   buildProject,
   C1,
-  C2,
   drawingLines,
-  EMPTY,
   EXT_C1,
   harness,
   mocks,
@@ -19,31 +17,12 @@ afterEach(removeMigrateShowProjects);
 beforeEach(resetMigrateShowMocks);
 
 describe('migrate --dry-run with extension spaces', () => {
-  it('plans extensions from the empty contract, never from the app --from hash', async () => {
-    const cwd = await buildProject();
-    const extDirName = await addExtensionSpace(cwd);
-
-    const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-      ['db', 'migrate', '--dry-run', '--from', C1.slice(7, 13), '--to', C2.slice(7, 13), '--json'],
-      { cwd },
-    );
-    const document = run.presented?.data as {
-      migrations: ReadonlyArray<{ spaceId: string; dirName: string; from?: string }>;
-    };
-    const fromEmpty = document.migrations.filter((migration) => migration.from === undefined);
-
-    expect(run.exitCode).toBe(0);
-    expect(fromEmpty.map(({ spaceId, dirName }) => ({ spaceId, dirName }))).toEqual([
-      { spaceId: 'pgvector', dirName: extDirName },
-    ]);
-  });
-
   it('orders extension migrations before app migrations, matching the runner', async () => {
     const cwd = await buildProject();
     await addExtensionSpace(cwd);
 
     const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-      ['db', 'migrate', '--dry-run', '--from', EMPTY, '--json'],
+      ['db', 'migrate', '--dry-run', '--json'],
       { cwd },
     );
     const document = run.presented?.data as {
@@ -58,13 +37,9 @@ describe('migrate --dry-run with extension spaces', () => {
     ]);
   });
 
-  it.each([
-    { argv: [], extensionLabelled: true },
-    { argv: ['--from', '@db'], extensionLabelled: true },
-    { argv: ['--from', '@empty', '--to', '@db'], extensionLabelled: false },
-  ])(
-    'labels @db in an extension tree only when the plan starts from its signature: $argv',
-    async ({ argv, extensionLabelled }) => {
+  it.each([{ argv: [] }, { argv: ['--to', '@db'] }])(
+    'labels @db in each tree, at the signature the plan starts from: $argv',
+    async ({ argv }) => {
       const cwd = await buildProject();
       await addExtensionSpace(cwd);
       mocks.readAllSignatures.mockResolvedValue(
@@ -87,7 +62,7 @@ describe('migrate --dry-run with extension spaces', () => {
       expect(run.exitCode).toBe(0);
       expect(extensionStart).toBeGreaterThan(0);
       expect(appLines.filter((line) => line.includes('@db'))).toHaveLength(1);
-      expect(extensionLines.some((line) => line.includes('@db'))).toBe(extensionLabelled);
+      expect(extensionLines.filter((line) => line.includes('@db'))).toHaveLength(1);
     },
   );
 });

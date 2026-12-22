@@ -58,7 +58,7 @@ If any of these becomes worth emitting, the path is a new capability in that ver
 
 - Source of truth: `POSTGRES_MIN_SERVER_VERSION = '15'`, the oldest entry in the list of supported versions in `packages/3-targets/postgres/1-target/src/core/server-version-range.ts`, exported from `@internal/target-postgres/server-version-range`.
 - `prisma orm init`: the Postgres facade's init contribution reads the constant for its `serverRequirement` (`packages/3-targets/postgres/9-facade/src/init/`).
-- CI proves the floor: the `postgres:15` service containers in `.github/workflows/ci.yml`. **When bumping the floor, update these image tags** — this replaces ADR 222's step 3, which pointed only at `docker-compose.yaml`.
+- CI proves the floor: the service containers in `.github/workflows/ci.yml`. They run `postgres:15`, except the Package Tests job, which runs `postgis/postgis:15-3.5` so the PostGIS extension's tests have PostGIS; its tag starts with the Postgres version. **When bumping the floor, update all these image tags, including the PostGIS one** — this replaces ADR 222's step 3, which pointed only at `docker-compose.yaml`.
 - Local dev (`docker-compose.yaml`) also runs the floor version (`postgres:15-alpine`).
 - Newer majors get incidental coverage: PGlite embeds Postgres 17.5 (via `@prisma/dev`) and 18.3 (driver devDependency); the Supabase contract fixture pins `supabase/postgres:17.6`.
 

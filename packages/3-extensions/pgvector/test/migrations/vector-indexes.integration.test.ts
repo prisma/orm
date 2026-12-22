@@ -5,6 +5,7 @@
  * `contract infer` reads back from the database.
  */
 
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import {
   defineContract,
@@ -25,6 +26,7 @@ import {
   connectToEmptyDatabase,
   controlStack,
   familyInstance,
+  frameworkComponents,
   indexesUsedWithoutSeqScan,
   migrations,
 } from '../helpers/vector-database';
@@ -123,6 +125,82 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 
+  it('applies the model of the README and plans nothing more', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const contract = await loadPslContract(`extension vector {}
+
+model Item {
+  id        Int                @id
+  embedding pgvector.Vector(3)
+
+  @@index(expression: sql\`"embedding" vector_cosine_ops\`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")
+  @@index(expression: sql\`"embedding" vector_cosine_ops\`, type: "ivfflat", options: { lists: "4" }, name: "item_ivfflat_cosine")
+  @@map("item")
+}
+`);
+
+    await applyOrThrow(contract);
+
+    expect({ indexes: await indexDefinitions(), replanned: await operationIds(contract) }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX "?item_embedding_cosine_[0-9a-f]{8}"? ON public\.item USING hnsw \(embedding vector_cosine_ops\) WITH \(m='16'\)$/,
+        ),
+        expect.stringMatching(
+          /^CREATE INDEX "?item_ivfflat_cosine_[0-9a-f]{8}"? ON public\.item USING ivfflat \(embedding vector_cosine_ops\) WITH \(lists='4'\)$/,
+        ),
+      ],
+      replanned: [],
+    });
+  });
+
+  it('creates an index whose expression is rendered from its field in TypeScript, and plans nothing more', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const contract = defineContract(
+      {
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+        extensions: { pgvector: pgvectorPack },
+      },
+      ({ field, model, type }) => ({
+        entities: [extension('vector')],
+        models: {
+          Item: model('Item', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              embedding: field.column(type.pgvector.Vector(3)).column('item_embedding'),
+            },
+          }).sql(({ cols, constraints }) => ({
+            table: 'item',
+            indexes: [
+              constraints.index({
+                expression: {
+                  fields: [cols.embedding],
+                  render: ([column]) => `"${column?.name}" vector_l2_ops`,
+                },
+                type: 'ivfflat',
+                options: { lists: 100 },
+                name: 'item_embedding_l2',
+              }),
+            ],
+          })),
+        },
+      }),
+    );
+
+    await applyOrThrow(contract);
+
+    expect({ indexes: await indexDefinitions(), replanned: await operationIds(contract) }).toEqual({
+      indexes: [
+        expect.stringMatching(
+          /^CREATE INDEX "?item_embedding_l2_[0-9a-f]{8}"? ON public\.item USING ivfflat \(item_embedding\) WITH \(lists='100'\)$/,
+        ),
+      ],
+      replanned: [],
+    });
+  });
+
   it('creates a half-precision index on the column cast to halfvec, and plans nothing more', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
@@ -189,12 +267,31 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
       db.orm.public.Item.using.embedding_nearest([1, 0, 0]).select('id').limit(5).prepared.all()
         .plan,
     );
+    await db.close();
     expect({
       sql: query.sql,
       indexes: await indexesUsedWithoutSeqScan(driver!, query),
     }).toEqual({
       sql: expect.stringContaining('ORDER BY "item"."embedding" <=> $1'),
       indexes: [expect.stringMatching(/^item_embedding_cosine_[0-9a-f]{8}$/)],
+    });
+  });
+
+  it('today builds an hnsw index over the field list, which fails to create', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const contract = await loadPslContract(
+      itemSchema('  @@index([embedding], type: "hnsw", name: "item_embedding")'),
+    );
+
+    const result = await apply(contract);
+
+    expect(result.ok ? 'applied' : result.failure).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining(
+        'data type vector has no default operator class for access method "hnsw"',
+      ),
+      meta: { sqlState: '42704', databaseUnchanged: true },
     });
   });
 
@@ -224,7 +321,7 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     });
   });
 
-  it('today infers such an index without its operator class, and the inferred contract plans nothing against the database it came from', {
+  it('today infers such an index without its operator class, and the inferred contract plans nothing and verifies against the database it came from', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     await applyOrThrow(
@@ -241,15 +338,51 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
     );
     const inferredContract = await loadPslContract(printed.replace('// use prisma-8\n', ''));
 
-    expect({ printed, replanned: await operationIds(inferredContract) }).toEqual({
+    const verified = familyInstance.verifySchema({
+      contract: inferredContract,
+      schema: await familyInstance.introspect({ driver: driver!, contract: inferredContract }),
+      strict: true,
+      frameworkComponents,
+    });
+
+    expect({
+      printed,
+      replanned: await operationIds(inferredContract),
+      verified: { ok: verified.ok, issues: verified.schema.issues },
+    }).toEqual({
       printed: expect.stringMatching(
         /@@index\(\[embedding\], map: "item_embedding_cosine_[0-9a-f]{8}", type: "hnsw", options: \{ m: "16" \}\)/,
       ),
       replanned: [],
+      verified: { ok: true, issues: [] },
     });
   });
 
-  it('rebuilds an existing HNSW index once when it moves to the expression form', {
+  it('rebuilds nothing when the inferred line of an index Prisma created is rewritten to the expression form', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    const expressionForm = itemSchema(
+      '  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", options: { m: "16" }, name: "item_embedding_cosine")',
+    );
+    await applyOrThrow(await loadPslContract(expressionForm));
+    const printed = printPsl(
+      await familyInstance.inferPslContract(await familyInstance.introspect({ driver: driver! })),
+      { pslBlockDescriptors: controlStack.authoringContributions.pslBlockDescriptors },
+    );
+    const [inferredName] = printed.match(/item_embedding_cosine_[0-9a-f]{8}/) ?? [];
+
+    expect({
+      inferredName,
+      indexes: await indexDefinitions(),
+      replanned: await operationIds(await loadPslContract(expressionForm), withDrops),
+    }).toEqual({
+      inferredName: expect.any(String),
+      indexes: [expect.stringContaining(`INDEX ${inferredName} ON`)],
+      replanned: [],
+    });
+  });
+
+  it('rebuilds a hand-made HNSW index once when it moves to the expression form, under a policy that allows drops', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     await applyOrThrow(await loadPslContract(itemSchema('')));
@@ -271,6 +404,33 @@ describe('pgvector expression indexes against PGlite', { concurrent: false }, ()
         expect.stringMatching(/^index\.item\.item_embedding_cosine_[0-9a-f]{8}$/),
       ],
       replanned: [],
+    });
+  });
+
+  it('keeps a hand-made HNSW index beside the new one under the additive policy of db init', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    await applyOrThrow(await loadPslContract(itemSchema('')));
+    await driver!.query(
+      'CREATE INDEX item_embedding_idx ON item USING hnsw (embedding vector_cosine_ops)',
+    );
+    const contract = await loadPslContract(
+      itemSchema(
+        '  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding_cosine")',
+      ),
+    );
+
+    const planned = await operationIds(contract);
+    // The CLI verifies each space without strict mode, so an index outside the contract is allowed.
+    const result = await apply(contract, INIT_ADDITIVE_POLICY, false);
+
+    expect({ planned, applied: result.ok, indexes: await indexDefinitions() }).toEqual({
+      planned: [expect.stringMatching(/^index\.item\.item_embedding_cosine_[0-9a-f]{8}$/)],
+      applied: true,
+      indexes: [
+        expect.stringMatching(/^CREATE INDEX "?item_embedding_cosine_[0-9a-f]{8}"? ON/),
+        expect.stringMatching(/^CREATE INDEX item_embedding_idx ON/),
+      ],
     });
   });
 });

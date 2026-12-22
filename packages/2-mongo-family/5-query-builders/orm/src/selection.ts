@@ -3,7 +3,9 @@ import type { MongoCollectionState } from './collection-state';
 /**
  * The stored keys a selection keeps: the selected fields and the included relations. `_id` is kept only when selected. `undefined` when nothing is selected, so the whole document is kept.
  */
-export function keptStoredKeys(state: MongoCollectionState): ReadonlySet<string> | undefined {
+export function keptStoredKeys(
+  state: Pick<MongoCollectionState, 'selectedFields' | 'includes'>,
+): ReadonlySet<string> | undefined {
   const selected = state.selectedFields;
   if (selected === undefined || selected.length === 0) return undefined;
   return new Set([...selected, ...state.includes.map((include) => include.relationName)]);
