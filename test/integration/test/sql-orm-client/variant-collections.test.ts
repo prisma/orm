@@ -171,7 +171,11 @@ describe('integration/variant-collections', () => {
         expect(() => db.Bug.variant('bug')).toThrow(
           expect.objectContaining({
             code: 'ORM.OPERATION_UNSUPPORTED',
-            meta: expect.objectContaining({ variant: 'bug', variantModel: 'Bug', reason: 'variant-already-selected' }),
+            meta: expect.objectContaining({
+              variant: 'bug',
+              variantModel: 'Bug',
+              reason: 'variant-already-selected',
+            }),
           }),
         );
         expect(() => db.Bug.select('nope' as never)).toThrow(
@@ -858,7 +862,11 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     await run(async (db) => {
       const refused = expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: expect.objectContaining({ variant: 'feature', variantModel: 'Feature', reason: 'variant-already-selected' }),
+        meta: expect.objectContaining({
+          variant: 'feature',
+          variantModel: 'Feature',
+          reason: 'variant-already-selected',
+        }),
       });
       // @ts-expect-error the variant is already selected
       expect(() => db.Person.include('features', (f) => f.variant('feature'))).toThrow(refused);
