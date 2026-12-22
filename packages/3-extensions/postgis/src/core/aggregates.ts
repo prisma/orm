@@ -29,9 +29,9 @@ const overGeometry = <const Operation extends string>(
     lower,
   }) as const;
 
-/** The PostGIS aggregates over `geometry`: the bounding box, the union and the collection of a set of geometries. Each is outside the SQL aggregate alphabet, so it is available in a projection only. */
+/** The PostGIS aggregates over `geometry`: the bounding box, the union and the collection of a set of geometries. Every ORM collection and `fns` gets them, so they take the package's name as a prefix. Each is outside the SQL aggregate alphabet, so it is available in a projection only. */
 export const postgisAggregateDescriptors = [
-  overGeometry('extent', extentAsGeometry),
-  overGeometry('union', call('ST_Union')),
-  overGeometry('collect', call('ST_Collect')),
+  overGeometry('postgisExtent', extentAsGeometry),
+  overGeometry('postgisUnion', call('ST_Union')),
+  overGeometry('postgisCollect', call('ST_Collect')),
 ] as const satisfies ReadonlyArray<SqlAggregateDescriptor>;

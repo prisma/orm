@@ -39,12 +39,11 @@ describe('postgis operations', () => {
         'equals',
         'intersects',
         'intersectsBbox',
-        'knnDistance',
         'length',
-        'makeEnvelope',
-        'makePoint',
         'overlaps',
         'perimeter',
+        'postgisMakeEnvelope',
+        'postgisMakePoint',
         'setSrid',
         'touches',
         'transform',
@@ -53,19 +52,18 @@ describe('postgis operations', () => {
     );
   });
 
-  it('makePoint and makeEnvelope apply to no field, so they are called through fns', () => {
+  it('postgisMakePoint and postgisMakeEnvelope apply to no field, so they are called through fns', () => {
     const operations = postgisDescriptor.queryOperations!();
-    expect([operations['makePoint']?.self, operations['makeEnvelope']?.self]).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect([operations['postgisMakePoint']?.self, operations['postgisMakeEnvelope']?.self]).toEqual(
+      [undefined, undefined],
+    );
   });
 
   it('binary operation impls build AST with the right lowering template', () => {
     const operations = postgisDescriptor.queryOperations!();
 
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ['distance', 'ST_Distance({{self}}, {{arg0}})'],
+      ['distance', '({{self}} <-> {{arg0}})'],
       ['distanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'],
       ['contains', 'ST_Contains({{self}}, {{arg0}})'],
       ['within', 'ST_Within({{self}}, {{arg0}})'],

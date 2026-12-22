@@ -69,7 +69,7 @@ describe('the SQL of the PostGIS operations', () => {
     ]);
   });
 
-  it('the predicates, distanceMeters and knnDistance take two geometries', () => {
+  it('the predicates, distance and distanceMeters take two geometries', () => {
     expect([
       sqlOf(place.select('value', (f, fns) => fns.covers(f.location, square)).build()),
       sqlOf(place.select('value', (f, fns) => fns.coveredBy(f.location, square)).build()),
@@ -79,7 +79,7 @@ describe('the SQL of the PostGIS operations', () => {
       sqlOf(place.select('value', (f, fns) => fns.disjoint(f.location, square)).build()),
       sqlOf(place.select('value', (f, fns) => fns.equals(f.location, square)).build()),
       sqlOf(place.select('value', (f, fns) => fns.distanceMeters(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.knnDistance(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.distance(f.location, square)).build()),
     ]).toEqual([
       selecting('ST_Covers("place"."location", $1::geometry)'),
       selecting('ST_CoveredBy("place"."location", $1::geometry)'),
@@ -101,18 +101,18 @@ describe('the SQL of the PostGIS operations', () => {
     );
   });
 
-  it('makePoint builds a point, with an SRID when one is given', () => {
-    expect(sqlOf(place.select('value', (_f, fns) => fns.makePoint(1, 2)).build())).toBe(
+  it('postgisMakePoint builds a point, with an SRID when one is given', () => {
+    expect(sqlOf(place.select('value', (_f, fns) => fns.postgisMakePoint(1, 2)).build())).toBe(
       'SELECT ST_MakePoint($1, $2) AS "value" FROM "public"."place"',
     );
-    expect(sqlOf(place.select('value', (_f, fns) => fns.makePoint(1, 2, 4326)).build())).toBe(
-      'SELECT ST_SetSRID(ST_MakePoint($1, $2), $3) AS "value" FROM "public"."place"',
-    );
+    expect(
+      sqlOf(place.select('value', (_f, fns) => fns.postgisMakePoint(1, 2, 4326)).build()),
+    ).toBe('SELECT ST_SetSRID(ST_MakePoint($1, $2), $3) AS "value" FROM "public"."place"');
   });
 
-  it('makeEnvelope builds a rectangle', () => {
+  it('postgisMakeEnvelope builds a rectangle', () => {
     expect(
-      sqlOf(place.select('value', (_f, fns) => fns.makeEnvelope(0, 0, 1, 1, 4326)).build()),
+      sqlOf(place.select('value', (_f, fns) => fns.postgisMakeEnvelope(0, 0, 1, 1, 4326)).build()),
     ).toBe('SELECT ST_MakeEnvelope($1, $2, $3, $4, $5) AS "value" FROM "public"."place"');
   });
 });
@@ -120,19 +120,25 @@ describe('the SQL of the PostGIS operations', () => {
 describe('the SQL of the PostGIS aggregates', () => {
   it.each([
     [
-      'extent',
+      'postgisExtent',
       'ST_SetSRID(CAST(ST_Extent("place"."location") AS geometry), MAX(ST_SRID("place"."location")))',
     ],
-    ['union', 'ST_Union("place"."location")'],
-    ['collect', 'ST_Collect("place"."location")'],
+    ['postgisUnion', 'ST_Union("place"."location")'],
+    ['postgisCollect', 'ST_Collect("place"."location")'],
   ] as const)('%s aggregates the geometries', (name, rendered) => {
     const plan = db.sql.public.place.select('value', (f, fns) => fns[name](f.location)).build();
     expect(db.toSql(plan).sql).toBe(`SELECT ${rendered} AS "value" FROM "public"."place"`);
   });
+
+  it('cannot be passed to another function', () => {
+    expect(() =>
+      place.select('value', (f, fns) => fns.area(fns.postgisCollect(f.location))).build(),
+    ).toThrow("Aggregate operation 'postgisCollect' is projection-only");
+  });
 });
 
 describe('the SQL of <field>_nearest', () => {
-  it('orders by <->, nearest first', () => {
+  it('orders by distance, the <-> operator, nearest first', () => {
     const plan = db.orm.public.Place.using.location_nearest(here).select('id').prepared.all().plan;
     expect(db.toSql(plan).sql).toMatchInlineSnapshot(
       `"SELECT "place"."id" AS "id" FROM "public"."place" ORDER BY ("place"."location" <-> $1::geometry) ASC"`,
@@ -146,6 +152,46 @@ describe('the SQL of <field>_nearest', () => {
       .prepared.all().plan;
     expect(db.toSql(plan).sql).toMatchInlineSnapshot(
       `"SELECT "place"."id" AS "id" FROM "public"."place" WHERE ST_DWithin("place"."location", $1::geometry, $2) ORDER BY ("place"."location" <-> $3::geometry) ASC"`,
+    );
+  });
+
+  const nearest = (options: unknown) => () =>
+    db.orm.public.Place.using
+      .location_nearest(here, options as never)
+      .select('id')
+      .prepared.all();
+  const meta = { model: 'Place', method: 'location_nearest', argument: 1 };
+
+  it('refuses maxDistance given as undefined, so the filter is not dropped', () => {
+    expect(nearest({ maxDistance: undefined })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call location_nearest on Place: option maxDistance is undefined',
+        meta: { ...meta, field: 'maxDistance', problem: 'undefined-argument' },
+      }),
+    );
+  });
+
+  it.each([
+    [Number.NaN, 'maxDistance NaN is not a finite number'],
+    ['3', 'maxDistance 3 is not a finite number'],
+  ])('refuses maxDistance %j', (maxDistance, message) => {
+    expect(nearest({ maxDistance })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `Cannot call location_nearest on Place: ${message}`,
+        meta: { ...meta, field: 'maxDistance', problem: 'option-invalid', received: maxDistance },
+      }),
+    );
+  });
+
+  it('refuses an option it does not know', () => {
+    expect(nearest({ meters: true })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call location_nearest on Place: the option "meters" is not "maxDistance"',
+        meta: { ...meta, field: 'meters', problem: 'option-invalid', received: true },
+      }),
     );
   });
 });

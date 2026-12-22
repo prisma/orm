@@ -1872,7 +1872,7 @@
               "kind": "codec"
             },
             "nullable": true,
-            "operation": "extent",
+            "operation": "postgisExtent",
             "output": {
               "codecId": "pg/geometry@1",
               "kind": "codec"
@@ -1884,7 +1884,7 @@
               "kind": "codec"
             },
             "nullable": true,
-            "operation": "union",
+            "operation": "postgisUnion",
             "output": {
               "codecId": "pg/geometry@1",
               "kind": "codec"
@@ -1896,7 +1896,7 @@
               "kind": "codec"
             },
             "nullable": true,
-            "operation": "collect",
+            "operation": "postgisCollect",
             "output": {
               "codecId": "pg/geometry@1",
               "kind": "codec"

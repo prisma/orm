@@ -8,6 +8,7 @@ import type {
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { POSTGIS_GEOMETRY_CODEC_ID } from './constants';
+import { postgisError } from './errors';
 import type { Geometry } from './geojson';
 
 type GeometryFieldNames<Fields> = {
@@ -32,7 +33,7 @@ type NearestMethodTable<Model extends CollectionMethodModelType> = {
   };
 };
 
-/** One method for each geometry field of a model, named `<field>_nearest`: the rows nearest to a geometry, nearest first, ordered by the `<->` operator so a GiST index on the field serves the order. With `maxDistance` it keeps only the rows within that distance, through `ST_DWithin`. Without it, it only orders, so rows whose field is null come back too, last. */
+/** One method for each geometry field of a model, named `<field>_nearest`: the rows nearest to a geometry, nearest first, ordered by `distance`, the `<->` operator, so a GiST index on the field serves the order. With `maxDistance` it keeps only the rows within that distance, through `ST_DWithin`. Without it, it only orders, so rows whose field is null come back too, last. */
 export interface PostgisNearestMethods extends CollectionMethodContributionType {
   readonly methods: NearestMethodTable<this['model']>;
 }
@@ -44,7 +45,7 @@ declare module '@internal/sql-relational-core/collection-methods' {
 }
 
 interface GeometryField {
-  knnDistance(geometry: Geometry): { asc(): unknown };
+  distance(geometry: Geometry): { asc(): unknown };
   dwithin(geometry: Geometry, distance: number): unknown;
 }
 
@@ -59,19 +60,69 @@ function geometryField(model: unknown, field: string): GeometryField {
   return accessor;
 }
 
-function nearestMethod(field: string): CollectionMethodBody {
+interface Call {
+  readonly model: string;
+  readonly method: string;
+}
+
+const optionsFix = 'Pass maxDistance as a finite number, or leave it out.';
+
+function invalidOption({ model, method }: Call, field: string, message: string, received: unknown) {
+  return postgisError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${model}: ${message}`, {
+    fix: optionsFix,
+    meta: { model, method, argument: 1, field, problem: 'option-invalid', received },
+  });
+}
+
+function undefinedOption({ model, method }: Call, field: string) {
+  return postgisError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot call ${method} on ${model}: option ${field} is undefined`,
+    {
+      why: 'An undefined maxDistance would drop the filter and return rows at any distance.',
+      fix: `Leave ${field} out to search without a limit. If the limit may be missing, check it before the call.`,
+      meta: { model, method, argument: 1, field, problem: 'undefined-argument' },
+    },
+  );
+}
+
+function maxDistanceOf(call: Call, options: NearestOptions | undefined): number | undefined {
+  if (options === undefined) return undefined;
+  for (const [key, value] of Object.entries(options)) {
+    if (key !== 'maxDistance') {
+      throw invalidOption(
+        call,
+        key,
+        `the option ${JSON.stringify(key)} is not "maxDistance"`,
+        value,
+      );
+    }
+  }
+  if (!Object.hasOwn(options, 'maxDistance')) return undefined;
+  const maxDistance: unknown = options.maxDistance;
+  if (maxDistance === undefined) throw undefinedOption(call, 'maxDistance');
+  if (typeof maxDistance !== 'number' || !Number.isFinite(maxDistance)) {
+    throw invalidOption(
+      call,
+      'maxDistance',
+      `maxDistance ${String(maxDistance)} is not a finite number`,
+      maxDistance,
+    );
+  }
+  return maxDistance;
+}
+
+function nearestMethod(model: string, field: string): CollectionMethodBody {
   return (collection, ...args) => {
     const [geometry, options] = blindCast<
       readonly [Geometry, NearestOptions | undefined],
       'the type half declares a geometry and optional options'
     >(args);
-    const ordered = collection.orderBy((model) =>
-      geometryField(model, field).knnDistance(geometry).asc(),
-    );
-    const maxDistance = options?.maxDistance;
+    const maxDistance = maxDistanceOf({ model, method: `${field}_nearest` }, options);
+    const ordered = collection.orderBy((row) => geometryField(row, field).distance(geometry).asc());
     return maxDistance === undefined
       ? ordered
-      : ordered.where((model) => geometryField(model, field).dwithin(geometry, maxDistance));
+      : ordered.where((row) => geometryField(row, field).dwithin(geometry, maxDistance));
   };
 }
 
@@ -84,7 +135,7 @@ export const postgisNearestMethods: CollectionMethodContribution = {
         !field.many &&
         field.type.kind === 'scalar' &&
         field.type.codecId === POSTGIS_GEOMETRY_CODEC_ID
-          ? [[`${name}_nearest`, nearestMethod(name)]]
+          ? [[`${name}_nearest`, nearestMethod(model.name, name)]]
           : [],
       ),
     ),

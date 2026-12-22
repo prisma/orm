@@ -7,7 +7,7 @@ import type { CodecExpression, Expression } from '@internal/sql-relational-core/
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
 /**
- * The signatures of the PostGIS query operations, which the emitted `contract.d.ts` names so the query builder and the ORM client offer them on `geometry` fields and in `fns`. `makePoint` and `makeEnvelope` apply to no field and are called as `fns.makePoint(...)` and `fns.makeEnvelope(...)`.
+ * The signatures of the PostGIS query operations, which the emitted `contract.d.ts` names so the query builder and the ORM client offer them on `geometry` fields and in `fns`. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they take the package's name as a prefix and are called as `fns.postgisMakePoint(...)` and `fns.postgisMakeEnvelope(...)`.
  */
 
 type GeometrySelf = { readonly codecId: 'pg/geometry@1' };
@@ -37,7 +37,6 @@ export type OperationTypes = {
     readonly equals: { readonly self: GeometrySelf };
     readonly buffer: { readonly self: GeometrySelf };
     readonly centroid: { readonly self: GeometrySelf };
-    readonly knnDistance: { readonly self: GeometrySelf };
   };
 };
 
@@ -83,14 +82,14 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
     readonly within: Binary<CT, Bool>;
     readonly intersects: Binary<CT, Bool>;
     readonly intersectsBbox: Binary<CT, Bool>;
-    readonly makePoint: {
+    readonly postgisMakePoint: {
       readonly impl: (
         x: Float8Argument<CT>,
         y: Float8Argument<CT>,
         srid?: Int4Argument<CT>,
       ) => GeometryResult;
     };
-    readonly makeEnvelope: {
+    readonly postgisMakeEnvelope: {
       readonly impl: (
         xmin: Float8Argument<CT>,
         ymin: Float8Argument<CT>,
@@ -118,7 +117,6 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
       readonly impl: (self: GeometryArgument<CT>, radius: Float8Argument<CT>) => GeometryResult;
     };
     readonly centroid: Unary<CT, GeometryResult>;
-    readonly knnDistance: Binary<CT, Float8>;
   }
 >;
 

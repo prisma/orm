@@ -52,9 +52,9 @@ function onGeometry<R extends Returns>(
   };
 }
 
-const makePoint = (x: unknown, y: unknown, srid?: unknown) =>
+const postgisMakePoint = (x: unknown, y: unknown, srid?: unknown) =>
   buildOperation({
-    method: 'makePoint',
+    method: 'postgisMakePoint',
     args: [
       toExpr(x, float8Ref),
       toExpr(y, float8Ref),
@@ -70,9 +70,15 @@ const makePoint = (x: unknown, y: unknown, srid?: unknown) =>
     },
   });
 
-const makeEnvelope = (xmin: unknown, ymin: unknown, xmax: unknown, ymax: unknown, srid: unknown) =>
+const postgisMakeEnvelope = (
+  xmin: unknown,
+  ymin: unknown,
+  xmax: unknown,
+  ymax: unknown,
+  srid: unknown,
+) =>
   buildOperation({
-    method: 'makeEnvelope',
+    method: 'postgisMakeEnvelope',
     args: [
       toExpr(xmin, float8Ref),
       toExpr(ymin, float8Ref),
@@ -94,7 +100,7 @@ const makeEnvelope = (xmin: unknown, ymin: unknown, xmax: unknown, ymax: unknown
  */
 export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
-    distance: onGeometry('distance', 'ST_Distance({{self}}, {{arg0}})', returnsFloat8, 1),
+    distance: onGeometry('distance', '({{self}} <-> {{arg0}})', returnsFloat8, 1),
     distanceSphere: onGeometry(
       'distanceSphere',
       'ST_DistanceSphere({{self}}, {{arg0}})',
@@ -113,8 +119,8 @@ export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperat
     intersects: onGeometry('intersects', 'ST_Intersects({{self}}, {{arg0}})', returnsBool, 1),
     intersectsBbox: onGeometry('intersectsBbox', '({{self}} && {{arg0}})', returnsBool, 1),
 
-    makePoint: { impl: makePoint },
-    makeEnvelope: { impl: makeEnvelope },
+    postgisMakePoint: { impl: postgisMakePoint },
+    postgisMakeEnvelope: { impl: postgisMakeEnvelope },
     setSrid: onGeometry('setSrid', 'ST_SetSRID({{self}}, {{arg0}})', returnsGeometry, 0, int4Ref),
     transform: onGeometry(
       'transform',
@@ -152,8 +158,6 @@ export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperat
 
     buffer: onGeometry('buffer', 'ST_Buffer({{self}}, {{arg0}})', returnsGeometry, 0, float8Ref),
     centroid: onGeometry('centroid', 'ST_Centroid({{self}})', returnsGeometry, 0),
-
-    knnDistance: onGeometry('knnDistance', '({{self}} <-> {{arg0}})', returnsFloat8, 1),
   };
 }
 

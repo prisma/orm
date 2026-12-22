@@ -127,16 +127,16 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
   const first = async <Row>(plan: Parameters<typeof db.query<Row>>[0]): Promise<Row | undefined> =>
     (await db.query(plan).toArray())[0];
 
-  it('makePoint and makeEnvelope build geometries, and setSrid and transform change their SRID', async () => {
+  it('postgisMakePoint and postgisMakeEnvelope build geometries, and setSrid and transform change their SRID', async () => {
     const row = await first(
       db.sql.public.region
-        .select('point', (_f, fns) => fns.makePoint(3, 4, 4326))
-        .select('bare', (_f, fns) => fns.makePoint(3, 4))
+        .select('point', (_f, fns) => fns.postgisMakePoint(3, 4, 4326))
+        .select('bare', (_f, fns) => fns.postgisMakePoint(3, 4))
         .select('envelope', (f, fns) =>
-          fns.equals(f.boundary, fns.makeEnvelope(0, 0, 10, 10, 4326)),
+          fns.equals(f.boundary, fns.postgisMakeEnvelope(0, 0, 10, 10, 4326)),
         )
-        .select('relabelled', (_f, fns) => fns.setSrid(fns.makePoint(3, 4), 3857))
-        .select('mercator', (_f, fns) => fns.transform(fns.makePoint(1, 0, 4326), 3857))
+        .select('relabelled', (_f, fns) => fns.setSrid(fns.postgisMakePoint(3, 4), 3857))
+        .select('mercator', (_f, fns) => fns.transform(fns.postgisMakePoint(1, 0, 4326), 3857))
         .where((f, fns) => fns.eq(f.id, 1))
         .build(),
     );
@@ -260,17 +260,17 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       await names((all) => all.where((p) => p.location.dwithinMeters(point(0, 1, 4326), 111_000))),
     ).toEqual(['corner']);
     expect(
-      await names((all) => all.where((p) => p.location.knnDistance(point(3, 3, 4326)).lt(2))),
+      await names((all) => all.where((p) => p.location.distance(point(3, 3, 4326)).lt(2))),
     ).toEqual(['inside']);
   });
 
-  it('extent, union and collect aggregate geometries in the query builder', async () => {
+  it('postgisExtent, postgisUnion and postgisCollect aggregate geometries in the query builder', async () => {
     const rows = await db
       .query(
         db.sql.public.place
-          .select('extent', (f, fns) => fns.extent(f.location))
-          .select('united', (f, fns) => fns.union(f.location))
-          .select('collected', (f, fns) => fns.collect(f.location))
+          .select('extent', (f, fns) => fns.postgisExtent(f.location))
+          .select('united', (f, fns) => fns.postgisUnion(f.location))
+          .select('collected', (f, fns) => fns.postgisCollect(f.location))
           .where((f, fns) => fns.eq(f.regionId, 1))
           .build(),
       )
@@ -307,16 +307,16 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
     ]);
   });
 
-  it('extent, union and collect are ORM aggregates and include reducers', async () => {
+  it('postgisExtent, postgisUnion and postgisCollect are ORM aggregates and include reducers', async () => {
     const totals = await db.orm.public.Region.aggregate((aggregate) => ({
-      union: aggregate.union('boundary'),
+      union: aggregate.postgisUnion('boundary'),
     }));
     const regions = await db.orm.public.Region.select('id')
-      .include('places', (places) => places.collect('location'))
+      .include('places', (places) => places.postgisCollect('location'))
       .orderBy((r) => r.id.asc())
       .all();
     const extents = await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({
-      extent: aggregate.extent('location'),
+      extent: aggregate.postgisExtent('location'),
     }));
 
     expect({ totals: { union: polygonVertices(totals.union) }, regions, extents }).toEqual({

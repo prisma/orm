@@ -107,7 +107,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
   async function indexesUsed(
     client: PgClient,
     query: { readonly sql: string; readonly params: readonly unknown[] },
-  ): Promise<readonly string[]> {
+  ): Promise<readonly IndexScan[]> {
     await client.query('BEGIN');
     try {
       await client.query('SET LOCAL enable_seqscan = off');
@@ -117,7 +117,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
           typeof param === 'object' && param !== null ? encodeEWKT(param as Geometry) : param,
         ),
       );
-      return indexNames(rows[0]?.['QUERY PLAN']);
+      return indexScans(rows[0]?.['QUERY PLAN']);
     } finally {
       await client.query('ROLLBACK');
     }
@@ -158,7 +158,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
     });
   });
 
-  it('serves _nearest, its maxDistance and dwithinMeters from the indexes', {
+  it('serves the order of _nearest and of distance, the maxDistance filter and dwithinMeters from the indexes', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
     const contract = defineContract(
@@ -205,6 +205,15 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
           client,
           db.toSql(Place.using.location_nearest(here).select('id').limit(5).prepared.all().plan),
         ),
+        orderedByDistance: await indexesUsed(
+          client,
+          db.toSql(
+            Place.orderBy((p) => p.location.distance(here).asc())
+              .select('id')
+              .limit(5)
+              .prepared.all().plan,
+          ),
+        ),
         nearestWithin: await indexesUsed(
           client,
           db.toSql(
@@ -226,19 +235,35 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
       };
     });
 
+    const location = expect.stringMatching(/^place_location_[0-9a-f]{8}$/);
+    const byDistance = expect.stringContaining('<->');
     expect(used).toEqual({
-      nearest: [expect.stringMatching(/^place_location_[0-9a-f]{8}$/)],
-      nearestWithin: [expect.stringMatching(/^place_location_[0-9a-f]{8}$/)],
-      dwithinMeters: [expect.stringMatching(/^place_location_geography_[0-9a-f]{8}$/)],
+      nearest: [{ index: location, orderBy: byDistance }],
+      orderedByDistance: [{ index: location, orderBy: byDistance }],
+      nearestWithin: [{ index: location, orderBy: undefined }],
+      dwithinMeters: [
+        {
+          index: expect.stringMatching(/^place_location_geography_[0-9a-f]{8}$/),
+          orderBy: undefined,
+        },
+      ],
     });
   });
 });
 
-/** Every `Index Name` anywhere in an EXPLAIN plan tree. */
-function indexNames(node: unknown): readonly string[] {
-  if (Array.isArray(node)) return node.flatMap(indexNames);
+interface IndexScan {
+  readonly index: string;
+  readonly orderBy: string | undefined;
+}
+
+/** Every index scan anywhere in an EXPLAIN plan tree, with the order the index itself serves, if any. */
+function indexScans(node: unknown): readonly IndexScan[] {
+  if (Array.isArray(node)) return node.flatMap(indexScans);
   if (node === null || typeof node !== 'object') return [];
-  return Object.entries(node).flatMap(([key, value]) =>
-    key === 'Index Name' && typeof value === 'string' ? [value] : indexNames(value),
-  );
+  const { 'Index Name': index, 'Order By': orderBy } = node as Record<string, unknown>;
+  const own =
+    typeof index === 'string'
+      ? [{ index, orderBy: typeof orderBy === 'string' ? orderBy : undefined }]
+      : [];
+  return [...own, ...Object.values(node).flatMap(indexScans)];
 }

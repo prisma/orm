@@ -80,11 +80,6 @@ export type AggregateTypes = {
       readonly 'sql/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
     };
   };
-  readonly collect: {
-    readonly byCodec: {
-      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
-    };
-  };
   readonly count: {
     readonly byCodec: {};
     readonly withoutInput: { readonly output: 'pg/int8number@1'; readonly nullable: false };
@@ -94,11 +89,6 @@ export type AggregateTypes = {
     readonly byCodec: {};
     readonly withoutInput: { readonly output: 'pg/int8@1'; readonly nullable: false };
     readonly anyInput: { readonly output: 'pg/int8@1'; readonly nullable: false };
-  };
-  readonly extent: {
-    readonly byCodec: {
-      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
-    };
   };
   readonly max: {
     readonly byCodec: {
@@ -256,6 +246,21 @@ export type AggregateTypes = {
       readonly 'sql/varchar@1': { readonly output: 'pg/text@1'; readonly nullable: true };
     };
   };
+  readonly postgisCollect: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly postgisExtent: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly postgisUnion: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
   readonly sum: {
     readonly byCodec: {
       readonly 'pg/float4@1': { readonly output: 'pg/float4@1'; readonly nullable: true };
@@ -299,11 +304,6 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'sql/int@1': { readonly output: 'pg/int8@1'; readonly nullable: true };
-    };
-  };
-  readonly union: {
-    readonly byCodec: {
-      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
     };
   };
 };
@@ -1748,21 +1748,21 @@ type ContractBase = Omit<
             readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
             readonly lower: unknown;
             readonly nullable: true;
-            readonly operation: 'extent';
+            readonly operation: 'postgisExtent';
             readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
           },
           {
             readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
             readonly lower: unknown;
             readonly nullable: true;
-            readonly operation: 'union';
+            readonly operation: 'postgisUnion';
             readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
           },
           {
             readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
             readonly lower: unknown;
             readonly nullable: true;
-            readonly operation: 'collect';
+            readonly operation: 'postgisCollect';
             readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
           },
         ];
