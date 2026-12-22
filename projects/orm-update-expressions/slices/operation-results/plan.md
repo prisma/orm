@@ -131,6 +131,7 @@ After each dispatch the workspace compiles, every gate passes, and the orchestra
 ### Dispatch 9: The record of the widened slice
 
 - **Outcome:** The ORM client's README, the four pending upgrade instruction files (`typed-operation-results` and `field-conditions`, `app` and `extension`) and the comments in the changed source describe a condition as a Boolean field and are true of the code. Every sample in them is type-checked on the branch. The upgrade instructions describe the change from the last release and name no state that was never released. `api.txt` is current. The report lists every changed export for the pull request's `## API changes` section, and what the pull request description (`wip/pr-operation-results-body.md`) says that is no longer true.
+- **Changed on 2026-12-22:** `8.0.0-rc.29` was released with slice 2, so only the two `typed-operation-results` files are pending, and they describe the change from rc.29, field comparisons and `fns` conditions included. The break records against rc.28 no longer apply. See the brief.
 - **Builds on:** Dispatches 6 to 8 accepted.
 - **Hands to:** A branch the orchestrator pushes. The break records are updated from the `API compatibility` job after the push, as on 2026-12-09.
 - **Focus:** Documents and records; no source change except comments. README and upgrade instruction changes go through the `doc-review` skill. A gap found in dispatches 6 to 8 is reported, not patched here.
