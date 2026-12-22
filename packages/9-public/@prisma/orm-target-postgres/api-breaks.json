@@ -4236,7 +4236,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "0ff7a2373a229cfb",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its `capabilities` type names `postgresAdapterCapabilities`, which @prisma/orm-target-postgres/adapter/adapter no longer publishes; the list is still empty."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./adapter/runtime",
@@ -4254,7 +4254,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "11c2199df6b7c165",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. Its `capabilities` type names `postgresAdapterCapabilities`, which @prisma/orm-target-postgres/adapter/adapter no longer publishes; the list is still empty."
   },
   {
     "path": "./target/codec-descriptor",
