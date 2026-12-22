@@ -8,6 +8,7 @@ import sqlFamilyDescriptor from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { flatPslModels } from '@internal/framework-components/psl-ast';
 import postgresTarget from '@internal/target-postgres/control';
+import { PostgresDatabaseSchemaNode } from '@internal/target-postgres/types';
 import { timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import postgisControl from '../src/exports/control';
@@ -45,6 +46,17 @@ describe.runIf(postgisServerUrl)('contract infer against a PostGIS server', () =
     await database?.drop();
     database = undefined;
   }, timeouts.spinUpPpgDev);
+
+  it('leaves out spatial_ref_sys, the table PostGIS owns', async () => {
+    const driver = await postgresDriver.create(database!.url);
+    try {
+      const schema = await familyInstance.introspect({ driver });
+      PostgresDatabaseSchemaNode.assert(schema);
+      expect(Object.keys(schema.namespaces['public']?.tables ?? {})).toEqual(['place']);
+    } finally {
+      await driver.close();
+    }
+  });
 
   it('prints postgis.Geometry, with its srid, for the geometry columns', async () => {
     const driver = await postgresDriver.create(database!.url);
