@@ -1,0 +1,2298 @@
+{
+  "parse": {
+    "060f3493eeefd6a5": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 37,
+          "length": 3
+        },
+        {
+          "path": [
+            "Label2"
+          ],
+          "start": 52,
+          "length": 6
+        },
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 79,
+          "length": 7
+        }
+      ]
+    },
+    "075af017b65902e3": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 35,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 70,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 92,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 105,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 169,
+          "length": 4
+        }
+      ]
+    },
+    "09e1f307662fa728": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 89,
+          "length": 7
+        },
+        {
+          "path": [
+            "sql",
+            "Varchar"
+          ],
+          "start": 115,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 150,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 185,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 219,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int8Number"
+          ],
+          "start": 235,
+          "length": 10
+        },
+        {
+          "path": [
+            "NumericString"
+          ],
+          "start": 258,
+          "length": 13
+        },
+        {
+          "path": [
+            "NumericString"
+          ],
+          "start": 311,
+          "length": 13
+        },
+        {
+          "path": [
+            "NumericBigInt"
+          ],
+          "start": 339,
+          "length": 13
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 366,
+          "length": 6
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 384,
+          "length": 4
+        },
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 400,
+          "length": 7
+        },
+        {
+          "path": [
+            "Varbit"
+          ],
+          "start": 424,
+          "length": 6
+        },
+        {
+          "path": [
+            "Short"
+          ],
+          "start": 445,
+          "length": 5
+        },
+        {
+          "path": [
+            "Money"
+          ],
+          "start": 462,
+          "length": 5
+        }
+      ]
+    },
+    "0d626c142c6c827b": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 34,
+          "length": 4
+        }
+      ]
+    },
+    "3111e3771d7fe1f6": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 37,
+          "length": 4
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 54,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 89,
+          "length": 3
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 107,
+          "length": 6
+        },
+        {
+          "path": [
+            "Measure"
+          ],
+          "start": 124,
+          "length": 7
+        }
+      ]
+    },
+    "3c7fd3c1dc1364ef": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Text"
+          ],
+          "start": 80,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 153,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 169,
+          "length": 4
+        },
+        {
+          "path": [
+            "Label"
+          ],
+          "start": 196,
+          "length": 5
+        }
+      ]
+    },
+    "448e949424f3ecc3": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 89,
+          "length": 7
+        },
+        {
+          "path": [
+            "sql",
+            "String"
+          ],
+          "start": 115,
+          "length": 6
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 149,
+          "length": 8
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 188,
+          "length": 3
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 222,
+          "length": 8
+        },
+        {
+          "path": [
+            "BigIntNumber"
+          ],
+          "start": 242,
+          "length": 12
+        },
+        {
+          "path": [
+            "Numeric"
+          ],
+          "start": 267,
+          "length": 7
+        },
+        {
+          "path": [
+            "NumericString"
+          ],
+          "start": 314,
+          "length": 13
+        },
+        {
+          "path": [
+            "UnboundedInt"
+          ],
+          "start": 342,
+          "length": 12
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 368,
+          "length": 4
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 384,
+          "length": 4
+        },
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 400,
+          "length": 7
+        },
+        {
+          "path": [
+            "VarBit"
+          ],
+          "start": 424,
+          "length": 6
+        },
+        {
+          "path": [
+            "Short"
+          ],
+          "start": 445,
+          "length": 5
+        },
+        {
+          "path": [
+            "Money"
+          ],
+          "start": 462,
+          "length": 5
+        }
+      ]
+    },
+    "52633baf185f7173": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 40,
+          "length": 3
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 57,
+          "length": 8
+        }
+      ]
+    },
+    "5a050480ae413884": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 34,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 67,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 84,
+          "length": 4
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 98,
+          "length": 8
+        }
+      ]
+    },
+    "5f6a5265fa913892": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "Varchar"
+          ],
+          "start": 69,
+          "length": 7
+        }
+      ]
+    },
+    "6154048dd42e16ef": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 38,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "String"
+          ],
+          "start": 57,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 89,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "String"
+          ],
+          "start": 106,
+          "length": 6
+        }
+      ]
+    },
+    "61e53c7f9d6fefe5": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 56,
+          "length": 8
+        }
+      ]
+    },
+    "6a7d70320253f75b": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 41,
+          "length": 4
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 62,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 93,
+          "length": 3
+        },
+        {
+          "path": [
+            "Measurement"
+          ],
+          "start": 109,
+          "length": 11
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 129,
+          "length": 4
+        }
+      ]
+    },
+    "7391f8214a80ef9e": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Text"
+          ],
+          "start": 80,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 153,
+          "length": 3
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 169,
+          "length": 6
+        },
+        {
+          "path": [
+            "Label"
+          ],
+          "start": 198,
+          "length": 5
+        }
+      ]
+    },
+    "7a4de643cccaddca": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 34,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 65,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 82,
+          "length": 4
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 96,
+          "length": 8
+        }
+      ]
+    },
+    "7d5be69ef3e0693f": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 40,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 57,
+          "length": 4
+        }
+      ]
+    },
+    "7d7f5da15dc828ef": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 34,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 65,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 82,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 96,
+          "length": 4
+        }
+      ]
+    },
+    "892058903145b37d": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "ObjectId"
+          ],
+          "start": 39,
+          "length": 8
+        },
+        {
+          "path": [
+            "Int64"
+          ],
+          "start": 72,
+          "length": 5
+        },
+        {
+          "path": [
+            "Int64Number"
+          ],
+          "start": 86,
+          "length": 11
+        }
+      ]
+    },
+    "97ff83ecc81992cb": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "ObjectId"
+          ],
+          "start": 39,
+          "length": 8
+        },
+        {
+          "path": [
+            "Int64BigInt"
+          ],
+          "start": 72,
+          "length": 11
+        },
+        {
+          "path": [
+            "Int64Number"
+          ],
+          "start": 92,
+          "length": 11
+        }
+      ]
+    },
+    "9c2064cae596eed6": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 32,
+          "length": 6
+        },
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 46,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 85,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 102,
+          "length": 4
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 116,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 130,
+          "length": 4
+        }
+      ]
+    },
+    "9c9ef05c85bc7d25": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Text"
+          ],
+          "start": 87,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 113,
+          "length": 4
+        },
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 135,
+          "length": 7
+        },
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 190,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 262,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 279,
+          "length": 4
+        },
+        {
+          "path": [
+            "Label"
+          ],
+          "start": 293,
+          "length": 5
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 308,
+          "length": 4
+        },
+        {
+          "path": [
+            "Quoted"
+          ],
+          "start": 322,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 338,
+          "length": 4
+        }
+      ]
+    },
+    "a6373565e9748c8f": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 37,
+          "length": 3
+        },
+        {
+          "path": [
+            "Label2"
+          ],
+          "start": 52,
+          "length": 6
+        },
+        {
+          "path": [
+            "Varchar"
+          ],
+          "start": 79,
+          "length": 7
+        }
+      ]
+    },
+    "a7d9585a38151a58": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 41,
+          "length": 4
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 62,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 95,
+          "length": 3
+        },
+        {
+          "path": [
+            "Measurement"
+          ],
+          "start": 111,
+          "length": 11
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 131,
+          "length": 4
+        }
+      ]
+    },
+    "ab3051d3c5e0224f": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Text"
+          ],
+          "start": 87,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 113,
+          "length": 4
+        },
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 135,
+          "length": 7
+        },
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 190,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 262,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 279,
+          "length": 4
+        },
+        {
+          "path": [
+            "Label"
+          ],
+          "start": 293,
+          "length": 5
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 308,
+          "length": 4
+        },
+        {
+          "path": [
+            "Quoted"
+          ],
+          "start": 322,
+          "length": 6
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 338,
+          "length": 8
+        }
+      ]
+    },
+    "aba458ff88832ff1": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "Varbit"
+          ],
+          "start": 55,
+          "length": 6
+        }
+      ]
+    },
+    "acdbf5b69d6e56cb": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 37,
+          "length": 4
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 54,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 89,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 107,
+          "length": 4
+        },
+        {
+          "path": [
+            "Measure"
+          ],
+          "start": 122,
+          "length": 7
+        }
+      ]
+    },
+    "ae16ce9bbeffbde4": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 18,
+          "length": 3
+        }
+      ]
+    },
+    "b28027174dcd5af2": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "String"
+          ],
+          "start": 69,
+          "length": 6
+        }
+      ]
+    },
+    "b9c1b79ee51988c8": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 55,
+          "length": 4
+        }
+      ]
+    },
+    "bb0137debc1e76ed": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 39,
+          "length": 3
+        },
+        {
+          "path": [
+            "VarBit"
+          ],
+          "start": 55,
+          "length": 6
+        }
+      ]
+    },
+    "be41ed3e83237fd2": {
+      "blocks": [
+        "datasource"
+      ],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 70,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 87,
+          "length": 3
+        }
+      ]
+    },
+    "c3bdb558c8cc9cc0": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 42,
+          "length": 3
+        },
+        {
+          "path": [
+            "BigIntNumber"
+          ],
+          "start": 68,
+          "length": 12
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 102,
+          "length": 4
+        },
+        {
+          "path": [
+            "sql",
+            "String"
+          ],
+          "start": 120,
+          "length": 6
+        }
+      ]
+    },
+    "d16398e9597b0506": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 34,
+          "length": 6
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 69,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 86,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int2"
+          ],
+          "start": 100,
+          "length": 4
+        }
+      ]
+    },
+    "d6f14c0bd7412440": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 41,
+          "length": 3
+        },
+        {
+          "path": [
+            "Float4"
+          ],
+          "start": 57,
+          "length": 6
+        }
+      ]
+    },
+    "d776e2e56b77123b": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 41,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 57,
+          "length": 4
+        }
+      ]
+    },
+    "dbae94ee88c6173a": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 42,
+          "length": 3
+        },
+        {
+          "path": [
+            "IntegerNumber"
+          ],
+          "start": 68,
+          "length": 13
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 103,
+          "length": 4
+        },
+        {
+          "path": [
+            "sql",
+            "Varchar"
+          ],
+          "start": 121,
+          "length": 7
+        }
+      ]
+    },
+    "e0a23768bb3fce3e": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 32,
+          "length": 4
+        },
+        {
+          "path": [
+            "VarChar"
+          ],
+          "start": 44,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 83,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 100,
+          "length": 4
+        },
+        {
+          "path": [
+            "Code"
+          ],
+          "start": 114,
+          "length": 4
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 128,
+          "length": 8
+        }
+      ]
+    },
+    "e9ef534809369df4": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 38,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "Varchar"
+          ],
+          "start": 57,
+          "length": 7
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 90,
+          "length": 3
+        },
+        {
+          "path": [
+            "sql",
+            "Varchar"
+          ],
+          "start": 107,
+          "length": 7
+        }
+      ]
+    },
+    "f05eb72e8660f4d0": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int4"
+          ],
+          "start": 37,
+          "length": 4
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 54,
+          "length": 4
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 87,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 105,
+          "length": 4
+        },
+        {
+          "path": [
+            "Measure"
+          ],
+          "start": 120,
+          "length": 7
+        }
+      ]
+    },
+    "fbafc8d3d6d25a9e": {
+      "blocks": [],
+      "types": [
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 35,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 70,
+          "length": 3
+        },
+        {
+          "path": [
+            "Int"
+          ],
+          "start": 92,
+          "length": 3
+        },
+        {
+          "path": [
+            "Real"
+          ],
+          "start": 105,
+          "length": 4
+        },
+        {
+          "path": [
+            "SmallInt"
+          ],
+          "start": 169,
+          "length": 8
+        }
+      ]
+    }
+  },
+  "bind": {
+    "069168b064a6e0df": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        }
+      ],
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ],
+    "109a1e68abf0d965": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "Varchar"
+          ]
+        }
+      ]
+    ],
+    "1eda12ed492bedbe": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "20b0e6d3cf66ac30": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        }
+      ]
+    ],
+    "24aaf5039d2d9160": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "model"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "25f635b88310ec14": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "2a7f2b6bce3f729c": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "2f84a5c92862e65b": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "355522ae48b4377f": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "374f584ed1c729e7": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ],
+    "47040c45f6526020": [
+      [
+        {
+          "kind": "unresolved"
+        }
+      ],
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "6094bda02ecfeefb": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int8Number"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "NumericString"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "NumericString"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "NumericBigInt"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varbit"
+          ]
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "compositeType"
+        }
+      ]
+    ],
+    "6a43af6b57a6afd9": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "6d3119f3c8173a11": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "model"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ],
+    "6ddd582808f96cea": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        }
+      ]
+    ],
+    "76a97a9075b46da3": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "7e8edd357ce4366d": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "String"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "String"
+          ]
+        }
+      ]
+    ],
+    "810cbcb6ee0b42fc": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int64"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        }
+      ]
+    ],
+    "8e17a16e3a5a5435": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarBit"
+          ]
+        }
+      ]
+    ],
+    "8ece7d8d0526693b": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "IntegerNumber"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "Varchar"
+          ]
+        }
+      ]
+    ],
+    "92a4fbcfd2a9a948": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "93b39ad2cb94506f": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varbit"
+          ]
+        }
+      ]
+    ],
+    "a3c28971288c55e1": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        }
+      ],
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Varchar"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int2"
+          ]
+        }
+      ]
+    ],
+    "aaa656077597da28": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ],
+    "ad94f4e0d1a823d4": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "String"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "BigIntNumber"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Numeric"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "NumericString"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "UnboundedInt"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarBit"
+          ]
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "compositeType"
+        }
+      ]
+    ],
+    "aec068ead770c5e7": [
+      [
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "VarChar"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ],
+    "b04aa90a57616ead": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "BigIntNumber"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "String"
+          ]
+        }
+      ]
+    ],
+    "b5e5b56436e840d7": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "Varchar"
+          ]
+        }
+      ]
+    ],
+    "bc33dc8c6889754c": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Float4"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "d23311c5fb281f64": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "d5bce2deca5762bd": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "sql",
+            "String"
+          ]
+        }
+      ]
+    ],
+    "d6c9328f57385123": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Int64BigInt"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        }
+      ]
+    ],
+    "f37f8fe86d02fcad": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "Real"
+          ]
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "namedType"
+        }
+      ]
+    ],
+    "ff547f3eb8f8b011": [
+      [
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "unresolved"
+        },
+        {
+          "kind": "namedType"
+        },
+        {
+          "kind": "contributedType",
+          "path": [
+            "SmallInt"
+          ]
+        }
+      ]
+    ]
+  }
+}

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
 const GUIDE_PATHS = [
-  'upgrade-instructions/pending/mongo-undefined-filters/app/instructions.md',
-  'upgrade-instructions/pending/mongo-undefined-filters/extension/instructions.md',
+  'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md',
+  'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md',
 ];
 
 function detects(guidePath: string, id: string, content: string): boolean {

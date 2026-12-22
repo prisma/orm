@@ -1,6 +1,6 @@
 {
   "name": "type-perf-tests",
-  "version": "8.0.0-rc.29",
+  "version": "8.0.0-rc.30",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,15 +16,15 @@
   },
   "dependencies": {
     "@prisma/cli-engine": "0.12.5",
-    "@prisma/orm-postgres": "workspace:8.0.0-rc.29",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.29",
+    "@prisma/orm-postgres": "workspace:8.0.0-rc.30",
+    "@repo/prisma-bin": "workspace:8.0.0-rc.30",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
     "typescript": "catalog:",
     "typescript-7": "npm:typescript@7.0.2"
   },
   "devDependencies": {
-    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.30",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "vitest": "catalog:"
