@@ -234,35 +234,7 @@ model Share {
   @@map("shares")
 }
 
-// 1,024 combinations of key and callback, the most the type of `Parameters<>` lists.
-model TenKeys {
-  id    Int    @id @default(autoincrement())
-  label String
-  key1 Int
-  key2 Int
-  key3 Int
-  key4 Int
-  key5 Int
-  key6 Int
-  key7 Int
-  key8 Int
-  key9 Int
-  key10 Int
-  project1 Project @relation(fields: [key1], references: [id])
-  project2 Project @relation(fields: [key2], references: [id])
-  project3 Project @relation(fields: [key3], references: [id])
-  project4 Project @relation(fields: [key4], references: [id])
-  project5 Project @relation(fields: [key5], references: [id])
-  project6 Project @relation(fields: [key6], references: [id])
-  project7 Project @relation(fields: [key7], references: [id])
-  project8 Project @relation(fields: [key8], references: [id])
-  project9 Project @relation(fields: [key9], references: [id])
-  project10 Project @relation(fields: [key10], references: [id])
-
-  @@map("ten_keys")
-}
-
-// 2,048 combinations.
+// Many required keys, each with its own relation.
 model ElevenKeys {
   id    Int    @id @default(autoincrement())
   label String
@@ -292,7 +264,7 @@ model ElevenKeys {
   @@map("eleven_keys")
 }
 
-// Six keys here and five on the variant, 2,048 combinations together.
+// Six required keys here and five on the variant.
 model Ledger {
   id   Int    @id @default(autoincrement())
   kind String

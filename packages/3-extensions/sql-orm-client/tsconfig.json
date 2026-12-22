@@ -4,5 +4,5 @@
     "rootDir": "../.."
   },
   "include": ["src", "test", "*.config.*", "package.json"],
-  "exclude": ["dist", "dist-tsc", "dist-tsc-prod", "node_modules"]
+  "exclude": ["test/no-exact-optional", "dist", "dist-tsc", "dist-tsc-prod", "node_modules"]
 }

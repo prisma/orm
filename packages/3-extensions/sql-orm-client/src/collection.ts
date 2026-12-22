@@ -2335,7 +2335,12 @@ export class CollectionBase<
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async create<Names extends PropertyKey, Given extends object>(
+  async create<
+    // Not used. It keeps a call with one type argument compiling, as in release 8.0.1.
+    _Self extends HasRow<this[typeof RowType]>,
+    Names extends PropertyKey = PropertyKey,
+    Given extends object = object,
+  >(
     data: CheckedCreateInput<
       TContract,
       ModelName,

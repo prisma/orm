@@ -15,7 +15,6 @@ declare const assignments: Collection<Contract, 'Assignment'>;
 declare const badges: Collection<Contract, 'Badge'>;
 declare const documents: Collection<Contract, 'Document'>;
 declare const shares: Collection<Contract, 'Share'>;
-declare const tenKeys: Collection<Contract, 'TenKeys'>;
 declare const elevenKeys: Collection<Contract, 'ElevenKeys'>;
 
 declare const runtime: RuntimeQueryable;
@@ -304,6 +303,9 @@ test('data of a union type is accepted when every member gives the keys', () => 
   assignments.create(Math.random() > 0.5 ? byField : byCallback);
   // @ts-expect-error personId is required in the second member
   assignments.create(Math.random() > 0.5 ? byField : noPerson);
+  const person = byCallback.person;
+  // @ts-expect-error each member lacks a key
+  assignments.create(Math.random() > 0.5 ? { role: 'lead', person } : { role: 'member', person });
 });
 
 test('a row with many keys, of a model or of a base and its variant, needs each of them', () => {
@@ -389,7 +391,7 @@ describe('generic code that creates rows compiles', () => {
   });
 });
 
-test('Parameters of create is a complete row, or one whose own relations give the keys', () => {
+test('Parameters of create is a complete row, or one with a relation callback', () => {
   type AssignmentRow = Parameters<typeof assignments.create>[0];
   expectTypeOf<{ role: string; projectId: number; personId: number }>().toExtend<AssignmentRow>();
   expectTypeOf<{ role: string; projectId: number }>().not.toExtend<AssignmentRow>();
@@ -401,49 +403,7 @@ test('Parameters of create is a complete row, or one whose own relations give th
 
   type BugRow = Parameters<typeof bugs.create>[0];
   expectTypeOf<{ title: string; severity: string; projectId: number }>().toExtend<BugRow>();
-  // @ts-expect-error projectId is required
-  const unlinked: BugRow = {
-    title: 'Crash',
-    severity: 'high',
-    comments: (comments) => comments.create([{ body: 'Seen' }]),
-  };
-  expectTypeOf([linked, unlinked]).toExtend<readonly unknown[]>();
-});
-
-describe('Parameters of create for a row with many keys', () => {
-  const keys = { key2: 1, key3: 1, key4: 1, key5: 1, key6: 1, key7: 1, key8: 1, key9: 1 };
-
-  test('up to 1,024 combinations needs each key', () => {
-    type Row = Parameters<typeof tenKeys.create>[0];
-    const row: Row = {
-      ...keys,
-      label: 'x',
-      key10: 1,
-      project1: (project) => project.connect({ id: 1 }),
-    };
-    tenKeys.create(row);
-    expectTypeOf<Omit<{ label: string } & typeof keys, 'key9'>>().not.toExtend<Row>();
-  });
-
-  test('above that needs all keys or one callback of a relation that holds one', () => {
-    type Row = Parameters<typeof elevenKeys.create>[0];
-    const row: Row = { label: 'x', project1: (project) => project.connect({ id: 1 }) };
-    // @ts-expect-error a wrapper typed this way does not give every key
-    elevenKeys.create(row);
-    expectTypeOf<{ label: string } & typeof keys>().not.toExtend<Row>();
-    expectTypeOf<
-      { label: string; key1: number; key10: number; key11: number } & typeof keys
-    >().toExtend<Row>();
-  });
-
-  test('takes a callback when ten relations share a key', () => {
-    type Row = Parameters<typeof db.Posting.create>[0];
-    const row: Row = {
-      label: 'x',
-      slot1: (slot) => slot.connect({ accountId: 1, number: 1 }),
-    };
-    expectTypeOf(row).toExtend<{ label: string }>();
-  });
+  expectTypeOf(linked).toExtend<{ role: string }>();
 });
 
 test('a function typed with Parameters of create forwards its row', () => {
@@ -453,11 +413,6 @@ test('a function typed with Parameters of create forwards its row', () => {
   function report(row: Parameters<typeof bugs.create>[0]) {
     return bugs.create(row);
   }
-  function forwardGeneric<Row extends Parameters<typeof assignments.create>[0]>(row: Row) {
-    // @ts-expect-error the keys of a row whose type is a parameter are not known
-    return assignments.create(row);
-  }
   forward({ role: 'lead', projectId: 1, person: (person) => person.connect({ id: 1 }) });
   report({ title: 'Crash', severity: 'high', project: (project) => project.connect({ id: 1 }) });
-  forwardGeneric({ role: 'lead', projectId: 1, personId: 1 });
 });
