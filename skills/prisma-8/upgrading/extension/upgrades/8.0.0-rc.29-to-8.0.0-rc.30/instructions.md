@@ -423,6 +423,14 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\brelated(?:ModelName|NamespaceId|TableName)\b'
+  - id: include-expr-alias
+    summary: |
+      `IncludeExpr` (exported from `@prisma/orm-family-sql/orm-client`), the element type of the SQL ORM client's `CollectionState.includes`, has a new required property `alias`: the name the include's value has in a storage row. It is not always `relationName`, because a column of the table can have that name.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bIncludeExpr\b'
+        - '\brelationName\b'
   - id: creates-honor-where
     summary: |
       In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys (per row on an MTI variant), and for an upsert one or two before the write and one after.
@@ -1245,6 +1253,25 @@ An include of a relation to a variant used to name the variant model and its tab
 - Where the code reads `selectedFields`, a column of a variant's own table is named with that table's alias and two underscores, such as `features__priority`. A column of the base table keeps its own name.
 - Where the code needs the variant model, look it up in the contract: `variants[include.nested.variantValue]` of the base model.
 - Where the code builds the join from `include.targetColumns`, read them from the table of the variant `include.targetVariantValue` in `include.nested.tables.variants` when that value is set, and from `include.nested.tables.root` when it is not.
+
+## `include-expr-alias`
+
+This affects only code that builds an `IncludeExpr` by hand, or that reads an include's value from a storage row. An include built with `collection.include('<relation>')` has its `alias` already, so prefer that call and read `collection.state`.
+
+- Where the code builds an `IncludeExpr`, add `alias`. It is at most 63 bytes, so shorten a longer relation name also when nothing else has it. Compared without case, it must differ from every column of the parent model's table, from the `alias` of every other include in the state and, when the parent model has variants stored in their own tables, from every `<variant table alias>__<column>` of those tables. Use the relation's name when it meets all of that, and otherwise a numbered form, such as `author_2`.
+- Where the code finds an include's value in a storage row, or its projection in the compiled select, by `include.relationName`, use `include.alias`. Rows returned to the caller still have the value under `relationName`. Leave other uses of `relationName` as they are.
+
+For a `posts` table that has a column named `author`:
+
+```ts
+// Before
+const include: IncludeExpr = { relationName: 'author', /* … */ };
+const value = storageRow[include.relationName];
+
+// After
+const include: IncludeExpr = { relationName: 'author', alias: 'author_2', /* … */ };
+const value = storageRow[include.alias];
+```
 
 ## `creates-honor-where`
 
