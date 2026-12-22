@@ -1,0 +1,16 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [cube]
+}
+
+model Place {
+  id       Int                 @id
+  position Unsupported("cube")
+
+  @@index([position], type: Gist)
+}

@@ -90,6 +90,7 @@ const targetOperationNames: ReadonlySet<string> = new Set([
 const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['arktype-json', new Set()],
   ['citext', new Set()],
+  ['cube', new Set()],
   [
     'fuzzystrmatch',
     new Set([

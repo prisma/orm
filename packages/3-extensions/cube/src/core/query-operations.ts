@@ -1,0 +1,75 @@
+import {
+  buildOperation,
+  type CodecTypesBase,
+  toExpr,
+} from '@internal/sql-relational-core/expression';
+import {
+  PG_BOOL_CODEC_ID,
+  PG_FLOAT8_CODEC_ID,
+  PG_INT4_CODEC_ID,
+} from '@internal/target-postgres/codec-ids';
+import type { QueryOperationTypes } from '../types/operation-types';
+import { CUBE_CODEC_ID } from './constants';
+
+const CUBE_REF = { codecId: CUBE_CODEC_ID } as const;
+const INT4_REF = { codecId: PG_INT4_CODEC_ID } as const;
+
+const SELF = { codecId: CUBE_CODEC_ID } as const;
+
+function operation<Result extends string>(
+  method: string,
+  template: string,
+  result: Result,
+  args: readonly { readonly ref: { readonly codecId: string }; readonly value: unknown }[],
+  self: unknown,
+) {
+  return buildOperation({
+    method,
+    args: [toExpr(self, CUBE_REF), ...args.map(({ ref, value }) => toExpr(value, ref))],
+    returns: { codecId: result, nullable: false },
+    lowering: { targetFamily: 'sql', template },
+  });
+}
+
+function infix<Result extends string>(method: string, operator: string, result: Result) {
+  return {
+    self: SELF,
+    impl: (self: unknown, other: unknown) =>
+      operation(
+        method,
+        `(({{self}}) ${operator} ({{arg0}}))`,
+        result,
+        [{ ref: CUBE_REF, value: other }],
+        self,
+      ),
+  } as const;
+}
+
+function corner(method: string, sqlName: string) {
+  return {
+    self: SELF,
+    impl: (self: unknown, coordinate: unknown) =>
+      operation(
+        method,
+        `${sqlName}({{self}}, {{arg0}})`,
+        PG_FLOAT8_CODEC_ID,
+        [{ ref: INT4_REF, value: coordinate }],
+        self,
+      ),
+  } as const;
+}
+
+export function cubeQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
+  return {
+    distance: infix('distance', '<->', PG_FLOAT8_CODEC_ID),
+    contains: infix('contains', '@>', PG_BOOL_CODEC_ID),
+    containedIn: infix('containedIn', '<@', PG_BOOL_CODEC_ID),
+    overlaps: infix('overlaps', '&&', PG_BOOL_CODEC_ID),
+    cubeDim: {
+      self: SELF,
+      impl: (self) => operation('cubeDim', 'cube_dim({{self}})', PG_INT4_CODEC_ID, [], self),
+    },
+    cubeLl: corner('cubeLl', 'cube_ll_coord'),
+    cubeUr: corner('cubeUr', 'cube_ur_coord'),
+  };
+}
