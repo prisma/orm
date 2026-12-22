@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
-| Work found along the way | 13 of 18 (72%) | `███████░░░` | 5 | 0 |
+| Work found along the way | 13 of 19 (68%) | `███████░░░` | 5 | 1 |
 | Compatibility policy | 8 of 8 (100%) | `██████████` | 0 | 0 |
-| **All streams** | **61 of 66 (92%)** | `█████████░` | **5** | **0** |
+| **All streams** | **61 of 67 (91%)** | `█████████░` | **5** | **1** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 13 of 18 Must projects done (72%). 5 in progress (rows 20, 21, 22, 27, 29), 0 not started.
+**GA readiness:** 13 of 19 Must projects done (68%). 5 in progress (rows 20, 21, 22, 27, 29), 1 not started (row 33).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -165,6 +165,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 30 | ⏳ | A strict `Json` codec that an application can choose, which refuses a value `JSON.stringify` would change (a `Date`, `NaN`, an `undefined` member) | Later | Will | Not started. It only adds a choice, so it can ship in any 8.x. |  |
 | 31 | ⏳ | Per-column operator classes on index columns (`vector_cosine_ops`, `gin_trgm_ops`, `gin__int_ops`), verified like `sort()`. Today an operator class can only be written in an `expression` index, and `db verify` compares an expression index by its name only (ADR 243), so an index recreated by hand with a different operator class passes verification and queries silently stop using it. Additive, so it can ship in any 8.x. Do not instead start comparing expression bodies after 8.0: that makes `db verify` reject databases it accepts today | Later | Will | Not started. Raised by portia-56 (Postgres extensions planning), 2026-12-21. Until then the docs say expression indexes are verified by name only. |  |
 | 32 | ⏳ | PostgreSQL introspection loses an index's operator class when it is not the column type's default (pgvector `vector_cosine_ops`, pg_trgm `gin_trgm_ops`, intarray `gin__int_ops`). `contract infer` then writes `@@index([embedding], type: "hnsw", map: "…")`, which signs the existing database but cannot build a new one (hnsw and trigram fail; intarray silently gets the default `array_ops`), and a `map:` index declared with an expression never matches. Exists today for any adopted Prisma 7 or hand-made database with such an index. A bug fix, so it can ship in any 8.x, but only if `db verify` keeps accepting the column-form contracts `contract infer` already wrote; otherwise it rejects databases it accepts today and must land before 8.0 | Later | Will | Not started. Raised by portia-56 (Postgres extensions planning), 2026-12-21. Needs a change to the PostgreSQL target. |  |
+| 33 | ⏳ | PostgreSQL introspection reports tables an extension owns, such as PostGIS's `spatial_ref_sys`, as ordinary tables the contract doesn't declare. So after `db init` on any PostGIS database, the next `db update` or `migration plan` against it plans `dropTable.spatial_ref_sys`, and applying it fails because PostgreSQL won't drop a table an extension owns. Fix: introspection skips relations an extension owns (`pg_depend` with `deptype = 'e'`). Fixing it after 8.0 would not break anyone, but PostGIS is GA at 8.0 and every PostGIS user hits this on day one, and the fix is small | Must | Will | Not started; needs a session. Raised by portia-56 (Postgres extensions project), 2026-12-22, which pinned the current result in a database test against postgis 15-3.5. |  |
 
 ## Stream 7: Compatibility policy
 
