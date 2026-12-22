@@ -57,6 +57,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Depends on:** S1 (the `EXPLAIN` tests use its indexes).
 - **Acceptance criteria:** `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector`, `binaryQuantize`, aggregates `avg` and `sum`; the half-precision option if the operation can read the column's dimension, otherwise recorded as follow-up in this plan; `_nearest(vector, number | { distance, maxDistance, precision })` with existing calls unchanged; spec criteria 2, 3 and 7; names on pgvector's `ourExtensionOperationNames` list if merged before 8.0.
 - **Validation:** the package's touched tests, typecheck, lint; the `examples/prisma-8-demo` type test for collection methods.
+- **Status:** merged in #31549.
 
 ### S3. PostGIS against a real database, and subtypes
 
