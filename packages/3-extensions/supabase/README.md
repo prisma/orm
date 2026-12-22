@@ -182,7 +182,7 @@ A policy filters rows only for a role that has privileges on the table. Supabase
 grant select, update on public.profile to authenticated;
 ```
 
-Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`. For databases that `db migrate` changes, put the grants in the migration that creates the table, as a `rawSql` operation. For a table already deployed, run them once in each database.
+Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq to <role>`. For databases that `db migrate` changes, put the grants in the migration that creates the table, as a `rawSql` operation. For a table already deployed, run them once in each database.
 
 ### The `prisma` role of Supabase's Prisma guide
 

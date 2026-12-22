@@ -199,8 +199,8 @@ grant select, insert, update, delete on public.profile to service_role;
 ```
 
 - Grant only what the policies allow, and only on models with `@@rls`. The Data API uses the same roles, so a grant on a table without RLS exposes all its rows.
-- Inserting into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq`.
-- In a namespace other than `public`, the roles also need `grant usage on schema <namespace>`.
+- Inserting into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq to <role>`.
+- In a namespace other than `public`, the roles also need `grant usage on schema <namespace> to <role>`.
 
 Where to put them:
 
