@@ -70,14 +70,26 @@ describe('collection-column-mapping', () => {
 
   it('mapSelectedFieldsToColumns() accepts the fields of the variants in scope only', () => {
     const polyContract = buildMixedPolyContract();
+    const tables = createCollectionTables(polyContract, 'public', 'Task');
     expect(
-      mapSelectedFieldsToColumns(polyContract, 'public', 'Task', undefined, ['title', 'severity']),
-    ).toEqual(['title', 'severity']);
+      mapSelectedFieldsToColumns(polyContract, 'public', 'Task', tables, undefined, [
+        'title',
+        'severity',
+        'priority',
+      ]),
+    ).toEqual(['title', 'severity', 'features__priority']);
     expect(() =>
-      mapSelectedFieldsToColumns(polyContract, 'public', 'Task', 'bug', ['priority']),
+      mapSelectedFieldsToColumns(polyContract, 'public', 'Task', tables, 'bug', ['priority']),
     ).toThrow(fieldUnknown('Bug', 'priority'));
     expect(() =>
-      mapSelectedFieldsToColumns(contract, 'public', 'Post', undefined, ['user_id']),
+      mapSelectedFieldsToColumns(
+        contract,
+        'public',
+        'Post',
+        createCollectionTables(contract, 'public', 'Post'),
+        undefined,
+        ['user_id'],
+      ),
     ).toThrow(columnPassedForField('Post', 'user_id', 'userId'));
   });
 

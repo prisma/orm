@@ -38,6 +38,7 @@ import {
   getOwnColumnFields,
   POLYMORPHIC_DISCRIMINATOR_ALIAS,
   type PolymorphismInfo,
+  type PolymorphismVariantInfo,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
@@ -147,6 +148,16 @@ function appendUnique(values: string[], value: string): void {
   }
 }
 
+function variantColumnKey(
+  tables: CollectionTables,
+  variant: PolymorphismVariantInfo,
+  column: string,
+): string {
+  return variant.strategy === 'sti'
+    ? column
+    : variantColumnLabel(requireVariantTable(tables, variant.value), column);
+}
+
 function resolvePolymorphicProjectionSelection(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -179,7 +190,10 @@ function resolvePolymorphicProjectionSelection(
 
     let isVariantColumn = false;
     for (const { variant, columnToField } of variantColumnMaps) {
-      if (!Object.hasOwn(columnToField, column)) {
+      const ownColumn = Object.keys(columnToField).find(
+        (own) => variantColumnKey(state.tables, variant, own) === column,
+      );
+      if (ownColumn === undefined) {
         continue;
       }
 
@@ -195,7 +209,7 @@ function resolvePolymorphicProjectionSelection(
         selectedColumns = new Set();
         selectedMtiColumnsByVariant.set(variant.value, selectedColumns);
       }
-      selectedColumns.add(column);
+      selectedColumns.add(ownColumn);
     }
 
     if (!isBaseColumn && !isVariantColumn) {
@@ -1201,7 +1215,7 @@ function relatedScalarSelect(
       ...include,
       nested: {
         ...state,
-        selectedFields: scalar.column === undefined ? [] : [scalar.column.column],
+        selectedFields: scalar.column === undefined ? [] : [columnKey(child, scalar.column)],
         includes: [],
       },
       scalar: undefined,

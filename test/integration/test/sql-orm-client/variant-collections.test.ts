@@ -683,6 +683,73 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     });
   });
 
+  describe('select on a variant whose own column has the name of a base column', () => {
+    test('returns only the selected fields', async () => {
+      await run(async (db, runtime) => {
+        await insertStory(runtime);
+        expect({
+          own: await db.Story.select('slug').all(),
+          base: await db.Story.select('title').all(),
+          both: await db.Story.select('title', 'slug').all(),
+          narrowed: await db.Task.variant('story').select('slug').all(),
+          notNarrowed: await db.Task.where({ id: 7 }).select('title').all(),
+        }).toEqual({
+          own: [{ slug: 'sign-in' }],
+          base: [{ title: 'Sign in' }],
+          both: [{ title: 'Sign in', slug: 'sign-in' }],
+          narrowed: [{ slug: 'sign-in' }],
+          notNarrowed: [{ title: 'Sign in' }],
+        });
+      });
+    });
+
+    test('returns only the selected fields in an include and beside one', async () => {
+      await run(async (db, runtime) => {
+        await insertStory(runtime);
+        await runtime.query("insert into chapters (id, story_slug) values (1, 'sign-in')");
+        const ada = db.Person.where({ id: 1 }).select('id');
+        const chapters = [{ id: 1 }];
+        expect({
+          own: await ada.include('stories', (s) => s.select('slug')).all(),
+          base: await ada.include('stories', (s) => s.select('title')).all(),
+          distinct: await ada
+            .include('stories', (s) =>
+              s
+                .distinct('slug')
+                .select('slug')
+                .include('chapters', (c) => c.select('id')),
+            )
+            .all(),
+          ownBeside: await db.Story.select('slug')
+            .include('chapters', (c) => c.select('id'))
+            .all(),
+          unselectedKey: await db.Story.select('points')
+            .include('author', (a) => a.select('name'))
+            .all(),
+          baseBeside: await db.Story.select('title')
+            .include('chapters', (c) => c.select('id'))
+            .all(),
+        }).toEqual({
+          own: [{ id: 1, stories: [{ slug: 'sign-in' }] }],
+          base: [{ id: 1, stories: [{ title: 'Sign in' }] }],
+          distinct: [{ id: 1, stories: [{ slug: 'sign-in', chapters }] }],
+          ownBeside: [{ slug: 'sign-in', chapters }],
+          unselectedKey: [{ points: 3, author: { name: 'Ada' } }],
+          baseBeside: [{ title: 'Sign in', chapters }],
+        });
+      });
+    });
+
+    test('an update returns only the selected fields', async () => {
+      await run(async (db, runtime) => {
+        await insertStory(runtime);
+        expect(await db.Story.where({ id: 7 }).select('slug').updateFirst({ points: 5 })).toEqual({
+          slug: 'sign-in',
+        });
+      });
+    });
+  });
+
   test('variant() on the relation is refused', async () => {
     await run(async (db) => {
       const refused = expect.objectContaining({
