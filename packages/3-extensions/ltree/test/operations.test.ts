@@ -111,6 +111,22 @@ describe('the SQL each ltree function renders', () => {
     });
   });
 
+  it('lca refuses an undefined path, which PostgreSQL would read as null', () => {
+    const lcaWith =
+      (...paths: readonly unknown[]) =>
+      () =>
+        Reflect.apply(ltree.queryOperations!()['lca']!.impl, undefined, ['Top.A', ...paths]);
+
+    expect(lcaWith('Top.B', undefined, 'Top.C')).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        message: 'lca: path 2 is undefined. Pass a path, or leave the argument out.',
+        meta: { helper: 'lca', argument: 'path2', received: undefined },
+      }),
+    );
+    expect(lcaWith(undefined)).toThrow('lca: path 1 is undefined');
+  });
+
   it('in the ORM, as a field method and through fns', () => {
     const method = categories.select('id').orderBy((c) => c.path.nlevel().desc());
     const fn = categories.select('id').orderBy((c, { fns }) => fns.nlevel(c.path).desc());

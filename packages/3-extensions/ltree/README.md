@@ -53,7 +53,7 @@ extension ltree {}
 model Category {
   id   Int         @id
   name String
-  path ltree.Ltree
+  path ltree.Ltree @unique
 
   @@index([path], type: "gist", name: "category_path")
   @@map("category")
@@ -84,7 +84,7 @@ export const contract = defineContract(
         fields: {
           id: field.column(type.Int()).id(),
           name: field.column(type.String()),
-          path: field.column(ltree()),
+          path: field.column(ltree()).unique(),
         },
       }).sql(({ cols, constraints }) => ({
         table: 'category',
@@ -133,11 +133,15 @@ So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` and
 
 ## The ltree type
 
+Make a path unique, as `@unique` and `.unique()` do in the contracts above. The path is what places a row in the tree: with two rows on one path, their branches mix, and nothing tells which row a child belongs to. The unique constraint and the GiST index sit on the same field.
+
 A path is a string of labels separated by dots: `'Top.Science.Astronomy'`. A label holds letters, digits and underscores, and from PostgreSQL 16 also hyphens. The empty string is the empty path. You write and read a path as a `string`, and PostgreSQL refuses a value that is not a valid path when the query runs.
 
 An ltree field has the comparison methods (`eq`, `lt`, `in` and the others). Paths order label by label, so a parent comes before its children.
 
-Adding a required ltree column to a table with rows gives those rows the empty path. The empty path is an ancestor of every path, so set real paths before you query with `isAncestorOf`, or make the field optional.
+A required, unique path cannot be added to a table that has rows, so add it as an optional field, set the paths, then make it required. Without `@unique` it can be added, and gives those rows the empty path, which is an ancestor of every path.
+
+A column declared as ``Raw(sql`ltree`)`` can switch to `ltree.Ltree` once the pack is in the config: the database does not change, and the field's type goes from `unknown` to `string`.
 
 ## Operations
 
@@ -150,9 +154,9 @@ Every operation applies to ltree fields. A path argument is a string or another 
 | `matchesLquery(pattern)` | `field ~ pattern` | whether the field matches an `lquery` pattern, see "Patterns" |
 | `matchesLtxtquery(query)` | `field @ query` | whether the field's labels match an `ltxtquery`, see "Patterns" |
 | `nlevel()` | `nlevel(field)` | the number of labels |
-| `subpath(offset, length?)` | `subpath(field, offset, length)` | the labels from `offset` (from 0; a negative offset counts from the end), `length` of them or all the rest. PostgreSQL fails the query with `invalid positions` when `offset` is outside the path, as `subpath(1)` is for a one-label path |
-| `subltree(start, end)` | `subltree(field, start, end)` | the labels from `start` up to but not including `end`. Fails like `subpath` when `start` is past the last label |
-| `lca(path, ...paths)` | `lca(field, path, ...)` | the longest common ancestor of the field and one to seven paths, or `null` when any of them is empty or null. A path is not its own ancestor here, so `lca` of `Top.Science` and `Top.Science.Astronomy` is `Top`. More paths need raw SQL |
+| `subpath(offset, length?)` | `subpath(field, offset, length)` | the labels from `offset` (from 0; a negative offset counts from the end), `length` of them or all the rest. A negative length drops labels from the end: `subpath(0, -1)` is the parent. PostgreSQL fails the query with `invalid positions` when `offset` is outside the path, as `subpath(1)` is for a one-label path, and for any offset into the empty path |
+| `subltree(start, end)` | `subltree(field, start, end)` | the labels from `start` up to but not including `end`. Fails like `subpath` when `start` is past the last label or the path is empty |
+| `lca(path, path2?, … path7?)` | `lca(field, path, ...)` | the longest common ancestor of the field and the paths: the empty path when they share none, `null` when any is empty or null. A path is not its own ancestor here, so `lca` of `Top.Science` and `Top.Science.Astronomy` is `Top`. A list of any length needs raw SQL with `lca(ARRAY[...])`, which refuses nulls |
 
 In the ORM, each operation is a method of an ltree field and is also in `fns`, in `where` and `orderBy`. A number a method returns has the comparison methods, such as `c.path.nlevel().gt(1)`; a number from `fns` is compared through `fns`: `fns.lte(fns.nlevel(c.path), 2)`.
 
@@ -191,7 +195,19 @@ const breadcrumb = await db.orm.public.Category.where((c) => c.path.isAncestorOf
   .all();
 ```
 
-The breadcrumb runs from the root down and ends with the row at `path` itself.
+The breadcrumb runs from the root down and ends with the row at `path` itself, so for a root it is that one row. To find the roots, use `c.path.nlevel().eq(1)`: the patterns above fail with an empty `parent`.
+
+### Adding a node
+
+```typescript
+await db.orm.public.Category.create({
+  id: 7,
+  name: 'Arts & Crafts',
+  path: `${parent}.arts_crafts`,
+});
+```
+
+Make the label from an id or a slug, not from the display name: PostgreSQL refuses spaces and punctuation in a label. Use underscores, which work in every supported version.
 
 ### Moving a branch
 
@@ -213,7 +229,7 @@ async function moveBranch(branch: string, newParent: string) {
 }
 ```
 
-`moveBranch('Top.Science', 'Top.Hobbies')` turns `Top.Science.Astronomy` into `Top.Hobbies.Science.Astronomy`. PostgreSQL does not refuse a move under itself, so keep the check.
+`moveBranch('Top.Science', 'Top.Hobbies')` turns `Top.Science.Astronomy` into `Top.Hobbies.Science.Astronomy`. Pass `''` as the new parent to make the node a root. When the new parent already has a child with that label, the unique path makes the update fail with a `SqlQueryError` whose `sqlState` is `23505`, and nothing changes; without `@unique`, the two branches would merge. PostgreSQL does not refuse a move under itself, so keep the check.
 
 ### Patterns
 
@@ -225,7 +241,7 @@ An `lquery` must match the whole path. An `ltxtquery` looks for labels anywhere 
 | `matchesLquery('*.Astro*.*')` | paths with a label that starts with `Astro` at any depth; `'Astro*'` alone matches only one-label paths |
 | `matchesLtxtquery('Astronomy & !Cosmology')` | paths with the label `Astronomy` and without `Cosmology` |
 
-A pattern that is not valid, such as `'*..*'`, fails the query with a `SqlQueryError` whose `sqlState` is `42601`. Text a user types is read as pattern syntax: `*`, `|`, `!` and `.` change what matches. To look for typed text as one label, check first that it holds only letters, digits and underscores. The [ltree documentation](https://www.postgresql.org/docs/current/ltree.html) has the full syntax.
+A pattern that is not valid, such as `'*..*'` or an empty one, fails the query with a `SqlQueryError` whose `sqlState` is `42601`. Text a user types is read as pattern syntax: `*`, `|`, `!` and `.` change what matches. To look for typed text as one label, check first that it holds only letters, digits and underscores. The [ltree documentation](https://www.postgresql.org/docs/current/ltree.html) has the full syntax.
 
 ## Indexes
 

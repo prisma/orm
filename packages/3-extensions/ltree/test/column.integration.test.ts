@@ -17,7 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ltree } from '../src/exports/column-types';
 import ltreePack from '../src/exports/pack';
 import ltreeRuntime from '../src/exports/runtime';
-import { contract as withPath } from './fixtures/readme-contract';
+import { categoryContract } from './fixtures/contract';
+import { contract as withUniquePath } from './fixtures/readme-contract';
 import { controlClient } from './helpers/control';
 
 const definition = {
@@ -33,6 +34,20 @@ const withoutPath = defineContract(definition, ({ field, model, type }) => ({
     }).sql({ table: 'category' }),
   },
 }));
+
+const withPath = categoryContract({ extension: true, index: true });
+
+const withPathOf = (kind: 'raw' | 'ltree') =>
+  defineContract(definition, ({ field, model, type }) => ({
+    models: {
+      Node: model('Node', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          path: kind === 'raw' ? field.column(type.Raw(sql`ltree`)) : field.column(ltree()),
+        },
+      }).sql({ table: 'node' }),
+    },
+  }));
 
 const Area = enumType(
   'Area',
@@ -91,10 +106,34 @@ describe('ltree columns in a database', {
     try {
       expect(
         await db.orm.public.Category.where((c) => c.path.isAncestorOf('Top.Science')).all(),
-      ).toEqual([{ id: 1, name: 'Old', path: '' }]);
+      ).toEqual([{ id: 1, name: 'Old', path: '', movedFrom: null }]);
     } finally {
       await db.close();
     }
+  });
+
+  it('refuses to add a required unique path to a table with rows', async () => {
+    const init = await control.dbInit(withoutPath);
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    await withClient(database.connectionString, (client) =>
+      client.query("INSERT INTO category (id, name) VALUES (1, 'One'), (2, 'Two')"),
+    );
+    const update = await control.applyUpdate(withUniquePath);
+
+    if (update.ok) expect.unreachable('rows took the same empty path');
+    expect({ code: update.failure.code, meta: update.failure.meta }).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      meta: { databaseUnchanged: true },
+    });
+  });
+
+  it('switches a raw ltree column to ltree.Ltree without changing the database', async () => {
+    const init = await control.dbInit(withPathOf('raw'));
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    const update = await control.planUpdate(withPathOf('ltree'));
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+
+    expect(update.value.plan.operations).toEqual([]);
   });
 
   it('reads an enum member back as written', async () => {

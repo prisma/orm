@@ -11,5 +11,4 @@ const unaccentExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {
   }),
 };
 
-export { unaccentExtensionDescriptor };
 export default unaccentExtensionDescriptor;

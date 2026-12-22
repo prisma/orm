@@ -12,5 +12,3 @@ import { CITEXT_CODEC_ID } from '../core/constants';
 export function citext(): ColumnTypeDescriptor<typeof CITEXT_CODEC_ID> {
   return { codecId: CITEXT_CODEC_ID } as const;
 }
-
-export { citextColumn } from '../core/codecs';

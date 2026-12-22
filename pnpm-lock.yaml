@@ -3654,6 +3654,9 @@ importers:
       '@internal/target-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/1-target
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/0-foundation/utils
     devDependencies:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
