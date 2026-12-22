@@ -458,8 +458,8 @@ changes:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
         - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
-        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=[^;=]*\bmeta\b'
-        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
+        - '\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}\s*(?::[^=;]{0,200})?=\s*[^;=]{0,200}\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}'
   - id: upsert-conflict-on-is-a-list
     summary: |
       In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
@@ -622,7 +622,7 @@ export const contract = defineContract(
 
 The PostgreSQL configs of the extension's example and test projects need the list too. `detection` does not find these:
 
-- **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
+- **A Prisma schema given by path,** such as `contract: './prisma/contract.prisma'`: if neither the schema nor the config entry lists capabilities, add a top-level block to the schema, one member per line: `capabilities {`, `+postgres18`, `+postgresDriver`, `}`. Without it, `prisma contract emit` fails and shows the block.
 - **`prisma7Schema(path)`:** pass `{ requiredCapabilities: [...postgres18, ...postgresDriver] }` as its second argument, with both lists from `@prisma/orm-postgres/config`. Without it, the call is a type error and is refused.
 - **A source the config builds itself** with `prismaContract(path, { ... })` or `prisma7Contract(path, { ... })`: add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, unless the schema has a `capabilities` block. A schema whose block includes `+postgres18` needs `capabilityMixins` from `@prisma/orm-postgres/config` in the options of `prismaContract` instead. Nothing refuses such a source without the list: it emits a contract that requires no capabilities.
 
@@ -1263,6 +1263,7 @@ await db.orm.public.Project.create({
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+- On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`: the call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Creating the base row and then the variant row with two ORM calls no longer works either. Insert both rows with the SQL query builder in one `db.transaction(...)`: the base row with its discriminator value, then the variant row with the same key. When the database generates an auto-increment key, read it between the two inserts with `SELECT LAST_INSERT_ID()` through `tx.raw`. Do not add `db.returning` to the contract's required capabilities, although the error suggests it: these databases do not have it.
 
 ## `variant-create-needs-required-fields`
 

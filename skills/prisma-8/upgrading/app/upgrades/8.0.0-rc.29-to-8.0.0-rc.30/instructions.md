@@ -52,7 +52,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()(?![\s\S]*(?<![\w$])(?:capabilityMixins|requiredCapabilities)(?![\w$]))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])(?=[\s\S]*(?<![\w$.])prisma7?Contract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: capability-lists-gain-outer-joins
     summary: |
       Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
@@ -309,8 +309,8 @@ changes:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
         - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
-        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=[^;=]*\bmeta\b'
-        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
+        - '\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}\s*(?::[^=;]{0,200})?=\s*[^;=]{0,200}\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}'
   - id: undefined-in-filter-objects
     summary: |
       In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
@@ -780,6 +780,7 @@ Give each `prisma7Schema` call the list as its second argument, and import the l
 
 ```ts
 import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -797,6 +798,7 @@ import {
   postgresDriver,
   prisma7Schema,
 } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -811,7 +813,7 @@ A call with an empty second argument, `prisma7Schema(path, {})`, or whose path i
 
 ## `postgres-built-source-lists-capabilities`
 
-This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
+`detection` finds every such config that does not pass `requiredCapabilities`, including one that already passes `capabilityMixins`: read its schema to see whether it has a `capabilities` block. This applies only to a config that builds its contract source itself with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, or `prisma7Contract` from `@prisma/orm-family-sql/contract-prisma7/provider`, and passes it to the `defineConfig` of `@prisma/orm-postgres/config`.
 
 - For `prismaContract`, add `capabilityMixins` to its options, imported from `@prisma/orm-postgres/config`, so the schema's `capabilities` block can include `+postgres18` and `+postgresDriver`. If the schema has no block, add the block from `postgres-schema-lists-capabilities` to it, or add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the options instead, not both.
 - For `prisma7Contract`, add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its options, imported from `@prisma/orm-postgres/config`. Or replace the source with `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`.
@@ -1225,7 +1227,7 @@ For each use of a variant's collection:
 
 - **Check every read and bulk write of a variant without its own `@@map` first.** Nothing reports these, and they change which rows are read, updated and deleted. The collection used to cover every row of the shared table, and now covers only the variant's. If the code meant every row, use the base model's collection, such as `db.orm.public.Task`. If you can't tell which was meant, ask the user.
 - **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards. The rows earlier deletes left behind are not in the variant's collection: follow `own-table-variant-missing-row` in this upgrade to find them.
-- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. `createAndCount()` is not available on a variant with its own `@@map`: use `createAll()` and count the rows it returns. Code that created the base row and then the variant row becomes one `create` on the variant's collection.
+- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. `createAndCount()` is not available on a variant with its own `@@map`: use `createAll()` and count the rows it returns. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB, a variant with its own `@@map` cannot be created that way: do what `create-needs-variant` says.
 - **Remove a raw SQL condition on the discriminator** that limited the collection to this variant's rows. The collection adds it. If that condition was the only filter before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`, write `.where(all())` in its place, with `all` from the client's `orm-client` entry, such as `@prisma/orm-postgres/orm-client`. Before `updateFirst` or `deleteFirst`, `.where(all())` would pick any one row of the variant, so work out which row the code meant and filter to it; if you can't tell, ask the user.
 - **Remove casts that added the base model's fields to the row.** The row has them, and its type is `Scalars<Models.public_Bug>`.
 
@@ -1273,6 +1275,22 @@ await db.orm.public.Project.create({
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+
+**On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`.** The call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Do not add `db.returning` to the contract, although the error suggests it: these databases do not have it. Two ORM creates, one for each table, no longer work either. Insert both rows with the SQL query builder in one transaction, so that neither is kept if the other fails:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx.execute(tx.sql.tasks.insert([{ title: 'auto', type: 'feature' }]).build());
+  const [row] = await tx.query(
+    tx.raw.sql`SELECT LAST_INSERT_ID() AS id`.returnsRow({ id: 'mysql/int@1' }).build(),
+  );
+  await tx.execute(tx.sql.features.insert([{ id: row!.id, priority: 7 }]).build());
+});
+```
+
+- Write the discriminator's value yourself, here `type: 'feature'`: the query builder does not fill it in.
+- `'mysql/int@1'` is the codec of an `Int` id. Use the `codecId` that `contract.json` gives for your own id column. This was tried with `Int` ids only.
+- Where the application supplies the id, leave out the `SELECT` and give the same `id` in both inserts.
 
 ## `variant-create-needs-required-fields`
 

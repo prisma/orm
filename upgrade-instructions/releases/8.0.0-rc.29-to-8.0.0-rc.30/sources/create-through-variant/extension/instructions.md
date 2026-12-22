@@ -33,8 +33,8 @@ changes:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
         - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
-        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=[^;=]*\bmeta\b'
-        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
+        - '\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}\s*(?::[^=;]{0,200})?=\s*[^;=]{0,200}\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}'
 ---
 
 ## `create-needs-variant`
@@ -63,6 +63,7 @@ await db.orm.public.Project.create({
 - Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
 - Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
 - Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+- On MySQL and MariaDB, the ORM client cannot create or upsert a row of a variant with its own `@@map`: the call throws `ORM.CAPABILITY_MISSING`, because these databases cannot return the inserted row. Creating the base row and then the variant row with two ORM calls no longer works either. Insert both rows with the SQL query builder in one `db.transaction(...)`: the base row with its discriminator value, then the variant row with the same key. When the database generates an auto-increment key, read it between the two inserts with `SELECT LAST_INSERT_ID()` through `tx.raw`. Do not add `db.returning` to the contract's required capabilities, although the error suggests it: these databases do not have it.
 
 ## `variant-create-needs-required-fields`
 
