@@ -2651,19 +2651,21 @@ type CreateInputWithRelations<
   : never;
 
 /**
- * The data of `create()`, checked against the row given. It refuses a row whose type certainly lacks a required key: it has neither the field nor the callback of a relation that holds it. A row that may have the key is accepted, because it can work at run time. `Names` are the property names of the row and `Given` is its type. `Parameters<>` and an explicit type argument leave both at their defaults, which check no key.
+ * The data of `create()`, checked against `Given`, the type of the row. It refuses a row whose type certainly lacks a required key: it has neither the field nor the callback of a relation that holds it. A row that may have the key is accepted, because it can work at run time. `Parameters<>` and an explicit type argument leave `Given` at its default, `object`, which checks no key.
  */
 export type CheckedCreateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   VariantValue extends string | undefined,
   NsId extends string,
-  Names extends PropertyKey,
   Given,
-> = (string extends Names
-  ? unknown
-  : RequiredKeys<Names, Given, CreateRowKeys<TContract, ModelName, VariantValue, NsId>>) &
-  CreateInputWithRelations<TContract, ModelName, VariantValue, NsId>;
+> = [Given] extends [unknown]
+  ? RowWithKeys<
+      Given,
+      CreateInputWithRelations<TContract, ModelName, VariantValue, NsId>,
+      CreateRowKeys<TContract, ModelName, VariantValue, NsId>
+    >
+  : Given | object;
 
 export type ResolvedScalarCreateInput<
   TContract extends Contract<SqlStorage>,
@@ -3906,7 +3908,7 @@ export type ConflictRowCreateInput<
 > = NestedCreateInput<TContract, ModelName, NsId> &
   ConflictRowRelationFields<TContract, ModelName, NsId>;
 
-/** The required fields that a relation of the model uses, on either side. */
+/** The required fields that a relation of the model uses, on either side, or that a relation of another model points to. */
 type RelationKeyFieldNames<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -3916,12 +3918,13 @@ type RelationKeyFieldNames<
     RequiredCreateFieldNames<TContract, ModelName, NsId>,
     DiscriminatorFieldName<TContract, ModelName, NsId>
   >,
-  RelationLocalFields<
-    TContract,
-    ModelName,
-    RelationNames<TContract, ModelName, ConcreteNsId<NsId>>,
-    ConcreteNsId<NsId>
-  >
+  | RelationLocalFields<
+      TContract,
+      ModelName,
+      RelationNames<TContract, ModelName, ConcreteNsId<NsId>>,
+      ConcreteNsId<NsId>
+    >
+  | ChildForeignKeyFieldNames<TContract, ModelName, ConcreteNsId<NsId>>
 >;
 
 /** The many-to-one relations that use the field as their key. A callback on one of them gives the field, because the related row is written first and its key copied. A callback on any other relation gives the new row nothing. */
@@ -4044,24 +4047,31 @@ type MissingKeyNames<Names, Keys> = {
   [K in keyof Keys]: [Extract<Names, K | RelationsOfKey<Keys[K]>>] extends [never] ? K : never;
 }[keyof Keys];
 
-type RowVerdict<Names, Given, Keys> = Given extends unknown
-  ? [MissingKeyNames<Names | keyof Given, Keys>] extends [never]
-    ? 'complete'
-    : 'incomplete'
+type MissingKeysOfRow<Given, Keys> = Given extends unknown
+  ? string extends keyof Given
+    ? never
+    : MissingKeyNames<keyof Given, Keys>
   : never;
 
-// `Names` and `Given` are inferred from the branches that are never taken. TypeScript infers no `Given` for a row with a callback written inline, so such a row is checked by its names. For a row whose type shares members with the type of the data, it infers `Given` without them, so the names count there too. The verdict is an index and not a condition, because the compiler then checks a row whose type is a type parameter by its constraint. A union of rows is refused only when every member lacks a key.
-type RequiredKeys<Names extends PropertyKey, Given, Keys> = ([Names] extends [unknown]
-  ? unknown
-  : { [K in Names]?: unknown }) &
-  ([Given] extends [unknown]
-    ? [object] extends [Given]
-      ? KeyFields<Keys, MissingKeyNames<Names, Keys>>
-      : {
-          readonly complete: unknown;
-          readonly incomplete: KeyFields<Keys, MissingKeyNames<Names | keyof Given, Keys>>;
-        }[RowVerdict<Names, Given, Keys>]
-    : Given);
+type AnyIndex = ReturnType<typeof JSON.parse>;
+
+/** `'complete'` when a member of `Given` lacks no key. */
+type CompleteRow<Given, Keys> = Given extends unknown
+  ? [MissingKeysOfRow<Given, Keys>] extends [never]
+    ? 'complete'
+    : never
+  : never;
+
+// TypeScript infers `Given` from the last branch of `CheckedCreateInput`, which is never taken. In its first pass over a row with an inline callback it has not inferred it yet, and `Given` is `object`.
+//
+// A row whose type contains a type parameter may have more properties than the compiler knows, so it gets only the check against `Row`. That is why the check is a lookup: TypeScript cannot decide `CompleteRow` for such a row, and then compares the row with the lookup's constraint. A conditional type whose other branch is `any` has the first branch, `'complete'`, as its constraint. In a decided type, `any` as an index selects the index signature.
+type RowWithKeys<Given, Row, Keys> = ({ readonly complete: Row } & {
+  readonly [Verdict in string]: KeyFields<Keys, MissingKeysOfRow<Given, Keys>> & Row;
+})[[object] extends [Given]
+  ? 'complete'
+  : [CompleteRow<Given, Keys>] extends [never]
+    ? AnyIndex
+    : 'complete'];
 
 type UpdateRelationFields<
   TContract extends Contract<SqlStorage>,

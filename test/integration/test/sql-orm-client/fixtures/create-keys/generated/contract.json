@@ -48,6 +48,14 @@
       "model": "Ledger",
       "namespace": "public"
     },
+    "notice_stamps": {
+      "model": "NoticeStamp",
+      "namespace": "public"
+    },
+    "notices": {
+      "model": "Notice",
+      "namespace": "public"
+    },
     "pages": {
       "model": "Page",
       "namespace": "public"
@@ -1573,6 +1581,112 @@
               "table": "milestones"
             }
           },
+          "Notice": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "projectId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "project": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "projectId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Project",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "projectId": {
+                  "column": "project_id"
+                },
+                "title": {
+                  "column": "title"
+                }
+              },
+              "namespaceId": "public",
+              "table": "notices"
+            }
+          },
+          "NoticeStamp": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "noticeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "notice": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "noticeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Notice",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "noticeId": {
+                  "column": "notice_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "notice_stamps"
+            }
+          },
           "Page": {
             "discriminator": {
               "field": "kind"
@@ -2131,6 +2245,21 @@
                 },
                 "to": {
                   "model": "Event",
+                  "namespace": "public"
+                }
+              },
+              "notices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "projectId"
+                  ]
+                },
+                "to": {
+                  "model": "Notice",
                   "namespace": "public"
                 }
               },
@@ -4110,6 +4239,117 @@
               },
               "uniques": []
             },
+            "notice_stamps": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "notice_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "notice_stamps_notice_id_idx_81bf085e"
+                  },
+                  "source": {
+                    "columns": [
+                      "notice_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notice_stamps"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notices"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "notice_id"
+                  ],
+                  "name": "notice_stamps_notice_id_idx_81bf085e",
+                  "prefix": "notice_stamps_notice_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "notices": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "project_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "title": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "notices_project_id_idx_6ad92603"
+                  },
+                  "source": {
+                    "columns": [
+                      "project_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notices"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "projects"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "project_id"
+                  ],
+                  "name": "notices_project_id_idx_6ad92603",
+                  "prefix": "notices_project_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "pages": {
               "checks": [
                 {
@@ -5155,7 +5395,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "084275cc270ddd8399cbdec4fb01b5a4ac16369bc7e5a78fd1982044f364d14b"
+    "storageHash": "888fa3d3d5be0f703ff16999823e559ae841a7f4ad87b72c2705107e543f2dc6"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

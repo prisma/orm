@@ -27,6 +27,8 @@ const namespaces = orm({ runtime, context: namespacesContext });
 const bugs = tasks.variant('bug');
 const features = tasks.variant('feature');
 
+declare const projectCallback: NonNullable<Parameters<typeof assignments.create>[0]['project']>;
+
 describe('a required foreign key of one relation', () => {
   test('is given by its field or by the callback of its relation', () => {
     bugs.create({ title: 'Crash', severity: 'high', projectId: 1 });
@@ -77,13 +79,6 @@ describe('a required foreign key of one relation', () => {
     features.create({
       title: 'Export',
       priority: 1,
-      comments: (comments) => comments.create([{ body: 'Seen' }]),
-    });
-    // @ts-expect-error projectId is required
-    bugs.create({
-      title: 'Crash',
-      severity: 'high',
-      project: undefined,
       comments: (comments) => comments.create([{ body: 'Seen' }]),
     });
     // @ts-expect-error personId is required
@@ -205,6 +200,15 @@ describe('a required key of a variant', () => {
     });
   });
 
+  test('may be left out of a row typed with Parameters of create that has a callback', () => {
+    const milestones = tasks.variant('milestone');
+    const milestone: Parameters<typeof milestones.create>[0] = {
+      title: 'Launch',
+      project: (related) => related.connect({ id: 1 }),
+    };
+    milestones.create(milestone);
+  });
+
   test('is not given by a callback of the base, nor the base’s key by one of the variant', () => {
     tasks
       .variant('milestone')
@@ -304,7 +308,10 @@ test('data of a union type is accepted when every member gives the keys', () => 
   // @ts-expect-error personId is required in the second member
   assignments.create(Math.random() > 0.5 ? byField : noPerson);
   const person = byCallback.person;
+  const byProject = { role: 'lead', project: projectCallback };
   // @ts-expect-error each member lacks a key
+  assignments.create(Math.random() > 0.5 ? byProject : { role: 'lead', person });
+  // @ts-expect-error each member lacks the same key
   assignments.create(Math.random() > 0.5 ? { role: 'lead', person } : { role: 'member', person });
 });
 
@@ -338,13 +345,6 @@ test('a property whose value may be undefined does not give a key', () => {
   const maybe: { role: string; projectId: number; personId?: number } = { role: 'x', projectId: 1 };
   // @ts-expect-error personId may be undefined
   assignments.create(maybe);
-  // @ts-expect-error projectId may be undefined
-  bugs.create({
-    title: 'Crash',
-    severity: 'high',
-    ...{ projectId: undefined as number | undefined },
-    comments: (comments) => comments.create([{ body: 'Seen' }]),
-  });
 });
 
 test('a property the row does not have is refused beside a callback', () => {

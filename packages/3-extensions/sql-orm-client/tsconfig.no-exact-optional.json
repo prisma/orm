@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "exactOptionalPropertyTypes": false
-  },
-  "include": ["test/no-exact-optional", "test/create-keys-accepted.types.test-d.ts"],
-  "exclude": []
-}

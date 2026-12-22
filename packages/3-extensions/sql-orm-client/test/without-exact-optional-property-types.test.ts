@@ -10,10 +10,12 @@ const files = [
   'with-unchanged.types.test-d.ts',
   'where-all.types.test-d.ts',
   'create-keys.types.test-d.ts',
+  'create-keys-accepted.types.test-d.ts',
+  'no-exact-optional/create-keys.types.test-d.ts',
 ].map((name) => resolve(testDirectory, name));
 
 it(
-  'filters refuse undefined in an application that does not set exactOptionalPropertyTypes',
+  'filters and create() accept and refuse the same in an application that does not set exactOptionalPropertyTypes',
   () => {
     const config = ts.getParsedCommandLineOfConfigFile(
       resolve(testDirectory, '../tsconfig.json'),

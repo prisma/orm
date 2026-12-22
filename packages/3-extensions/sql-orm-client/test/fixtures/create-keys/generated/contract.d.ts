@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'084275cc270ddd8399cbdec4fb01b5a4ac16369bc7e5a78fd1982044f364d14b'>;
+  StorageHashBase<'888fa3d3d5be0f703ff16999823e559ae841a7f4ad87b72c2705107e543f2dc6'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -572,6 +572,19 @@ export namespace Models {
     owner: public_Person;
     readonly [RelationKeys]?: 'comments' | 'project' | 'owner';
   };
+  export type public_Notice = {
+    id: FieldOutputTypes['public']['Notice']['id'];
+    projectId: FieldOutputTypes['public']['Notice']['projectId'];
+    title: FieldOutputTypes['public']['Notice']['title'];
+    project: public_Project;
+    readonly [RelationKeys]?: 'project';
+  };
+  export type public_NoticeStamp = {
+    id: FieldOutputTypes['public']['NoticeStamp']['id'];
+    noticeId: FieldOutputTypes['public']['NoticeStamp']['noticeId'];
+    notice: public_Notice;
+    readonly [RelationKeys]?: 'notice';
+  };
   export type public_Page = {
     id: FieldOutputTypes['public']['Page']['id'];
     kind: 'article';
@@ -634,8 +647,9 @@ export namespace Models {
     name: FieldOutputTypes['public']['Project']['name'];
     assignments: public_Assignment[];
     events: public_AnyEvent[];
+    notices: public_Notice[];
     tasks: public_AnyTask[];
-    readonly [RelationKeys]?: 'assignments' | 'events' | 'tasks';
+    readonly [RelationKeys]?: 'assignments' | 'events' | 'notices' | 'tasks';
   };
   export type public_Share = {
     accountNumber: FieldOutputTypes['public']['Share']['accountNumber'];
@@ -710,6 +724,8 @@ export declare const models: {
     Invoice: Models.public_Invoice;
     Ledger: Models.public_Ledger;
     Milestone: Models.public_Milestone;
+    Notice: Models.public_Notice;
+    NoticeStamp: Models.public_NoticeStamp;
     Page: Models.public_Page;
     Person: Models.public_Person;
     Posting: Models.public_Posting;
@@ -1890,6 +1906,96 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly notice_stamps: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notice_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'notice_stamps_notice_id_idx_81bf085e';
+                  readonly prefix: 'notice_stamps_notice_id_idx';
+                  readonly columns: readonly ['notice_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notice_stamps';
+                    readonly columns: readonly ['notice_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly notices: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly project_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'notices_project_id_idx_6ad92603';
+                  readonly prefix: 'notices_project_id_idx';
+                  readonly columns: readonly ['project_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notices';
+                    readonly columns: readonly ['project_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'projects';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly pages: {
               columns: {
                 readonly id: {
@@ -2696,6 +2802,11 @@ type ContractBase = Omit<
     readonly events: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
     readonly folders: { readonly namespace: 'public' & NamespaceId; readonly model: 'Folder' };
     readonly ledgers: { readonly namespace: 'public' & NamespaceId; readonly model: 'Ledger' };
+    readonly notice_stamps: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'NoticeStamp';
+    };
+    readonly notices: { readonly namespace: 'public' & NamespaceId; readonly model: 'Notice' };
     readonly pages: { readonly namespace: 'public' & NamespaceId; readonly model: 'Page' };
     readonly people: { readonly namespace: 'public' & NamespaceId; readonly model: 'Person' };
     readonly postings: { readonly namespace: 'public' & NamespaceId; readonly model: 'Posting' };
@@ -3693,6 +3804,79 @@ type ContractBase = Omit<
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
           };
+          readonly Notice: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly projectId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly project: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Project';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['projectId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'notices';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly projectId: { readonly column: 'project_id' };
+                readonly title: { readonly column: 'title' };
+              };
+            };
+          };
+          readonly NoticeStamp: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly noticeId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly notice: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['noticeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'notice_stamps';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly noticeId: { readonly column: 'notice_id' };
+              };
+            };
+          };
           readonly Page: {
             readonly fields: {
               readonly id: {
@@ -4021,6 +4205,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'Event';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['projectId'];
+                };
+              };
+              readonly notices: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notice';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {

@@ -740,7 +740,7 @@ await db.Post.create({ title: 'Hello', comments: (comments) => comments.create([
 **What the types do not check.** `create()` refuses a row only when its type certainly lacks a key. In these cases the row compiles, and the database refuses it when a key is missing:
 
 - The row has a relation callback, and the key or its own callback may be there: it is optional or may be `undefined`, it is typed `any`, or only one form of a union of rows has it.
-- The row has a relation callback, and its type is `Parameters<typeof db.Post.create>[0]`.
+- The row has a relation callback, and its type is `Parameters<typeof db.Post.create>[0]`, or contains a type parameter, as in `{ title, comments, ...rest }` with a generic `rest`.
 - A callback returns an empty array, as in `author: (author) => (id ? author.connect({ id }) : [])`.
 - A row in a nested `create()` leaves out a field that a relation in the contract points to.
 

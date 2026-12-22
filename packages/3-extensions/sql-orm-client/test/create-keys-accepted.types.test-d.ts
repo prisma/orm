@@ -3,12 +3,13 @@ import { Collection } from '../src/collection';
 import type { ResolvedCreateInput } from '../src/types';
 import type { Contract } from './fixtures/create-keys/generated/contract';
 
-// Release 8.0.1 compiled each accepted call here, and each can work at run time, so a later 8.x release has to compile it too. Checked with and without `exactOptionalPropertyTypes`.
+// Release 8.0.1 compiled each accepted call here, and each can work at run time, so a later 8.x release has to compile it too. `without-exact-optional-property-types.test.ts` checks the file again without `exactOptionalPropertyTypes`.
 
 declare const projects: Collection<Contract, 'Project'>;
 declare const tasks: Collection<Contract, 'Task'>;
 declare const assignments: Collection<Contract, 'Assignment'>;
 declare const documents: Collection<Contract, 'Document'>;
+declare const notices: Collection<Contract, 'Notice'>;
 declare const elevenKeys: Collection<Contract, 'ElevenKeys'>;
 declare const condition: boolean;
 
@@ -19,6 +20,8 @@ type AssignmentRow = Parameters<typeof assignments.create>[0];
 
 declare const folder: NonNullable<DocumentRow['folder']>;
 declare const sheets: NonNullable<DocumentRow['sheets']>;
+declare const project: NonNullable<AssignmentRow['project']>;
+declare const person: NonNullable<AssignmentRow['person']>;
 
 describe('a row that may have its key is accepted beside another callback', () => {
   test('when the key is optional in the type of the row', () => {
@@ -31,6 +34,18 @@ describe('a row that may have its key is accepted beside another callback', () =
     expectTypeOf((input: { title: string; severity: string; projectId?: number }) =>
       bugs.create({ ...input, comments: (related) => related.create([{ body: 'Seen' }]) }),
     ).toBeFunction();
+  });
+
+  test('when only a relation of another model points to the key', () => {
+    expectTypeOf((input: { id?: number; title: string }) =>
+      notices.create({ ...input, project }),
+    ).toBeFunction();
+    expectTypeOf((input: { id?: number; title: string }) =>
+      notices.create({ ...input, project: (related) => related.connect({ id: 1 }) }),
+    ).toBeFunction();
+    notices.create(condition ? { id: 1, title: 'Closed', project } : { title: 'Closed', project });
+    // @ts-expect-error id is required
+    notices.create({ title: 'Closed', project });
   });
 
   test('when the callback of its own relation is optional', () => {
@@ -127,12 +142,37 @@ describe('a generic function compiles', () => {
     expectTypeOf(add).toBeFunction();
   });
 
-  test('but not when its row certainly lacks a key', () => {
-    function file<Row extends { title: string; sheets: typeof sheets }>(row: Row) {
-      // @ts-expect-error tenantId and folderNumber are required
-      return documents.create(row);
+  test('when its type parameter may bring the key', () => {
+    function withRest<Rest extends object>(rest: Rest) {
+      return [
+        assignments.create({ role: 'lead', project, ...rest }),
+        assignments.create({
+          role: 'lead',
+          project: (related) => related.connect({ id: 1 }),
+          ...rest,
+        }),
+      ];
     }
-    expectTypeOf(file).toBeFunction();
+    function withPerson<Part extends { personId: number } | { person: typeof person }>(part: Part) {
+      return [
+        assignments.create({ role: 'lead', project, ...part }),
+        assignments.create({
+          role: 'lead',
+          project: (related) => related.connect({ id: 1 }),
+          ...part,
+        }),
+      ];
+    }
+    function withKey<Key extends 'personId' | 'person'>(part: Pick<Required<AssignmentRow>, Key>) {
+      return assignments.create({ role: 'lead', project, ...part });
+    }
+    function assign<Row extends { role: string; project: typeof project }>(row: Row) {
+      return assignments.create(row);
+    }
+    withRest({ personId: 1 });
+    withPerson({ person });
+    withKey({ personId: 1 });
+    assign({ role: 'lead', project, personId: 1 });
   });
 });
 
@@ -170,12 +210,6 @@ describe('Parameters of create', () => {
       comments: (related) => related.create([{ body: 'Seen' }]),
     };
     bugs.create(bug);
-    const milestones = tasks.variant('milestone');
-    const milestone: Parameters<typeof milestones.create>[0] = {
-      title: 'Launch',
-      project: (related) => related.connect({ id: 1 }),
-    };
-    milestones.create(milestone);
     const assignment: AssignmentRow = {
       role: 'lead',
       project: (related) => related.connect({ id: 1 }),
