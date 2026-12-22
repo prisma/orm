@@ -33,6 +33,50 @@ describe('integration/pagination', () => {
   );
 
   it(
+    'cursor() refuses an order on a nullable column instead of skipping its null rows',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [
+          { id: 1, name: 'A', email: 'a@example.com', invitedById: 10 },
+          { id: 2, name: 'B', email: 'b@example.com' },
+          { id: 3, name: 'C', email: 'c@example.com', invitedById: 20 },
+          { id: 4, name: 'D', email: 'd@example.com' },
+          { id: 5, name: 'E', email: 'e@example.com', invitedById: 30 },
+        ]);
+        const users = createUsersCollection(runtime)
+          .select('id', 'invitedById')
+          .orderBy([(user) => user.invitedById.asc(), (user) => user.id.asc()]);
+        expect(await users.all()).toEqual([
+          { id: 1, invitedById: 10 },
+          { id: 3, invitedById: 20 },
+          { id: 5, invitedById: 30 },
+          { id: 2, invitedById: null },
+          { id: 4, invitedById: null },
+        ]);
+
+        for (const invitedById of [30, null]) {
+          await expect(
+            (async () => users.cursor({ invitedById, id: 5 }).all())(),
+          ).rejects.toMatchObject({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: { method: 'cursor', position: 1, problem: 'nullable-order-column' },
+          });
+        }
+
+        const invited = users.where((user) => user.invitedById.isNotNull()).limit(2);
+        expect(await invited.all()).toEqual([
+          { id: 1, invitedById: 10 },
+          { id: 3, invitedById: 20 },
+        ]);
+        expect(await invited.cursor({ invitedById: 20, id: 3 }).all()).toEqual([
+          { id: 5, invitedById: 30 },
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'limit() and offset() apply limit and offset to database results',
     async () => {
       await withCollectionRuntime(async (runtime) => {

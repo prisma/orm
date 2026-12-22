@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import { resolveUniqueKeyColumnSets } from '../collection-contract';
 import type { AliasedTable } from '../table-scope';
+import { conjunctsOf } from '../where-utils';
 
 export function pinsUniqueKey(
   contract: Contract<SqlStorage>,
@@ -14,13 +15,6 @@ export function pinsUniqueKey(
   return resolveUniqueKeyColumnSets(contract, namespaceId, tableName).some((key) =>
     key.every((column) => pinned.has(column)),
   );
-}
-
-function conjunctsOf(where: AnyExpression | undefined): readonly AnyExpression[] {
-  if (where === undefined) {
-    return [];
-  }
-  return where.kind === 'and' ? where.exprs.flatMap(conjunctsOf) : [where];
 }
 
 function pinnedColumns(alias: string, expr: AnyExpression): string[] {

@@ -1,6 +1,16 @@
-import { type AnyExpression, OrderByItem } from '@internal/sql-relational-core/ast';
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import {
+  type AnyExpression,
+  type BinaryOp,
+  type ColumnRef,
+  OrderByItem,
+} from '@internal/sql-relational-core/ast';
 import { isOrderByNulls } from '@internal/sql-relational-core/family-wiring';
+import { resolveColumn } from './column-codec';
 import { ormError } from './orm-errors';
+import type { AliasedTable } from './table-scope';
+import { conjunctsOf } from './where-utils';
 
 /**
  * A keyset needs an order and a cursor value for every order axis, so the order must not be empty and each item must be a plain column without null placement.
@@ -32,6 +42,73 @@ export function assertCursorCompatibleOrder(
       );
     }
   });
+}
+
+const NULL_NEVER_COMPARES =
+  'A cursor compares each ordered column with its value, and a comparison with a null is never true, so the pages would leave out rows without an error.';
+
+/** Comparisons that are never true for a null. `notIn` is not one: with an empty list it is true for every row. */
+const NULL_REJECTING_OPS: ReadonlySet<BinaryOp> = new Set([
+  'eq',
+  'neq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'like',
+  'in',
+]);
+
+function leavesNullsOut(condition: AnyExpression, column: ColumnRef): boolean {
+  const isColumn = (expr: AnyExpression) =>
+    expr.kind === 'column-ref' && expr.table === column.table && expr.column === column.column;
+  if (condition.kind === 'null-check') {
+    return !condition.isNull && isColumn(condition.expr);
+  }
+  return (
+    condition.kind === 'binary' &&
+    NULL_REJECTING_OPS.has(condition.op) &&
+    (isColumn(condition.left) || isColumn(condition.right))
+  );
+}
+
+/**
+ * Refuses an ordered column that may be null, unless a filter leaves its nulls out, and a cursor value that is null. The filter may be added after `cursor()`, so this is checked when the query is planned.
+ */
+export function assertCursorComparesNoNull(
+  contract: Contract<SqlStorage>,
+  table: AliasedTable,
+  filters: readonly AnyExpression[],
+  order: { readonly column: string; readonly position: number; readonly value: unknown },
+): void {
+  const { column, position, value } = order;
+  const { namespaceId, tableName } = table.storage;
+  const columnRef = table.column(column);
+  if (
+    resolveColumn(contract, namespaceId, tableName, column)?.nullable === true &&
+    !filters.flatMap(conjunctsOf).some((condition) => leavesNullsOut(condition, columnRef))
+  ) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `cursor() cannot key on orderBy item ${position}: column "${column}" may be null`,
+      {
+        why: NULL_NEVER_COMPARES,
+        fix: "Leave the null rows out with a where() that calls isNotNull() on the column's field, order by columns that are never null, or paginate with limit() and offset().",
+        meta: { method: 'cursor', position, column, problem: 'nullable-order-column' },
+      },
+    );
+  }
+  if (value === null) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `cursor() cannot start after a null: the value for column "${column}" is null`,
+      {
+        why: NULL_NEVER_COMPARES,
+        fix: 'Pass the value the last row of the previous page has.',
+        meta: { method: 'cursor', position, column, problem: 'null-cursor-value' },
+      },
+    );
+  }
 }
 
 /**
