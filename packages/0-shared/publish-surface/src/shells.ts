@@ -1161,6 +1161,19 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           subpaths: ['codec-types', 'column-types', 'control', 'pack', 'runtime'],
         },
         {
+          dir: 'packages/3-extensions/ltree',
+          name: '@internal/extension-ltree',
+          entry: 'ltree',
+          subpaths: [
+            'codec-types',
+            'column-types',
+            'control',
+            'operation-types',
+            'pack',
+            'runtime',
+          ],
+        },
+        {
           dir: 'packages/3-extensions/pg_trgm',
           name: '@internal/extension-pg_trgm',
           entry: 'pg_trgm',

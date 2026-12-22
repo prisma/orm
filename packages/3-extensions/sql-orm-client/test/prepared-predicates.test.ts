@@ -411,7 +411,7 @@ describe('structured nullable prepared comparisons', () => {
         'public',
         'User',
         { id: optional },
-        createCollectionTables(getTestContext().contract, 'public', 'User').root,
+        createCollectionTables(getTestContext().contract, 'public', 'User'),
       ),
     ).toEqual(new BinaryExpr('isNotDistinctFrom', column, optional.buildAst()));
   });
