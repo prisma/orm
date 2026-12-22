@@ -21,4 +21,4 @@ Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` 
 node .agents/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts <folder>
 ```
 
-With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`.
+With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`. Then rebuild and republish the extension. The script adds `"formatVersion": 1` to each file that lacks it and changes nothing else, so no hash changes.
