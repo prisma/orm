@@ -246,18 +246,6 @@ type FirstArguments = [filter?: unknown, configure?: (meta: MetaBuilder<'read'>)
 
 type WriteConfigure = (meta: MetaBuilder<'write'>) => void;
 
-/** The shorthand filter of the collection a method is called on, read from the receiver so that a conditional between a collection and its variant takes the filter both accept. */
-type ReceiverShorthandFilter<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  Self extends HasTypeState,
-> = ShorthandWhereFilter<
-  TContract,
-  CollectionTypeStateOf<Self>['nsId'],
-  ModelName,
-  CollectionTypeStateOf<Self>['variantValue']
->;
-
 type CollectionFieldName<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -516,14 +504,14 @@ export class CollectionBase<
   where<Self>(this: Self, input: WhereDirectInput): Filtered<Self>;
   where<Self, Given extends object>(
     this: Self,
+    filters: CheckedFilter<Given, ShorthandWhereFilter<TContract, State['nsId'], ModelName>>,
+  ): Filtered<Self>;
+  where<Self, Given extends object>(
+    this: Self,
     filters: CheckedFilter<
       Given,
       ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>
     >,
-  ): Filtered<Self>;
-  where<Self extends HasTypeState, Given extends object>(
-    this: Self,
-    filters: CheckedFilter<Given, ReceiverShorthandFilter<TContract, ModelName, Self>>,
   ): Filtered<Self>;
   where<Given>(
     filters: CheckedFilter<
@@ -1941,15 +1929,15 @@ export class CollectionBase<
     this: Self,
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow & HasTypeState, Given extends object>(
+  async first<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedFilter<
       Given,
-      ReceiverShorthandFilter<TContract, ModelName, Self>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self> | null>;
@@ -1980,16 +1968,16 @@ export class CollectionBase<
     this: Self,
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self> | null>;
-  async first<Self extends HasRow & HasTypeState, Given extends object>(
+  async first<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedFilter<
       Given,
-      ReceiverShorthandFilter<TContract, ModelName, Self>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
@@ -2031,15 +2019,15 @@ export class CollectionBase<
     this: Self,
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow & HasTypeState, Given extends object>(
+  async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedFilter<
       Given,
-      ReceiverShorthandFilter<TContract, ModelName, Self>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Promise<CollectionRowOf<Self>>;
@@ -2070,16 +2058,16 @@ export class CollectionBase<
     this: Self,
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async firstOrThrow<Self extends HasRow & HasTypeState, Given extends object>(
+  async firstOrThrow<Self extends HasRow, Given extends object>(
     this: Self,
     filter: CheckedFilter<
       Given,
-      ReceiverShorthandFilter<TContract, ModelName, Self>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,

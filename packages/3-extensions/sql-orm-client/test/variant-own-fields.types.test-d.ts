@@ -113,6 +113,25 @@ describe('after variant(), reads', () => {
   });
 });
 
+describe('after variant(), prepared reads', () => {
+  test('filter on a field of the variant in object form', () => {
+    bugs.prepared.first({ severity: 'low' });
+    bugs.prepared.first({ severity: 'low' }, () => {});
+    features.prepared.firstOrThrow({ priority: 1, title: 'Dark mode' });
+    features.prepared.firstOrThrow({ priority: 1 }, () => {});
+    // @ts-expect-error priority is a field of Feature
+    bugs.prepared.first({ priority: 1 });
+    // @ts-expect-error severity is a field of Bug
+    features.prepared.firstOrThrow({ severity: 'low' });
+  });
+
+  test('aggregate a field of the variant', () => {
+    features.prepared.aggregate((a) => ({ sum: a.sum('priority') }));
+    // @ts-expect-error priority is a field of Feature
+    bugs.prepared.aggregate((a) => ({ sum: a.sum('priority') }));
+  });
+});
+
 describe('select and include before variant()', () => {
   test('stay in the row', async () => {
     expectTypeOf(await tasks.select('id', 'title').variant('bug').all()).toEqualTypeOf<

@@ -16,6 +16,12 @@ const bugs = tasks.variant('bug');
 const either = flag ? bugs : tasks;
 type EitherRow = CollectionRowOf<typeof bugs> | CollectionRowOf<typeof tasks>;
 
+test('where takes an object filter on a conditional between a collection and its variant', () => {
+  either.where({ title: 'x' });
+  // @ts-expect-error severity is a field of the variant, which only one branch is narrowed to
+  either.where({ severity: 'high' });
+});
+
 describe('first and firstOrThrow on a conditional between a collection and its variant', () => {
   test('take no filter, a callback, an object and a configure callback', async () => {
     expectTypeOf(await either.first()).toEqualTypeOf<EitherRow | null>();
