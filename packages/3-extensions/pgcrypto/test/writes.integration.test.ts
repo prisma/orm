@@ -1,0 +1,198 @@
+/**
+ * pgcrypto where a value is written. `update` in the SQL query builder and the ORM client takes an operation. `create`, `insert` and `upsert` take values only: compute the value with a query first, or write the row with a raw statement.
+ */
+
+import postgres from '@internal/postgres/runtime';
+import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import pgcrypto from '../src/exports/runtime';
+import { contract } from './fixtures/contract';
+import { controlClient } from './helpers/control';
+
+describe('pgcrypto where a value is written', {
+  concurrent: false,
+  timeout: timeouts.spinUpPpgDev,
+}, () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let db: ReturnType<typeof postgres<typeof contract>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+
+  const postgresRows = (sql: string, params: readonly unknown[] = []) =>
+    withClient(
+      database.connectionString,
+      async (client) => (await client.query(sql, [...params])).rows,
+    );
+
+  const hashes = (password: string) =>
+    postgresRows(
+      'SELECT id, "passwordHash" = crypt($1, "passwordHash") AS matches FROM account ORDER BY id',
+      [password],
+    );
+
+  const logIn = (email: string, password: string) =>
+    db.orm.public.Account.where({ email })
+      .where((a, { fns }) => fns.eq(a.passwordHash, fns.pgcryptoCrypt(password, a.passwordHash)))
+      .select('id')
+      .first();
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+    const init = await control.dbInit(contract);
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    db = postgres({ contract, url: database.connectionString, extensions: [pgcrypto] });
+  }, timeouts.spinUpPpgDev);
+
+  beforeEach(async () => {
+    await postgresRows('DELETE FROM account');
+    await db.orm.public.Account.createAndCount([
+      { id: 1, email: 'ada@example.com' },
+      { id: 2, email: 'bo@example.com' },
+    ]);
+  });
+
+  afterAll(async () => {
+    await db?.close();
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  it('hashes a password in an update of the SQL query builder', async () => {
+    const password = 'correct horse';
+    await db.execute(
+      db.sql.public.account
+        .update((_, fns) => ({
+          passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf')),
+        }))
+        .where((f, fns) => fns.eq(f.id, 1))
+        .build(),
+    );
+
+    expect(await hashes(password)).toEqual([
+      { id: 1, matches: true },
+      { id: 2, matches: null },
+    ]);
+  });
+
+  it('hashes a password in updateFirst of the ORM client', async () => {
+    const password = 'correct horse';
+    await db.orm.public.Account.where({ id: 1 }).updateFirst((_, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf')),
+    }));
+
+    expect(await hashes(password)).toEqual([
+      { id: 1, matches: true },
+      { id: 2, matches: null },
+    ]);
+  });
+
+  it('hashes a password in updateAll of the ORM client', async () => {
+    const password = 'correct horse';
+    await db.orm.public.Account.where({ id: 1 }).updateAll((_, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf')),
+    }));
+
+    expect(await hashes(password)).toEqual([
+      { id: 1, matches: true },
+      { id: 2, matches: null },
+    ]);
+  });
+
+  it('hashes a password in updateAndCount of the ORM client', async () => {
+    const password = 'correct horse';
+    await db.orm.public.Account.where({ id: 1 }).updateAndCount((_, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf')),
+    }));
+
+    expect(await hashes(password)).toEqual([
+      { id: 1, matches: true },
+      { id: 2, matches: null },
+    ]);
+  });
+
+  it('encrypts a column of each row in an update', async () => {
+    await db.orm.public.Account.where({ id: 1 }).updateAndCount({ note: 'meet at noon' });
+    await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
+      secret: fns.pgcryptoPgpSymEncrypt(a.note, 'phrase'),
+      note: null,
+    }));
+
+    const read = db.sql.public.account
+      .select('id', 'note')
+      .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, 'phrase') }))
+      .where((f, fns) => fns.eq(f.id, 1))
+      .build();
+
+    expect(await db.query(read).toArray()).toEqual([{ id: 1, note: null, read: 'meet at noon' }]);
+  });
+
+  it('creates a row with a hash computed by a query first', async () => {
+    const password = 'correct horse';
+    const [row] = await db
+      .query(
+        db.raw.sql`SELECT crypt(${password}, gen_salt('bf')) AS "passwordHash"`
+          .returnsRow({ passwordHash: 'pg/text@1' })
+          .build(),
+      )
+      .toArray();
+    await db.orm.public.Account.create({
+      id: 3,
+      email: 'cy@example.com',
+      passwordHash: row?.passwordHash ?? null,
+    });
+
+    expect(await logIn('cy@example.com', password)).toEqual({ id: 3 });
+  });
+
+  it('inserts a row and hashes its password in one raw statement', async () => {
+    const password = 'correct horse';
+    await db.execute(
+      db.raw.sql`INSERT INTO "public"."account" ("id", "email", "passwordHash")
+        VALUES (${3}, ${'cy@example.com'}, crypt(${password}, gen_salt('bf')))`
+        .affectedCount()
+        .build(),
+    );
+
+    expect(await logIn('cy@example.com', password)).toEqual({ id: 3 });
+  });
+
+  it('finds the row for a right password only', async () => {
+    await db.orm.public.Account.where({ id: 1 }).updateAndCount((_, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt('correct horse', fns.pgcryptoGenSalt('bf')),
+    }));
+
+    expect({
+      right: await logIn('ada@example.com', 'correct horse'),
+      wrong: await logIn('ada@example.com', 'Correct horse'),
+      empty: await logIn('ada@example.com', ''),
+      noHash: await logIn('bo@example.com', 'correct horse'),
+      unknown: await logIn('nobody@example.com', 'correct horse'),
+    }).toEqual({ right: { id: 1 }, wrong: null, empty: null, noHash: null, unknown: null });
+  });
+
+  // The types refuse these calls (see operations.types.test-d.ts). This pins what happens without them.
+  it('stores the JSON of an operation that create, insert or upsert is given past the types', async () => {
+    let operation: unknown;
+    db.sql.public.account.select('hash', (_, fns) => {
+      const hash = fns.pgcryptoCrypt('correct horse', fns.pgcryptoGenSalt('bf'));
+      operation = hash;
+      return hash;
+    });
+    const passwordHash = operation as string;
+
+    await db.orm.public.Account.create({ id: 3, email: 'c', passwordHash });
+    await db.execute(db.sql.public.account.insert([{ id: 4, email: 'd', passwordHash }]).build());
+    await db.orm.public.Account.upsert({
+      create: { id: 1, email: 'ada@example.com' },
+      update: { passwordHash },
+    });
+
+    const json = '{"returnType":{"codecId":"pg/text@1","nullable":false}}';
+    expect(await postgresRows('SELECT id, "passwordHash" FROM account ORDER BY id')).toEqual([
+      { id: 1, passwordHash: json },
+      { id: 2, passwordHash: null },
+      { id: 3, passwordHash: json },
+      { id: 4, passwordHash: json },
+    ]);
+  });
+});

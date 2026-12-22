@@ -8,6 +8,7 @@ import {
   PG_INT4_CODEC_ID,
   PG_TEXT_CODEC_ID,
 } from '@internal/target-postgres/codec-ids';
+import { structuredError } from '@internal/utils/structured-error';
 import type { QueryOperationTypes } from '../types/operation-types';
 
 const TEXT_REF = { codecId: PG_TEXT_CODEC_ID } as const;
@@ -23,25 +24,31 @@ const text = (value: unknown): Argument => ({ value, codec: TEXT_REF });
 const bytea = (value: unknown): Argument => ({ value, codec: BYTEA_REF });
 const int4 = (value: unknown): Argument => ({ value, codec: INT4_REF });
 
-/** Calls the pgcrypto function with the arguments given, leaving out the optional ones at the end that are absent. */
+/** Calls the pgcrypto function with the arguments given. An `undefined` argument is refused: bound as a parameter it would be `null`, and dropped it would silently take the function's default, such as a weak iteration count in `gen_salt`. */
 function call<Result extends string>(
   method: string,
   sqlFunction: string,
   result: Result,
-  ...args: readonly (Argument | undefined)[]
+  ...args: readonly [Argument, ...Argument[]]
 ) {
-  const given = args.filter((argument) => argument !== undefined);
-  const placeholders = given.map((_, index) => (index === 0 ? '{{self}}' : `{{arg${index - 1}}}`));
+  const missing = args.findIndex(({ value }) => value === undefined);
+  if (missing >= 0) {
+    throw structuredError(
+      'RUNTIME.ARGUMENT_INVALID',
+      `${method} received undefined as argument ${missing + 1}. Pass a value, or leave an optional argument out of the call.`,
+      { meta: { helper: method, argument: missing + 1, received: 'undefined' } },
+    );
+  }
+  const [first, ...rest] = args;
+  const placeholders = ['{{self}}', ...rest.map((_, index) => `{{arg${index}}}`)];
+  const toSqlExpression = ({ value, codec }: Argument) => toExpr(value, codec);
   return buildOperation({
     method,
-    args: given.map(({ value, codec }) => toExpr(value, codec)),
+    args: [toSqlExpression(first), ...rest.map(toSqlExpression)],
     returns: { codecId: result, nullable: false },
     lowering: { targetFamily: 'sql', template: `${sqlFunction}(${placeholders.join(', ')})` },
   });
 }
-
-const optional = (argument: (value: unknown) => Argument, value: unknown) =>
-  value === undefined ? undefined : argument(value);
 
 const TEXTUAL = { traits: ['textual'] } as const;
 
@@ -63,37 +70,37 @@ export function pgcryptoQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         call('pgcryptoCrypt', 'crypt', PG_TEXT_CODEC_ID, text(password), text(salt)),
     },
     pgcryptoGenSalt: {
-      impl: (type, iterationCount) =>
+      impl: (type, ...iterationCount) =>
         call(
           'pgcryptoGenSalt',
           'gen_salt',
           PG_TEXT_CODEC_ID,
           text(type),
-          optional(int4, iterationCount),
+          ...iterationCount.map(int4),
         ),
     },
     pgcryptoPgpSymEncrypt: {
       self: TEXTUAL,
-      impl: (data, passphrase, options) =>
+      impl: (data, passphrase, ...options) =>
         call(
           'pgcryptoPgpSymEncrypt',
           'pgp_sym_encrypt',
           PG_BYTEA_CODEC_ID,
           text(data),
           text(passphrase),
-          optional(text, options),
+          ...options.map(text),
         ),
     },
     pgcryptoPgpSymDecrypt: {
       self: BYTEA_REF,
-      impl: (message, passphrase, options) =>
+      impl: (message, passphrase, ...options) =>
         call(
           'pgcryptoPgpSymDecrypt',
           'pgp_sym_decrypt',
           PG_TEXT_CODEC_ID,
           bytea(message),
           text(passphrase),
-          optional(text, options),
+          ...options.map(text),
         ),
     },
     pgcryptoGenRandomBytes: {

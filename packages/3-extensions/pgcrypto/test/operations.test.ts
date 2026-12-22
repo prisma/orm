@@ -18,6 +18,9 @@ const ordered = (sql: string, params: readonly unknown[]) => ({
 
 const secret = new Uint8Array([1, 2, 3]);
 
+// What a value missing at run time looks like to a project without type checks on it.
+const missing = undefined as unknown as string;
+
 // A bytea result compares for equality only, so the ORM uses it in `where`.
 const filtered = (sql: string, params: readonly unknown[]) => ({
   sql: `SELECT "account"."id" AS "id" FROM "public"."account" WHERE ${sql}`,
@@ -163,5 +166,32 @@ describe('the SQL each pgcrypto operation renders', () => {
       .build();
 
     expect(db.toSql(plan)).toEqual(selected('gen_random_bytes($1)', [16]));
+  });
+
+  it.each([
+    [
+      'pgcryptoGenSalt',
+      2,
+      () => db.sql.public.account.select('h', (_, fns) => fns.pgcryptoGenSalt('bf', undefined)),
+    ],
+    [
+      'pgcryptoCrypt',
+      2,
+      () => db.sql.public.account.select('h', (_, fns) => fns.pgcryptoCrypt('pw', missing)),
+    ],
+    [
+      'pgcryptoPgpSymEncrypt',
+      3,
+      () => accounts.where((a) => a.email.pgcryptoPgpSymEncrypt('phrase', undefined).eq(secret)),
+    ],
+    [
+      'pgcryptoPgpSymDecrypt',
+      3,
+      () => accounts.where((a) => a.secret.pgcryptoPgpSymDecrypt('phrase', undefined).eq('x')),
+    ],
+  ])('%s refuses undefined as argument %i', (method, argument, query) => {
+    expect(query).toThrow(
+      `${method} received undefined as argument ${argument}. Pass a value, or leave an optional argument out of the call.`,
+    );
   });
 });

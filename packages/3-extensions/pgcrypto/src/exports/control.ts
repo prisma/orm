@@ -11,5 +11,4 @@ const pgcryptoExtensionDescriptor: SqlControlExtensionDescriptor<'postgres'> = {
   }),
 };
 
-export { pgcryptoExtensionDescriptor };
 export default pgcryptoExtensionDescriptor;
