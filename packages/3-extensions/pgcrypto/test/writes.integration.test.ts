@@ -49,7 +49,11 @@ describe('pgcrypto where a value is written', {
         .returnsRow({ passwordHash: 'pg/text@1' })
         .build(),
     );
-    await db.orm.public.Account.create({ id, email, passwordHash: row?.passwordHash ?? null });
+    await db.orm.public.Account.select('id', 'email').create({
+      id,
+      email,
+      passwordHash: row?.passwordHash ?? null,
+    });
   };
 
   const insertAccount = async (id: number, email: string, password: string) => {
@@ -136,16 +140,33 @@ describe('pgcrypto where a value is written', {
     ]);
   });
 
+  it('hashes the plaintext passwords of existing rows, each with its own salt', async () => {
+    await db.orm.public.Account.where((a) => a.id.gt(0)).updateAll({ note: 'correct horse' });
+
+    await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAndCount((a, { fns }) => ({
+      passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
+      note: null,
+    }));
+    const [first, second] = await db.orm.public.Account.select('passwordHash').all();
+
+    expect(await hashes('correct horse')).toEqual([
+      { id: 1, matches: true },
+      { id: 2, matches: true },
+    ]);
+    expect(first?.passwordHash).not.toEqual(second?.passwordHash);
+  });
+
   it('encrypts a column of each row in an update', async () => {
+    const key = 'phrase';
     await db.orm.public.Account.where({ id: 1 }).updateAndCount({ note: 'meet at noon' });
     await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
-      secret: fns.pgcryptoPgpSymEncrypt(a.note, 'phrase'),
+      secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
       note: null,
     }));
 
     const read = db.sql.public.account
       .select('id', 'note')
-      .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, 'phrase') }))
+      .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, key) }))
       .where((f, fns) => fns.eq(f.id, 1))
       .build();
 

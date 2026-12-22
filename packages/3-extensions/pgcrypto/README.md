@@ -19,7 +19,7 @@ The pack adds no type and no index. It adds query operations.
 Read this before you use the operations.
 
 - **The database server sees your plain text.** Passwords, keys and data travel between your application and pgcrypto in clear text. Connect locally or over SSL, and trust the database's system and database administrators. If you cannot, hash or encrypt in your application instead. See [pgcrypto's security limitations](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-NOTES-SEC-LIMITS).
-- **Passwords and keys can end up in logs.** Prisma sends them as query parameters. PostgreSQL writes parameter values to its log when it logs statements (`log_statement`, `log_min_duration_statement`), in full unless [`log_parameter_max_length`](https://www.postgresql.org/docs/current/runtime-config-logging.html#GUC-LOG-PARAMETER-MAX-LENGTH) says otherwise. Middleware that logs parameters and monitoring tools that capture them keep them too.
+- **Passwords and keys can end up in logs.** Prisma sends them as query parameters. PostgreSQL writes parameter values to its log when it logs statements (`log_statement`, `log_min_duration_statement`), in full unless [`log_parameter_max_length`](https://www.postgresql.org/docs/current/runtime-config-logging.html#GUC-LOG-PARAMETER-MAX-LENGTH) says otherwise. A slow password hash is the kind of statement `log_min_duration_statement` catches. Set `log_parameter_max_length = 0` to keep values out of those logs, and `log_parameter_max_length_on_error` at its default, `0`. Middleware that logs parameters and monitoring tools that capture them keep them too.
 - **`digest` and `hmac` are not for passwords.** They are fast, so a stolen hash can be guessed fast. Use `crypt` with `gen_salt`, which are slow on purpose and salted.
 
 ## Declare the extension
@@ -144,7 +144,7 @@ So `control` goes in `prisma.config.ts`, `runtime` in the client, and `pack` in 
 - A `Uint8Array` result has `eq` and the other equality methods, and no ordering or `like`.
 - A value PostgreSQL refuses fails the whole query: an unknown algorithm, a salt that is empty, an empty passphrase (`Illegal argument to function`), a wrong passphrase or a damaged message (`Wrong key or corrupt data`).
 
-In the ORM client, the operations are in `where` and `orderBy`. To select a computed value, such as a decrypted text, use the SQL query builder.
+In the ORM client, the operations are in `where`, `orderBy` and the values of `update`. To select a computed value, such as a decrypted text, use the SQL query builder.
 
 ## Passwords
 
@@ -180,7 +180,11 @@ const [row] = await db.query(
     .returnsRow({ passwordHash: 'pg/text@1' })
     .build(),
 );
-await db.orm.public.Account.create({ id, email, passwordHash: row?.passwordHash ?? null });
+await db.orm.public.Account.select('id', 'email').create({
+  id,
+  email,
+  passwordHash: row?.passwordHash ?? null,
+});
 ```
 
 or insert the row in one raw statement, which fills only the columns it names and the database's own defaults:
@@ -193,6 +197,8 @@ await db.execute(
     .build(),
 );
 ```
+
+A write returns the whole row, the hash with it, so name the fields you want back with `select` before you send a row to a client.
 
 A `varchar` column does not take the `text` result of `pgcryptoCrypt` as it is. Wrap it: ``fns.raw`${fns.pgcryptoCrypt(password, fns.pgcryptoGenSalt('bf', 12))}`.returns('sql/varchar@1')``. A `bf` hash is 60 characters.
 
@@ -207,11 +213,24 @@ const account = await db.orm.public.Account.where({ email })
   .first();
 ```
 
-`account` is `null` for a wrong password, an unknown email and a row without a hash.
+`account` is `null` for a wrong password, an unknown email and a row without a hash. An unknown email answers faster, because nothing is hashed, so response times can show which emails have an account.
+
+### Hashing passwords you stored as plain text
+
+Add the hash as an optional field beside the old column, then hash every row in one update. Here `note` stands for the old column:
+
+```typescript
+await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAndCount((a, { fns }) => ({
+  passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
+  note: null,
+}));
+```
+
+Each row gets its own salt. The update is one transaction that takes the time of one slow hash for every row, and holds its row locks until it ends, so on a large table update a range of rows at a time. Remove the old column afterwards. Do not tell the migration planner that the old column was renamed to the hash: a rename keeps the plain text. Backups and replicas taken before still hold it.
 
 ### Choosing an algorithm for `gen_salt`
 
-Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password.
+Use `'bf'` (Blowfish). It is slow on purpose, its salt has 128 bits, and you can raise its iteration count as computers get faster. It reads only the first 72 bytes of a password, so refuse a longer one in your application.
 
 The count of `'bf'` goes from 4 to 31 and is 6 when you leave it out. Each step up roughly doubles the time of a hash, on your database server, for every password you store or check. Time it there and pick a count: pgcrypto's documentation calls more than 100 hashes a second probably too fast, and fewer than 4 a second too slow to use. The `12` in the examples is a starting point.
 
@@ -223,7 +242,7 @@ Encrypt in an update:
 
 ```typescript
 await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAll((a, { fns }) => ({
-  secret: fns.pgcryptoPgpSymEncrypt(a.note, 'phrase'),
+  secret: fns.pgcryptoPgpSymEncrypt(a.note, key),
   note: null,
 }));
 ```
@@ -233,16 +252,20 @@ and decrypt in a query of the SQL query builder:
 ```typescript
 const read = db.sql.public.account
   .select('id', 'note')
-  .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, 'phrase') }))
+  .select((f, fns) => ({ read: fns.pgcryptoPgpSymDecrypt(f.secret, key) }))
   .where((f, fns) => fns.eq(f.id, 1))
   .build();
 ```
 
-`'phrase'` stands for a key your application keeps outside the database.
+`key` is a passphrase your application keeps outside the database, such as in an environment variable.
 
 - Encrypting the same text twice gives different bytes, so you cannot search an encrypted column by encrypting the value again. A filter that decrypts it reads every row.
 - One row encrypted with another passphrase fails the whole query.
 - The default cipher is AES-128. Pass `'cipher-algo=aes256'` as `options` for AES-256. See [the PGP options](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PGP-ENC-FUNCS).
+
+## Tokens
+
+A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store `pgcryptoDigest(token, 'sha256')` and look the row up by that value. Encrypt a token only when you must read it back. `create` does not take `pgcryptoGenRandomBytes`, so when you need the token in your application, make it there, with `randomBytes` from `node:crypto`.
 
 ## Prisma 7 projects
 
