@@ -2559,7 +2559,7 @@ The new capability keys change what a database's contract signature records (its
 
 **Signing also affects checkouts that are still on `8.0.0-rc.29`,** such as open branches whose CI checks one shared database. Once this release has signed that database, their `prisma db verify` fails. Their `db migrate` and `migration status` still work, but if this upgrade applied a migration there, their `db migrate` fails too. Merge the upgrade into each branch, or give its CI a database of its own. Do not run `prisma db sign` or `prisma db update` from the old checkout, although its errors suggest them: both sign the database back, so that `db verify` fails on this release, and `db update` also undoes what the upgrade changed there, such as a new check constraint.
 
-- **If you revert the upgrade,** and it applied no migration to that database, signing back is right: run `prisma db sign` of `8.0.0-rc.29` in that deploy, before its `db verify`. If it did apply one, `db migrate` of `8.0.0-rc.29` fails there: stop and tell the user.
+- **If you revert the upgrade,** signing back is right, whether or not it applied a migration to that database: in that deploy, run `prisma db sign --no-advance-ref` of `8.0.0-rc.29` before its `db migrate` and `db verify`. The database keeps what the upgrade changed there, such as a new check constraint.
 - **An open branch that adds a migration** must run `prisma contract emit` again after it takes in the upgrade, and commit the snapshot that changes. Otherwise `prisma db sign <ref>` signs the old keys, and `db verify` fails.
 
 Which commands to run depends on how the project changes its databases:
