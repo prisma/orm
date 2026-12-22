@@ -19,7 +19,7 @@ help: Run "pnpm approve-builds" to pick which dependencies should be allowed to 
   why: pnpm exited with code 1.
 ```
 
-`init` stops there. It shows what pnpm said and says that the install failed. The user decides about the script with `pnpm approve-builds`, runs the install again with the command that `init`'s next action, "Run the install yourself", gives, and then runs `prisma orm init` again, because the steps after the install have not run yet.
+`init` stops there. It shows what pnpm said and says that the install failed. The user decides about the build script with `pnpm approve-builds`, runs the install again with the command that `init`'s next action, "Run the install yourself", gives, and then runs `prisma orm init` again, because the steps after the install have not run yet.
 
 ## Decision
 
