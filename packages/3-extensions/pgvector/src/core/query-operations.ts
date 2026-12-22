@@ -116,13 +116,7 @@ export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOpera
         buildOperation({
           method: 'subvector',
           args: [toExpr(self, codecOf(self)), toExpr(start, INT4_REF), toExpr(count, INT4_REF)],
-          returns: {
-            codecId: VECTOR_CODEC_ID,
-            nullable: false,
-            ...(typeof count === 'number'
-              ? { codec: { codecId: VECTOR_CODEC_ID, typeParams: { length: count } } }
-              : {}),
-          },
+          returns: { codecId: VECTOR_CODEC_ID, nullable: false },
           lowering: { targetFamily: 'sql', template: 'subvector({{self}}, {{arg0}}, {{arg1}})' },
         }),
     },

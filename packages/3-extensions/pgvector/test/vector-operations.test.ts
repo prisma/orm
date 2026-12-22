@@ -147,11 +147,11 @@ describe('pgvector operations render through fns', () => {
       '(l2_normalize("item"."embedding"))::halfvec(3) <-> ($1::vector)::halfvec(3)',
     ],
     [
-      'a subvector, whose dimension is its count',
+      'a subvector, whose dimension is not known',
       item.select('value', (f, fns) =>
         fns.l2Distance(fns.subvector(f.embedding, 1, 2), [1, 0], half),
       ),
-      '(subvector("item"."embedding", $1, $2))::halfvec(2) <-> ($3::vector)::halfvec(2)',
+      '(subvector("item"."embedding", $1, $2))::halfvec <-> ($3::vector)::halfvec',
     ],
   ])('%s at half precision', (_name, query, sql) => {
     expect(rendered(query)).toBe(selecting(sql));

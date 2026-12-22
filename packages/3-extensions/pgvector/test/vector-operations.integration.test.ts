@@ -198,6 +198,7 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
           .select('norm', (f, fns) => fns.vectorNorm(f.embedding))
           .select('normalized', (f, fns) => fns.l2Normalize(f.embedding))
           .select('tail', (f, fns) => fns.subvector(f.embedding, 2, 2))
+          .select('pastTheEnd', (f, fns) => fns.subvector(f.embedding, 2, 5))
           .select('bits', (f, fns) => fns.binaryQuantize(f.embedding))
           .select('normalizedDistance', (f, fns) => fns.l2Distance(fns.l2Normalize(f.embedding), q))
           .build(),
@@ -209,6 +210,7 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
       norm: 5,
       normalized: [expect.closeTo(0.6, 6), expect.closeTo(0.8, 6), 0],
       tail: [4, 0],
+      pastTheEnd: [4, 0],
       bits: '110',
       normalizedDistance: expect.closeTo(Math.sqrt(0.4 ** 2 + 0.2 ** 2 + 0), 6),
     });

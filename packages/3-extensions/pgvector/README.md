@@ -238,7 +238,7 @@ fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
 // ("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)
 ```
 
-The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector: `l2Normalize` keeps its vector's dimension, and `subvector(start, count)` with a number `count` has dimension `count`. When the dimension is not known, for a column declared without one (`vector()`) or a `subvector` whose `count` is an expression, the cast is to `halfvec` with no dimension, which no index of this form covers.
+The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector: `l2Normalize` keeps its vector's dimension. When the dimension is not known, for a column declared without one (`vector()`) or a `subvector`, which returns fewer than `count` dimensions when the range runs past the end, the cast is to `halfvec` with no dimension, which no index of this form covers.
 
 ### What to know about this form
 
@@ -322,7 +322,7 @@ await db.orm.public.Item.orderBy((p) => p.embedding.innerProduct(queryVector, { 
 | `vectorDims()` | `vector_dims(a)` | The number of dimensions, a `number`. | `where((p) => p.embedding.vectorDims().eq(3))` |
 | `vectorNorm()` | `vector_norm(a)` | The Euclidean length, a `number`. | `where((p) => p.embedding.vectorNorm().gt(1))` |
 | `l2Normalize()` | `l2_normalize(a)` | The vector scaled to length 1, a `number[]`. | `where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), v), 1))` |
-| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, a `number[]`. | `orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc())` |
+| `subvector(start, count)` | `subvector(a, start, count)` | `count` dimensions from position `start`, counting from 1, or fewer when the range runs past the end, a `number[]`. | `orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc())` |
 | `binaryQuantize()` | `binary_quantize(a)` | One bit per dimension, 1 where it is positive, as a string of `0` and `1`. | `where((p) => p.embedding.binaryQuantize().eq('110'))` |
 
 In the query builder:
