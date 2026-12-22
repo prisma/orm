@@ -207,6 +207,28 @@ describe('integration/discriminator-foreign-key', () => {
   );
 
   it(
+    'createAll and upsert write no relation, so a callback cast into their rows stores nothing',
+    async () => {
+      await withEvents(async (db, stored) => {
+        const before = await stored();
+        const row = {
+          target: 'us',
+          projectId: 7,
+          eventType: (type: { connect(row: { name: string }): unknown }) =>
+            type.connect({ name: 'rollback' }),
+        } as { target: string; projectId: number };
+        const unknownField = { code: 'ORM.FIELD_UNKNOWN', meta: expect.anything() };
+        expect({
+          createAll: await outcomeOf(() => db.Deploy.createAll([row])),
+          upsert: await outcomeOf(() => db.Deploy.upsert({ create: row, update: {} })),
+        }).toEqual({ createAll: unknownField, upsert: unknownField });
+        expect(await stored()).toEqual(before);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'the variant’s own value is accepted',
     async () => {
       await withEvents(async (db, stored) => {
