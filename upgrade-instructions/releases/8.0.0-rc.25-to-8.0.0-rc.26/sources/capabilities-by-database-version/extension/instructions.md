@@ -79,7 +79,7 @@ export const contract = defineContract(
 );
 ```
 
-Without the list, the contract requires the newest PostgreSQL version's list and the driver's. Under the PostgreSQL `defineConfig`, the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Under the core `defineConfig` with `typescriptContract`, as extension configs usually are, nothing warns, so nothing tells you the default was used. That default is a stopgap for contracts written before the list existed, and Prisma 9.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
+Without the list, the contract requires PostgreSQL 18's list and the driver's. Under the PostgreSQL `defineConfig`, the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Under the core `defineConfig` with `typescriptContract`, as extension configs usually are, nothing warns, so nothing tells you the default was used. That default is a stopgap for contracts written before the list existed, and Prisma 9.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
 
 An empty list throws:
 
