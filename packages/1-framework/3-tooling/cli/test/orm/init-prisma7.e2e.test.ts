@@ -23,6 +23,7 @@ import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
+import { PG } from '../utils/listed-drivers';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -273,7 +274,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       expect(existsSync(join(projectDir, 'prisma7.config.ts'))).toBe(false);
       expect(existsSync(join(projectDir, 'src/prisma'))).toBe(false);
       expect(installs).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
       ]);
     },
     timeouts.coldTransformImport,

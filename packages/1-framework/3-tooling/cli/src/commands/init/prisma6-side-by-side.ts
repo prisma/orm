@@ -43,8 +43,8 @@ export function prisma6SideBySideSetup(inputs: {
   /** The project's own Prisma 6 `prisma.config.*`, when it has one. */
   readonly ownConfigPath: string | undefined;
   readonly requiredPeers: RequiredPeers;
-  /** The packages the facade declares as required peer dependencies. */
-  readonly peerPackages: readonly string[];
+  /** The drivers installed with the facade that `requiredPeers` leaves out, as the package manager is asked for them. */
+  readonly drivers: readonly string[];
   readonly targetConfigEntrypoint: string;
 }): Prisma6SideBySideSetup {
   const { schemaPath, packageManager } = inputs;
@@ -110,9 +110,7 @@ export function prisma6SideBySideSetup(inputs: {
             inputs.requiredPeers.facade,
             ...inputs.requiredPeers.packages.map(requiredPeerSpecifier),
             'dotenv',
-            ...inputs.peerPackages.filter(
-              (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
-            ),
+            ...inputs.drivers,
           ]),
         ),
       },

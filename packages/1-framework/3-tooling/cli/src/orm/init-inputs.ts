@@ -38,6 +38,7 @@ import {
   type Prisma7SchemaDetection,
 } from '../commands/init/prisma7-detect';
 import {
+  driverSpecifier,
   findPrisma6OnlyTarget,
   findTargetByProvider,
   KNOWN_TARGET_PACKAGES,
@@ -48,7 +49,7 @@ import {
 } from '../commands/init/target-packages';
 import { defaultSchemaPath } from '../commands/init/templates/code-templates';
 import type { CheckPrisma7Source, Prisma7QuickReference } from './init-prisma7-check';
-import type { RequiredPeers } from './init-required-peers';
+import { installedFacadePeers, type RequiredPeers } from './init-required-peers';
 import {
   CONFIG_FILE,
   generatedFilesInitReplaces,
@@ -875,6 +876,7 @@ function prisma6SchemaFound(
   { schema, target }: Prisma6Schema,
   packageManager: PackageManager,
   requiredPeers: RequiredPeers,
+  facadePeers: ReadonlyMap<string, string>,
   runningCli: string,
 ) {
   const { config, cli } = detection;
@@ -894,7 +896,9 @@ function prisma6SchemaFound(
       runningCli,
       ownConfigPath,
       requiredPeers,
-      peerPackages: target.peerPackages,
+      drivers: Object.keys(target.peerPackages)
+        .filter((name) => !requiredPeers.packages.some((peer) => peer.name === name))
+        .map((name) => driverSpecifier(listedTargetPackage(target), name, facadePeers)),
       targetConfigEntrypoint: `${target.packageName}/config`,
     }),
   });
@@ -973,6 +977,7 @@ export async function resolveInitInputs(ctx: {
         prisma6,
         ctx.packageManager,
         requiredPeers,
+        installedFacadePeers(cwd, prisma6.target.packageName),
         ctx.runningCli,
       );
     }

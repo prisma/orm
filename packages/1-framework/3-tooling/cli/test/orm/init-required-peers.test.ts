@@ -12,6 +12,7 @@ import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { MONGODB, PG } from '../utils/listed-drivers';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -167,7 +168,7 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         ['add', ...POSTGRES_STACK],
       ]);
       expect(run.presented?.data).toMatchObject({
@@ -225,7 +226,7 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-mongo@${TOOLCHAIN_VERSION}`, 'dotenv', 'mongodb'],
+        ['add', `@prisma/orm-mongo@${TOOLCHAIN_VERSION}`, 'dotenv', MONGODB],
         [
           'add',
           `@prisma/orm-mongo@${VERSION}`,
@@ -256,7 +257,7 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         [
           'add',
           `@prisma/orm-postgres@${VERSION}`,
@@ -286,7 +287,7 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         ['add', `@prisma/orm-postgres@${VERSION}`, `@prisma/orm-alpha@${VERSION}`],
         ['add', `@prisma/orm-beta@${VERSION}`],
       ]);
@@ -437,7 +438,7 @@ describe('init lists the packages the facade names as peers', () => {
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
       ]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: { deps: ['@prisma/orm-postgres', 'dotenv', 'pg'] },

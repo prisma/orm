@@ -10,6 +10,7 @@ import { importFromProject } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
+import { PG } from '../utils/listed-drivers';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -141,7 +142,7 @@ describe('the Prisma 7 result document', () => {
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           status: 'installed',
-          deps: ['@prisma/orm-postgres', 'dotenv', 'pg', '@prisma/client@7'],
+          deps: ['@prisma/orm-postgres', 'dotenv', PG, '@prisma/client@7'],
           devDeps: [expect.stringMatching(/^prisma@/), '@types/node', '@prisma/prisma7@7'],
         },
         contractEmitted: true,

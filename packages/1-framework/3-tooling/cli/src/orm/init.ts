@@ -7,6 +7,7 @@ import { errorInitProbeFailed } from '../commands/init/errors';
 import { versionMajor } from '../commands/init/prisma7-detect';
 import { type ProbeOutcome, probeServerVersion } from '../commands/init/probe-db';
 import {
+  driverSpecifier,
   KNOWN_TARGET_PACKAGES,
   TARGET_FLAG_PLACEHOLDER,
   TARGET_SHORT_NAMES,
@@ -33,6 +34,7 @@ import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliDependencies,
   installedCliVersion,
+  installedFacadePeers,
   installedManifests,
   requestedPeerSpecifier,
   requiredPeersForSetup,
@@ -313,9 +315,16 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       );
       const ormPeers = peers.filter((peer) => peer.name.startsWith('@prisma/orm-'));
       const otherPeers = peers.filter((peer) => !peer.name.startsWith('@prisma/orm-'));
-      const drivers = inputs.contribution.peerPackages.filter(
-        (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
-      );
+      const facadePeers = installedFacadePeers(ctx.cwd, inputs.target.packageName);
+      const declaredBeforeInstall = declaredPackages(ctx.cwd);
+      // A bare name keeps the line the project already has for a driver.
+      const drivers = inputs.contribution.peerPackages
+        .filter((name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name))
+        .map((name) =>
+          declaredBeforeInstall.has(name)
+            ? name
+            : driverSpecifier(inputs.target, name, facadePeers),
+        );
       const deps = [
         inputs.requiredPeers.facade,
         ...ormPeers.map((peer) => requestedPeerSpecifier(peer, injected.releaseVersions)),
