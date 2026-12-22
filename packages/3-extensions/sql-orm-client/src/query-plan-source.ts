@@ -32,7 +32,7 @@ import {
   requireVariantTable,
   variantColumnLabel,
 } from './collection-tables';
-import { assertCursorCompatibleOrder } from './order-by-guards';
+import { assertCursorComparesNoNull, assertCursorCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import type { AliasedTable } from './table-scope';
 import type { CollectionState } from './types';
@@ -99,6 +99,7 @@ function buildCursorWhere(
   table: AliasedTable,
   orderBy: readonly OrderByItem[] | undefined,
   cursor: Readonly<Record<string, unknown>> | undefined,
+  filters: readonly AnyExpression[],
 ): AnyExpression | undefined {
   if (!cursor) {
     return undefined;
@@ -106,7 +107,7 @@ function buildCursorWhere(
 
   assertCursorCompatibleOrder(orderBy);
   const entries: CursorOrderEntry[] = [];
-  for (const order of orderBy) {
+  for (const [index, order] of orderBy.entries()) {
     if (order.expr.kind !== 'column-ref') {
       throw new InvariantError('assertCursorCompatibleOrder admits only column orders');
     }
@@ -121,6 +122,7 @@ function buildCursorWhere(
         },
       );
     }
+    assertCursorComparesNoNull(contract, table, filters, { column, position: index + 1, value });
     entries.push({
       column,
       direction: order.dir,
@@ -140,7 +142,13 @@ function buildStateWhere(
   contract: Contract<SqlStorage>,
   state: CollectionState,
 ): AnyExpression | undefined {
-  const cursorWhere = buildCursorWhere(contract, state.tables.root, state.orderBy, state.cursor);
+  const cursorWhere = buildCursorWhere(
+    contract,
+    state.tables.root,
+    state.orderBy,
+    state.cursor,
+    state.filters,
+  );
   return combineWhereExprs(cursorWhere ? [...state.filters, cursorWhere] : state.filters);
 }
 

@@ -1403,6 +1403,8 @@ export class CollectionBase<
    *   .limit(20)
    *   .all();
    * ```
+   *
+   * A comparison never matches a null, so the query throws `ORM.ARGUMENT_INVALID` for an order on a column that may be null, unless a `where(...)` leaves its nulls out, as `isNotNull()` or `lte(now)` does.
    */
   cursor<Self extends HasOrderBy & WithoutUniqueFilter<Self>, Given extends object>(
     this: Self,

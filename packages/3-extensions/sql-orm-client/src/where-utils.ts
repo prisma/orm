@@ -11,3 +11,10 @@ export function combineWhereExprs(filters: readonly AnyExpression[]): AnyExpress
 
   return AndExpr.of(filters);
 }
+
+export function conjunctsOf(where: AnyExpression | undefined): readonly AnyExpression[] {
+  if (where === undefined) {
+    return [];
+  }
+  return where.kind === 'and' ? where.exprs.flatMap(conjunctsOf) : [where];
+}
