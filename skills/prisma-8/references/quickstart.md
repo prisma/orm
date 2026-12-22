@@ -242,7 +242,7 @@ pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.pri
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
 - Tables Prisma 8 couldn't categorise (e.g. legacy linking tables you could express as relations).
-- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(1536)`).
+- Columns where Prisma 8's type guess is wrong (e.g. `String` where you want an extension type like `pgvector.Vector(length: 1536)`).
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
 
@@ -276,7 +276,7 @@ A reference table — not a script to recite at the user. Commands surface in th
 ## Decision — PSL vs TypeScript authoring
 
 - **PSL** (`contract.prisma`) — the default. Concise, declarative, familiar to anyone who has used Prisma. Recommended for most projects.
-- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), or when you reuse contract fragments across files. Extension types such as `pgvector.Vector(1536)` work in both. Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
+- **TypeScript** (`contract.ts`) — a programmatic builder. Use when the contract is genuinely computed (multi-tenant per-tenant variants), when you reuse contract fragments across files, or when an extension requires constructs PSL doesn't yet express (e.g. pgvector's parameterised storage-type registration). Pairs with the Vite plugin from `references/build.md` for auto-emit on save.
 
 Switch authoring later by re-running `prisma orm init` in the same directory. The init flow detects the existing scaffold and prompts to reinit (non-interactive runs grant the consent with `--confirm <directory name>`). Existing contract content is *not* automatically translated — you'll re-author by hand in the target language.
 
