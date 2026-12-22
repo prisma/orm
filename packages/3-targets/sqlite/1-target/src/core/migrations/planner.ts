@@ -14,6 +14,7 @@ import {
   extractCodecControlHooks,
   fieldStatementColumns,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
@@ -339,7 +340,7 @@ export class SqliteMigrationPlanner
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantMoves.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(

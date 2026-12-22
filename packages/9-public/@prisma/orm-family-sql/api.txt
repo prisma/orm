@@ -2313,6 +2313,7 @@
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
 ./family/control: function planVariantStorageMoves(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantStorageMove[]
+./family/control: function plannedStatementsAfter(planned: readonly PlannedStatement[], count: number): readonly PlannedStatement[]
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
 ./family/control: function prismaTablesMissingFailure(options: PrismaTablesMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }

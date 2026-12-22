@@ -195,4 +195,13 @@ describe('planVariantColumnClears', () => {
       ),
     ).toEqual([['note'], []]);
   });
+
+  it('clears nothing in a table the destination no longer manages', () => {
+    expect(
+      clears({
+        ...tasks({ fields: { remark: 'remark' } }, chore),
+        defaultControlPolicy: 'external',
+      }),
+    ).toEqual([]);
+  });
 });

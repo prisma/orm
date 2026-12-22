@@ -111,7 +111,7 @@ describe('planVariantStorageMoves', () => {
       kind: 'MIGRATION.VARIANT_ROWS_NOT_MOVED',
       summary:
         'Variant "Bug" moves from table "tasks" to a table of its own, "bugs", and the migration does not move the values of its rows. It starts with a check that stops it before it changes anything while "tasks" holds a row whose "type" is \'bug\'.',
-      why: 'To keep those rows, write the move by hand in the migration that holds this check. With `prisma db update` there is none yet: write it with `prisma migration plan`, or start an empty one with `prisma migration new`, and apply it with `prisma db migrate`. In it, add a data transform that copies the values of each Bug row from "tasks" into table "bugs" by "id". It must run after the step that creates "bugs" and before the steps that drop the columns of Bug from "tasks", so move those steps after it. Then delete the operation `requireNoVariantRows.tasks.bug`, which holds this check, and run node on migration.ts to write ops.json again.',
+      why: 'To keep those rows, write the move by hand in the migration that holds this check. With `prisma db update` there is none yet: write it with `prisma migration plan`, or start an empty one with `prisma migration new`, and apply it with `prisma db migrate`. In it, add a data transform that copies the values of each Bug row from "tasks" into table "bugs" by "id". It must run after the step that creates "bugs" and before the steps that drop the columns of Bug from "tasks", so move those steps after it. MySQL has no data transform yet: there, write the copy as a `rawSql` step, and record beside it that raw SQL was chosen. Then delete the operation `requireNoVariantRows.tasks.bug`, which holds this check, and run node on migration.ts to write ops.json again.',
     });
   });
 
@@ -146,7 +146,7 @@ describe('planVariantStorageMoves', () => {
     ).toEqual([bug]);
   });
 
-  it('finds nothing when no variant changes where it is stored, when the base changes its table too, or with no origin contract', () => {
+  it('finds nothing when no variant changes where it is stored, when the base changes its table too, when the destination no longer manages the base table, or with no origin contract', () => {
     expect(
       [
         { fromContract: tasks(false), contract: tasks(false) },
@@ -154,7 +154,11 @@ describe('planVariantStorageMoves', () => {
         { fromContract: null, contract: tasks(true) },
         { fromContract: tasks(false), contract: tasks(true, 'Defect') },
         { fromContract: tasks(true), contract: tasks(false, 'Bug', 'work') },
+        {
+          fromContract: tasks(false),
+          contract: { ...tasks(true), defaultControlPolicy: 'external' as const },
+        },
       ].map((contracts) => planVariantStorageMoves({ statements: [], ...contracts })),
-    ).toEqual([[], [], [], [], []]);
+    ).toEqual([[], [], [], [], [], []]);
   });
 });

@@ -81,6 +81,7 @@ function moveText(input: {
       'To keep those rows, write the move by hand in the migration that holds this check.',
       'With `prisma db update` there is none yet: write it with `prisma migration plan`, or start an empty one with `prisma migration new`, and apply it with `prisma db migrate`.',
       `In it, ${copy}.`,
+      'MySQL has no data transform yet: there, write the copy as a `rawSql` step, and record beside it that raw SQL was chosen.',
       ...(input.kept.length === 0
         ? []
         : [
@@ -116,6 +117,7 @@ function moveOf(
   const base = { namespaceId: fromBase.storage.namespaceId, table: fromBase.storage.table };
   if (!sameTable(base, toBase)) return undefined;
   if (tableControlPolicy(fromContract, base) !== 'managed') return undefined;
+  if (tableControlPolicy(contract, toBase) !== 'managed') return undefined;
   const discriminator = fromBase.discriminator?.field;
   const discriminatorColumn =
     discriminator === undefined ? undefined : fromBase.storage.fields[discriminator]?.column;
@@ -144,7 +146,8 @@ function moveOf(
  * The variants of the origin that the destination stores in a table of their own where the origin
  * stores them in their base's table, or the other way round, while the base keeps its table. Each
  * pairs through the plan's rename statements. When the base's table changes too, the plan asks
- * about the base's rows instead. With no origin contract nothing moves.
+ * about the base's rows instead. Only a base table both contracts manage counts. With no origin
+ * contract nothing moves.
  */
 export function planVariantStorageMoves(input: {
   readonly statements: readonly ResolvedMigrationStatement[];

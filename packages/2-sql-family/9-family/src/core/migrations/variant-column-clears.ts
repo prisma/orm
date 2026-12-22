@@ -75,7 +75,9 @@ function clearsOf(
   const toBase =
     destinationBase === undefined ? undefined : sqlModelStorage(contract, destinationBase);
   if (to === undefined || toBase === undefined) return [];
-  if (!sameTable(toBase, from) || tableControlPolicy(fromContract, from) !== 'managed') return [];
+  if (!sameTable(toBase, from)) return [];
+  if (tableControlPolicy(fromContract, from) !== 'managed') return [];
+  if (tableControlPolicy(contract, toBase) !== 'managed') return [];
   const moved = !sameTable(to, toBase);
   const discriminator =
     destinationBase === undefined
@@ -127,7 +129,8 @@ export function variantColumnClearsOf(
  * the variant's rows, and asks about it. A variant that moves to a table of its own while its base
  * keeps its table is cleared too, after the copy a hand-written migration makes, and not asked
  * about: the check at the start of the plan guarantees the plan loses none of its values. A
- * variant the destination removes is not cleared. With no origin contract nothing is cleared.
+ * variant the destination removes is not cleared, and neither is a table either contract does not
+ * manage. With no origin contract nothing is cleared.
  */
 export function planVariantColumnClears(input: {
   readonly statements: readonly ResolvedMigrationStatement[];

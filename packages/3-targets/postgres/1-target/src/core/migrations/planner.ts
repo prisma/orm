@@ -15,6 +15,7 @@ import {
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
   planFieldEventCalls,
+  plannedStatementsAfter,
   plannerFailure,
   planStatements,
   planStoredRewrites,
@@ -637,7 +638,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        statements.value.plannedStatements,
+        plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(

@@ -175,6 +175,7 @@ export {
   fieldStatementColumns,
   NO_RENAMED_ORIGINS,
   otherSpaceDeclaring,
+  plannedStatementsAfter,
   planStatements,
 } from '../core/migrations/statement-planning';
 export { StorageRenames } from '../core/migrations/storage-renames';
