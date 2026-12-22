@@ -206,9 +206,9 @@ A `warn` diagnostic on a `prisma orm init` run under pnpm: init left `pnpm-works
 
 - `pnpm --version` failed or printed no version, so init does not know whether pnpm needs the decision. It does not read the file then, so it warns even when the file already decides, and there is nothing to add.
 - `allowBuilds` decides only for the versions named, such as `esbuild@0.25.11`. `esbuild: false` would override a version the project allows.
-- `allowBuilds` is a YAML alias, or has an anchor another value uses, so an edit would change the other value too.
+- Init could not add the line without changing another value, most often because `allowBuilds` is a YAML alias, or has an anchor another value uses.
 
-If the install stops on esbuild, add `esbuild: false` under `allowBuilds` in `pnpm-workspace.yaml`, or, where only some versions are decided, the version pnpm names. Then run init again. The warning alone does not change the exit code. Payload: none.
+If the install stops on esbuild, add `esbuild: false` under `allowBuilds` in `pnpm-workspace.yaml`, or, where only some versions are decided, the version pnpm names. Where `allowBuilds` is an alias, such as `allowBuilds: *builds`, a line cannot go below it: replace the alias with the entries it stands for, and add `esbuild: false` to them. Where another value uses its anchor, an entry you add reaches that value too, unless you give that value its own entries first. Then run init again. The warning alone does not change the exit code. Payload: none.
 
 ### CLI.INIT_PNPM_CATALOG_OVERRIDE
 

@@ -304,7 +304,7 @@ describe('orm init under pnpm 11 and later', () => {
       extra: [],
       settings: 'x: &a\n  sharp: true\nallowBuilds: *a\n',
       code: 'CLI.INIT_PNPM_BUILD_SCRIPT_UNDECIDED',
-      says: 'add `esbuild: false` to allowBuilds in pnpm-workspace.yaml',
+      says: 'not an alias, with `esbuild: false` in it',
     },
   ])(
     'carries on with one warning about $name',
@@ -427,6 +427,12 @@ describe('orm init under pnpm 11 and later', () => {
       extra: [],
       arrange: () => mkdirSync(join(projectDir, '.env.example')),
       code: 'CLI.INIT_WRITE_FAILED',
+    },
+    {
+      name: 'an ordinary file system error',
+      extra: [],
+      arrange: () => mkdirSync(join(projectDir, 'tsconfig.json')),
+      code: 'CLI.UNEXPECTED',
     },
     {
       name: 'a failed --strict-probe',

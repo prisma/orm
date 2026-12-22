@@ -7,6 +7,7 @@ import {
   isScalar,
   type ParsedNode,
   parseDocument,
+  stringify,
 } from 'yaml';
 
 const ALLOW_BUILDS = 'allowBuilds';
@@ -25,7 +26,10 @@ export type EsbuildSkipPlan =
   | { readonly kind: 'decided' }
   /** Only `entries`, such as `esbuild@0.25.11`, decide, so another version still fails the install. */
   | { readonly kind: 'decided-for-versions'; readonly entries: readonly string[] }
-  /** The edit would change other values, which share `allowBuilds` through a YAML anchor or alias. */
+  /**
+   * No edit adds the line and leaves the other values as they are, as when one of them shares
+   * `allowBuilds` through a YAML anchor or alias.
+   */
   | { readonly kind: 'shared' }
   | { readonly kind: 'edit'; readonly content: string };
 
@@ -65,22 +69,13 @@ export function planEsbuildSkip(existing: string | undefined): EsbuildSkipPlan {
     return { kind: 'decided-for-versions', entries };
   }
 
-  const allowBuildsNode = document.get(ALLOW_BUILDS, true);
-  if (isAlias(allowBuildsNode)) {
+  if (isAlias(document.get(ALLOW_BUILDS, true))) {
     return { kind: 'shared' };
   }
   const skipped = { ...allowBuilds, [ESBUILD]: false };
-  const expected = { ...values, [ALLOW_BUILDS]: skipped };
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const edited = editText(text, document, eol);
-  if (edited !== undefined && holds(edited, expected)) {
-    return { kind: 'edit', content: edited };
-  }
-  if (isMap(allowBuildsNode)) allowBuildsNode.set(ESBUILD, false);
-  else document.set(ALLOW_BUILDS, document.createNode(skipped));
-  const rewritten = writeOut(document, eol);
-  return rewritten !== undefined && holds(rewritten, expected)
-    ? { kind: 'edit', content: rewritten }
+  const edited = editText(text, document, skipped);
+  return edited !== undefined && holds(edited, { ...values, [ALLOW_BUILDS]: skipped })
+    ? { kind: 'edit', content: edited }
     : { kind: 'shared' };
 }
 
@@ -110,15 +105,16 @@ function isRecord(value: unknown): value is Values {
 }
 
 /**
- * The edit as a change to the text, which leaves every other line as it is. `undefined`, or a text
- * without the wanted values, for a layout it does not handle, such as a `{ … }` mapping; the caller
- * then writes the parsed document out.
+ * The edit as a change to the text, never the parsed document written out, which could round a number
+ * or lay the file out again. `undefined`, or a text without the wanted values, for a layout it does
+ * not handle. `skipped` is `allowBuilds` as it should become.
  */
 function editText(
   text: string,
   document: Document.Parsed<ParsedNode>,
-  eol: string,
+  skipped: Values,
 ): string | undefined {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const top = document.contents;
   const firstKey = isMap(top) ? top.items[0]?.key : undefined;
   const topIndent = isNode(firstKey) && firstKey.range ? indentAt(text, firstKey.range[0]) : '';
@@ -128,7 +124,11 @@ function editText(
     : undefined;
   if (pair === undefined) {
     const separator = text === '' || text.endsWith('\n') ? '' : eol;
-    return `${text}${separator}${topIndent}${ALLOW_BUILDS}:${eol}${line}${eol}`;
+    const added = stringify({ [ALLOW_BUILDS]: skipped }, { lineWidth: 0 })
+      .trimEnd()
+      .split('\n')
+      .map((addedLine) => `${topIndent}${addedLine}${eol}`);
+    return `${text}${separator}${added.join('')}`;
   }
 
   const { value } = pair;
@@ -138,7 +138,7 @@ function editText(
     const before = start === end ? text.slice(0, start) : text.slice(0, start).trimEnd();
     return insertLineAfter(`${before}${text.slice(end)}`, before.length, line, eol);
   }
-  if (!isMap(value) || value.flow) return undefined;
+  if (!isMap(value)) return undefined;
 
   const undecided = value.items.find(({ key }) => isScalar(key) && key.value === ESBUILD);
   if (undecided !== undefined && isNode(undecided.key) && isNode(undecided.value)) {
@@ -152,6 +152,7 @@ function editText(
   const last = value.items.at(-1);
   if (!isNode(last?.key) || !last.key.range) return undefined;
   const lastEnd = isNode(last.value) && last.value.range ? last.value.range[1] : last.key.range[1];
+  if (value.flow) return `${text.slice(0, lastEnd)}, ${ESBUILD}: false${text.slice(lastEnd)}`;
   const indent = indentAt(text, last.key.range[0]);
   return insertLineAfter(text, lastEnd, `${indent}${ESBUILD}: false`, eol);
 }
@@ -166,15 +167,6 @@ function insertLineAfter(text: string, offset: number, line: string, eol: string
   return lineEnd === -1
     ? `${text}${eol}${line}${eol}`
     : `${text.slice(0, lineEnd + 1)}${line}${eol}${text.slice(lineEnd + 1)}`;
-}
-
-/** `undefined` when the document cannot be written, as when an alias has lost its anchor. */
-function writeOut(document: Document, eol: string): string | undefined {
-  try {
-    return document.toString({ lineWidth: 0 }).replaceAll('\n', eol);
-  } catch {
-    return undefined;
-  }
 }
 
 function holds(text: string, expected: Values): boolean {

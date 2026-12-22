@@ -77,6 +77,16 @@ describe('planEsbuildSkip', () => {
       'allowBuilds: # none yet\n  esbuild: false\n',
     ],
     [
+      'an allowBuilds in braces over several lines, beside a number JavaScript would round',
+      'packages:\n- a\nallowBuilds: {\n  sharp: true, # images\n}\nx: 9007199254740993\n',
+      'packages:\n- a\nallowBuilds: {\n  sharp: true, esbuild: false, # images\n}\nx: 9007199254740993\n',
+    ],
+    [
+      'an allowBuilds that comes from a merge, beside a number JavaScript would round',
+      'x: &x\n  allowBuilds:\n    sharp: true\n<<: *x\ny: 9007199254740993\n',
+      'x: &x\n  allowBuilds:\n    sharp: true\n<<: *x\ny: 9007199254740993\nallowBuilds:\n  sharp: true\n  esbuild: false\n',
+    ],
+    [
       'an allowBuilds in braces',
       '# ours\nallowBuilds: { sharp: true }\n',
       '# ours\nallowBuilds: { sharp: true, esbuild: false }\n',
@@ -104,7 +114,8 @@ describe('planEsbuildSkip', () => {
     'x: &n\nallowBuilds: *n\n',
     'allowBuilds: &a\n  sharp: true\nother: *a\n',
     'allowBuilds: &n\nother: *n\n',
-  ])('leaves an allowBuilds that other values share: %j', (existing) => {
+    '{ packages: [a], x: 9007199254740993 }\n',
+  ])('leaves a file it cannot add the line to without changing other values: %j', (existing) => {
     expect(planEsbuildSkip(existing)).toEqual({ kind: 'shared' });
   });
 

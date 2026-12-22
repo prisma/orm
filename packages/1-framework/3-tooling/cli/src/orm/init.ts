@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { flag } from '@prisma/cli-engine';
 import type { CliStructuredError, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -48,7 +49,7 @@ import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold'
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
 import { catalogWarnings, type InitNote, type InitWarning } from './init-warnings';
-import { isCliError, normalizeError } from './normalize-error';
+import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
 import { type ImportFromProject, importFromProject } from './project-modules';
@@ -259,11 +260,14 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         const refused = normalizeError(error);
         return run.failure(refused, (finding) => finding.code !== refused.code);
       };
+      /** An invariant error and a cancellation are not refusals, and pass through as they are. */
+      const passesThrough = (error: unknown): boolean =>
+        isInvariantError(error) || (ctx.signal.aborted && error === ctx.signal.reason);
       const reportingRefusal = <T>(step: () => T): T => {
         try {
           return step();
         } catch (error) {
-          throw isCliError(error) ? refusal(error) : error;
+          throw passesThrough(error) ? error : refusal(error);
         }
       };
 
@@ -320,11 +324,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         });
         if (!inputs.install) buildScriptSetting = await planBuildScript();
       } catch (error) {
-        if (isCliError(error)) {
-          throw refusal(error);
-        }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
-          throw error;
+          throw passesThrough(error) ? error : refusal(error);
         }
         return notOk(
           run.failure(
