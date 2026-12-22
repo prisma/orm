@@ -25,8 +25,11 @@ import {
 } from '../collection-fixtures';
 import {
   buildMixedPolyContract,
+  buildTestContextFromContract,
   createMockRuntime,
+  deserializeTestContract,
   getTestContext,
+  storedTestContract,
   withCapabilities,
 } from '../helpers';
 import { generatedContext } from './generated-keys-contract';
@@ -521,6 +524,113 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
         'result: n2',
       ),
     );
+  });
+
+  it('an update applies the update defaults of both tables a row of the variant lives in', () => {
+    const stored = storedTestContract(contract);
+    const tables = (
+      stored as {
+        storage: {
+          namespaces: { public: { entries: { table: Record<string, { columns: object }> } } };
+        };
+      }
+    ).storage.namespaces.public.entries.table;
+    const stamp = { many: false, dataType: 'pg/text', codecId: 'pg/text@1', nullable: true };
+    for (const table of ['tasks', 'features']) {
+      tables[table] = { ...tables[table], columns: { ...tables[table]?.columns, stamped: stamp } };
+    }
+    const models = (
+      stored as {
+        domain: {
+          namespaces: Record<
+            string,
+            {
+              models: Record<string, { fields: object; storage: { fields: object } }>;
+            }
+          >;
+        };
+      }
+    ).domain.namespaces['public']?.models;
+    const stampField = {
+      many: false,
+      nullable: true,
+      type: { kind: 'scalar', codecId: 'pg/text@1' },
+    };
+    for (const [model, field] of [
+      ['Task', 'taskStamp'],
+      ['Feature', 'featureStamp'],
+    ] as const) {
+      const definition = models?.[model];
+      if (definition !== undefined) {
+        definition.fields = { ...definition.fields, [field]: stampField };
+        definition.storage.fields = {
+          ...definition.storage.fields,
+          [field]: { column: 'stamped' },
+        };
+      }
+    }
+    stored['execution'] = {
+      executionHash: 'stamped',
+      mutations: {
+        defaults: ['tasks', 'features'].map((entry) => ({
+          onUpdate: { id: 'stamp', kind: 'generator' },
+          ref: { entry, field: 'stamped', namespace: 'public' },
+        })),
+      },
+    };
+    const stamping = deserializeTestContract(stored);
+    const stampingContext = buildTestContextFromContract(stamping, {
+      mutationDefaultGenerators: [{ id: 'stamp', generate: () => 'now', stability: 'query' }],
+    });
+    const features = createCollectionFor('Task' as never, stamping)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never);
+    const narrowed = {
+      context: stampingContext,
+      state: features.state,
+      modelName: 'Task',
+      namespaceId: 'public',
+    };
+    expect({
+      title: asRun(updateAllGraph(narrowed, updateValuesOf(narrowed, { title: 'X' }), 'count')),
+      priority: asRun(updateAllGraph(narrowed, updateValuesOf(narrowed, { priority: 2 }), 'count')),
+      first: asRun(updateFirstGraph(narrowed, { title: 'X' })),
+    }).toMatchInlineSnapshot(`
+      {
+        "first": "n1 Find tasks where type = 'feature' and title = 'Dark mode' limit 1 for update
+      n2 Update tasks set title = 'X', stamped = 'now' <- FilterData n1 (id->id)
+      n3 Update features set stamped = 'now' <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
+      result: n4",
+        "priority": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set stamped = 'now' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set priority = 2, stamped = 'now' <- FilterData n2 (id->id)
+      result: n2",
+        "title": "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      n2 Update tasks set title = 'X', stamped = 'now' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) <- FilterData n1 (id->id)
+      n3 Update features set stamped = 'now' <- FilterData n2 (id->id)
+      result: n2",
+      }
+    `);
+  });
+
+  it('updateFirst() after distinct finds the rows again, locked, before writing both tables', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(narrowed, { title: 'Dark theme', priority: 2 })),
+    ).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update tasks set title = 'Dark theme' <- FilterData n2 (id->id)
+      n4 Update features set priority = 2 <- FilterData n3 (id->id)
+      n5 Find tasks <- FilterData n3 (id->id)
+      result: n5"
+    `);
   });
 
   it('without db.forUpdate, keeps the filter on the base UPDATE and writes the variant table by its keys', () => {

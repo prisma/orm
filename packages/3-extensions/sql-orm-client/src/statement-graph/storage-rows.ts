@@ -1,6 +1,8 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ColumnRef } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { isExpression } from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
 import type { Simplify } from '@internal/utils/types';
 import { callerColumn } from '../collection-column-mapping';
@@ -240,18 +242,35 @@ export function updateValuesOf(
   collection: DescribeCollectionRowsOptions,
   data: ModelData,
 ): UpdateValues {
-  const { base, variant, variantTable } = mappedUpdateRow(collection, data);
-  if (variantTable === undefined) {
-    return { base: withUpdateDefaults(collection, base, nothingBefore), variant, variantTable };
+  const { base, variant } = mappedUpdateRow(collection, data);
+  const ownTable = ownTableOf(collection);
+  if (ownTable === undefined) {
+    return {
+      base: withUpdateDefaults(collection, base, nothingBefore),
+      variant,
+      variantTable: undefined,
+    };
   }
+  if (Object.keys(base).length === 0 && Object.keys(variant).length === 0) {
+    return { base, variant, variantTable: undefined };
+  }
+  const variantValues = withVariantUpdateDefaults(collection, variant, ownTable);
   return {
-    base: { ...base, ...updateDefaultsOf(collection.context, modelOf(collection), base) },
-    variant: withVariantUpdateDefaults(collection, variant, variantTable),
-    variantTable,
+    base: { ...base, ...rowUpdateDefaultsOf(collection.context, modelOf(collection), base) },
+    variant: variantValues,
+    variantTable: Object.keys(variantValues).length === 0 ? undefined : ownTable,
   };
 }
 
-/** The values written to a variant's own table, with the defaults its columns take on an update. */
+/**
+ * The own table of the variant the collection is narrowed to, when it has one. A row of such a variant is one row stored in two tables, so an update of either half applies the update defaults of both tables.
+ */
+export function ownTableOf(collection: DescribeCollectionRowsOptions): AliasedTable | undefined {
+  const { tables, variantValue } = collection.state;
+  return variantValue === undefined ? undefined : tables.variants.get(variantValue);
+}
+
+/** The values written to a variant's own table, with the defaults its columns take on an update of the row. */
 export function withVariantUpdateDefaults(
   collection: DescribeCollectionRowsOptions,
   values: Readonly<Record<string, unknown>>,
@@ -260,7 +279,7 @@ export function withVariantUpdateDefaults(
   const model = modelOf(collection);
   return {
     ...values,
-    ...updateDefaultsOf(
+    ...rowUpdateDefaultsOf(
       collection.context,
       { ...model, tables: { ...model.tables, root: variantTable } },
       values,
@@ -302,6 +321,7 @@ export function mappedUpdateRow(
       state.variantValue,
       fieldName,
     );
+    refuseValueFromOtherTable(collection, fieldName, value, table);
     if (table === state.tables.root) {
       base[column] = value;
     } else {
@@ -310,6 +330,50 @@ export function mappedUpdateRow(
     }
   }
   return { base, variant, variantTable };
+}
+
+/**
+ * Refuses an update value that reads a column of the other table of a variant with its own table, such as `priority: f.id`. Each table of such a variant is written by its own statement, which cannot read the other table.
+ */
+function refuseValueFromOtherTable(
+  collection: DescribeCollectionRowsOptions,
+  fieldName: string,
+  value: unknown,
+  table: AliasedTable,
+): void {
+  const ownTable = ownTableOf(collection);
+  if (ownTable === undefined || !isExpression(value)) {
+    return;
+  }
+  const { root } = collection.state.tables;
+  const other = table === root ? ownTable : root;
+  const read: ColumnRef[] = [];
+  value.buildAst().rewrite({
+    columnRef: (ref) => {
+      if (ref.table === other.alias) read.push(ref);
+      return ref;
+    },
+  });
+  const [first] = read;
+  if (first === undefined) {
+    return;
+  }
+  const { modelName } = collection;
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `Cannot set "${fieldName}" of model "${modelName}" from column "${first.column}" of table "${other.storage.tableName}"`,
+    {
+      why: `"${fieldName}" is stored in table "${table.storage.tableName}". An update of a variant with its own table writes each of its two tables with its own statement, which cannot read the other table.`,
+      fix: 'Read the value first, then pass it to the update, or set the field from a value of its own table.',
+      meta: {
+        model: modelName,
+        field: fieldName,
+        column: first.column,
+        table: other.storage.tableName,
+        reason: 'value-reads-other-table',
+      },
+    },
+  );
 }
 
 export function withUpdateDefaults(
@@ -326,6 +390,24 @@ export function withUpdateDefaults(
     return values;
   }
   return { ...values, ...updateDefaultsOf(collection.context, modelOf(collection), written) };
+}
+
+/** A key no column has, which tells `applyMutationDefaults` that the update writes the row, though it sets no column of this table. */
+const ROW_IS_WRITTEN = '\u0000';
+
+/**
+ * The update defaults of the table `model` names, for an update of a variant's row that writes `values` to it. With no values, the update writes only the row's other table, and the row is still written, so this table's defaults apply too.
+ */
+export function rowUpdateDefaultsOf(
+  context: ExecutionContext,
+  model: Model,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return updateDefaultsOf(
+    context,
+    model,
+    Object.keys(values).length > 0 ? values : { [ROW_IS_WRITTEN]: true },
+  );
 }
 
 export function updateDefaultsOf(

@@ -85,8 +85,9 @@ import {
   mappedUpdateRow,
   modelOf,
   mtiCreateContextOf,
+  ownTableOf,
+  rowUpdateDefaultsOf,
   type UpdateValues,
-  updateDefaultsOf,
   updatesNothing,
   updateValuesOf,
   withUpdateDefaults,
@@ -175,6 +176,7 @@ export function addUpdateAll(
   });
   return updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, find, {
     where,
+    keyFilters: { filters, links },
     returns,
     owner,
   });
@@ -267,10 +269,12 @@ function updateBothTables(
   found: NodeId,
   {
     where,
+    keyFilters,
     returns,
     owner,
   }: {
     readonly where: AnyExpression | undefined;
+    readonly keyFilters: KeyFilters;
     readonly returns: Returns;
     readonly owner: WrittenRowOwner;
   },
@@ -281,8 +285,8 @@ function updateBothTables(
       ? undefined
       : updateRows(b, model, set.base, {
           where,
-          filters: [{ from: found, columns: sameRowColumns(collection) }],
-          links: [],
+          filters: [{ from: found, columns: sameRowColumns(collection) }, ...keyFilters.filters],
+          links: keyFilters.links,
           payloads: [],
           owner,
           returns: 'count',
@@ -354,6 +358,7 @@ export function addUpdateFirst(
     );
     updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, locked, {
       where: whereOf(collection),
+      keyFilters,
       returns: 'count',
       owner,
     });
@@ -420,18 +425,20 @@ export function updateFirstGraph(
   const { context, state } = collection;
   const b = builderOf(collection);
   const { base: set, variant } = mappedUpdateRow(collection, data);
-  const ownTable =
-    state.variantValue === undefined ? undefined : state.tables.variants.get(state.variantValue);
-  const variantTable =
-    ownTable !== undefined &&
-    (Object.keys(variant).length > 0 || variantRelationMutations.length > 0)
-      ? ownTable
-      : undefined;
   const bare =
     Object.keys(set).length === 0 &&
     Object.keys(variant).length === 0 &&
     relationMutations.length === 0 &&
     variantRelationMutations.length === 0;
+  const ownTable = ownTableOf(collection);
+  const variantTable =
+    ownTable !== undefined &&
+    !bare &&
+    (Object.keys(variant).length > 0 ||
+      variantRelationMutations.length > 0 ||
+      Object.keys(withVariantUpdateDefaults(collection, {}, ownTable)).length > 0)
+      ? ownTable
+      : undefined;
   if (!bare) {
     requireIdentityColumns(collection, 'updateFirst()');
     requireIdentityColumnsForIncludes(collection);
@@ -450,6 +457,8 @@ export function updateFirstGraph(
     b.graph.setResult(withIncludeNodes(b, collection, find));
     return b.graph;
   }
+  const rowKeys =
+    variantTable === undefined ? find : lockedKeys(b, collection, find, whereOf(collection));
 
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: find, setValues: set };
@@ -475,30 +484,29 @@ export function updateFirstGraph(
   const withDefaults = withUpdateDefaults(collection, set, baseBefore);
   const values =
     variantTable !== undefined && Object.keys(withDefaults).length === 0
-      ? updateDefaultsOf(context, model, withDefaults)
+      ? rowUpdateDefaultsOf(context, model, withDefaults)
       : withDefaults;
-  const writeVariant = (
-    written: NodeId,
-    recheck: boolean,
-  ): { readonly node: NodeId; readonly keys: NodeId } => {
+  const writeVariant = (written: NodeId): NodeId => {
     if (variantTable === undefined) {
-      return { node: written, keys: written };
+      return written;
     }
-    const variantValues = { ...variant, ...variantBefore.nullColumns };
+    const variantValues = withVariantUpdateDefaults(
+      collection,
+      { ...variant, ...variantBefore.nullColumns },
+      variantTable,
+    );
     if (Object.keys(variantValues).length === 0 && variantBefore.keys.length === 0) {
-      return { node: written, keys: written };
+      return written;
     }
-    const keys = recheck ? lockedKeys(b, collection, written, whereOf(collection)) : written;
-    const node = addVariantTableUpdate(
+    return addVariantTableUpdate(
       b,
       collection,
-      withVariantUpdateDefaults(collection, variantValues, variantTable),
+      variantValues,
       variantTable,
-      keys,
+      written,
       owner,
       variantBefore.keys,
     );
-    return { node, keys };
   };
   const writeVariantRelations = (node: NodeId) => {
     if (variantModel !== undefined && variantRelationMutations.length > 0) {
@@ -506,9 +514,9 @@ export function updateFirstGraph(
     }
   };
   if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
-    const written = writeVariant(find, true);
+    const written = writeVariant(rowKeys);
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
-    writeVariantRelations(written.node);
+    writeVariantRelations(written);
     b.graph.setResult(
       state.includes.length === 0 &&
         !baseBefore.unlinksAfterWrite &&
@@ -516,7 +524,7 @@ export function updateFirstGraph(
         variantTable === undefined &&
         variantRelationMutations.length === 0
         ? find
-        : readBack(b, model, written.keys, identityColumnsOf(collection), {
+        : readBack(b, model, rowKeys, identityColumnsOf(collection), {
             shape: shapeOf(collection),
             by: 'filter',
             owner,
@@ -528,16 +536,16 @@ export function updateFirstGraph(
   b.graph.setResult(
     updateRows(b, model, values, {
       where,
-      filters: [{ from: find, columns: sameRowColumns(collection) }],
+      filters: [{ from: rowKeys, columns: sameRowColumns(collection) }],
       links: [],
       payloads: baseBefore.keys,
       owner,
       returns: 'rows',
       shape: shapeOf(collection),
       afterWrite: (updated) => {
-        const written = writeVariant(updated, false);
+        const written = writeVariant(updated);
         addAfterWrite(b, model, { ...parent, node: updated }, relationMutations);
-        writeVariantRelations(written.node);
+        writeVariantRelations(written);
       },
     }),
   );
