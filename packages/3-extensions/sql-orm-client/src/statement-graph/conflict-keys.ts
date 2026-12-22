@@ -60,7 +60,9 @@ export interface ConflictOption {
 }
 
 export interface VariantInOwnTable {
+  /** The variant's discriminator value. */
   readonly variant: string;
+  readonly variantModel: string;
   readonly model: string;
 }
 
@@ -79,7 +81,9 @@ export function variantInOwnTableOf(
     variantValue === undefined
       ? undefined
       : resolvePolymorphismInfo(contract, namespaceId, modelName)?.variants.get(variantValue);
-  return variant?.strategy === 'mti' ? { variant: variant.modelName, model: modelName } : undefined;
+  return variant?.strategy === 'mti'
+    ? { variant: variant.value, variantModel: variant.modelName, model: modelName }
+    : undefined;
 }
 
 export function resolveConflict(
@@ -101,8 +105,15 @@ export function resolveConflict(
   if (variantInOwnTable !== undefined) {
     throw ormError(
       'ORM.OPERATION_UNSUPPORTED',
-      `The onConflict option is not supported on variant "${variantInOwnTable.variant}" of model "${variantInOwnTable.model}" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.`,
-      { meta: { ...call.meta, variant: variantInOwnTable.variant, reason: 'mti-variant' } },
+      `The onConflict option is not supported on variant "${variantInOwnTable.variantModel}" of model "${variantInOwnTable.model}" because the variant is stored in its own table. Leave the option out; a duplicate row then makes the call fail.`,
+      {
+        meta: {
+          ...call.meta,
+          variant: variantInOwnTable.variant,
+          variantModel: variantInOwnTable.variantModel,
+          reason: 'mti-variant',
+        },
+      },
     );
   }
   const columns =

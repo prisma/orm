@@ -96,6 +96,7 @@ describe('rowThatCannotConflict', () => {
         namespaceId: 'public',
       },
       rows,
+      'createAll',
     );
 
     expect(rowThatCannotConflict(storageRows, keys, new Set(parentLink))).toBe(expected);
