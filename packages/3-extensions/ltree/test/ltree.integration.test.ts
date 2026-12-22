@@ -239,7 +239,7 @@ describe('ltree against a database', {
     ]);
   });
 
-  it('fails when subpath or subltree starts past the last label, and not when a length runs past it', async () => {
+  it('fails when subpath or subltree starts past the last label or after its end, and not when a length runs past it', async () => {
     const past = { name: 'SqlQueryError', sqlState: '22023', message: 'invalid positions' };
     const category = db.sql.public.category;
 
@@ -274,6 +274,16 @@ describe('ltree against a database', {
           )
           .toArray(),
       ),
+      startAfterEnd: await failureOf(
+        db
+          .query(
+            category
+              .select('v', (f, fns) => fns.subltree(f.path, 2, 1))
+              .where((f, fns) => fns.eq(f.path, 'Top.Science.Astronomy'))
+              .build(),
+          )
+          .toArray(),
+      ),
       longLength: await db
         .query(
           category
@@ -286,6 +296,7 @@ describe('ltree against a database', {
       subpath: expect.objectContaining(past),
       negative: expect.objectContaining(past),
       subltree: expect.objectContaining(past),
+      startAfterEnd: expect.objectContaining(past),
       longLength: [{ v: 'Top' }],
     });
   });
