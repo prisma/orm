@@ -725,13 +725,13 @@ Every project does the steps marked "all". Skip any other step whose condition t
 5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
 6. **Application code**, then type-check and test: with PostGIS, "PostGIS operations" first; if a schema has `@@base`, "Polymorphic models in the SQL ORM client" before the rest, because nothing reports one of its changes; then "ORM client, SQL", "Conditions and operation results in the SQL ORM client", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
-8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
+8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead, which signs the application; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
 Which databases need what:
 
 | Project | Migration | `db sign` after the deploy |
 | --- | --- | --- |
-| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs by itself), unless the emit changed no `profileHash` and no extension has a contract of its own |
+| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs the application by itself), unless the emit changed no `profileHash` and no extension has a contract of its own |
 | MySQL, MariaDB | As above | As above |
 | SQLite | As above | As for PostgreSQL, but only if you changed the capability list |
 | MongoDB | None | No |
@@ -1097,9 +1097,9 @@ On a database whose connecting role is named `prisma`, an extension created with
 
 1. Declare the extension outside `namespace unbound`, for example `extension vector {}` for schema `public`. Prisma never moves an extension declared in `namespace unbound`.
 2. Emit with the other changes.
-3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`, in one of two ways:
-   - `prisma db update`, which reads the database and plans `ALTER EXTENSION "vector" SET SCHEMA "public"`; or
-   - `prisma migration plan`, then add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` to the planned migration's `operations`, run the migration file with `node`, and run `prisma db migrate`.
+3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`. How depends on the project:
+   - **It has no migrations:** the deploy's `prisma db update` reads the database and moves the extension with `ALTER EXTENSION "vector" SET SCHEMA "public"`.
+   - **It keeps migrations:** do not run `prisma db update`. Add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` at the end of `operations` in the one migration you plan in "Emit and plan", run that `migration.ts` with `node`, and deploy it with `prisma db migrate`. The same migration also runs on databases where the extension is already in `public`, and on new ones.
 
 To move an extension to a schema other than `public`, first put that schema on the search path of every connection that runs migrations or queries, for example with `ALTER DATABASE <db> SET search_path = public, extensions`, which new connections take. Without it, `db migrate`, `db verify` and `db sign` succeed, and the application's queries then fail with `type "vector" does not exist`.
 
@@ -1336,7 +1336,7 @@ Only for code that uses `@prisma/orm-extension-postgis`. Do this before the entr
 
 ## `postgis-operations-named-after-st-functions`
 
-This applies only to code that uses `@prisma/orm-extension-postgis`. The detection finds the files that import the package, calls of the old names through `fns`, and calls of the three names only PostGIS has. A file that calls `contains`, `distance`, `within` or `intersects` on a geometry field without importing the package is not listed, so also look for the calls yourself: find the fields typed `postgis.Geometry` in the contract, then search for the old names called on those fields, and for `fns.<old name>(` with such a field or a geometry value as its first argument.
+This applies only to code that uses `@prisma/orm-extension-postgis`. The detection finds the files that import the package, calls of the old names through `fns`, and calls of the three names only PostGIS has. A file that calls `contains`, `distance`, `within` or `intersects` on a geometry field without importing the package is not listed, so also look for the calls yourself: find the fields typed `postgis.Geometry` in the contract, directly or through an alias in the `types` block such as `WgsGeometry = postgis.Geometry(4326)` (in `contract.json`, these are the columns of codec `pg/geometry@1`), then search for the old names called on those fields, and for `fns.<old name>(` with such a field or a geometry value as its first argument.
 
 | Before | After |
 | --- | --- |
@@ -2519,7 +2519,7 @@ The new capability keys change what a database's contract signature records (its
 
 Which commands to run depends on how the project changes its databases:
 
-- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section, except the note on Supabase below.
+- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs the application's contract for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. If an extension in `prisma.config.ts` has tables of its own, its signature still records the old keys. Nothing fails because of that: `prisma db verify` passes, and running clients log nothing. To update it too, run `prisma db sign --no-advance-ref` after `prisma db update`; for Supabase, read the note below first. Skip the rest of this section, except that note.
 - **Another tool migrates the database,** such as Prisma 7: run only `prisma db sign --no-advance-ref`, once that tool's migrations have run. Do not run `prisma db update`. The point on `--force` below applies.
 - **It keeps migrations:** in the deploy of the release that upgrades Prisma, run these in this order:
 
