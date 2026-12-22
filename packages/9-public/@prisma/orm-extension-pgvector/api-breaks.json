@@ -105,7 +105,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "20bc3425c42f2cee",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`."
   },
   {
     "path": "./operation-types",
@@ -114,7 +114,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "9a8e14e7043c5ba8",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`."
   },
   {
     "path": "./pack",
@@ -123,7 +123,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "9a8e14e7043c5ba8",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`."
   },
   {
     "path": "./pack",
@@ -132,7 +132,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "9c0488b4f4f40189",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware; and pgvector adds its distances, functions and the `avg` and `sum` aggregates over vectors, so `QueryOperationTypes` gains `l2Distance`, `negativeInnerProduct`, `innerProduct`, `l1Distance`, `vectorDims`, `vectorNorm`, `l2Normalize`, `subvector` and `binaryQuantize`, and a distance takes `VectorDistanceOptions`, and the pack's `types` gains `aggregateDescriptors`."
   },
   {
     "path": "./runtime",
