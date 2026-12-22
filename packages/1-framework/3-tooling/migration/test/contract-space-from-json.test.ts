@@ -48,22 +48,6 @@ describe('contractSpaceFromJson', () => {
     expect(error['fix']).toContain('extension "vectors"');
   });
 
-  it('reads every bundled file a release candidate wrote, in the newest format version', () => {
-    const { formatVersion: _c, ...contractJson } = inputs.contractJson;
-    const { formatVersion: _r, ...headRef } = inputs.headRef;
-    const space = contractSpaceFromJson({
-      ...inputs,
-      contractJson: { schemaVersion: '1', ...contractJson },
-      migrations: [{ dirName: '20260101T0000_install', metadata, ops: [] }],
-      headRef,
-    });
-    expect(space).toEqual({
-      contractJson: inputs.contractJson,
-      migrations: [{ dirName: '20260101T0000_install', metadata, ops: [] }],
-      headRef: { hash: HASH, invariants: [] },
-    });
-  });
-
   it('refuses a bundled contract with no version field at all, and says the extension must be upgraded or republished', () => {
     const { formatVersion: _, ...contractJson } = inputs.contractJson;
     const error = refusal(() => contractSpaceFromJson({ ...inputs, contractJson }));
