@@ -18646,5 +18646,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "6b2f934cc558f2a0",
     "reason": "It reaches the `AggregateSelector` its methods return. `AggregateSelector.column` and `IncludeScalar.column` hold a column reference (`ColumnRef`) with its table, where they held a column name, so that a column of a variant's own table is read from that table; `ref.column` gives the old name. See upgrade-instructions/pending/variant-own-fields."
+  },
+  {
+    "path": "./contract-prisma7/provider",
+    "export": "prisma7Contract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "4a578cad143ace88",
+    "reason": "Its options' `requiredCapabilities` is now required: a Prisma 7 schema has no `capabilities` block, so a source given no list emitted a contract that requires nothing. A call without it is a type error and is refused with CONTRACT.ARGUMENT_INVALID; an explicit `[]` is still accepted. See upgrade-instructions/pending/built-source-lists-capabilities."
   }
 ]
