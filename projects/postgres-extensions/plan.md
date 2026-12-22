@@ -93,7 +93,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. S6 and S7 
 - **Outcome:** a tree-path column type with its hierarchy queries and GiST index.
 - **Depends on:** S5 (pattern), S6 merged or rebased (shared lists).
 - **Acceptance criteria:** `ltree` type and codec, `lquery` and `ltxtquery` argument types, the operations in the spec, GiST index; spec criteria 1 to 6, 9 and 10; README section on replacing a Prisma 7 `Unsupported("ltree")` field.
-- **Status:** built and reviewed; pull request being opened.
+- **Status:** merged in #31554.
 
 ### S8. pgcrypto
 
