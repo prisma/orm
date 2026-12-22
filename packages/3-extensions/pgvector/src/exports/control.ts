@@ -3,7 +3,8 @@ import type {
   SqlControlExtensionDescriptor,
 } from '@internal/family-sql/control';
 import { VECTOR_CODEC_ID } from '../core/constants';
-import { pgvectorPackMeta, pgvectorQueryOperations } from '../core/descriptor-meta';
+import { pgvectorPackMeta } from '../core/descriptor-meta';
+import { pgvectorQueryOperations } from '../core/query-operations';
 
 function buildVectorIdentityValue(typeParams: Record<string, unknown> | undefined): string | null {
   const length = typeParams?.['length'];

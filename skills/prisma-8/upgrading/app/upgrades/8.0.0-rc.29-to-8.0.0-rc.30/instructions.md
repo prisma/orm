@@ -1086,6 +1086,8 @@ maxDistance === undefined
 
 The same holds for every method called through `using`: leave an optional argument out instead of passing `undefined`. For a full-text search whose query may be missing, check it before the call, or write `.with((q) => query !== undefined && q.using.<index>(query))`, which matches every row when there is no query.
 
+A `_nearest` method also refuses a `maxDistance` that is negative, `NaN` or not a number, with `ORM.ARGUMENT_INVALID`. `Infinity` still means no limit.
+
 ## `shorthand-where-needs-equality`
 
 A value-object field is a field whose type is a value object: an object defined entirely by its members' values, with no identity of its own, such as an `address` with `street`, `city` and `zip`, stored in one column. In `where({ field: value })` a value no longer compiles for a value-object field, or for a field whose codec cannot compare values for equality, such as a Postgres `Json` field stored as `json`. Such a call already threw `ORM.FILTER_UNSUPPORTED` when it ran. `null` is still accepted, as an `IS NULL` test.
