@@ -147,6 +147,14 @@ async function moveByHand(
   );
   expect(header, `${label}: the client goes above the class`).not.toBe(before);
   writeFileSync(file, `${header}${written.join('\n')}${after}`, 'utf-8');
+  const source = readFileSync(file, 'utf-8');
+  const clear = source.indexOf('this.clearVariantColumn(');
+  if (clear !== -1) {
+    expect(
+      source.indexOf('this.dataTransform('),
+      `${label}: the copy runs before the clear`,
+    ).toBeLessThan(clear);
+  }
   const emitted = await selfEmitMigration(journey, ['--dir', dir]);
   expect(emitted.exitCode, `${label}: run migration.ts: ${emitted.stderr}`).toBe(0);
   const migrate = await runMigrate(journey);
@@ -205,7 +213,7 @@ withTempDir(({ createTempDir }) => {
           await emit(journey, OWN_TABLE, 'V1.02');
           const summary = await stopsAtCheck(journey, TO_OWN_TABLE, 'V1.03');
           expect(summary).toBe(
-            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration that holds this check. With \`prisma db update\` there is none yet: write it with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, and apply it with \`prisma db migrate\`. In it, add a data transform that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. On SQLite and MySQL, the data transform also sets "note" to NULL in the Bug rows of "task" after copying them, since other variants still store that column; on PostgreSQL the migration clears them itself. Then delete the operation \`requireNoVariantRows.task.bug\`, which holds this check, and run node on migration.ts to write ops.json again.`,
+            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration that holds this check. With \`prisma db update\` there is none yet: write it with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, and apply it with \`prisma db migrate\`. In it, add a data transform that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. Other variants still store "note" in "task": on PostgreSQL the migration clears it in the Bug rows with a \`clearVariantColumn\` step, so the copy must also run before that step; on SQLite and MySQL, the data transform must also set that column to NULL in the Bug rows after copying them. Then delete the operation \`requireNoVariantRows.task.bug\`, which holds this check, and run node on migration.ts to write ops.json again.`,
           );
 
           await moveByHand(

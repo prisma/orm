@@ -3,7 +3,6 @@ import {
   type FieldCoordinate,
   fieldStatementText,
   type ModelCoordinate,
-  modelStatementText,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
@@ -36,8 +35,8 @@ export interface VariantColumnClear {
   readonly column: string;
   /** The rows of the variant. */
   readonly rows: RequiredInVariants;
-  /** How to keep the values, which the question repeats. */
-  readonly keepDataAdvice: string;
+  /** How to keep the values, which the question repeats; none for a variant that moves, which is not asked about. */
+  readonly keepDataAdvice: string | undefined;
 }
 
 function keepDataAdvice(
@@ -51,10 +50,6 @@ function keepDataAdvice(
   const sharing = others.map((other) => `"${fieldStatementText(contract, other)}"`);
   const stores = `field${sharing.length === 1 ? '' : 's'} ${joinedList(sharing)}`;
   return `Column "${column}" of "${table}" also stores ${stores}, so it stays, and a rename of "${name}" cannot move it either: \`--rename ${name}:<new name>\` is refused for that reason. Moving the values of one field out of a column it shares with others is a data migration, which a plan does not write. To keep the data with \`prisma migration plan\`, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(`the values of field "${name}" in column "${column}" into the column that now stores them`)}`;
-}
-
-function movedValuesAdvice(variant: string, column: string, table: string, to: string): string {
-  return `Variant "${variant}" moves to a table of its own, "${to}", and the check at the start of the migration stops it while "${table}" holds a row of "${variant}". A hand-written copy of those rows into "${to}" runs before this step, which then clears the copied values from column "${column}" of "${table}".`;
 }
 
 function clearsOf(
@@ -107,7 +102,7 @@ function clearsOf(
         column,
         rows: { discriminatorColumn, values: [value] },
         keepDataAdvice: moved
-          ? movedValuesAdvice(modelStatementText(fromContract, model), column, from.table, to.table)
+          ? undefined
           : keepDataAdvice(fromContract, coordinate, from.table, column, others),
       },
     ];

@@ -176,8 +176,7 @@ describe('planVariantColumnClears', () => {
       {
         column: 'note',
         rows: { discriminatorColumn: 'type', values: ['bug'] },
-        keepDataAdvice:
-          'Variant "Bug" moves to a table of its own, "bugs", and the check at the start of the migration stops it while "tasks" holds a row of "Bug". A hand-written copy of those rows into "bugs" runs before this step, which then clears the copied values from column "note" of "tasks".',
+        keepDataAdvice: undefined,
       },
     ]);
   });
