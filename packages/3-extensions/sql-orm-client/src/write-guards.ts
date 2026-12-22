@@ -1,4 +1,4 @@
-import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import type { AnyExpression, ColumnRef } from '@internal/sql-relational-core/ast';
 import { ormError } from './orm-errors';
 import type { CollectionState } from './types';
 
@@ -41,11 +41,14 @@ function isTriviallyTrue(condition: AnyExpression): boolean {
   return condition.kind === 'and' && condition.exprs.every(isTriviallyTrue);
 }
 
+/** The conditions the caller added: the collection's filters without the condition `variant()` added, which names a kind of row and is not a filter. */
+export function callerFilters(state: CollectionState): readonly AnyExpression[] {
+  return state.filters.filter((condition) => condition !== state.variantFilter);
+}
+
 /** Whether the collection holds a condition the caller wrote that is not trivially true. A variant's discriminator condition names a kind of row, not a filter, so it does not count. */
 export function hasCallerCondition(state: CollectionState): boolean {
-  return state.filters.some(
-    (condition) => condition !== state.variantFilter && !isTriviallyTrue(condition),
-  );
+  return callerFilters(state).some((condition) => !isTriviallyTrue(condition));
 }
 
 /** Whether a write may run on the collection: it holds a condition the caller wrote, or `where(all())` said that every row is meant. */
@@ -110,7 +113,15 @@ export function assertBulkWriteIgnoresNothing(
     {
       why: `${method} changes every row that matches the filter. The statement it runs cannot apply ${listed(nouns, 'or')}, so it would change more rows than the chain asks for. ${HIDDEN_BY_A_FRAGMENT}`,
       fix: `Remove ${listed(calls, 'and')} before ${method}, or read the rows first and change them by their ids.`,
-      meta: { model: modelName, method, limit, offset, cursor, distinct, distinctOn },
+      meta: {
+        model: modelName,
+        method,
+        limit,
+        offset,
+        cursor,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
+      },
     },
   );
 }
@@ -145,8 +156,8 @@ export function assertRelationUpdateIgnoresNothing(
         limit,
         offset,
         cursor,
-        distinct,
-        distinctOn,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
       },
     },
   );
@@ -176,7 +187,19 @@ export function assertCreateIgnoresNothing(
     {
       why: `${method} writes the rows it is given. ${listed(nouns, 'and')} says nothing about which row to write, so ${method} would ignore it. ${HIDDEN_BY_A_FRAGMENT}`,
       fix: `Remove ${listed(calls, 'and')} before ${method}. A filter is kept: the rows ${method} writes must be inside it.`,
-      meta: { model: modelName, method, limit, offset, cursor, distinct, distinctOn },
+      meta: {
+        model: modelName,
+        method,
+        limit,
+        offset,
+        cursor,
+        distinct: columnsOf(distinct),
+        distinctOn: columnsOf(distinctOn),
+      },
     },
   );
+}
+
+function columnsOf(refs: readonly ColumnRef[] | undefined): readonly string[] | undefined {
+  return refs?.map(({ column }) => column);
 }

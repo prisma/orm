@@ -125,6 +125,8 @@ describe('variant() on the mutator of a polymorphic target', () => {
           .where({ title: 'Dark mode' })
           .deleteAll(),
         tasks.variant('bug').updateAll({ title: 'Seen' }),
+        tasks.variant('bug').where({ severity: 'low' }).updateAll({ severity: 'medium' }),
+        tasks.variant('feature').where({ priority: 3 }).updateAll({ title: 'Later', priority: 4 }),
         tasks.variant('feature').deleteAll(),
       ],
     };
@@ -147,8 +149,10 @@ describe('variant() on the mutator of a polymorphic target', () => {
           // @ts-expect-error
           .where((bug) => bug.priority.eq(1))
           .deleteAll(),
+        // @ts-expect-error priority is a field of the Feature variant
+        tasks.variant('bug').updateAll({ priority: 1 }),
         // @ts-expect-error
-        tasks.variant('bug').updateAll({ severity: 'low' }),
+        tasks.variant('bug').where({ priority: 1 }).deleteAll(),
         // @ts-expect-error
         tasks.variant('bug').updateAll({ projectId: 2 }),
         // @ts-expect-error

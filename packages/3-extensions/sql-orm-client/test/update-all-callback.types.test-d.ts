@@ -165,8 +165,12 @@ describe('updateAll with a callback, edge cases', () => {
     tasks
       .where({ id: 1 })
       .variant('feature')
-      // @ts-expect-error priority is a field of the variant, not of the base model
       .updateAll(() => ({ priority: 1 }));
+    tasks
+      .where({ id: 1 })
+      .variant('feature')
+      // @ts-expect-error severity is a field of the Bug variant, not of Feature
+      .updateAll(() => ({ severity: 'low' }));
   });
 
   test('refuses one explicit type argument', () => {

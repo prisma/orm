@@ -115,9 +115,10 @@ describe('a relation update callback refuses', () => {
     tasks.updateAll((t) => ({ type: t.type }));
   });
 
-  test('a field of the variant', () => {
-    // @ts-expect-error severity is a field of the variant, not of the base model
+  test('a field of the variant is accepted, a field of another variant is not', () => {
     tasks.variant('bug').updateAll(() => ({ severity: 'low' }));
+    // @ts-expect-error priority is a field of the Feature variant, not of Bug
+    tasks.variant('bug').updateAll(() => ({ priority: 1 }));
   });
 });
 
