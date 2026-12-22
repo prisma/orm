@@ -550,6 +550,8 @@ If the project uses an extension package that is not published with Prisma ORM, 
 
 # Install
 
+Besides `package.json`, change every command that names a `prisma` or `@prisma/orm-*` version, such as `prisma@8.0.0-rc.45` in a CI workflow, a deploy script, a Dockerfile or a README, to the version you install. A command left at the old version runs the old toolchain, which does not match the project's packages.
+
 ## `engine-pin-moves-to-0-12-5`
 
 What the detection finds: every declaration of `@prisma/cli-engine` in any `package.json` or `pnpm-workspace.yaml`, in YAML or JSON form: a dependency line, an `overrides` or `resolutions` entry, a catalog entry, or a pnpm `"<package>>@prisma/cli-engine"` key, including one in a workspace-root `package.json` that lists no `@prisma/orm-*` package. It skips a plain `0.12.5`, the version the toolchain peers. It also matches an exact pin in npm's object form, `{ ".": "0.12.5" }`, which needs no change. Not every match needs a change: judge each one by the lists below.

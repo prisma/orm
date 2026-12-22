@@ -18,7 +18,7 @@ changes:
         - '\bCommandContext\b'
   - id: format-version-0-refused
     summary: |
-      A bundled `migration.json` or `migrations/refs/head.json` without `"formatVersion"`, as a release candidate wrote it, is refused with `MIGRATION.FORMAT_VERSION_MISSING`, and a bundled `contract.json` or snapshot with `"schemaVersion"` in its place with `CONTRACT.FORMAT_VERSION_MISSING`, so the extension fails to load. Release candidates up to `8.0.0-rc.29` read such a file. Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` to `8.0.0-rc.26` guide on the extension package, then rebuild and republish it.
+      A bundled `migration.json` or `migrations/refs/head.json` without `"formatVersion"`, as a release candidate wrote it, is refused with `MIGRATION.FORMAT_VERSION_MISSING`, and a bundled `contract.json` or snapshot with `"schemaVersion"` in its place with `CONTRACT.FORMAT_VERSION_MISSING`, so the extension fails to load. Release candidates up to `8.0.0-rc.29` read such a file. Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` to `8.0.0-rc.26` guide on the extension package, then rebuild it.
     detection:
       glob: "**/*.json"
       matches:
@@ -449,7 +449,7 @@ Skip any entry whose `detection` finds nothing. An entry that names a "target" o
 5. **Emit once** in each project, and plan a migration where the storage hash changed: "Emit, plan and sign".
 6. **Extension code:** "Names and signatures an extension uses", "Middleware and collection methods", then "Code that adds a database".
 7. **ORM code** in the extension, its examples and its tests: "ORM client, SQL", "ORM client, MongoDB".
-8. Type-check, test, build and publish. In the release notes, tell applications what they must declare (`pack-declares-no-extension`), and that their databases must be signed again, as the application guide of this release says.
+8. Type-check, test and build, then publish, unless you go straight on to 8.0. In the release notes, tell applications what they must declare (`pack-declares-no-extension`), and that their databases must be signed again, as the application guide of this release says.
 
 # Install
 
@@ -490,7 +490,7 @@ Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` 
 node <skill>/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts .
 ```
 
-The script puts `"formatVersion": 1` in each file that lacks it, in place of `"schemaVersion": "1"` in a contract. From a ref file it also removes any field a ref does not have, and lists each one. No hash changes. A contract that has never had that guide's `contract-hash-inputs` step also needs it: follow the guide for what to do before and after it. When every file is upgraded, rebuild and republish the extension.
+The script puts `"formatVersion": 1` in each file that lacks it, in place of `"schemaVersion": "1"` in a contract. From a ref file it also removes any field a ref does not have, and lists each one. No hash changes. A contract that has never had that guide's `contract-hash-inputs` step also needs it: follow the guide for what to do before and after it. When every file is upgraded, rebuild the extension. It is published in the last step, unless you go straight on to 8.0.
 
 # Contract sources
 
