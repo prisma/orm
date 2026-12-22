@@ -29,6 +29,12 @@ function indexNames(node: unknown): readonly string[] {
   return [...own, ...Object.values(record).flatMap(indexNames)];
 }
 
+const failureOf = (query: PromiseLike<unknown>) =>
+  Promise.resolve(query).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
 const pathIndex = expect.stringMatching(/^category_path_[0-9a-f]{8}$/);
 
 describe('ltree against a database', {
@@ -203,6 +209,186 @@ describe('ltree against a database', {
     expect(await db.query(plan).toArray()).toEqual([{ id: 2, common: 'Top' }]);
   });
 
+  it('gives the empty path when the paths share no ancestor, and drops labels for a negative length', async () => {
+    const plan = db.sql.public.category
+      .select((f, fns) => ({
+        otherTree: fns.lca(f.path, 'Other.Thing'),
+        ofRoot: fns.lca(f.path, 'Top'),
+        parent: fns.subpath(f.path, 0, -1),
+      }))
+      .where((f, fns) => fns.eq(f.id, 2))
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([{ otherTree: '', ofRoot: '', parent: 'Top' }]);
+  });
+
+  it('gives null from lca when a path is null or empty', async () => {
+    const plan = db.sql.public.category
+      .select('id')
+      .select((f, fns) => ({
+        withNullable: fns.lca(f.path, f.movedFrom),
+        withEmpty: fns.lca(f.path, ''),
+      }))
+      .where((f, fns) => fns.in(f.id, [2, 3]))
+      .orderBy('id')
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([
+      { id: 2, withNullable: null, withEmpty: null },
+      { id: 3, withNullable: 'Top', withEmpty: null },
+    ]);
+  });
+
+  it('fails when subpath or subltree starts past the last label or after its end, and not when a length runs past it', async () => {
+    const past = { name: 'SqlQueryError', sqlState: '22023', message: 'invalid positions' };
+    const category = db.sql.public.category;
+
+    expect({
+      subpath: await failureOf(
+        db
+          .query(
+            category
+              .select('v', (f, fns) => fns.subpath(f.path, 1))
+              .where((f, fns) => fns.eq(f.path, 'Top'))
+              .build(),
+          )
+          .toArray(),
+      ),
+      negative: await failureOf(
+        db
+          .query(
+            category
+              .select('v', (f, fns) => fns.subpath(f.path, -2))
+              .where((f, fns) => fns.eq(f.path, 'Top'))
+              .build(),
+          )
+          .toArray(),
+      ),
+      subltree: await failureOf(
+        db
+          .query(
+            category
+              .select('v', (f, fns) => fns.subltree(f.path, 1, 2))
+              .where((f, fns) => fns.eq(f.path, 'Top'))
+              .build(),
+          )
+          .toArray(),
+      ),
+      startAfterEnd: await failureOf(
+        db
+          .query(
+            category
+              .select('v', (f, fns) => fns.subltree(f.path, 2, 1))
+              .where((f, fns) => fns.eq(f.path, 'Top.Science.Astronomy'))
+              .build(),
+          )
+          .toArray(),
+      ),
+      longLength: await db
+        .query(
+          category
+            .select('v', (f, fns) => fns.subpath(f.path, 0, 2))
+            .where((f, fns) => fns.eq(f.path, 'Top'))
+            .build(),
+        )
+        .toArray(),
+    }).toEqual({
+      subpath: expect.objectContaining(past),
+      negative: expect.objectContaining(past),
+      subltree: expect.objectContaining(past),
+      startAfterEnd: expect.objectContaining(past),
+      longLength: [{ v: 'Top' }],
+    });
+  });
+
+  it('compares paths with eq, in and gt', async () => {
+    const category = db.orm.public.Category;
+    const ids = (query: ReturnType<typeof category.where>) =>
+      query
+        .select('id')
+        .orderBy((c) => c.id.asc())
+        .all();
+
+    expect({
+      eq: await ids(category.where((c) => c.path.eq('Top.Science'))),
+      in: await ids(category.where((c) => c.path.in(['Top', 'Top.Hobbies']))),
+      gt: await ids(category.where((c) => c.path.gt('Top.Science'))),
+    }).toEqual({
+      eq: [{ id: 2 }],
+      in: [{ id: 1 }, { id: 5 }],
+      gt: [{ id: 3 }, { id: 4 }],
+    });
+  });
+
+  it('finds direct children, everything below, and the ancestors from the root down', async () => {
+    const parent = 'Top.Science';
+    const path = 'Top.Science.Astronomy';
+    const children = await db.orm.public.Category.where((c) =>
+      c.path.matchesLquery(`${parent}.*{1}`),
+    )
+      .orderBy((c) => c.path.asc())
+      .all();
+    const below = await db.orm.public.Category.where((c) => c.path.matchesLquery(`${parent}.*{1,}`))
+      .orderBy((c) => c.path.asc())
+      .all();
+    const breadcrumb = await db.orm.public.Category.where((c) => c.path.isAncestorOf(path))
+      .orderBy((c) => c.path.nlevel().asc())
+      .all();
+
+    const roots = await db.orm.public.Category.where((c) => c.path.nlevel().eq(1)).all();
+    const rootBreadcrumb = await db.orm.public.Category.where((c) => c.path.isAncestorOf('Top'))
+      .orderBy((c) => c.path.nlevel().asc())
+      .all();
+
+    const names = (rows: readonly { readonly name: string }[]) => rows.map((row) => row.name);
+    expect({
+      children: names(children),
+      below: names(below),
+      breadcrumb: names(breadcrumb),
+      roots: names(roots),
+      rootBreadcrumb: names(rootBreadcrumb),
+    }).toEqual({
+      children: ['Astronomy'],
+      below: ['Astronomy', 'Cosmology'],
+      breadcrumb: ['Top', 'Science', 'Astronomy'],
+      roots: ['Top'],
+      rootBreadcrumb: ['Top'],
+    });
+  });
+
+  it('matches an lquery against the whole path, and an ltxtquery against any label', async () => {
+    const category = db.orm.public.Category;
+    const ids = (query: ReturnType<typeof category.where>) =>
+      query
+        .select('id')
+        .orderBy((c) => c.id.asc())
+        .all();
+
+    expect({
+      bare: await ids(category.where((c) => c.path.matchesLquery('Astro*'))),
+      anywhere: await ids(category.where((c) => c.path.matchesLquery('*.Astro*.*'))),
+      text: await ids(category.where((c) => c.path.matchesLtxtquery('Astro*'))),
+    }).toEqual({
+      bare: [],
+      anywhere: [{ id: 3 }, { id: 4 }],
+      text: [{ id: 3 }, { id: 4 }],
+    });
+  });
+
+  it('fails a query whose pattern is not valid', async () => {
+    const category = db.orm.public.Category;
+
+    expect({
+      lquery: await failureOf(category.where((c) => c.path.matchesLquery('*..*')).all()),
+      ltxtquery: await failureOf(
+        category.where((c) => c.path.matchesLtxtquery('Astronomy &')).all(),
+      ),
+    }).toEqual({
+      lquery: expect.objectContaining({ name: 'SqlQueryError', sqlState: '42601' }),
+      ltxtquery: expect.objectContaining({ name: 'SqlQueryError', sqlState: '42601' }),
+    });
+  });
+
   it('orders paths label by label, each parent before its children', async () => {
     const rows = await db.orm.public.Category.select('path')
       .orderBy((c) => c.path.asc())
@@ -219,11 +405,10 @@ describe('ltree against a database', {
   });
 
   it('refuses a value that is not a path when the query runs', async () => {
-    const failure = await db.orm.public.Category.createAndCount([
-      { id: 7, name: 'Broken', path: 'Top..Science', movedFrom: null },
-    ]).then(
-      () => undefined,
-      (error: unknown) => error,
+    const failure = await failureOf(
+      db.orm.public.Category.createAndCount([
+        { id: 7, name: 'Broken', path: 'Top..Science', movedFrom: null },
+      ]),
     );
 
     expect(failure).toMatchObject({ name: 'SqlQueryError', sqlState: '42601' });

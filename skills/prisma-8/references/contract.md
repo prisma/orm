@@ -23,7 +23,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
 - User wants to use a custom type from an extension (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`).
-- User needs a column of a database type no Prisma column type covers (`tsvector`, `ltree`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
+- User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
 - User is migrating between authoring sources (PSL ↔ TypeScript builder).
 - User received `CONFIG.CONTRACT_MISSING`, `CONTRACT.VALIDATION_FAILED`, or `CONFIG.MISSING_EXTENSION_PACKS` from `contract emit`.
@@ -172,6 +172,7 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 - **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
 - **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint.
 - **`expression:`** requires `name:` or `map:`.
+- **Spatial indexes (PostGIS):** `@@index([location], type: "gist", name: "cafe_location")` on a `postgis.Geometry` field serves `<field>_nearest`, ordering by `distance`, `dwithin` and the predicates other than `disjoint`. For `dwithinMeters`, index the column cast to `geography`: ``@@index(expression: sql`("location"::geography)`, type: "gist", name: "cafe_location_geography")``. See `node_modules/@prisma/orm-extension-postgis/README.md`.
 - **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
 **Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
@@ -352,7 +353,7 @@ Where the extension goes is the declaration's namespace:
 | `namespace extensions { extension vector {} }` | schema `extensions`, created first |
 | `namespace unbound { extension vector {} }` | no schema named: the first schema on the connection's search path; verification accepts any schema on the search path except Prisma's own `prisma` |
 
-Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
+Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is for its `postgres` role. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit, with two exceptions, each only with the user's approval. On Supabase, a custom login role needs `public, extensions` and access to `extensions` (see `references/supabase.md` § *Workflow — A custom `prisma` role*). Elsewhere, a role named `prisma` can take Prisma's own schema off its path with `ALTER ROLE prisma SET search_path = public`. That replaces the whole path, so list every other schema it needs too (`SHOW search_path`, run as that role, gives the current one).
 
 With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
 
@@ -370,7 +371,7 @@ The trusted contrib modules that ship with PostgreSQL share one package, `@prism
 | `pg_trgm` | no type; on every text field, `trgmSimilarity`, `trgmWordSimilarity`, `trgmStrictWordSimilarity`, the predicates `trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`, and the distances `trgmDistance`, `trgmWordDistance`, `trgmStrictWordDistance`; GIN and GiST trigram indexes, which also serve `ilike`. See `Using pg_trgm` |
 | `unaccent` | no type; `unaccent` on every text field, used as `fns.ilike(fns.unaccent(p.name), fns.unaccent(pattern))`. PostgreSQL cannot index `unaccent(...)`. `Using unaccent` shows an immutable wrapper `immutable_unaccent`, created by a `rawSql` step in a migration, and a trigram index on it; a query uses that index only when it calls the wrapper (``fns.raw`immutable_unaccent(${p.name})` ``), never with `fns.unaccent` |
 | `fuzzystrmatch` | no type; on every text field, `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzyDifference`, and the codes `fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt`. See `Using fuzzystrmatch` |
-| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field becomes `ltree.Ltree`. See `Using ltree` |
+| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; make the field `@unique`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `ltree.Ltree`. See `Using ltree`, which has the steps, and recipes for children, breadcrumbs and moving a branch |
 
 A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
 

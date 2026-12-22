@@ -246,6 +246,21 @@ export type AggregateTypes = {
       readonly 'sql/varchar@1': { readonly output: 'pg/text@1'; readonly nullable: true };
     };
   };
+  readonly postgisCollect: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly postgisExtent: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly postgisUnion: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
   readonly sum: {
     readonly byCodec: {
       readonly 'pg/float4@1': { readonly output: 'pg/float4@1'; readonly nullable: true };
@@ -1727,6 +1742,31 @@ type ContractBase = Omit<
       readonly id: 'postgis';
       readonly kind: 'extension';
       readonly targetId: 'postgres';
+      readonly types: {
+        readonly aggregateDescriptors: readonly [
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'postgisExtent';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'postgisUnion';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'postgisCollect';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+        ];
+      };
       readonly version: '0.0.1';
     };
   };

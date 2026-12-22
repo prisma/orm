@@ -5,6 +5,10 @@ import { all } from '../src/filters';
 import { optionalFilters } from '../src/optional-filters';
 import { orm } from '../src/orm';
 import { createChainingOrm, PostCollection } from './collection-chaining-fixture';
+import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
+import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
+  type: 'json',
+};
 import type { Contract as ScopeNamespaceContract } from './fixtures/scope-namespace/generated/contract';
 import scopeNamespaceJson from './fixtures/scope-namespace/generated/contract.json' with {
   type: 'json',
@@ -138,6 +142,45 @@ describe('optionalFilters', () => {
     expect(Reflect.apply(admins.with, admins, [optionalFilters({ name: 'a' })]).state).toEqual(
       Reflect.apply(admins.where, admins, [{ name: 'a' }]).state,
     );
+  });
+
+  describe('on a collection narrowed to a variant', () => {
+    const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
+      polyContractJson,
+    );
+    const tasks = new Collection(
+      { runtime: createMockRuntime(), context: buildTestContextFromContract(contract) },
+      'Task',
+      { namespaceId: 'public' },
+    );
+    const bugs = tasks.variant('bug');
+    const features = tasks.variant('feature');
+
+    it('filters on a field of the variant, in the base table or in its own table', () => {
+      expect({
+        bug: bugs.with(optionalFilters({ severity: 'high', title: undefined })).state,
+        feature: features.with(optionalFilters({ priority: 3, title: 'Export' })).state,
+      }).toEqual({
+        bug: bugs.where({ severity: 'high' }).state,
+        feature: features.where({ priority: 3, title: 'Export' }).state,
+      });
+    });
+
+    it.each([
+      ['a field of another variant, naming the variant', bugs, 'Bug'],
+      ["a variant's field before variant()", tasks, 'Task'],
+    ])('refuses %s', (_, collection, model) => {
+      expect(() =>
+        Reflect.apply(collection.with, collection, [optionalFilters({ priority: undefined })]),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.FIELD_UNKNOWN',
+          message: `Model "${model}" has no field "priority"`,
+          why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${model}.`,
+          meta: { model, field: 'priority', method: 'optionalFilters' },
+        }),
+      );
+    });
   });
 
   it('accepts a collection from another copy of the package, recognised by its shape', () => {

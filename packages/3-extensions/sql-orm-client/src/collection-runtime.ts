@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
+import { callerField } from './collection-column-mapping';
 import {
   columnOfCallerField,
   getModelColumnFields,
@@ -221,11 +222,10 @@ export function assertModelFieldNames(
   namespaceId: string,
   modelName: string,
   data: Readonly<Record<string, unknown>>,
+  variantValue?: string,
 ): void {
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   for (const [fieldName, value] of Object.entries(data)) {
-    if (value !== undefined)
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+    if (value !== undefined) callerField(contract, namespaceId, modelName, variantValue, fieldName);
   }
 }
 

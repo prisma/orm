@@ -4,6 +4,7 @@ import {
   toExpr,
 } from '@internal/sql-relational-core/expression';
 import { PG_BOOL_CODEC_ID, PG_INT4_CODEC_ID } from '@internal/target-postgres/codec-ids';
+import { structuredError } from '@internal/utils/structured-error';
 import type { QueryOperationTypes } from '../types/operation-types';
 import { LQUERY_CODEC_ID, LTREE_CODEC_ID, LTXTQUERY_CODEC_ID } from './constants';
 
@@ -86,14 +87,24 @@ export function ltreeQueryOperations<CT extends CodecTypesBase>(): QueryOperatio
     lca: {
       self: SELF,
       impl: (self, other, ...more) => {
-        const others = [other, ...more];
-        return operation(
-          'lca',
-          `lca(ARRAY[${['{{self}}', ...placeholders(others.length)].join(', ')}])`,
-          LTREE_CODEC_ID,
-          others.map((value) => ({ ref: LTREE_REF, value })),
-          self,
-        );
+        const others: readonly unknown[] = [other, ...more];
+        const missing = others.indexOf(undefined);
+        if (missing !== -1) {
+          throw structuredError(
+            'RUNTIME.ARGUMENT_INVALID',
+            `lca: path ${missing + 1} is undefined. Pass a path, or leave the argument out.`,
+            { meta: { helper: 'lca', argument: `path${missing + 1}`, received: undefined } },
+          );
+        }
+        return buildOperation({
+          method: 'lca',
+          args: [toExpr(self, LTREE_REF), ...others.map((path) => toExpr(path, LTREE_REF))],
+          returns: { codecId: LTREE_CODEC_ID, nullable: true },
+          lowering: {
+            targetFamily: 'sql',
+            template: `lca(${['{{self}}', ...placeholders(others.length)].join(', ')})`,
+          },
+        });
       },
     },
   };

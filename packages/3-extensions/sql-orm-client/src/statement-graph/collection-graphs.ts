@@ -14,6 +14,7 @@ import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
 import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
+  addressedModel,
   hasContractCapability,
   isAutoIncrementColumn,
   resolvePolymorphismInfo,
@@ -28,6 +29,7 @@ import { loadsIncludesPerRelation } from '../include-strategy';
 import {
   countMutationWhere,
   type InsertConflictSkip,
+  projectTableColumn,
   projectTableColumns,
   returningProjection,
   updateAssignments,
@@ -35,11 +37,15 @@ import {
 } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { variantReturning } from '../query-plan-source';
-import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
+import {
+  type ParsedMutationInput,
+  type ParsedRelationMutation,
+  partitionByOwnership,
+} from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
 import { hasCallerCondition } from '../write-guards';
-import { rowIdentity } from '../written-keys';
+import { rowIdentity, type WrittenRowOwner } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
@@ -51,10 +57,12 @@ import { Graph } from './graph';
 import { addIncludeNodes, identityMissing } from './include-nodes';
 import { Insert } from './insert';
 import {
+  allColumns,
   type Builder,
   deleteRows,
   findRows,
   insertRows,
+  type KeyFilter,
   type KeyFilters,
   type Model,
   type Returns,
@@ -68,6 +76,7 @@ import {
   addBeforeWrite,
   addCreateWithRelations,
   addVariantCreates,
+  type BeforeWrite,
   type ParentRow,
   rejectForeignKeyWithRelationMutation,
   type VariantInserts,
@@ -76,12 +85,17 @@ import { Rows } from './rows';
 import {
   createRowOf,
   createRowsOf,
+  hasUpdateDefault,
   type MtiCreateContext,
   mappedUpdateRow,
   modelOf,
   mtiCreateContextOf,
+  onTable,
+  ownTableOf,
+  rowDefaults,
+  type UpdateValues,
+  updatesNothing,
   updateValuesOf,
-  withUpdateDefaults,
 } from './storage-rows';
 import { UnionAll } from './union-all';
 import { pinsUniqueKey } from './unique-condition';
@@ -96,12 +110,12 @@ import {
 
 export function updateAllGraph(
   collection: DescribeCollectionRowsOptions,
-  set: Readonly<Record<string, unknown>>,
+  set: UpdateValues,
   returns: Returns,
 ): Graph {
   const { context, state } = collection;
   const b = builderOf(collection);
-  if (Object.keys(set).length === 0) {
+  if (updatesNothing(set)) {
     b.graph.setResult(
       withIncludeNodes(b, collection, findRows(b, selectRowsAst(collection, state), noInputs)),
     );
@@ -111,7 +125,10 @@ export function updateAllGraph(
     requireIdentityColumnsForIncludes(collection);
   }
   const where = whereOf(collection);
-  const readsKeys = returns === 'rows' && identityColumnsOf(collection).length > 0;
+  const readsKeys =
+    returns === 'rows' &&
+    identityColumnsOf(collection).length > 0 &&
+    set.variantTable === undefined;
   const keys = readsKeys
     ? [
         {
@@ -133,21 +150,165 @@ export function updateAllGraph(
 export function addUpdateAll(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
-  set: Readonly<Record<string, unknown>>,
+  set: UpdateValues,
   { filters, links }: KeyFilters,
   returns: Returns,
   where: AnyExpression | undefined,
 ): NodeId {
-  return updateRows(b, modelOf(collection), set, {
-    where,
-    filters,
+  const owner = { operation: 'updateAll', modelName: collection.modelName };
+  if (set.variantTable === undefined) {
+    return updateRows(b, modelOf(collection), set.base, {
+      where,
+      filters,
+      links,
+      payloads: [],
+      owner,
+      returns,
+      shape: shapeOf(collection),
+      afterWrite: undefined,
+    });
+  }
+  requireIdentityColumns(collection, 'updateAll()');
+  const lock = lockOfFind(collection);
+  const select = SelectAst.from(collection.state.tables.root.tableSource(b.context.contract))
+    .withProjection(identityProjection(collection))
+    .withWhere(where);
+  const find = findRows(b, lock === undefined ? select : select.withLocking(lock), {
+    filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
+    requires: [],
     links,
-    payloads: [],
-    owner: { operation: 'updateAll', modelName: collection.modelName },
+  });
+  return updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, find, {
+    where,
+    keyFilters: { filters, links },
     returns,
-    shape: shapeOf(collection),
+    owner,
+  });
+}
+
+/**
+ * The row lock the find of an update that writes a variant's own table takes, so that the rows it writes are the rows it found, as the single `UPDATE` of a variant that shares the base table re-checks its filter on the rows it locks. `undefined` where the contract cannot lock, or where the find's statement cannot carry a lock because of `distinct` or `distinctOn`; there the base `UPDATE` keeps the filter and the variant's own table is written by the keys the base `UPDATE` returned.
+ */
+function lockOfFind(
+  collection: DescribeCollectionRowsOptions,
+): readonly LockingClause[] | undefined {
+  const { context, state } = collection;
+  if (
+    !hasContractCapability(context.contract, 'db.forUpdate') ||
+    (state.distinct?.length ?? 0) > 0 ||
+    (state.distinctOn?.length ?? 0) > 0
+  ) {
+    return undefined;
+  }
+  return [LockingClause.of('forUpdate', { of: [state.tables.root.alias] })];
+}
+
+/**
+ * The keys a write to a variant's own table follows when no base `UPDATE` checks the filter again: the keys `found` read, found again with the filter and locked, unless `found` locked them already or the contract cannot lock. The second find has no `distinct`, so it can carry the lock the first could not.
+ */
+function lockedKeys(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  found: NodeId,
+  where: AnyExpression | undefined,
+): NodeId {
+  const { context, state } = collection;
+  if (
+    lockOfFind(collection) !== undefined ||
+    !hasContractCapability(context.contract, 'db.forUpdate')
+  ) {
+    return found;
+  }
+  const { root } = state.tables;
+  return findRows(
+    b,
+    SelectAst.from(root.tableSource(context.contract))
+      .withProjection(identityProjection(collection))
+      .withWhere(where)
+      .withLocking([LockingClause.of('forUpdate', { of: [root.alias] })]),
+    {
+      filter: [new FilterData(found, sameRowColumns(collection))],
+      requires: [],
+    },
+  );
+}
+
+function addVariantTableUpdate(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  values: Readonly<Record<string, unknown>>,
+  variantTable: AliasedTable,
+  found: NodeId,
+  owner: WrittenRowOwner,
+  payloads: readonly KeyFilter[] = [],
+): NodeId {
+  const model = modelOf(collection);
+  return updateRows(b, onTable(model, variantTable), values, {
+    where: undefined,
+    filters: [
+      {
+        from: found,
+        columns: sameRowColumns(collection).map(([source]) => [
+          source,
+          projectTableColumn(b.context.contract, variantTable, source.alias),
+        ]),
+      },
+    ],
+    links: [],
+    payloads,
+    owner,
+    returns: 'count',
+    shape: allColumns,
     afterWrite: undefined,
   });
+}
+
+/**
+ * Updates the rows `found` holds the keys of, in the base table and in the own table of the variant the collection is narrowed to, and reads them back. The base `UPDATE` keeps `where`; the variant's own table, joined to the base table by its key, is written by the keys the base `UPDATE` returned, or, when only the variant's table changes, by the keys of `lockedKeys`.
+ */
+function updateBothTables(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  set: UpdateValues & { readonly variantTable: AliasedTable },
+  found: NodeId,
+  {
+    where,
+    keyFilters,
+    returns,
+    owner,
+  }: {
+    readonly where: AnyExpression | undefined;
+    readonly keyFilters: KeyFilters;
+    readonly returns: Returns;
+    readonly owner: WrittenRowOwner;
+  },
+): NodeId {
+  const model = modelOf(collection);
+  const base =
+    Object.keys(set.base).length === 0
+      ? undefined
+      : updateRows(b, model, set.base, {
+          where,
+          filters: [{ from: found, columns: sameRowColumns(collection) }, ...keyFilters.filters],
+          links: keyFilters.links,
+          payloads: [],
+          owner,
+          returns: 'count',
+          shape: allColumns,
+          afterWrite: undefined,
+        });
+  const written = base ?? lockedKeys(b, collection, found, where);
+  const variant =
+    Object.keys(set.variant).length === 0
+      ? undefined
+      : addVariantTableUpdate(b, collection, set.variant, set.variantTable, written, owner);
+  return returns === 'count'
+    ? (base ?? variant ?? found)
+    : readBack(b, model, written, identityColumnsOf(collection), {
+        shape: shapeOf(collection),
+        by: 'filter',
+        owner,
+      });
 }
 
 export function deleteAllGraph(collection: DescribeCollectionRowsOptions, returns: Returns): Graph {
@@ -187,16 +348,33 @@ export function addDeleteAll(
 export function addUpdateFirst(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
-  set: Readonly<Record<string, unknown>>,
+  set: UpdateValues,
   keyFilters: KeyFilters,
 ): void {
+  const owner = { operation: 'updateFirst', modelName: collection.modelName };
+  if (set.variantTable !== undefined) {
+    const locked = addFindOfFirstRelated(
+      b,
+      collection,
+      'updateFirst()',
+      keyFilters,
+      lockOfFind(collection),
+    );
+    updateBothTables(b, collection, { ...set, variantTable: set.variantTable }, locked, {
+      where: whereOf(collection),
+      keyFilters,
+      returns: 'count',
+      owner,
+    });
+    return;
+  }
   const find = addFindOfFirstRelated(b, collection, 'updateFirst()', keyFilters);
-  updateRows(b, modelOf(collection), set, {
+  updateRows(b, modelOf(collection), set.base, {
     where: whereOf(collection),
     filters: [{ from: find, columns: sameRowColumns(collection) }, ...keyFilters.filters],
     links: keyFilters.links,
     payloads: [],
-    owner: { operation: 'updateFirst', modelName: collection.modelName },
+    owner,
     returns: 'count',
     shape: shapeOf(collection),
     afterWrite: undefined,
@@ -230,9 +408,11 @@ function addFindOfFirstRelated(
   collection: DescribeCollectionRowsOptions,
   method: string,
   { filters, links }: KeyFilters,
+  locking?: readonly LockingClause[],
 ): NodeId {
   requireIdentityColumns(collection, method);
-  return findRows(b, selectIdentityAst(collection, { ...collection.state, limit: 1 }), {
+  const state = { ...collection.state, limit: 1, ...(locking === undefined ? {} : { locking }) };
+  return findRows(b, selectIdentityAst(collection, state), {
     filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
     requires: [],
     links,
@@ -243,17 +423,35 @@ export function updateFirstGraph(
   collection: DescribeCollectionRowsOptions,
   data: Readonly<Record<string, unknown>>,
   relationMutations: readonly ParsedRelationMutation[] = [],
+  variantRelationMutations: readonly ParsedRelationMutation[] = [],
 ): Graph {
-  rejectForeignKeyWithRelationMutation(data, relationMutations);
-  const { state } = collection;
+  rejectForeignKeyWithRelationMutation(data, [...relationMutations, ...variantRelationMutations]);
+  const { context, state } = collection;
   const b = builderOf(collection);
-  const set = mappedUpdateRow(collection, data);
-  const bare = Object.keys(set).length === 0 && relationMutations.length === 0;
+  const { base: set, variant } = mappedUpdateRow(collection, data);
+  const bare =
+    Object.keys(set).length === 0 &&
+    Object.keys(variant).length === 0 &&
+    relationMutations.length === 0 &&
+    variantRelationMutations.length === 0;
   if (!bare) {
     requireIdentityColumns(collection, 'updateFirst()');
     requireIdentityColumnsForIncludes(collection);
   }
-  const first = addFindOfFirstRow(b, collection, bare ? selectRowsAst : selectIdentityAst);
+  const ownTable = ownTableOf(collection);
+  const mayWriteOwnTable =
+    ownTable !== undefined &&
+    (Object.keys(variant).length > 0 ||
+      partitionByOwnership(variantRelationMutations).parentOwned.length > 0 ||
+      ((Object.keys(set).length > 0 ||
+        partitionByOwnership(relationMutations).parentOwned.length > 0) &&
+        hasUpdateDefault(context.contract, ownTable)));
+  const first = addFindOfFirstRow(
+    b,
+    collection,
+    bare ? selectRowsAst : selectIdentityAst,
+    mayWriteOwnTable ? lockOfFind(collection) : undefined,
+  );
   if (first === undefined) {
     return b.graph;
   }
@@ -262,18 +460,67 @@ export function updateFirstGraph(
     b.graph.setResult(withIncludeNodes(b, collection, find));
     return b.graph;
   }
+  const row = mayWriteOwnTable ? lockedKeys(b, collection, find, whereOf(collection)) : find;
 
   const model = modelOf(collection);
-  const parent: ParentRow = { rowBeforeWrite: find, setValues: set };
+  const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
-  const values = withUpdateDefaults(collection, set, before);
+  const variantModel = narrowedVariantModel(collection, ownTable);
+  const variantParent: ParentRow = {
+    rowBeforeWrite: row,
+    setValues: ownTable === undefined ? set : variant,
+  };
+  const variantBefore =
+    variantModel === undefined || variantRelationMutations.length === 0
+      ? nothingBefore
+      : addBeforeWrite(b, variantModel, variantParent, variantRelationMutations);
+  const baseBefore: BeforeWrite =
+    ownTable === undefined
+      ? {
+          keys: [...before.keys, ...variantBefore.keys],
+          nullColumns: { ...before.nullColumns, ...variantBefore.nullColumns },
+          unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
+        }
+      : before;
   const owner = { operation: 'updateFirst', modelName: collection.modelName };
-  if (Object.keys(values).length === 0 && before.keys.length === 0) {
-    addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
+  const defaults = rowDefaults(context, [set, variant], [before, variantBefore]);
+  const values = defaults.withDefaults(model, set, baseBefore);
+  const variantValues =
+    ownTable === undefined
+      ? {}
+      : defaults.withDefaults(onTable(model, ownTable), variant, variantBefore);
+  const writesOwnTable =
+    ownTable !== undefined &&
+    (Object.keys(variantValues).length > 0 || variantBefore.keys.length > 0);
+  const writeVariant = (written: NodeId): NodeId =>
+    writesOwnTable
+      ? addVariantTableUpdate(
+          b,
+          collection,
+          variantValues,
+          ownTable,
+          written,
+          owner,
+          variantBefore.keys,
+        )
+      : written;
+  const writeRelatedRows = (base: NodeId, own: NodeId) => {
+    addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
+    if (variantModel !== undefined && variantRelationMutations.length > 0) {
+      addAfterWrite(b, variantModel, { ...variantParent, node: own }, variantRelationMutations);
+    }
+  };
+  const readsOwnTable =
+    ownTable !== undefined || (state.variantValue === undefined && state.tables.variants.size > 0);
+  if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
+    writeRelatedRows(row, writeVariant(row));
     b.graph.setResult(
-      state.includes.length === 0 && !before.unlinksAfterWrite
-        ? find
-        : readBack(b, model, find, identityColumnsOf(collection), {
+      state.includes.length === 0 &&
+        !baseBefore.unlinksAfterWrite &&
+        !variantBefore.unlinksAfterWrite &&
+        !readsOwnTable
+        ? row
+        : readBack(b, model, row, identityColumnsOf(collection), {
             shape: shapeOf(collection),
             by: 'filter',
             owner,
@@ -285,18 +532,41 @@ export function updateFirstGraph(
   b.graph.setResult(
     updateRows(b, model, values, {
       where,
-      filters: [{ from: find, columns: sameRowColumns(collection) }],
+      filters: [{ from: row, columns: sameRowColumns(collection) }],
       links: [],
-      payloads: before.keys,
+      payloads: baseBefore.keys,
       owner,
       returns: 'rows',
       shape: shapeOf(collection),
-      afterWrite: (updated) =>
-        addAfterWrite(b, model, { ...parent, node: updated }, relationMutations),
+      afterWrite: (updated) => writeRelatedRows(updated, writeVariant(updated)),
     }),
   );
   return b.graph;
 }
+
+/** The variant the collection is narrowed to, as the model its own relations belong to: on its own table when it has one. */
+function narrowedVariantModel(
+  collection: DescribeCollectionRowsOptions,
+  ownTable: AliasedTable | undefined,
+): Model | undefined {
+  const { context, namespaceId, modelName, state } = collection;
+  if (state.variantValue === undefined) {
+    return undefined;
+  }
+  const [variantNamespaceId, variantModelName] = addressedModel(
+    context.contract,
+    namespaceId,
+    modelName,
+    state.variantValue,
+  );
+  return {
+    namespaceId: variantNamespaceId,
+    modelName: variantModelName,
+    tables: ownTable === undefined ? state.tables : { ...state.tables, root: ownTable },
+  };
+}
+
+const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
 
 export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Graph {
   const { state } = collection;
@@ -546,7 +816,12 @@ export function upsertGraph(
     createData,
     new Map(),
   );
-  const update = updateValuesOf(collection, updateData);
+  const { base: update, variantTable } = updateValuesOf(collection, updateData);
+  if (variantTable !== undefined) {
+    throw new InvariantError(
+      'upsert() on a variant with its own table is refused before its graph',
+    );
+  }
   const { contract } = context;
   const { root } = state.tables;
   const b = builderOf(collection);
@@ -938,8 +1213,11 @@ function addFindOfFirstRow(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
   select: typeof selectIdentityAst,
+  locking?: readonly LockingClause[],
 ): { readonly find: NodeId; readonly where: AnyExpression | undefined } | undefined {
-  const { context, state } = collection;
+  const { context } = collection;
+  const state =
+    locking === undefined ? collection.state : { ...collection.state, locking: [...locking] };
   checkLimitOffset('limit', state.limit);
   if (state.limit === 0) {
     return undefined;

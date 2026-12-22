@@ -12,9 +12,12 @@ describe('moduleBase', () => {
   });
 
   it('is the published name the build defines', async () => {
-    vi.stubGlobal('__PRISMA_PUBLISHED_MODULE_BASE__EXTENSION_LTREE', '@prisma/orm-extension-ltree');
+    vi.stubGlobal(
+      '__PRISMA_PUBLISHED_MODULE_BASE__EXTENSION_LTREE',
+      '@prisma/orm-postgres-contrib/ltree',
+    );
     vi.resetModules();
     const { moduleBase } = await import('../src/core/module-base');
-    expect(moduleBase).toBe('@prisma/orm-extension-ltree');
+    expect(moduleBase).toBe('@prisma/orm-postgres-contrib/ltree');
   });
 });

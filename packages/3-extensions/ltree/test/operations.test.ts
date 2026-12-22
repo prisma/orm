@@ -101,14 +101,30 @@ describe('the SQL each ltree function renders', () => {
       ),
     }).toEqual({
       one: {
-        sql: 'SELECT lca(ARRAY["category"."path", $1::ltree]) AS "value" FROM "public"."category"',
+        sql: 'SELECT lca("category"."path", $1::ltree) AS "value" FROM "public"."category"',
         params: ['Top.Science'],
       },
       several: {
-        sql: 'SELECT lca(ARRAY["category"."path", "category"."movedFrom", $1::ltree]) AS "value" FROM "public"."category"',
+        sql: 'SELECT lca("category"."path", "category"."movedFrom", $1::ltree) AS "value" FROM "public"."category"',
         params: ['Top.Science'],
       },
     });
+  });
+
+  it('lca refuses an undefined path, which PostgreSQL would read as null', () => {
+    const lcaWith =
+      (...paths: readonly unknown[]) =>
+      () =>
+        Reflect.apply(ltree.queryOperations!()['lca']!.impl, undefined, ['Top.A', ...paths]);
+
+    expect(lcaWith('Top.B', undefined, 'Top.C')).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        message: 'lca: path 2 is undefined. Pass a path, or leave the argument out.',
+        meta: { helper: 'lca', argument: 'path2', received: undefined },
+      }),
+    );
+    expect(lcaWith(undefined)).toThrow('lca: path 1 is undefined');
   });
 
   it('in the ORM, as a field method and through fns', () => {

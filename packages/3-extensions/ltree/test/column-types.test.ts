@@ -1,6 +1,7 @@
 import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
 import { describe, expect, it } from 'vitest';
-import { ltree, ltreeColumn } from '../src/exports/column-types';
+import { ltreeColumn } from '../src/core/codecs';
+import { ltree } from '../src/exports/column-types';
 import ltreePack from '../src/exports/pack';
 
 describe('ltree column type', () => {

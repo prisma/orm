@@ -99,6 +99,7 @@ import {
   modelOf,
   mtiCreateContextOf,
   updateDefaultsOf,
+  updatesNothing,
   updateValuesOf,
   variantCreateRowsOf,
   withCreateDefaults,
@@ -675,7 +676,7 @@ function addLinkedRowWrite(
     return;
   }
   const set = updateValuesOf(related, mutation.data);
-  if (Object.keys(set).length > 0) {
+  if (!updatesNothing(set)) {
     addUpdateFirst(
       b,
       related,
@@ -1051,7 +1052,7 @@ function addFilteredWrite(
   const linkFields = relation.through === undefined ? relation.on.targetFields : [];
   const linking = linkFields.filter((field) =>
     Object.hasOwn(
-      set,
+      set.base,
       columnOfContractField(b.context.contract, relation.toNamespace, relation.to, field),
     ),
   );
@@ -1069,7 +1070,7 @@ function addFilteredWrite(
       },
     );
   }
-  if (Object.keys(set).length === 0) {
+  if (updatesNothing(set)) {
     return;
   }
   if (mutation.kind === 'updateFirst') {
@@ -1370,7 +1371,7 @@ function criterionWhere(
     model.namespaceId,
     model.modelName,
     castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
-    model.tables.root,
+    model.tables,
     method,
   );
 }

@@ -17,7 +17,7 @@ The pack adds no type. It adds query operations on every text field, and you dec
 
 ## Declare the extension
 
-The package does not create the `pg_trgm` extension. Your contract declares it:
+Your contract declares the extension:
 
 ```prisma
 extension pg_trgm {}
@@ -36,7 +36,7 @@ On Azure Database for PostgreSQL, add `pg_trgm` to the server parameter `azure.e
 Choose where the extension goes:
 
 - `extension pg_trgm {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise PostgreSQL does not find pg_trgm's functions, operators and operator classes, and you get the errors above although the extension is installed; declare the extension at the top level instead.
+- `namespace extensions { extension pg_trgm {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise PostgreSQL does not find pg_trgm's functions, operators and operator classes, and you get the errors above although the extension is installed; declare the extension at the top level instead.
 - `namespace unbound { extension pg_trgm {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 <!-- /shared setup -->
 

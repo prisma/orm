@@ -84,15 +84,20 @@ export function tableState(
 
 export type IncludeSpec = (parent: CollectionTables) => IncludeExpr;
 
-export interface StateSpec extends Omit<StateFields, 'includes'> {
+/** A state for tests; `distinct` names columns of the state's root table, whose alias an include's child state gets only when it is built. */
+export interface StateSpec extends Omit<StateFields, 'includes' | 'distinct'> {
   readonly includes?: readonly IncludeSpec[];
+  readonly distinct?: readonly string[];
 }
 
 export function specState(tables: CollectionTables, spec: StateSpec = {}): CollectionState {
-  const { includes = [], ...fields } = spec;
+  const { includes = [], distinct, ...fields } = spec;
   return {
     ...emptyState(tables),
     ...fields,
+    ...(distinct === undefined
+      ? {}
+      : { distinct: distinct.map((column) => tables.root.column(column)) }),
     includes: includes.map((include) => include(tables)),
   };
 }
@@ -684,8 +689,7 @@ type RawColumn = {
   readonly many: false;
   codecId: string;
   nullable: boolean;
-  // A string default is treated as a SQL expression (`defaultSql`); any other
-  // literal is a value default (`default`).
+  // A string default is a SQL expression; any other literal is a value default.
   default?: string | ColumnDefaultLiteralInputValue;
 };
 

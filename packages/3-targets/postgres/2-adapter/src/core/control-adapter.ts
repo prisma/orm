@@ -141,6 +141,7 @@ import {
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isRecord } from '@internal/utils/guards';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
@@ -736,8 +737,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =
         declaredTables.size > 0
-          ? await this.resolveNamespaceSchemas(driver, declaredTables)
-          : new Map([[schema, { tables: new Set<string>(), namespaceIds: [] }]]);
+          ? await this.resolveNamespaceSchemas(driver, declaredTables, contract)
+          : new Map([
+              [schema, { tables: new Set<string>(), enums: new Set<string>(), namespaceIds: [] }],
+            ]);
       const contractColumnsOf = contractColumns(contract);
 
       // Walk schemas sequentially: every introspectSchema call shares the one
@@ -748,7 +751,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         const namespace = await this.introspectSchema(
           driver,
           resolved,
-          declaredHere.tables,
+          declaredHere,
           (table, column) => contractColumnsOf.columnOf(declaredHere.namespaceIds, table, column),
         );
         defineOwn(namespaces, resolved, namespace);
@@ -870,6 +873,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async resolveNamespaceSchemas(
     driver: SqlControlDriverInstance<'postgres'>,
     declaredTables: ReadonlyMap<string, readonly string[]>,
+    contract: unknown,
   ): Promise<ReadonlyMap<string, DeclaredInSchema>> {
     const bySchema = new Map<string, { tables: Set<string>; namespaceIds: string[] }>();
     for (const [id, tableNames] of declaredTables) {
@@ -879,7 +883,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       declared.namespaceIds.push(id);
       bySchema.set(resolved, declared);
     }
-    return bySchema;
+    return new Map(
+      [...bySchema].map(([resolved, declared]) => [
+        resolved,
+        { ...declared, enums: contractNativeEnumTypeNames(contract, declared.namespaceIds) },
+      ]),
+    );
   }
 
   private async currentSchema(driver: SqlControlDriverInstance<'postgres'>): Promise<string> {
@@ -898,7 +907,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async introspectSchema(
     driver: SqlControlDriverInstance<'postgres'>,
     schema: string,
-    declaredTables: ReadonlySet<string>,
+    declared: DeclaredInSchema,
     contractColumnOf: (table: string, column: string) => ContractColumn | undefined,
   ): Promise<PostgresNamespaceSchemaNode> {
     // Issue the schema-wide queries one at a time. A single control connection
@@ -906,12 +915,23 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     // makes pg emit a "client is already executing a query" deprecation. One
     // schema-wide query per relation kind keeps this to 7 round-trips, not 6T+1.
     // Query all tables
-    const tablesResult = await driver.query<{ table_name: string }>(
-      `SELECT table_name
-         FROM information_schema.tables
-         WHERE table_schema = $1
-           AND table_type = 'BASE TABLE'
-         ORDER BY table_name`,
+    const tablesResult = await driver.query<{ table_name: string; extension_owned: boolean }>(
+      `SELECT t.table_name,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_depend d
+             JOIN pg_catalog.pg_class c ON c.oid = d.objid
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE d.classid = 'pg_catalog.pg_class'::regclass
+               AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+               AND d.deptype = 'e'
+               AND n.nspname = t.table_schema
+               AND c.relname = t.table_name
+           ) AS extension_owned
+         FROM information_schema.tables t
+         WHERE t.table_schema = $1
+           AND t.table_type = 'BASE TABLE'
+         ORDER BY t.table_name`,
       [schema],
     );
     // Query all columns for all tables in schema
@@ -1482,25 +1502,39 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       });
     }
 
-    const nativeEnumResult = await driver.query<{ typname: string; enumvalues: unknown }>(
-      `SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS enumvalues
+    const nativeEnumResult = await driver.query<{
+      typname: string;
+      enumvalues: unknown;
+      extension_owned: boolean;
+    }>(
+      `SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS enumvalues,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_depend d
+             WHERE d.classid = 'pg_catalog.pg_type'::regclass
+               AND d.objid = t.oid
+               AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+               AND d.deptype = 'e'
+           ) AS extension_owned
          FROM pg_catalog.pg_type t
          JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
          JOIN pg_catalog.pg_enum e ON e.enumtypid = t.oid
          WHERE t.typtype = 'e'
            AND n.nspname = $1
-         GROUP BY t.typname
+         GROUP BY t.oid, t.typname
          ORDER BY t.typname`,
       [schema],
     );
-    const enums = nativeEnumResult.rows.map(
-      (r) =>
-        new PostgresNativeEnumSchemaNode({
-          typeName: r.typname,
-          namespaceId: schema,
-          members: parsePgNameArray(r.enumvalues),
-        }),
-    );
+    const enums = nativeEnumResult.rows
+      .filter((r) => !r.extension_owned || declared.enums.has(r.typname))
+      .map(
+        (r) =>
+          new PostgresNativeEnumSchemaNode({
+            typeName: r.typname,
+            namespaceId: schema,
+            members: parsePgNameArray(r.enumvalues),
+          }),
+      );
     const policiesResult = await driver.query<{
       schemaname: string;
       tablename: string;
@@ -1604,8 +1638,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     );
 
     const tables: Record<string, PostgresTableSchemaNode> = {};
+    const extensionOwnedTables = new Set(
+      tablesResult.rows.filter((row) => row.extension_owned).map((row) => row.table_name),
+    );
     for (const [tableName, input] of Object.entries(tableInputs)) {
-      if (isUndeclaredOtherMigrationToolTable(tableName, declaredTables)) continue;
+      if (isUndeclaredOtherMigrationToolTable(tableName, declared.tables)) continue;
+      if (extensionOwnedTables.has(tableName) && !declared.tables.has(tableName)) continue;
       defineOwn(
         tables,
         tableName,
@@ -1677,9 +1715,31 @@ function freezeStringArray(values: readonly string[]): readonly string[] {
 /** What introspection holds of a column's reported default. */
 type ReadDefault = ReadColumnDefault | { readonly resolvedDefault?: ColumnDefault };
 
-/** The tables a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. */
+/** The type names of the native enums `contract` declares in the namespaces `namespaceIds`. */
+function contractNativeEnumTypeNames(
+  contract: unknown,
+  namespaceIds: readonly string[],
+): ReadonlySet<string> {
+  const namespaces = recordAt(recordAt(contract, 'storage'), 'namespaces');
+  return new Set(
+    namespaceIds.flatMap((id) =>
+      Object.values(recordAt(recordAt(recordAt(namespaces, id), 'entries'), 'native_enum') ?? {})
+        .map((entity) => (isRecord(entity) ? entity['typeName'] : undefined))
+        .filter((typeName) => typeof typeName === 'string'),
+    ),
+  );
+}
+
+function recordAt(value: unknown, key: string): Readonly<Record<string, unknown>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const found = value[key];
+  return isRecord(found) ? found : undefined;
+}
+
+/** The tables and native enum types a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. Introspection keeps an object an extension owns only when the contract declares it. */
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
+  readonly enums: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
 }
 

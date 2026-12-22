@@ -3,7 +3,7 @@ import { withClient } from '@repo/test-utils';
 import { inCi } from '@repo/test-utils/ci';
 import { it } from 'vitest';
 
-/** A database of its own, with the PostGIS extension created, on the server `POSTGIS_URL` names. */
+/** A database of its own on the server `POSTGIS_URL` names. */
 export interface PostgisTestDatabase {
   readonly url: string;
   readonly drop: () => Promise<void>;
@@ -26,8 +26,8 @@ export function requirePostgisServer(): void {
   });
 }
 
-/** Creates a database with a unique name on the PostGIS server and creates the extension in it. */
-export async function createPostgisDatabase(serverUrl: string): Promise<PostgisTestDatabase> {
+/** Creates an empty database with a unique name on the PostGIS server, without the extension. */
+export async function createEmptyDatabase(serverUrl: string): Promise<PostgisTestDatabase> {
   const name = `prisma_postgis_test_${randomBytes(6).toString('hex')}`;
   await withClient(serverUrl, (client) => client.query(`CREATE DATABASE "${name}"`));
   const url = new URL(serverUrl);
@@ -37,11 +37,17 @@ export async function createPostgisDatabase(serverUrl: string): Promise<PostgisT
       client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
     );
   };
+  return { url: url.toString(), drop };
+}
+
+/** Creates a database with a unique name on the PostGIS server and creates the extension in it. */
+export async function createPostgisDatabase(serverUrl: string): Promise<PostgisTestDatabase> {
+  const database = await createEmptyDatabase(serverUrl);
   try {
-    await withClient(url.toString(), (client) => client.query('CREATE EXTENSION postgis'));
+    await withClient(database.url, (client) => client.query('CREATE EXTENSION postgis'));
   } catch (error) {
-    await drop();
+    await database.drop();
     throw error;
   }
-  return { url: url.toString(), drop };
+  return database;
 }

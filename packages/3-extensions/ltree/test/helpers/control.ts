@@ -14,17 +14,14 @@ const invocation = { cwd: process.cwd(), configPath: undefined, dbGiven: false }
 const serializer = new PostgresContractSerializer();
 
 /** A control client composed with ltree, connected to the database, and a migrations directory for it. */
-export async function controlClient(
-  connectionString: string,
-  others: readonly (typeof ltree)[] = [],
-) {
+export async function controlClient(connectionString: string) {
   const migrationsDir = await mkdtemp(join(tmpdir(), 'ltree-migrations-'));
   const client = createControlClient({
     family: sqlFamily,
     target: postgresTarget,
     adapter: postgresAdapter,
     driver: postgresDriver,
-    extensions: [ltree, ...others],
+    extensions: [ltree],
   });
   await client.connect(connectionString);
   return {

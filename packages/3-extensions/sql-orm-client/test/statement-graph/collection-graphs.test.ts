@@ -13,6 +13,10 @@ import { getTestContext } from '../helpers';
 import { printGraph } from './print-graph';
 import { returnedAt } from './statements';
 
+function baseOnly(base: Readonly<Record<string, unknown>>) {
+  return { base, variant: {}, variantTable: undefined };
+}
+
 const users = createCollectionFor('User')
   .collection.where({ name: 'Ada' })
   .orderBy((user) => user.id.asc())
@@ -41,7 +45,7 @@ function printAsRun(graph: Graph): string {
 
 describe('updateAllGraph', () => {
   it('builds one Update that returns the selected columns as the result, once the Find it folded is removed', () => {
-    const graph = updateAllGraph(target, { email: 'ada@example.com' }, 'rows');
+    const graph = updateAllGraph(target, baseOnly({ email: 'ada@example.com' }), 'rows');
 
     expect(printAsRun(graph)).toBe(
       ["n1 Update users set email = 'ada@example.com' where name = 'Ada'", 'result: n1'].join('\n'),
@@ -50,7 +54,7 @@ describe('updateAllGraph', () => {
   });
 
   it('builds one Update with the caller filter for a count', () => {
-    const graph = updateAllGraph(target, { email: 'ada@example.com' }, 'count');
+    const graph = updateAllGraph(target, baseOnly({ email: 'ada@example.com' }), 'count');
 
     expect(printAsRun(graph)).toBe(
       ["n1 Update users set email = 'ada@example.com' where name = 'Ada'", 'result: n1'].join('\n'),
@@ -59,7 +63,11 @@ describe('updateAllGraph', () => {
   });
 
   it('adds a Find that reads the written rows with their includes, as the result', () => {
-    const graph = updateAllGraph(targetWithIncludes, { email: 'ada@example.com' }, 'rows');
+    const graph = updateAllGraph(
+      targetWithIncludes,
+      baseOnly({ email: 'ada@example.com' }),
+      'rows',
+    );
 
     expect(printAsRun(graph)).toBe(
       [
@@ -75,7 +83,9 @@ describe('updateAllGraph', () => {
   it('refuses includes on a table with no identity columns', () => {
     const noIdentity = targetOf({ ...users.include('posts').state, tables: tableWithNoIdentity });
 
-    expect(() => updateAllGraph(noIdentity, { email: 'ada@example.com' }, 'rows')).toThrow(
+    expect(() =>
+      updateAllGraph(noIdentity, baseOnly({ email: 'ada@example.com' }), 'rows'),
+    ).toThrow(
       expect.objectContaining({
         code: 'ORM.ROW_IDENTITY_MISSING',
         message:
@@ -85,7 +95,7 @@ describe('updateAllGraph', () => {
   });
 
   it('builds a Find of the same rows as the result when nothing is set', () => {
-    const graph = updateAllGraph(target, {}, 'rows');
+    const graph = updateAllGraph(target, baseOnly({}), 'rows');
 
     expect(printGraph(graph)).toBe(
       ["n1 Find users where name = 'Ada' order by id asc", 'result: n1'].join('\n'),
@@ -94,7 +104,7 @@ describe('updateAllGraph', () => {
   });
 
   it('gives that Find the includes of the caller', () => {
-    const graph = updateAllGraph(targetWithIncludes, {}, 'rows');
+    const graph = updateAllGraph(targetWithIncludes, baseOnly({}), 'rows');
 
     expect(returnedAt(graph, 0)).toEqual(['id', 'name', 'posts']);
   });

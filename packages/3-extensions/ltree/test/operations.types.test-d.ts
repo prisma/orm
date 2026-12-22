@@ -45,7 +45,7 @@ describe('ltree types', () => {
       tail: string;
       head: string;
       middle: string;
-      common: string;
+      common: string | null;
     }>();
   });
 
@@ -57,6 +57,26 @@ describe('ltree types', () => {
       .where((c) => c.path.nlevel().gt(1))
       .where((c, { fns }) => fns.isDescendantOf(c.path, 'Top'))
       .orderBy([(c) => c.path.nlevel().desc(), (c, { fns }) => fns.nlevel(c.path).asc()]);
+  });
+
+  test('a path compares and orders, and does not match as text', () => {
+    db.orm.public.Category.where((c) => {
+      expectTypeOf(c.path).toHaveProperty('lt');
+      expectTypeOf(c.path).toHaveProperty('in');
+      expectTypeOf(c.path).not.toHaveProperty('like');
+      expectTypeOf(c.path).not.toHaveProperty('ilike');
+      return c.path.gt('Top');
+    });
+  });
+
+  test('lca takes one to seven further paths', () => {
+    db.sql.public.category.select('common', (f, fns) =>
+      fns.lca(f.path, 'A', 'A', 'A', 'A', 'A', 'A', 'A'),
+    );
+    db.sql.public.category.select('common', (f, fns) =>
+      // @ts-expect-error PostgreSQL's lca takes eight paths at most
+      fns.lca(f.path, 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'),
+    );
   });
 
   test('a field that is not ltree has no ltree method, and fns refuses it', () => {
