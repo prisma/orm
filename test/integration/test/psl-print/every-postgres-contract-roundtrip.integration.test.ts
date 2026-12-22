@@ -268,6 +268,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     { reason: 'has no foreign key in storage', meta: { model: 'Article', field: 'reviewer' } },
   ],
   [
+    'packages/3-extensions/sql-orm-client/test/fixtures/create-keys-namespaces/generated/contract.json',
+    {
+      reason: 'is declared in more than one namespace',
+      meta: { modelName: 'Item', namespaces: ['library', 'shop'] },
+    },
+  ],
+  [
     'packages/3-extensions/sql-orm-client/test/fixtures/junction-namespaces/generated/contract.json',
     { reason: 'many-to-many relation', meta: { model: 'User', field: 'roles' } },
   ],
@@ -375,6 +382,13 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
   [
     'test/integration/test/sql-orm-client/fixtures/generated/contract.json',
     { reason: 'has no foreign key in storage', meta: { model: 'Article', field: 'reviewer' } },
+  ],
+  [
+    'test/integration/test/sql-orm-client/fixtures/create-keys-namespaces/generated/contract.json',
+    {
+      reason: 'is declared in more than one namespace',
+      meta: { modelName: 'Item', namespaces: ['library', 'shop'] },
+    },
   ],
   [
     'test/integration/test/sql-orm-client/fixtures/junction-namespaces/generated/contract.json',

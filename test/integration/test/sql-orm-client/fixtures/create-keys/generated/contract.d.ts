@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'03018a522f6328e4f92f622d2e9d5d60162aa2d8aee61c1b7dce4681cb4f3da6'>;
+  StorageHashBase<'8217e958365314737225fb58b13d5260ed6b50f810c7dfaf7e26ab56a1939467'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -412,6 +412,11 @@ export namespace Models {
     project: public_Project;
     readonly [RelationKeys]?: 'comments' | 'project';
   };
+  export type public_Catalog = {
+    id: FieldOutputTypes['public']['Catalog']['id'];
+    eventTypes: public_EventType[];
+    readonly [RelationKeys]?: 'eventTypes';
+  };
   export type public_Category = {
     id: FieldOutputTypes['public']['Category']['id'];
     name: FieldOutputTypes['public']['Category']['name'];
@@ -490,9 +495,11 @@ export namespace Models {
     readonly [RelationKeys]?: 'eventType' | 'project';
   };
   export type public_EventType = {
+    catalogId: FieldOutputTypes['public']['EventType']['catalogId'];
     name: FieldOutputTypes['public']['EventType']['name'];
+    catalog: public_Catalog | null;
     events: public_AnyEvent[];
-    readonly [RelationKeys]?: 'events';
+    readonly [RelationKeys]?: 'catalog' | 'events';
   };
   export type public_Feature = {
     id: FieldOutputTypes['public']['Task']['id'];
@@ -761,6 +768,7 @@ export declare const models: {
     Audit: Models.public_Audit;
     Badge: Models.public_Badge;
     Bug: Models.public_Bug;
+    Catalog: Models.public_Catalog;
     Category: Models.public_Category;
     Deploy: Models.public_Deploy;
     Depot: Models.public_Depot;
@@ -1059,6 +1067,20 @@ type ContractBase = Omit<
                   readonly name: 'badges_person_id_profile_fkey';
                 },
               ];
+            };
+            readonly catalogs: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly categories: {
               columns: {
@@ -1474,6 +1496,12 @@ type ContractBase = Omit<
             };
             readonly event_types: {
               columns: {
+                readonly catalog_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1483,8 +1511,28 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['name'] };
               uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'event_types_catalog_id_idx_564fec55';
+                  readonly prefix: 'event_types_catalog_id_idx';
+                  readonly columns: readonly ['catalog_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'event_types';
+                    readonly columns: readonly ['catalog_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'catalogs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly events: {
               columns: {
@@ -3053,6 +3101,7 @@ type ContractBase = Omit<
       readonly model: 'Assignment';
     };
     readonly badges: { readonly namespace: 'public' & NamespaceId; readonly model: 'Badge' };
+    readonly catalogs: { readonly namespace: 'public' & NamespaceId; readonly model: 'Catalog' };
     readonly categories: { readonly namespace: 'public' & NamespaceId; readonly model: 'Category' };
     readonly depots: { readonly namespace: 'public' & NamespaceId; readonly model: 'Depot' };
     readonly documents: { readonly namespace: 'public' & NamespaceId; readonly model: 'Document' };
@@ -3289,6 +3338,32 @@ type ContractBase = Omit<
               readonly fields: { readonly severity: { readonly column: 'severity' } };
             };
             readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+          };
+          readonly Catalog: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly eventTypes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EventType';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['catalogId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'catalogs';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly id: { readonly column: 'id' } };
+            };
           };
           readonly Category: {
             readonly fields: {
@@ -3708,12 +3783,28 @@ type ContractBase = Omit<
           };
           readonly EventType: {
             readonly fields: {
+              readonly catalogId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
             readonly relations: {
+              readonly catalog: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Catalog';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['catalogId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly events: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3729,7 +3820,10 @@ type ContractBase = Omit<
             readonly storage: {
               readonly table: 'event_types';
               readonly namespaceId: 'public';
-              readonly fields: { readonly name: { readonly column: 'name' } };
+              readonly fields: {
+                readonly catalogId: { readonly column: 'catalog_id' };
+                readonly name: { readonly column: 'name' };
+              };
             };
           };
           readonly Feature: {

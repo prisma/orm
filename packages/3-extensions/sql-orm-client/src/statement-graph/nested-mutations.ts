@@ -289,16 +289,30 @@ interface KeyWrite {
   readonly relation: string;
   readonly kind: 'connect' | 'create';
   readonly variantValue: string | undefined;
+  /** Whether the relation is one of the row that holds the key, or of the row the key points to. */
+  readonly from: 'key-holder' | 'key-target';
 }
 
-/** Refuses a write of `keys`, the foreign keys a relation mutation gives rows of `model`, that would store another discriminator than the variant's. Without a variant, any key that holds the discriminator is refused, because the rows' variant is not known. */
+function discriminatorFix({ from, variantValue }: KeyWrite): string {
+  if (from === 'key-target') {
+    return variantValue === undefined
+      ? 'Call variant(value) on the relation, with the key of the row being written as the value.'
+      : `Call variant() with the key of the row being written, or make this write from the row whose key is "${variantValue}".`;
+  }
+  return variantValue === undefined
+    ? 'Call variant(value) before the write, and link the row to the one whose key is that value.'
+    : `Link the row to the one whose key is "${variantValue}", or leave the relation out: variant("${variantValue}") sets the discriminator.`;
+}
+
+/** Refuses a write of `keys`, the foreign keys a relation mutation gives rows of `model`, that would store another discriminator than the variant's. Without a variant, any key that holds the discriminator is refused, because the rows' variant is not known. When the row a key comes from is not written, as when `onConflict` skips it, no key is written and nothing is refused. */
 function addDiscriminatorCheck(
   { graph, context }: Builder,
   model: Model,
   parent: ParentRow,
   keys: readonly KeyFilter[],
-  { relation, kind, variantValue }: KeyWrite,
+  write: KeyWrite,
 ): void {
+  const { relation, kind, variantValue } = write;
   const polymorphism = resolvePolymorphismInfo(
     context.contract,
     model.namespaceId,
@@ -320,10 +334,7 @@ function addDiscriminatorCheck(
         : `${kind}() on relation "${relation}" would set the discriminator "${field}" of model "${model.modelName}" to another value than "${variantValue}"`,
       {
         why: `The foreign key of "${relation}" holds the discriminator, so the row would become a row of another variant.`,
-        fix:
-          variantValue === undefined
-            ? 'Call variant(value) before the write, and link the row to the one whose key is that value.'
-            : `Link the row to the one whose key is "${variantValue}", or leave the relation out: variant("${variantValue}") sets the discriminator.`,
+        fix: discriminatorFix(write),
         meta: {
           model: model.modelName,
           field,
@@ -338,7 +349,7 @@ function addDiscriminatorCheck(
     }
     graph.add(new Assert(error, { [source.alias]: variantValue }), {
       rows: new Rows(from, [[source, source]]),
-      requires: parentRowRequired(parent),
+      requires: [...parentRowRequired(parent), new Requires(from)],
     });
   }
 }
@@ -677,6 +688,7 @@ export function addBeforeWrite(
           relation: relationMutation.name,
           kind: mutation.kind,
           variantValue,
+          from: 'key-holder',
         });
         keys.push(...ownKeys);
       }
@@ -1102,6 +1114,7 @@ function addChildOwned(
       relation: name,
       kind: mutation.kind === 'create' ? 'create' : 'connect',
       variantValue,
+      from: 'key-target',
     });
   if (mutation.kind === 'create') {
     const resolved = nestedConflictOf(b, name, relation, mutation);
@@ -1182,7 +1195,7 @@ function addChildOwned(
   const writtenWhere = (where: AnyExpression | undefined) =>
     target.inOwnTable ? ownRowsWhere(contract, related.tables, target.table, where) : where;
   if (mutation.kind === 'connect') {
-    if (!target.inOwnTable) {
+    if (!target.inOwnTable && mutation.criteria.length > 0) {
       checkDiscriminator(
         [{ from: parent.node, columns: fromParent }],
         mutation.state?.variantValue,

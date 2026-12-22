@@ -20,6 +20,9 @@ function clientOf(runtime: PgIntegrationRuntime) {
 
 type Client = ReturnType<typeof clientOf>;
 
+type EventsCallback = NonNullable<Parameters<Client['EventType']['create']>[0]['events']>;
+type EventsMutator = Parameters<EventsCallback>[0];
+
 async function withEvents(
   run: (db: Client, stored: () => Promise<unknown>) => Promise<void>,
 ): Promise<void> {
@@ -222,6 +225,48 @@ describe('integration/discriminator-foreign-key', () => {
           createAll: await outcomeOf(() => db.Deploy.createAll([row])),
           upsert: await outcomeOf(() => db.Deploy.upsert({ create: row, update: {} })),
         }).toEqual({ createAll: unknownField, upsert: unknownField });
+        expect(await stored()).toEqual(before);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it.each(['deploy', 'audit'] as const)(
+    'a nested create that onConflict skips leaves out its %s event',
+    async (name) => {
+      await withEvents(async (db, stored) => {
+        await db.Catalog.create({ id: 1 });
+        const before = await stored();
+        await db.Catalog.where({ id: 1 }).updateFirst({
+          eventTypes: (types) =>
+            types.create(
+              [
+                {
+                  name,
+                  events: (events) =>
+                    name === 'deploy'
+                      ? events.variant('deploy').create({ target: 'us', projectId: 7 })
+                      : events.variant('audit').create({ auditor: 'Al', projectId: 7 }),
+                },
+              ],
+              { onConflict: 'skip', conflictOn: ['name'] },
+            ),
+        });
+        expect(await stored()).toEqual(before);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it.each<[string, (events: EventsMutator) => ReturnType<EventsMutator['connect']>]>([
+    ['connect([])', (events) => events.connect([])],
+    ['connect([]) on another variant', (events) => events.variant('deploy').connect([])],
+  ])(
+    '%s from the row the discriminator points to changes nothing',
+    async (_, events) => {
+      await withEvents(async (db, stored) => {
+        const before = await stored();
+        await db.EventType.where({ name: 'rollback' }).updateFirst({ events });
         expect(await stored()).toEqual(before);
       });
     },
