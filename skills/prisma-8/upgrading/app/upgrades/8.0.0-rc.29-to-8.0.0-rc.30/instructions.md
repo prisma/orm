@@ -1112,7 +1112,8 @@ On a database whose connecting role is named `prisma`, an extension created with
 **The move needs a superuser.** A role that is not one cannot do it, even if it created the extension, as it can `citext`. The deploy's command then stops with `MIGRATION.EXECUTION_FAILED` and `must be owner of extension vector`, or `must be owner of type citext`, and changes nothing. In that case:
 
 - Have a superuser run `ALTER EXTENSION vector SET SCHEMA public;` on that database, then run the same command again. Leave the migration as it is: where the extension is already in `public`, the step passes.
-- If nobody can, and the extension is not in the schema `prisma`, declare it in the schema where it is, as the table in `declare-extension-for-pack` shows. Then nothing has to move.
+- If nobody can, and the extension is not in the schema `prisma`, declare it in the schema where it is, as the table in `declare-extension-for-pack` shows, and nothing has to move. If you already planned this upgrade's migration, delete it, emit, and plan again without `setExtensionSchema`: the planned one leads to the old declaration.
+- If nobody can, and it is in the schema `prisma`, stop the upgrade: the project stays on `8.0.0-rc.29`. Tell the user.
 
 To move an extension to a schema other than `public`, first put that schema on the search path of every connection that runs migrations or queries, for example with `ALTER DATABASE <db> SET search_path = public, extensions`, which new connections take. Without it, `db migrate`, `db verify` and `db sign` succeed, and the application's queries then fail with `type "vector" does not exist`.
 
@@ -1822,6 +1823,8 @@ db.orm.public.Article.with((q) => status !== undefined && q.where((a) => a.statu
 ```
 
 For `first` and `firstOrThrow`, check the value before the query: without a condition they return any row. For an optional part of `and` or `or`, spread it in: `and(a.tenantId.eq(t), ...(status !== undefined ? [a.status.eq(status)] : []))`. In a nested write, call `where` only when there is a value.
+
+Hand-written fakes of the ORM client in unit tests fail only at run time: `and()` now refuses a plain object with `ORM.ARGUMENT_INVALID` (problem `not-a-condition`). Let a fake comparison return a real condition, for example `and()` with no arguments.
 
 ## `undefined-in-contributed-methods`
 
@@ -2554,7 +2557,10 @@ No change for an existing project.
 
 The new capability keys change what a database's contract signature records (its `profile_hash`), so `prisma db verify` fails with "The database is signed for other capabilities" until the database is signed again. A project whose `storageHash` and `profileHash` both stayed the same, and that uses no extension with a contract of its own, deploys as usual and skips this section, as every MongoDB project does. You usually cannot reach production: tell the user what to run.
 
-**Signing also affects checkouts that are still on `8.0.0-rc.29`,** such as open branches whose CI checks one shared database. Once this release has signed that database, their `prisma db verify` fails. Their `db migrate` and `migration status` still work, but if this upgrade applied a migration there, their `db migrate` fails too. Merge the upgrade into each branch, or give its CI a database of its own. Do not run `prisma db sign` from the old checkout: it signs the database back, and `db verify` then fails on this release.
+**Signing also affects checkouts that are still on `8.0.0-rc.29`,** such as open branches whose CI checks one shared database. Once this release has signed that database, their `prisma db verify` fails. Their `db migrate` and `migration status` still work, but if this upgrade applied a migration there, their `db migrate` fails too. Merge the upgrade into each branch, or give its CI a database of its own. Do not run `prisma db sign` or `prisma db update` from the old checkout: both sign the database back, so that `db verify` fails on this release, and `db update` also undoes what the upgrade changed there, such as a new check constraint.
+
+- **If you revert the upgrade,** signing back is right: run `prisma db sign` of `8.0.0-rc.29` in that deploy, before its `db verify`.
+- **An open branch that adds a migration** must run `prisma contract emit` again after it takes in the upgrade, and commit the snapshot that changes. Otherwise `prisma db sign <ref>` signs the old keys, and `db verify` fails.
 
 Which commands to run depends on how the project changes its databases:
 
