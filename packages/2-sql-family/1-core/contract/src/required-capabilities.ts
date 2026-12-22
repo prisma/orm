@@ -6,6 +6,8 @@ import { describeRefusedValue } from './refused-value';
 export interface RequiredCapabilitiesFix {
   readonly line: string;
   readonly imports: string;
+  /** Where the line goes, such as `as the contract entry in the config`, when it is not where the list is written. */
+  readonly where?: string;
 }
 
 /** The fix that lists `lists`, the names of lists `module` exports, such as `['mysql8_4', 'mysqlDriver']` from `@prisma/orm-mysql/config`. */
@@ -36,7 +38,7 @@ function refuseList(message: string): never {
 function withFix(message: string, where: string, fix: RequiredCapabilitiesFix | undefined): string {
   return fix === undefined
     ? message
-    : `${message} Write this ${where}, with its import:\n\n${fix.line}\n\n${fix.imports}`;
+    : `${message} Write this ${fix.where ?? where}, with its import:\n\n${fix.line}\n\n${fix.imports}`;
 }
 
 /**

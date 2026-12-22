@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/prisma.config.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.ts)[''"`]\s*,?\s*\})'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/config[''"])[\s\S]*\bcontract\s*:\s*(?:[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*[,}\n]|\{\s*path\s*:\s*[''"`][^''"`]*(?<!\.[mc]?ts)[''"`]\s*,?\s*\})'
   - id: postgres-define-contract-lists-capabilities
     summary: |
       The PostgreSQL `defineContract` now requires `requiredCapabilities`: leaving it out is a type error, and is refused when the contract is built with `CONTRACT.ARGUMENT_INVALID`. Before, such a contract got the newest PostgreSQL version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Add `requiredCapabilities: [...postgres18, ...postgresDriver]`, and import both lists from `@prisma/orm-postgres/contract-builder`.
@@ -43,7 +43,7 @@ These changes apply to a project on `@prisma/orm-postgres`. Each one adds the li
 
 ## `postgres-schema-lists-capabilities`
 
-`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. Open the schema it names. When the path is a folder or a glob, open every `.prisma` file it reads. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
+`detection` finds each PostgreSQL config whose contract entry is a Prisma schema with no list beside it: `contract: './prisma/contract.prisma'`, or `contract: { path: './prisma/contract.prisma' }`. It does not find a contract path the config computes, such as one held in a variable or chosen by a condition; for such a config, open each schema it can name. `prisma contract emit` also refuses a schema that needs the block, and shows the block to add. Open the schema it names. When the path is a folder or a glob, open every `.prisma` file it reads. If one of the files has a top-level `capabilities` block, leave the project as it is. Otherwise add this block to one file, after its `// use prisma-8` line:
 
 ```prisma
 capabilities {

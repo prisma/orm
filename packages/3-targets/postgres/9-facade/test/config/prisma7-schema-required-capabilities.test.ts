@@ -17,12 +17,14 @@ afterEach(async () => {
 });
 
 describe('prisma7Schema', () => {
-  it('refuses a call with no list, with the line to add', () => {
-    expect(() => prisma7Schema('prisma/schema.prisma', {} as never)).toThrow(
+  it.each([
+    ['no options', undefined, 'missing'],
+    ['an empty list', { requiredCapabilities: [] }, 'empty'],
+  ])('refuses a call with %s, with the whole contract entry to write', (_, options, reason) => {
+    expect(() => prisma7Schema('prisma/schema.prisma', options as never)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
-        message:
-          "State the capabilities your contract requires in requiredCapabilities in the options of prisma7Schema('prisma/schema.prisma'). The list is missing. Write this in the options of prisma7Schema('prisma/schema.prisma'), with its import:\n\nrequiredCapabilities: [...postgres18, ...postgresDriver]\n\nimport { postgres18, postgresDriver } from '@internal/postgres/config';",
+        message: `State the capabilities your contract requires in requiredCapabilities in the options of prisma7Schema('prisma/schema.prisma'). The list is ${reason}. Write this as the contract entry in the config, with its import:\n\ncontract: prisma7Schema(\n  "prisma/schema.prisma",\n  { requiredCapabilities: [...postgres18, ...postgresDriver] },\n)\n\nimport { postgres18, postgresDriver } from '@internal/postgres/config';`,
       }),
     );
   });

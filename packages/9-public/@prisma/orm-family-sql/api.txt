@@ -1575,6 +1575,7 @@
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
+./contract/required-capabilities: interface RequiredCapabilitiesFix, readonly optional property where?: string
 ./contract/required-capabilities: interface RequiredCapabilitiesFix, readonly required property imports: string
 ./contract/required-capabilities: interface RequiredCapabilitiesFix, readonly required property line: string
 ./contract/resolve-storage-table: function resolveStorageTable(storage: SqlStorage, tableName: string, namespaceId?: string): ResolvedStorageTable | undefined
@@ -2013,6 +2014,7 @@
 ./contract: interface QueryOperationTypesFunction, readonly required property codecTypes: Record<never, { readonly input: unknown; readonly output: unknown; }>
 ./contract: interface QueryOperationTypesFunction, readonly required property queryOperationTypes: Record<string, unknown>
 ./contract: interface RequiredCapabilitiesFix
+./contract: interface RequiredCapabilitiesFix, readonly optional property where?: string
 ./contract: interface RequiredCapabilitiesFix, readonly required property imports: string
 ./contract: interface RequiredCapabilitiesFix, readonly required property line: string
 ./contract: interface RequiredInVariants
