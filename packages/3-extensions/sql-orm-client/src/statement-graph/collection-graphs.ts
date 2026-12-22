@@ -469,7 +469,7 @@ export function updateFirstGraph(
 
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
-  const before = addBeforeWrite(b, model, parent, relationMutations);
+  const before = addBeforeWrite(b, model, parent, relationMutations, state.variantValue);
   const variantModel =
     state.variantValue === undefined
       ? undefined
@@ -481,7 +481,13 @@ export function updateFirstGraph(
   const variantBefore =
     variantModel === undefined || variantRelationMutations.length === 0
       ? nothingBefore
-      : addBeforeWrite(b, variantModel, variantParent, variantRelationMutations);
+      : addBeforeWrite(
+          b,
+          variantModel,
+          variantParent,
+          variantRelationMutations,
+          state.variantValue,
+        );
   const baseBefore: BeforeWrite =
     ownTable === undefined
       ? {

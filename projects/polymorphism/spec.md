@@ -159,6 +159,7 @@ Bug fixes, the first of which can stop a build, with upgrade instructions and a 
 | Today | New | What the user does |
 | --- | --- | --- |
 | `create` on any model with a relation callback compiles without a required key that the callback does not supply. The database refuses the row, unless a trigger or a default the contract does not declare fills the key | Type error | Supply the key or the callback of its own relation |
+| When the discriminator is a foreign key, a `create` or `connect` on its relation, or from the row it points to, stores the row as another variant | `ORM.FIELD_IMMUTABLE`, and nothing is stored | Leave the relation out, or link the variant's own value |
 
 ## Non-goals
 

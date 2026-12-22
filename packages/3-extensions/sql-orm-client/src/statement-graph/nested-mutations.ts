@@ -12,6 +12,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast, castAs } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import {
   addressedModel,
   assertReturningCapability,
@@ -175,7 +176,7 @@ function insertWithRelations(
   }
   const keysBefore = relations.flatMap(
     ({ declaredBy, relationMutations }) =>
-      addBeforeWrite(b, declaredBy, parent, relationMutations).keys,
+      addBeforeWrite(b, declaredBy, parent, relationMutations, variantValue).keys,
   );
   const row =
     storageRow ??
@@ -282,6 +283,64 @@ function afterWriteOf(
       addAfterWrite(b, declaredBy, { ...parent, node: written }, relationMutations);
     }
   };
+}
+
+interface KeyWrite {
+  readonly relation: string;
+  readonly kind: 'connect' | 'create';
+  readonly variantValue: string | undefined;
+}
+
+/** Refuses a write of `keys`, the foreign keys a relation mutation gives rows of `model`, that would store another discriminator than the variant's. Without a variant, any key that holds the discriminator is refused, because the rows' variant is not known. */
+function addDiscriminatorCheck(
+  { graph, context }: Builder,
+  model: Model,
+  parent: ParentRow,
+  keys: readonly KeyFilter[],
+  { relation, kind, variantValue }: KeyWrite,
+): void {
+  const polymorphism = resolvePolymorphismInfo(
+    context.contract,
+    model.namespaceId,
+    model.modelName,
+  );
+  if (polymorphism === undefined) {
+    return;
+  }
+  const { discriminatorColumn, discriminatorField: field } = polymorphism;
+  for (const { from, columns } of keys) {
+    const source = columns.find(([, target]) => target.alias === discriminatorColumn)?.[0];
+    if (source === undefined) {
+      continue;
+    }
+    const error = ormError(
+      'ORM.FIELD_IMMUTABLE',
+      variantValue === undefined
+        ? `${kind}() on relation "${relation}" would set the discriminator "${field}" of model "${model.modelName}"`
+        : `${kind}() on relation "${relation}" would set the discriminator "${field}" of model "${model.modelName}" to another value than "${variantValue}"`,
+      {
+        why: `The foreign key of "${relation}" holds the discriminator, so the row would become a row of another variant.`,
+        fix:
+          variantValue === undefined
+            ? 'Call variant(value) before the write, and link the row to the one whose key is that value.'
+            : `Link the row to the one whose key is "${variantValue}", or leave the relation out: variant("${variantValue}") sets the discriminator.`,
+        meta: {
+          model: model.modelName,
+          field,
+          relation,
+          kind,
+          ...ifDefined('variant', variantValue),
+        },
+      },
+    );
+    if (variantValue === undefined) {
+      throw error;
+    }
+    graph.add(new Assert(error, { [source.alias]: variantValue }), {
+      rows: new Rows(from, [[source, source]]),
+      requires: parentRowRequired(parent),
+    });
+  }
 }
 
 function addVariantCheck(
@@ -398,8 +457,9 @@ export function addVariantCreates(
       columnsFromRelations(b, model, ownTableVariant.variant.value, row, keysFromParent.variant),
   )) {
     const { relationMutations, variantRelationMutations } = row;
-    const before = addBeforeWrite(b, model, parent, relationMutations);
-    const variantBefore = addBeforeWrite(b, variantModel, parent, variantRelationMutations);
+    const { value } = ownTableVariant.variant;
+    const before = addBeforeWrite(b, model, parent, relationMutations, value);
+    const variantBefore = addBeforeWrite(b, variantModel, parent, variantRelationMutations, value);
     const base = addInsert(b, root, [row.base], {
       conflict: undefined,
       keys: [...keysFromParent.base, ...before.keys],
@@ -557,6 +617,7 @@ export function addBeforeWrite(
   model: Model,
   parent: ParentRow,
   relationMutations: readonly ParsedRelationMutation[],
+  variantValue: string | undefined,
 ): BeforeWrite {
   const { parentOwned, junctionOwned } = partitionByOwnership(relationMutations);
   for (const relationMutation of junctionOwned) {
@@ -605,7 +666,13 @@ export function addBeforeWrite(
           nullColumns[column] = null;
         }
       } else {
-        keys.push(...addParentOwned(b, model, parent, relationMutation, mutation));
+        const ownKeys = addParentOwned(b, model, parent, relationMutation, mutation);
+        addDiscriminatorCheck(b, model, parent, ownKeys, {
+          relation: relationMutation.name,
+          kind: mutation.kind,
+          variantValue,
+        });
+        keys.push(...ownKeys);
       }
     }
   }
@@ -1024,6 +1091,12 @@ function addChildOwned(
   const localColumns = localColumnsOf(contract, model, relation);
   const fromParentTo = ({ table, columns }: TargetSide) =>
     columnMappings(contract, model.tables.root, localColumns, table, columns);
+  const checkDiscriminator = (keys: readonly KeyFilter[], variantValue: string | undefined) =>
+    addDiscriminatorCheck(b, relatedModel(contract, relation, undefined), parent, keys, {
+      relation: name,
+      kind: mutation.kind === 'create' ? 'create' : 'connect',
+      variantValue,
+    });
   if (mutation.kind === 'create') {
     const resolved = nestedConflictOf(b, name, relation, mutation);
     if (
@@ -1032,7 +1105,11 @@ function addChildOwned(
         parent,
         { relation, relatedCollection },
         mutation,
-        (target) => [{ from: parent.node, columns: fromParentTo(target) }],
+        (target) => {
+          const keys = [{ from: parent.node, columns: fromParentTo(target) }];
+          if (!target.inOwnTable) checkDiscriminator(keys, mutation.variant);
+          return keys;
+        },
         () => undefined,
       )
     ) {
@@ -1042,6 +1119,7 @@ function addChildOwned(
     const target = targetSideOf(contract, relation, related.tables);
     const keys = [{ from: parent.node, columns: fromParentTo(target) }];
     const variantValue = mutation.variant;
+    if (!target.inOwnTable) checkDiscriminator(keys, variantValue);
     const rows = mutation.data.map((row) =>
       parseCreateInput(b, related, row, relatedCollection, mutation.variant),
     );
@@ -1098,6 +1176,12 @@ function addChildOwned(
   const writtenWhere = (where: AnyExpression | undefined) =>
     target.inOwnTable ? ownRowsWhere(contract, related.tables, target.table, where) : where;
   if (mutation.kind === 'connect') {
+    if (!target.inOwnTable) {
+      checkDiscriminator(
+        [{ from: parent.node, columns: fromParent }],
+        mutation.state?.variantValue,
+      );
+    }
     for (const criterion of mutation.criteria) {
       updateRows(
         b,
