@@ -32,13 +32,16 @@ export async function createPostgisDatabase(serverUrl: string): Promise<PostgisT
   await withClient(serverUrl, (client) => client.query(`CREATE DATABASE "${name}"`));
   const url = new URL(serverUrl);
   url.pathname = `/${name}`;
-  await withClient(url.toString(), (client) => client.query('CREATE EXTENSION postgis'));
-  return {
-    url: url.toString(),
-    drop: async () => {
-      await withClient(serverUrl, (client) =>
-        client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
-      );
-    },
+  const drop = async () => {
+    await withClient(serverUrl, (client) =>
+      client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`),
+    );
   };
+  try {
+    await withClient(url.toString(), (client) => client.query('CREATE EXTENSION postgis'));
+  } catch (error) {
+    await drop();
+    throw error;
+  }
+  return { url: url.toString(), drop };
 }
