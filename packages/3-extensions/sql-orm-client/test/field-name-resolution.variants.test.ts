@@ -25,15 +25,21 @@ const poly = new PostgresContractSerializer().deserializeContract<PolyContract>(
 
 describe('a select of a field name two variants map to different columns', () => {
   it('reads every such column when the collection is not narrowed', () => {
-    expect(mapSelectedFieldsToColumns(poly, 'public', 'Task', undefined, ['assigneeId'])).toEqual([
-      'bug_assignee_person_id',
-      'feature_assignee_person_id',
-    ]);
+    expect(
+      mapSelectedFieldsToColumns(
+        poly,
+        'public',
+        'Task',
+        createCollectionTables(poly, 'public', 'Task'),
+        undefined,
+        ['assigneeId'],
+      ),
+    ).toEqual(['bug_assignee_person_id', 'features__feature_assignee_person_id']);
   });
 
   it('projects each column on its own table', () => {
     const state = tableState(poly, 'tasks', {
-      selectedFields: ['id', 'bug_assignee_person_id', 'feature_assignee_person_id'],
+      selectedFields: ['id', 'bug_assignee_person_id', 'features__feature_assignee_person_id'],
     });
     const sql = JSON.stringify(compileSelect(poly, 'Task', state).ast);
     expect(sql).toContain('"table":"tasks","column":"bug_assignee_person_id"');
@@ -41,9 +47,16 @@ describe('a select of a field name two variants map to different columns', () =>
   });
 
   it('reads only the narrowed variant column when the collection is narrowed', () => {
-    expect(mapSelectedFieldsToColumns(poly, 'public', 'Task', 'bug', ['assigneeId'])).toEqual([
-      'bug_assignee_person_id',
-    ]);
+    expect(
+      mapSelectedFieldsToColumns(
+        poly,
+        'public',
+        'Task',
+        createCollectionTables(poly, 'public', 'Task'),
+        'bug',
+        ['assigneeId'],
+      ),
+    ).toEqual(['bug_assignee_person_id']);
   });
 });
 

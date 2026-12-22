@@ -25,7 +25,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'9d820cdcc1fe599f8da5ba038440b8c234898e58e806b330586ca48b334d962e'>;
+  StorageHashBase<'12dfb302d2803d1d5eed8751dae9e7543ecf7f70742e68b9641a08e51ebfe3f7'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
@@ -303,7 +303,9 @@ type ParameterizedOutputTypeFunctions =
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
-      readonly Note: { readonly kind: { readonly output: 'memo'; readonly input: 'memo' } };
+      readonly Note: {
+        readonly kind: { readonly output: 'article' | 'memo'; readonly input: 'article' | 'memo' };
+      };
     };
   };
 };
@@ -325,7 +327,9 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
-    readonly notes: { readonly kind: { readonly output: 'memo'; readonly input: 'memo' } };
+    readonly notes: {
+      readonly kind: { readonly output: 'article' | 'memo'; readonly input: 'article' | 'memo' };
+    };
   };
 };
 export type StorageColumnTypes = ColumnTypesFromStorage<
@@ -344,6 +348,14 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_Article = {
+    body: FieldOutputTypes['public']['Note']['body'];
+    id: FieldOutputTypes['public']['Note']['id'];
+    kind: 'article';
+    title: FieldOutputTypes['public']['Note']['title'];
+    summary: FieldOutputTypes['public']['Article']['summary'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Memo = {
     body: FieldOutputTypes['public']['Note']['body'];
     id: FieldOutputTypes['public']['Note']['id'];
@@ -355,7 +367,7 @@ export namespace Models {
   export type public_Note = {
     body: FieldOutputTypes['public']['Note']['body'];
     id: FieldOutputTypes['public']['Note']['id'];
-    kind: 'memo';
+    kind: 'article' | 'memo';
     title: FieldOutputTypes['public']['Note']['title'];
     readonly [RelationKeys]?: never;
   };
@@ -372,11 +384,12 @@ export namespace Models {
     label: FieldOutputTypes['public']['Tag']['label'];
     readonly [RelationKeys]?: never;
   };
-  export type public_AnyNote = public_Memo;
+  export type public_AnyNote = public_Article | public_Memo;
 }
 
 export declare const models: {
   public: {
+    Article: Models.public_Article;
     Memo: Models.public_Memo;
     Note: Models.public_Note;
     Reading: Models.public_Reading;
@@ -403,6 +416,51 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly articles: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly summary: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'articles_search_851c5385';
+                  readonly prefix: 'articles_search';
+                  readonly columns: readonly ['summary'];
+                  readonly unique: false;
+                  readonly type: 'fullText';
+                  readonly options: {
+                    readonly language: 'english';
+                    readonly weightGroups: readonly [readonly ['summary']];
+                  };
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'articles';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notes';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly notes: {
               columns: {
                 readonly body: {
@@ -520,7 +578,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
-            readonly 'Note.kind': { readonly kind: 'valueSet'; readonly values: readonly ['memo'] };
+            readonly 'Note.kind': {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['article', 'memo'];
+            };
           };
         };
       };
@@ -540,6 +601,21 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Article: {
+            readonly fields: {
+              readonly summary: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'articles';
+              readonly namespaceId: 'public';
+              readonly fields: { readonly summary: { readonly column: 'summary' } };
+            };
+            readonly base: { readonly namespace: 'public' & NamespaceId; readonly model: 'Note' };
+          };
           readonly Memo: {
             readonly fields: {
               readonly pinned: {
@@ -587,6 +663,10 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'kind' };
             readonly variants: {
+              readonly article: {
+                readonly namespace: 'public' & NamespaceId;
+                readonly model: 'Article';
+              };
               readonly memo: { readonly namespace: 'public' & NamespaceId; readonly model: 'Memo' };
             };
           };

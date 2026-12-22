@@ -41,6 +41,8 @@ namespace b {
     id   Int    @id
     name String
 
+    chores Chore[]
+
     @@map("owners")
   }
 

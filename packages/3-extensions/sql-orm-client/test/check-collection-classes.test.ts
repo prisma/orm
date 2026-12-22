@@ -7,6 +7,9 @@ import { checkCollectionClasses } from '../src/exports/index';
 import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
   type: 'json',
 };
+import namespacesContractJson from './fixtures/polymorphism-namespaces/generated/contract.json' with {
+  type: 'json',
+};
 import type { TestContract } from './helpers';
 import { getTestContext } from './helpers';
 
@@ -16,6 +19,41 @@ const { contract } = getTestContext();
 const poly = new PostgresContractSerializer().deserializeContract<Contract<SqlStorage>>(
   polyContractJson,
 );
+
+const namespaces = new PostgresContractSerializer().deserializeContract<Contract<SqlStorage>>(
+  namespacesContractJson,
+);
+
+describe('checkCollectionClasses with several namespaces', () => {
+  it('returns the classes for models of any namespace', () => {
+    expect([
+      ...checkCollectionClasses(namespaces, { Project: PostCollection, Owner: PostCollection }),
+    ]).toEqual([
+      ['Project', PostCollection],
+      ['Owner', PostCollection],
+    ]);
+  });
+
+  it('rejects a class for a variant model in any namespace, naming its base', () => {
+    expect(() => checkCollectionClasses(namespaces, { Epic: PostCollection })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: "'Epic' is a variant of 'Task': register the collection class for 'Task'",
+        meta: { method: 'orm', argument: 'collections', key: 'Epic', base: 'Task' },
+      }),
+    );
+  });
+
+  it('lists the models of every namespace for an unknown name, each once', () => {
+    expect(() => checkCollectionClasses(namespaces, { Nope: PostCollection })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message:
+          "No model found for custom collection 'Nope'. Available models: Bug, Feature, Project, Task, Chore, Doc, Epic, Memo, Owner, Note",
+      }),
+    );
+  });
+});
 
 describe('checkCollectionClasses', () => {
   it('returns the classes by model name', () => {
