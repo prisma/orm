@@ -193,13 +193,12 @@ describe('migration status marks pending the route db migrate takes', () => {
       exitCode: 2,
       error: {
         code: 'MIGRATION.NO_INVARIANT_PATH',
-        summary: `No route of the migrations of extension space "${EXTERNAL_SPACE}" provides the data changes its head requires`,
-        why: `The head of extension space "${EXTERNAL_SPACE}" requires data changes that no route of its migrations from the contract its contract signature names ("${HASH_EXTERNAL_HEAD}") provides: "ext-backfill".`,
+        summary: `The migrations of extension space "${EXTERNAL_SPACE}" have no path that provides every data change the extension requires`,
+        why: `Extension space "${EXTERNAL_SPACE}" requires data changes that no path through its migrations from the contract its contract signature names ("${HASH_EXTERNAL_HEAD}") provides: "ext-backfill".`,
         nextActions: [
           {
             kind: 'user-choice',
-            label:
-              'Install a version of the extension whose migrations start from the contract the database is at',
+            label: 'Install a version of the extension whose migrations provide these data changes',
           },
           {
             kind: 'run-command',

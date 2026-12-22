@@ -67,7 +67,7 @@ describe('errorNoInvariantPath', () => {
     structuralPath,
   };
 
-  it("says which data changes no route provides and which migrations provide them, with the caller's fix", () => {
+  it("says which data changes no path provides and which migrations provide them, with the caller's fix", () => {
     const err = errorNoInvariantPath(
       { ...path, refName: 'production' },
       { fix: 'Add a migration.' },
@@ -83,8 +83,8 @@ describe('errorNoInvariantPath', () => {
     }).toEqual({
       isToolsError: true,
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: 'No route to the target provides the data changes it requires',
-      why: 'Ref "production" requires data changes the database has not had: "backfill-user-phone", "normalize-email". No route from the database\'s contract "a94b" to the target "c3d0" provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone" but is on no route from the database\'s contract to the target.',
+      message: 'No migration path to `production` provides every data change it requires',
+      why: 'Ref `production` requires data changes the database\'s contract signature does not record: "backfill-user-phone", "normalize-email". No path from the database\'s contract ("a94b") to `production` ("c3d0") provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone", but it is not on any such path.',
       fix: 'Add a migration.',
       meta: { ...path, ref: { name: 'production' } },
     });
@@ -97,7 +97,7 @@ describe('errorNoInvariantPath', () => {
     );
 
     expect({ why: err.why, hasRef: 'ref' in (err.meta ?? {}) }).toEqual({
-      why: 'The target requires data changes the database has not had: "backfill-user-phone", "normalize-email". No route from the database\'s contract "a94b" to the target "c3d0" provides "backfill-user-phone". No migration provides "backfill-user-phone".',
+      why: 'The target requires data changes the database\'s contract signature does not record: "backfill-user-phone", "normalize-email". No path from the database\'s contract ("a94b") to the target "c3d0" provides "backfill-user-phone". No migration provides "backfill-user-phone".',
       hasRef: false,
     });
   });
@@ -117,7 +117,7 @@ describe('errorNoInvariantPath', () => {
       spaceId: err.meta?.['spaceId'],
     }).toEqual({
       message:
-        'No route of the migrations of extension space "audit" provides the data changes its head requires',
+        'The migrations of extension space "audit" have no path that provides every data change the extension requires',
       why: 'Why for audit',
       fix: 'Fix for audit',
       nextActions,

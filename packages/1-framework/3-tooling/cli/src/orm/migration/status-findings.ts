@@ -7,6 +7,7 @@ import {
   type CliInvocation,
   cliCommand,
   dbMigrateTo,
+  quotedInvariants,
 } from '../../utils/printed-command';
 import {
   type ContractSignatureOutsideGraph,
@@ -92,24 +93,27 @@ export function missingInvariantsFinding(inputs: {
   /** The invariants the target requires that the signature does not record. */
   readonly required: readonly string[];
   readonly refName: string | undefined;
+  /** Whether a migration that provides one of them is pending and in the ledger, marked `pending, runs again`. */
+  readonly runsAgain: boolean;
   readonly invocation: CliInvocation | undefined;
 }): StatusFinding {
-  const message = `missing invariant(s): ${inputs.required.join(', ')}`;
+  const subject = inputs.refName === undefined ? 'The target' : `Ref \`${inputs.refName}\``;
+  const migrate = dbMigrateTo(inputs.invocation, inputs.refName);
+  const why = [
+    `${subject} requires data changes that the database's contract signature does not record.`,
+    `\`${migrate}\` runs the migrations that provide them, and the signature then records them.`,
+    ...(inputs.runsAgain
+      ? [
+          'A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.',
+        ]
+      : []),
+  ].join(' ');
   return {
     code: 'MIGRATION.MISSING_INVARIANTS',
     severity: 'warn',
-    summary: message,
-    why: `${
-      inputs.refName === undefined
-        ? "The database's contract signature does not carry every invariant the target requires."
-        : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`
-    } \`${dbMigrateTo(inputs.invocation, inputs.refName)}\` runs the migrations that provide them, again where the ledger records one as applied, and the signature then records them.`,
-    nextActions: [
-      runCommandAction(
-        'Apply the migrations that provide them',
-        dbMigrateTo(inputs.invocation, inputs.refName),
-      ),
-    ],
+    summary: `The database's contract signature does not record data changes: ${quotedInvariants(inputs.required)}`,
+    why,
+    nextActions: [runCommandAction('Apply the migrations that provide them', migrate)],
     meta: {
       invariants: [...inputs.required],
       ...ifDefined('ref', inputs.refName === undefined ? undefined : { name: inputs.refName }),

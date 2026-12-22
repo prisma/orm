@@ -355,7 +355,7 @@ export function buildStatusHeadline(args: {
   const required = args.requiredInvariants ?? [];
   const pending =
     required.length > 0
-      ? `${args.pendingCount} pending, with data changes ${quotedInvariants(required)}`
+      ? `${args.pendingCount} pending, providing data changes ${quotedInvariants(required)}`
       : `${args.pendingCount} pending`;
   return args.unsigned
     ? `${pending} — the database has no contract signature; if it is empty, ${migrate}`
@@ -660,6 +660,7 @@ export const migrationStatusCommand = defineOrmCommand({
       let totalPending = 0;
       /** The first extension space no route of whose migrations provides what its head requires; reported after the application space's refusal, in the order `db migrate` plans the spaces. */
       let extensionFailure: MigrationToolsError | undefined;
+      let appDataRunsAgain = false;
 
       let reportedUnreadablePolicies = false;
       /** The database's policies, read when first needed, or undefined when they cannot be read, which is reported once as a finding. */
@@ -779,6 +780,15 @@ export const migrationStatusCommand = defineOrmCommand({
           appliedMigrationHashes: appliedHashesFromLedger(ledger),
           requiredInvariants: new Set(required),
         });
+        if (isAppSpace) {
+          appDataRunsAgain = [...annotations].some(
+            ([hash, annotation]) =>
+              annotation.runsAgain === true &&
+              (graph.migrationByHash.get(hash)?.invariants ?? []).some((id) =>
+                requiredInvariants.includes(id),
+              ),
+          );
+        }
         if (unsatisfied !== undefined && !isAppSpace) {
           extensionFailure ??= errorExtensionNoInvariantPath({
             spaceId: entry.space,
@@ -848,6 +858,7 @@ export const migrationStatusCommand = defineOrmCommand({
           missingInvariantsFinding({
             required: requiredInvariants,
             refName: activeRefName,
+            runsAgain: appDataRunsAgain,
             invocation,
           }),
         );

@@ -205,7 +205,7 @@ describe('buildStatusHeadline', () => {
         invocation: undefined,
       }),
     ).toBe(
-      '2 pending, with data changes "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
+      '2 pending, providing data changes "backfill-phone", "normalize-email" — run `{bin} db migrate --to production`',
     );
   });
 

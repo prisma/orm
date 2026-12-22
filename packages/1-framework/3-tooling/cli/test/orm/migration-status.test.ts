@@ -288,7 +288,7 @@ describe('migration status', () => {
       { code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' },
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({
-      summary: 'missing invariant(s): users.email.unique',
+      summary: `The database's contract signature does not record data changes: "users.email.unique"`,
       meta: { invariants: ['users.email.unique'], ref: { name: 'production' } },
     });
   });
@@ -531,7 +531,7 @@ describe('migration status', () => {
       headline: {
         kind: 'summary',
         status: 'warn',
-        text: '1 pending, with data changes "backfill" — run `prisma-test db migrate --to prod`',
+        text: '1 pending, providing data changes "backfill" — run `prisma-test db migrate --to prod`',
       },
       codes: [{ code: 'MIGRATION.MISSING_INVARIANTS', severity: 'warn' }],
     });
@@ -617,7 +617,7 @@ describe('migration status', () => {
         ?.why,
     }).toEqual({
       row: expect.stringMatching(/ pending, runs again$/),
-      why: "The database's contract signature does not carry every invariant `prod` requires. `prisma-test db migrate --to prod` runs the migrations that provide them, again where the ledger records one as applied, and the signature then records them.",
+      why: "Ref `prod` requires data changes that the database's contract signature does not record. `prisma-test db migrate --to prod` runs the migrations that provide them, and the signature then records them. A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.",
     });
   });
 

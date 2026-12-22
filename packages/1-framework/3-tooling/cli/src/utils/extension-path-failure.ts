@@ -36,6 +36,8 @@ function startText(fromHash: string): string {
 
 const INSTALL_MATCHING =
   'Install a version of the extension whose migrations start from the contract the database is at';
+const INSTALL_PROVIDING =
+  'Install a version of the extension whose migrations provide these data changes';
 const INSTALL_WITH_MIGRATIONS = 'Install a version of the extension that ships its migrations';
 
 /** The way out for an extension space: only another version of the extension changes its migrations. */
@@ -99,14 +101,14 @@ export function errorExtensionNoInvariantPath(
   space: UnplannableExtensionSpace & Pick<NoInvariantPathInput, 'required' | 'unsatisfied'>,
 ): MigrationToolsError {
   const path = noInvariantPathOf(space);
-  const head = `The head of extension space "${space.spaceId}" requires data changes`;
-  const from = `of its migrations from ${startText(space.fromHash)}`;
+  const head = `Extension space "${space.spaceId}" requires data changes`;
+  const from = `through its migrations from ${startText(space.fromHash)}`;
   const why =
     path.missing.length > 0
-      ? `${head} that no route ${from} provides: ${quotedInvariants(path.missing)}.`
-      : `${head} ${quotedInvariants(path.required)}. Each is on some route ${from}, but no one route provides all of them.`;
+      ? `${head} that no path ${from} provides: ${quotedInvariants(path.missing)}.`
+      : `${head} its contract signature does not record: ${quotedInvariants(path.required)}. Each one is on some path ${from}, but no single path has them all.`;
   return errorNoInvariantPath(path, {
     extension: { why },
-    ...extensionAdvice(space),
+    ...extensionAdvice(space, INSTALL_PROVIDING),
   });
 }

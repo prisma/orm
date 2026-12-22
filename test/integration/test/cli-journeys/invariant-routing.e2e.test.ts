@@ -854,7 +854,7 @@ MigrationCLI.run(import.meta.url, M);
           missingDiagnostic?.why,
           'T.05: the why says the applied migration runs again',
         ).toContain(
-          'runs the migrations that provide them, again where the ledger records one as applied',
+          'A migration marked `pending, runs again` is one the ledger records as applied. It runs again because the signature does not record its data change.',
         );
         expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
           ['normalize-user-email'],
@@ -870,7 +870,7 @@ MigrationCLI.run(import.meta.url, M);
         const statusText = await runMigrationStatus(ctx, ['--to', 'prod']);
         const out = stripAnsi(statusText.stderr + statusText.stdout);
         expect(out, 'T.06: status says data changes are pending').toContain(
-          '1 pending, with data changes "normalize-user-email"',
+          '1 pending, providing data changes "normalize-user-email"',
         );
         expect(out, 'T.06: status gives the run that provides them').toMatch(
           / db migrate --to prod\b/,

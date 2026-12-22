@@ -147,8 +147,8 @@ describe('planSpacePath — empty-graph spaces', () => {
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message:
-        'No route of the migrations of extension space "supabase" provides the data changes its head requires',
-      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations start from the contract the database is at, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
+        'The migrations of extension space "supabase" have no path that provides every data change the extension requires',
+      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations provide these data changes, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
       meta: {
         spaceId: 'supabase',
         fromHash: EMPTY_CONTRACT_HASH,
@@ -253,7 +253,7 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
     });
 
-    expect(failure.fix).toMatch(/then run `\{bin\} db migrate --to production`$/);
+    expect(failure.fix).toMatch(/Then run `\{bin\} db migrate --to production`\.$/);
   });
 
   it('repeats the rerun flags the invocation carries', () => {
@@ -268,7 +268,7 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
     });
 
     expect(failure.fix).toMatch(
-      /then run `\{bin\} db migrate --to production --permit-policy-change`$/,
+      /Then run `\{bin\} db migrate --to production --permit-policy-change`\.$/,
     );
   });
 });

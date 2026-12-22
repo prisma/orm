@@ -167,13 +167,17 @@ async function dbInitPlan(space: AuditSpace, signatureHash: string | undefined) 
   });
 }
 
-const ADVICE = `The migrations of extension space "${AUDIT_SPACE}" come with the extension. Install a version of the extension whose migrations start from the contract the database is at, then run \`{bin} db init\` again. List the space's migrations with \`{bin} migration list --space ${AUDIT_SPACE}\`.`;
+const INSTALL_MATCHING =
+  'Install a version of the extension whose migrations start from the contract the database is at';
+const INSTALL_PROVIDING =
+  'Install a version of the extension whose migrations provide these data changes';
+
+const ADVICE = `The migrations of extension space "${AUDIT_SPACE}" come with the extension. ${INSTALL_MATCHING}, then run \`{bin} db init\` again. List the space's migrations with \`{bin} migration list --space ${AUDIT_SPACE}\`.`;
 
 const ACTIONS = [
   {
     kind: 'user-choice',
-    label:
-      'Install a version of the extension whose migrations start from the contract the database is at',
+    label: INSTALL_MATCHING,
   },
   {
     kind: 'run-command',
@@ -266,10 +270,10 @@ describe('db init, an extension space whose path from its signature misses a req
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: `No route of the migrations of extension space "${AUDIT_SPACE}" provides the data changes its head requires`,
-      why: `The head of extension space "${AUDIT_SPACE}" requires data changes that no route of its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
-      fix: ADVICE,
-      nextActions: ACTIONS,
+      message: `The migrations of extension space "${AUDIT_SPACE}" have no path that provides every data change the extension requires`,
+      why: `Extension space "${AUDIT_SPACE}" requires data changes that no path through its migrations from the contract its contract signature names ("${SIDE_HASH}") provides: "audit-backfilled".`,
+      fix: ADVICE.replace(INSTALL_MATCHING, INSTALL_PROVIDING),
+      nextActions: [{ kind: 'user-choice', label: INSTALL_PROVIDING }, ...ACTIONS.slice(1)],
       meta: {
         spaceId: AUDIT_SPACE,
         fromHash: SIDE_HASH,

@@ -85,7 +85,7 @@ const statusMigrationOutput = listedMigrationOutput.and({
   'status?': type
     .enumerated(...MIGRATION_STATUSES)
     .describe(
-      '`pending`: on the route `db migrate` takes to `targetContract`, including a migration the ledger records as applied when that route runs it again (the human tree marks it `pending, runs again`). `applied`: the ledger records it and that route does not run it. Absent when it is neither',
+      '`pending`: `db migrate` would run this migration on its path to `targetContract`, even if the ledger records it as applied (the human output marks that case `pending, runs again`). `applied`: the ledger records this migration, and `db migrate` would not run it. Absent when neither applies',
     ),
 });
 
@@ -100,7 +100,7 @@ export const migrationStatusOutput = type({
     state: type
       .enumerated(...SPACE_STATES)
       .describe(
-        'Where the space stands against `targetContract`. `pending`: `db migrate` has migrations to run, which `migrations[].status` marks, among them the data-only migrations that provide data changes (invariants) the target ref requires and the database has not had. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`',
+        "Where the space stands against `targetContract`. `pending`: `db migrate` would run migrations, marked in `migrations[].status`. They include any data-only migration that provides a data change the target requires and the database's contract signature does not record. `no-path`: no migrations lead from where the space starts to the target. That is always so when `origin` is `signature-not-in-graph`",
       ),
     'currentContract?': 'string',
     targetContract: 'string',

@@ -423,7 +423,7 @@ export function printedWayToTarget(
       const { missingInvariants, newMigration } = migrations;
       return {
         kind: 'none',
-        reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
+        reason: `The database is at ${target}, but its contract signature does not record data changes ${andList(missingInvariants)}, which ${target} requires. No migration on disk provides them, and \`migration plan\` cannot write one, because a plan from a contract to itself is empty. ${selfDataMigrationText(invocation, { target, invariants: missingInvariants, newMigration, apply })}`,
       };
     }
     case 'plan-needed': {
@@ -551,10 +551,24 @@ function dataMigrationName(invariants: readonly string[]): string {
   return name.length > 0 ? name : 'data_changes';
 }
 
+/** `"a"`, `"a" and "b"`, or `"a", "b" and "c"`. */
+function andList(invariants: readonly string[]): string {
+  const quoted = invariants.map((id) => JSON.stringify(id));
+  const last = quoted.pop();
+  return quoted.length === 0 ? (last ?? '') : `${quoted.join(', ')} and ${last}`;
+}
+
+/** The `dataTransform` operations a migration adds to provide `invariants`, one for each. */
+function dataTransformsText(invariants: readonly string[]): string {
+  return invariants.length === 1
+    ? `a \`dataTransform\` with \`invariantId\` ${quotedInvariants(invariants)}`
+    : `one \`dataTransform\` for each of ${andList(invariants)}, with that name as its \`invariantId\``;
+}
+
 /**
- * How to write a migration from `target`, the contract the database is at, to itself that runs a
- * `dataTransform` for each of `invariants`, then apply it with `apply`. `migration new` names the
- * migration after the invariants.
+ * The steps that write a migration from `target`, the contract the database is at or must reach, to
+ * itself that runs a `dataTransform` for each of `invariants`, then apply it with `apply`, one action
+ * per sentence. `reason` follows the first sentence. The last sentence has no full stop.
  */
 export function selfDataMigrationText(
   invocation: CliInvocation | undefined,
@@ -563,20 +577,37 @@ export function selfDataMigrationText(
     readonly invariants: readonly string[];
     readonly newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined;
     readonly apply: string;
+    readonly reason?: string;
   },
 ): string {
   const { target, invariants, newMigration, apply } = migration;
-  const finish = (migrationTs: string) =>
-    `add to ${migrationTs} ${transformsText(invariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
+  const lead = [
+    `Write a migration from ${target} to itself that provides ${andList(invariants)}.`,
+    ...(migration.reason === undefined ? [] : [migration.reason]),
+  ];
+  const finish = (migrationTs: string) => [
+    `In ${migrationTs}, add ${dataTransformsText(invariants)}.`,
+    `Run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`.`,
+    `Then run \`${apply}\``,
+  ];
   if (newMigration === undefined) {
-    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
+    return [...lead, ...finish('its migration.ts')].join(' ');
   }
   const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from, '--name', dataMigrationName(invariants)])}\``;
   if (!newMigration.emitFirst) {
-    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
+    return [...lead, `Run ${command}.`, ...finish('the new migration.ts')].join(' ');
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
+  return [
+    ...lead,
+    `\`migration new\` writes a migration that ends at the emitted contract, which is not ${target}, so make ${target} the emitted contract first.`,
+    `Change your contract source so it describes ${target}.`,
+    `Run ${emit}.`,
+    `Run ${command}.`,
+    'Change your contract source back.',
+    `Run ${emit} again, because \`db update\` and \`migration plan\` use the emitted contract.`,
+    ...finish('the new migration.ts'),
+  ].join(' ');
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {
@@ -596,10 +627,6 @@ function targetText(to: MigrationPlanTargetArgument): string {
 
 export function quotedInvariants(invariants: readonly string[]): string {
   return invariants.map((id) => JSON.stringify(id)).join(', ');
-}
-
-function invariantsText(invariants: readonly string[]): string {
-  return `${invariants.length === 1 ? 'the invariant' : 'the invariants'} ${quotedInvariants(invariants)}`;
 }
 
 /** The `dataTransform` operations that provide `invariants`: each carries one `invariantId`. */

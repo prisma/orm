@@ -67,8 +67,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
 
     expect({ code: error.code, message: error.message, why: error.why, meta: error.meta }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
-      message: 'No route to the target provides the data changes it requires',
-      why: `Ref "production" requires data changes the database has not had: "branch-x", "side-y". No route from the database's contract "${MAIN}" to the target "${BRANCH}" provides "side-y". Migration side_y provides "side-y" but is on no route from the database's contract to the target.`,
+      message: 'No migration path to `production` provides every data change it requires',
+      why: `Ref \`production\` requires data changes the database's contract signature does not record: "branch-x", "side-y". No path from the database's contract ("${MAIN}") to \`production\` ("${BRANCH}") provides "side-y". Migration side_y provides "side-y", but it is not on any such path.`,
       meta: {
         spaceId: 'app',
         fromHash: MAIN,
@@ -103,7 +103,7 @@ describe('errorAppSpaceNoInvariantPath', () => {
     });
 
     expect(error.fix).toBe(
-      `Add a migration on a route from the database's contract to the target that runs a \`dataTransform\` with \`invariantId\` "side-y". A migration from the target's contract to itself is on every such route. Write a migration from that contract to itself with \`{bin} migration new --from ${BRANCH} --name side_y\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "side-y"; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`${APPLY}\``,
+      `Write a migration from \`production\` to itself that provides "side-y". \`db migrate\` will run it, because every path to \`production\` ends there. Run \`{bin} migration new --from ${BRANCH} --name side_y\`. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "side-y". Run that migration.ts with \`node <migration directory>/migration.ts\`. Then run \`${APPLY}\`.`,
     );
   });
 
@@ -120,8 +120,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
     });
 
     expect({ why: error.why, fix: error.fix }).toEqual({
-      why: `Ref "production" requires data changes the database has not had: "side-y". The database is at the target's contract "${BRANCH}", and no migration from that contract to itself provides "side-y". Migration side_y provides "side-y" but does not go from that contract to itself.`,
-      fix: `The database is already at the target's contract, so the migration goes from that contract to itself. Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${BRANCH} --name side_y\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts a \`dataTransform\` with \`invariantId\` "side-y"; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`${APPLY}\``,
+      why: `Ref \`production\` requires data changes the database's contract signature does not record: "side-y". The database is already at \`production\` ("${BRANCH}"). Only a migration from that contract to itself can provide "side-y" now, and none does. Migration side_y provides "side-y", but it does not start and end at that contract.`,
+      fix: `Write a migration from \`production\` to itself that provides "side-y". \`migration new\` writes a migration that ends at the emitted contract, which is not \`production\`, so make \`production\` the emitted contract first. Change your contract source so it describes \`production\`. Run \`{bin} contract emit\`. Run \`{bin} migration new --from ${BRANCH} --name side_y\`. Change your contract source back. Run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` use the emitted contract. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "side-y". Run that migration.ts with \`node <migration directory>/migration.ts\`. Then run \`${APPLY}\`.`,
     });
   });
 
@@ -144,7 +144,7 @@ describe('errorAppSpaceNoInvariantPath', () => {
     });
 
     expect({ why: error.why, meta: error.meta }).toMatchObject({
-      why: `The target requires data changes the database has not had: "left-x", "right-y". Each is on some route from the database's contract "${MAIN}" to the target "${BRANCH}", but no one route provides all of them. Migration left provides "left-x", on a route other than the one \`db migrate\` takes.`,
+      why: `The target requires data changes the database's contract signature does not record: "left-x", "right-y". Each one is on some path from the database's contract ("${MAIN}") to the target "${BRANCH}", but no single path has them all. The path \`db migrate\` takes is missing "left-x". Migration left provides "left-x", on another path.`,
       meta: {
         missing: [],
         providedBy: [{ invariantId: 'left-x', migrations: ['left'] }],
@@ -180,8 +180,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
       fix: error.fix,
     }).toEqual({
       missing: ['a'],
-      why: `Ref "production" requires data changes the database has not had: "a", "b", "c". No route from the database's contract "${MAIN}" to the target "${BRANCH}" provides "a". Migration side provides "a" but is on no route from the database's contract to the target. Migration left provides "b", on a route other than the one \`db migrate\` takes.`,
-      fix: `Add a migration on a route from the database's contract to the target that runs a \`dataTransform\` for each of the invariants "a", "b", with that invariant as its \`invariantId\`. A migration from the target's contract to itself is on every such route. Write a migration from that contract to itself with \`{bin} migration new --from ${BRANCH} --name a_b\`; then add to its migration.ts a \`dataTransform\` for each of the invariants "a", "b", with that invariant as its \`invariantId\`; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`${APPLY}\``,
+      why: `Ref \`production\` requires data changes the database's contract signature does not record: "a", "b", "c". No path from the database's contract ("${MAIN}") to \`production\` ("${BRANCH}") provides "a". Migration side provides "a", but it is not on any such path. The path \`db migrate\` takes is also missing "b". Migration left provides "b", on another path.`,
+      fix: `Write a migration from \`production\` to itself that provides "a" and "b". \`db migrate\` will run it, because every path to \`production\` ends there. Run \`{bin} migration new --from ${BRANCH} --name a_b\`. In the new migration.ts, add one \`dataTransform\` for each of "a" and "b", with that name as its \`invariantId\`. Run that migration.ts with \`node <migration directory>/migration.ts\`. Then run \`${APPLY}\`.`,
     });
   });
 

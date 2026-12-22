@@ -565,25 +565,35 @@ function providersText(path: NoInvariantPath): string {
       if (migrations.length === 0) return `No migration provides ${id}.`;
       const one = migrations.length === 1;
       const who = `${one ? 'Migration' : 'Migrations'} ${migrations.join(', ')} ${one ? 'provides' : 'provide'} ${id}`;
-      if (!missing.has(invariantId))
-        return `${who}, on a route other than the one \`db migrate\` takes.`;
-      if (atTarget) return `${who} but ${one ? 'does' : 'do'} not go from that contract to itself.`;
-      return `${who} but ${one ? 'is' : 'are'} on no route from the database's contract to the target.`;
+      if (!missing.has(invariantId)) {
+        const also = path.missing.length > 0 ? 'also ' : '';
+        return `The path \`db migrate\` takes is ${also}missing ${id}. ${who}, on ${one ? 'another path' : 'other paths'}.`;
+      }
+      if (atTarget) {
+        return `${who}, but ${one ? 'it does not' : 'none of them does'} start and end at that contract.`;
+      }
+      return `${who}, but ${one ? 'it is not' : 'none of them is'} on any such path.`;
     })
     .join(' ');
 }
 
 function noInvariantPathWhy(path: NoInvariantPath): string {
-  const subject = path.refName === undefined ? 'The target' : `Ref "${path.refName}"`;
-  const requires = `${subject} requires data changes the database has not had: ${quotedList(path.required)}.`;
+  const subject = path.refName === undefined ? 'The target' : `Ref \`${path.refName}\``;
+  const destination =
+    path.refName === undefined
+      ? `the target "${path.targetHash}"`
+      : `\`${path.refName}\` ("${path.targetHash}")`;
+  const requires = `${subject} requires data changes the database's contract signature does not record: ${quotedList(path.required)}.`;
+  const from = `the database's contract ("${path.fromHash}")`;
+  if (path.missing.length === 0) {
+    return `${requires} Each one is on some path from ${from} to ${destination}, but no single path has them all. ${providersText(path)}`;
+  }
+  const missing = quotedList(path.missing);
   const route =
     path.fromHash === path.targetHash
-      ? `The database is at the target's contract "${path.targetHash}", and no migration from that contract to itself`
-      : `No route from the database's contract "${path.fromHash}" to the target "${path.targetHash}"`;
-  if (path.missing.length === 0) {
-    return `${requires} Each is on some route from the database's contract "${path.fromHash}" to the target "${path.targetHash}", but no one route provides all of them. ${providersText(path)}`;
-  }
-  return `${requires} ${route} provides ${quotedList(path.missing)}. ${providersText(path)}`;
+      ? `The database is already at ${destination}. Only a migration from that contract to itself can provide ${missing} now, and none does.`
+      : `No path from ${from} to ${destination} provides ${missing}.`;
+  return `${requires} ${route} ${providersText(path)}`;
 }
 
 /**
@@ -603,8 +613,8 @@ export function errorNoInvariantPath(
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
     advice.extension === undefined
-      ? 'No route to the target provides the data changes it requires'
-      : `No route of the migrations of extension space "${path.spaceId}" provides the data changes its head requires`,
+      ? `No migration path to ${path.refName === undefined ? 'the target' : `\`${path.refName}\``} provides every data change it requires`
+      : `The migrations of extension space "${path.spaceId}" have no path that provides every data change the extension requires`,
     {
       why: advice.extension?.why ?? noInvariantPathWhy(path),
       fix: advice.fix,
