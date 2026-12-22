@@ -12,6 +12,7 @@ import {
 import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
 import type { Graph } from '../../src/statement-graph/graph';
 import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
+import { WrittenRowCheck } from '../../src/statement-graph/written-row-check';
 import type { RelationMutator } from '../../src/types';
 import { createCollectionFor, relatedCollectionOf } from '../collection-fixtures';
 import { defineContract, field, model } from '../contract-builder';
@@ -65,7 +66,7 @@ describe('a write through a filtered collection checks the rows it wrote against
     expect(asRun(createGraph(usersWhere(context), parsed(context, ada)))).toBe(
       lines(
         'n1 Insert users',
-        "n2 FilterCheck users where name = 'Ada' by (id) for create <- Rows n1",
+        "n2 WrittenRowCheck users where name = 'Ada' by (id) for create <- Rows n1",
         'result: n1',
       ),
     );
@@ -74,7 +75,7 @@ describe('a write through a filtered collection checks the rows it wrote against
   it('createAll() and createAndCount() check every row in one statement', () => {
     const rows = asRun(createAllGraph(usersWhere(), [ada, grace], undefined, 'rows'));
     const count = asRun(createAllGraph(usersWhere(), [ada, grace], undefined, 'count'));
-    const check = "n2 FilterCheck users where name = 'Ada' by (id) for createAll <- Rows n1";
+    const check = "n2 WrittenRowCheck users where name = 'Ada' by (id) for createAll <- Rows n1";
     expect({ rows, count }).toEqual({
       rows: lines('n1 Insert users 2 rows', check, 'result: n1'),
       count: lines('n1 Insert users 2 rows', check, 'result: n1'),
@@ -94,7 +95,7 @@ describe('a write through a filtered collection checks the rows it wrote against
       lines(
         'n1 Insert users',
         'n2 Insert posts <- PayloadData n1 (id->user_id)',
-        "n3 FilterCheck users where name = 'Ada' by (id) for create <- Rows n1",
+        "n3 WrittenRowCheck users where name = 'Ada' by (id) for create <- Rows n1",
         'result: n1',
       ),
     );
@@ -118,7 +119,7 @@ describe('a write through a filtered collection checks the rows it wrote against
       lines(
         'n1 ExistingRowCheck users for update for upsert',
         'n2 Insert users on conflict (email) do update',
-        "n3 FilterCheck users where name = 'Ada' by (id) for upsert <- Rows n2",
+        "n3 WrittenRowCheck users where name = 'Ada' by (id) for upsert <- Rows n2",
         'result: n2',
       ),
     );
@@ -139,7 +140,7 @@ describe('a write through a filtered collection checks the rows it wrote against
       lines(
         'n1 ExistingRowCheck counters for upsert',
         'n2 Insert counters on conflict do update',
-        "n3 FilterCheck counters where label = 'a' by (slug) for upsert <- Rows n2",
+        "n3 WrittenRowCheck counters where label = 'a' by (slug) for upsert <- Rows n2",
         'n4 FindByKeys counters by (slug) for upsert <- Rows n2',
         'result: n4',
       ),
@@ -185,11 +186,11 @@ describe('a write through a filtered MTI variant', () => {
         'createAll',
       ),
     );
-    const checkLine = printed.split('\n').find((line) => line.includes('FilterCheck'));
+    const checkLine = printed.split('\n').find((line) => line.includes('WrittenRowCheck'));
     expect(checkLine).toMatch(
-      /FilterCheck tasks .*features.*priority = 2.* by \(id\) for createAll <- Rows n1/,
+      /WrittenRowCheck tasks .*features.*priority = 2.* by \(id\) for createAll <- Rows n1/,
     );
-    expect(printed.indexOf('Insert features')).toBeLessThan(printed.indexOf('FilterCheck'));
+    expect(printed.indexOf('Insert features')).toBeLessThan(printed.indexOf('WrittenRowCheck'));
   });
 
   it('checks every row after all the inserts of a createAll(), so a later row cannot move an earlier one out of the filter unchecked', () => {
@@ -205,9 +206,9 @@ describe('a write through a filtered MTI variant', () => {
       ),
     ).split('\n');
     const lastInsert = printed.map((line) => line.includes(' Insert ')).lastIndexOf(true);
-    const firstCheck = printed.findIndex((line) => line.includes('FilterCheck'));
+    const firstCheck = printed.findIndex((line) => line.includes('WrittenRowCheck'));
     expect({
-      checks: printed.filter((line) => line.includes('FilterCheck')).length,
+      checks: printed.filter((line) => line.includes('WrittenRowCheck')).length,
       checksAfterInserts: firstCheck > lastInsert,
     }).toEqual({ checks: 2, checksAfterInserts: true });
   });
@@ -225,7 +226,7 @@ describe('a write through a filtered MTI variant', () => {
           'createAll',
         ),
       ),
-    ).not.toContain('FilterCheck');
+    ).not.toContain('WrittenRowCheck');
   });
 });
 
@@ -258,8 +259,8 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
         'orderId',
       ]),
     );
-    expect(printed.split('\n').filter((line) => line.includes('FilterCheck'))).toEqual([
-      'n3 FilterCheck Shipment where batch = 1 by (id) for upsert <- Rows n2',
+    expect(printed.split('\n').filter((line) => line.includes('WrittenRowCheck'))).toEqual([
+      'n3 WrittenRowCheck Shipment where batch = 1 by (id) for upsert <- Rows n2',
     ]);
   });
 
@@ -274,7 +275,7 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
       ]);
 
     expect(asRun(upsert(5))).toContain(
-      'FilterCheck Shipment where batch = 1 by (orderId) for upsert',
+      'WrittenRowCheck Shipment where batch = 1 by (orderId) for upsert',
     );
     expect(() => upsert(null)).toThrow(
       expect.objectContaining({
@@ -282,5 +283,40 @@ describe('a filtered upsert on a nullable unique conflict column', () => {
         meta: { method: 'upsert()', model: 'Shipment', reason: 'null-conflict-value' },
       }),
     );
+  });
+});
+
+describe('a filtered upsert on a model without an identity', () => {
+  const Reading = model('Reading', {
+    fields: {
+      sensor: field.column(int4Column).optional().unique(),
+      batch: field.column(int4Column),
+    },
+  });
+  const defined = defineContract({ models: { Reading } });
+  const readings = withCapabilities(defined, [
+    ...defined.requiredCapabilities,
+    'conn.interactiveTransactions',
+  ]);
+
+  it('selects the conflict columns it reads the row back by', () => {
+    const context = buildTestContextFromContract(readings);
+    const collection = createCollectionFor('Reading' as never, readings).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ batch: 1 }).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'Reading', namespaceId: 'public' },
+      { sensor: 5, batch: 1 },
+      { batch: 1 },
+      ['sensor'],
+    );
+
+    const checks = graph
+      .nodes()
+      .flatMap(([, node]) => (node instanceof WrittenRowCheck ? [node] : []));
+    expect(checks.map((check) => check.ast.projection.map((item) => item.alias))).toEqual([
+      ['sensor'],
+    ]);
   });
 });

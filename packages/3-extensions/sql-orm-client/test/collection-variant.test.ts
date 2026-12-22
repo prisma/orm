@@ -716,12 +716,62 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  it('injects discriminator into upsert create values for STI variant', async () => {
-    const { collection, runtime } = createReturningMixedPolyCollection();
-    runtime.setNextResults([[{ id: 1, title: 'Crash', type: 'bug', severity: 'critical' }]]);
+  function createTransactionalMixedPolyCollection(withoutKeys: readonly string[] = []) {
+    const contract = withoutCapabilityKeys(
+      withReturningCapability(buildMixedPolyContract()),
+      withoutKeys,
+    );
+    const context = { ...getTestContext(), contract };
+    const runtime = createMockRuntime();
+    const settled: string[] = [];
+    const withTransaction = {
+      ...runtime,
+      async transaction<R>(fn: (tx: typeof runtime) => PromiseLike<R>): Promise<R> {
+        try {
+          const result = await fn(runtime);
+          settled.push('committed');
+          return result;
+        } catch (error) {
+          settled.push('rolled back');
+          throw error;
+        }
+      },
+    };
+    const txRuntime = { ...withTransaction, [activitySource]: stubActivitySource(withTransaction) };
+    const collection = new Collection({ runtime: txRuntime, context }, 'Task', {
+      namespaceId: 'public',
+    });
+    return { bugs: collection.variant('bug' as never) as typeof collection, runtime, settled };
+  }
 
+  it('refuses without a transaction, which rolls the upsert back when a row of another variant holds its key', async () => {
+    const { collection, runtime } = createReturningMixedPolyCollection();
     const narrowed = collection.variant('bug' as never) as typeof collection;
-    await narrowed.upsert({
+
+    await expect(
+      narrowed.upsert({
+        create: { title: 'Crash', severity: 'critical' } as never,
+        update: { title: 'Updated' } as never,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        message:
+          'upsert() on variant "Bug" of model "Task" needs a transaction, to roll the upsert back when its conflict values are on a row of another variant, and the queryable it runs on cannot open one',
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug', reason: 'no-transaction' },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it('injects discriminator into upsert create values for STI variant', async () => {
+    const { bugs, runtime } = createTransactionalMixedPolyCollection();
+    runtime.setNextResults([
+      [{ id: 1, title: 'Crash', type: 'bug', severity: 'critical' }],
+      [{ id: 1 }],
+    ]);
+
+    await bugs.upsert({
       create: { title: 'Crash', severity: 'critical' } as never,
       update: { title: 'Updated' } as never,
     });
@@ -736,6 +786,151 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     expect((typeParam as { value: unknown }).value).toBe('bug');
 
     expect(insertRow['severity']).toBeDefined();
+  });
+
+  it('checks in the transaction that the upserted row is a row of the variant', async () => {
+    const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+    runtime.setNextResults([
+      [{ id: 1, title: 'Crash', type: 'bug', severity: 'critical' }],
+      [{ id: 1 }],
+    ]);
+
+    const row = await bugs.upsert({
+      create: { title: 'Crash', severity: 'critical' } as never,
+      update: {} as never,
+    });
+
+    const check = runtime.executions[1]?.plan.ast as SelectAst;
+    expect({
+      statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+      conditions: collectColumnRefs(check.where).map((ref) => `${ref.table}.${ref.column}`),
+      row,
+      settled,
+    }).toEqual({
+      statements: ['insert', 'select'],
+      conditions: ['tasks.type', 'tasks.id'],
+      row: { id: 1, title: 'Crash', type: 'bug', severity: 'critical' },
+      settled: ['committed'],
+    });
+  });
+
+  it('rejects and rolls back when the row that holds the conflict values is of another variant', async () => {
+    const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+    runtime.setNextResults([[{ id: 1, title: 'Updated', type: 'chore', severity: null }], []]);
+
+    await expect(
+      bugs.upsert({
+        create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+        update: { title: 'Updated' } as never,
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.VARIANT_KEY_CONFLICT',
+      message:
+        'upsert() on variant "Bug" of model "Task" found its conflict values (id) on a row of another variant, so it wrote nothing',
+      meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+    });
+    expect(settled).toEqual(['rolled back']);
+  });
+
+  it('is refused on a contract that does not require conn.interactiveTransactions, before any statement', async () => {
+    const { bugs, runtime } = createTransactionalMixedPolyCollection(['interactiveTransactions']);
+
+    await expect(
+      bugs.upsert({
+        create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+        update: { title: 'Updated' } as never,
+      }),
+    ).rejects.toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        '`upsert()` on variant "Bug" of model "Task" is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. It upserts the row, then reads it back as a row of the variant in the same transaction, and rolls the upsert back when a row of another variant holds its conflict values. To enable it, add `conn.interactiveTransactions` to your contract\'s required capabilities.',
+      meta: {
+        method: 'upsert()',
+        model: 'Task',
+        variant: 'bug',
+        capability: 'conn.interactiveTransactions',
+      },
+    });
+    expect(runtime.executions).toEqual([]);
+  });
+
+  describe('with where()', () => {
+    it('rejects with the variant conflict when the row that holds the conflict values is of another variant', async () => {
+      const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[{ id: 1 }], [], []]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.VARIANT_KEY_CONFLICT',
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+      });
+      expect({
+        statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+        settled,
+      }).toEqual({ statements: ['select', 'select', 'select'], settled: ['rolled back'] });
+    });
+
+    it('rejects with the variant conflict when a row of another variant appears between the read before the upsert and the upsert', async () => {
+      const { bugs, runtime, settled } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[], [{ id: 1, title: 'Updated', type: 'chore' }], [], []]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.VARIANT_KEY_CONFLICT',
+        meta: { method: 'upsert()', model: 'Task', variant: 'bug' },
+      });
+      expect({
+        statements: runtime.executions.map(({ plan }) => plan.ast.kind),
+        settled,
+      }).toEqual({
+        statements: ['select', 'insert', 'select', 'select'],
+        settled: ['rolled back'],
+      });
+    });
+
+    it('rejects as outside the filter when the upserted row is of the variant and outside the filter', async () => {
+      const { bugs, runtime } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[], [{ id: 1, title: 'Other', type: 'bug' }], [], [{ id: 1 }]]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Other' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'upsert()', model: 'Task', problem: 'row-outside-filter' },
+      });
+      expect(runtime.executions.map(({ plan }) => plan.ast.kind)).toEqual([
+        'select',
+        'insert',
+        'select',
+        'select',
+      ]);
+    });
+
+    it('rejects as outside the filter when the row is of the variant and outside the filter', async () => {
+      const { bugs, runtime } = createTransactionalMixedPolyCollection();
+      runtime.setNextResults([[{ id: 1 }], [], [{ id: 1 }]]);
+
+      await expect(
+        bugs.where({ title: 'Crash' } as never).upsert({
+          create: { id: 1, title: 'Crash', severity: 'critical' } as never,
+          update: { title: 'Updated' } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'upsert()', model: 'Task', problem: 'existing-row-outside-filter' },
+      });
+    });
   });
 });
 

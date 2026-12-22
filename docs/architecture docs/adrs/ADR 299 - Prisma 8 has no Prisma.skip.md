@@ -16,7 +16,9 @@ const articles = await db.Article
   .all();
 ```
 
-This holds for the SQL ORM client. The MongoDB ORM client has no `with` yet; there, assign the filtered collection to a variable inside an `if`.
+For equality filters, `optionalFilters` writes the same test once for several values: `.with(optionalFilters({ status, published }))` adds `where({ status })` when `status` is not `undefined`, and the same for `published` ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)). Any other optional filter is written with `with` and its own test.
+
+Both ORM clients have `with`. `optionalFilters` is in the SQL ORM client only; in the MongoDB client, write each optional filter as `.with((q) => value !== undefined && q.where({ field: value }))`.
 
 ## Context
 
@@ -28,9 +30,10 @@ Prisma 8 has object filters too, so `where({ status })` with an optional `status
 
 A value that means "leave this out" hides a decision inside the filter: whoever reads `where({ tenantId, status })` cannot see that one of the two conditions may not be there. It also needs rules of its own for what a half-empty filter means, such as a relation filter that loses its only field. A test in the application's own JavaScript around a whole `where` says what happens when there is no value, works for every method that can be chained, and needs no rules ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)).
 
+`optionalFilters` moves that test into the library for one case, equality filters, without the costs of a skip value. Its name at the call site says that the conditions inside it are optional, so the reader sees which filters may be missing, and the required ones stay in `where`, which still refuses `undefined`. Each value is a whole `where` on one field or nothing, so there is no half-empty filter to give rules to: a relation filter, a range or text search still goes in `with` with its own test. `undefined` keeps its meaning everywhere else, so it is never a value that means "leave this out".
+
 ## Consequences
 
-- The SQL ORM client refuses a filter object that has a field whose value is `undefined`, when it compiles and when it runs. Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
-- The MongoDB ORM client still leaves out a field whose value is `undefined`.
+- Both ORM clients refuse a filter value that is `undefined` when the call runs, and when the code compiles wherever the types can see the value; a field of an embedded document in a MongoDB filter is refused only when the call runs ([ADR 351](ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md)). Reading it as "leave this out" is how a Prisma 7 `deleteMany({ where: { id: undefined } })` emptied a table. The error names the field, and for a filter that may be optional, `with`.
 
 No revisit-if condition is recorded.

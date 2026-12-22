@@ -56,45 +56,6 @@ function useDatabase(): void {
 
 // Vitest retries an `it.fails` test whose body throws, before it inverts the result. A retry would run the call again on the rows the first attempt changed, and get another outcome.
 describe('SQLite ORM calls known to fail', { retry: 0 }, () => {
-  describe('upsert on a variant whose key a row of another variant holds', () => {
-    useDatabase();
-
-    beforeAll(async () => {
-      await db.orm.Task.variant('bug').create({ id: 1, title: 'Crash', severity: 'high' });
-    });
-
-    it.fails('is refused and leaves that row unchanged', async () => {
-      await expectKnownFailure(
-        async () => ({
-          upserted: await outcomeOf(() =>
-            db.orm.Task.variant('chore')
-              .select('id', 'title', 'kind')
-              .upsert({
-                create: { id: 1, title: 'Dishes', effort: 2 },
-                update: { title: 'Dishes' },
-                conflictOn: ['id'],
-              }),
-          ),
-          stored: await db.orm.Task.select('id', 'title', 'kind').all(),
-        }),
-        {
-          today: {
-            value: {
-              upserted: { value: { id: 1, title: 'Dishes', kind: 'bug' } },
-              stored: [{ id: 1, title: 'Dishes', kind: 'bug' }],
-            },
-          },
-          expected: {
-            value: {
-              upserted: { error: 'ORM.VARIANT_KEY_CONFLICT' },
-              stored: [{ id: 1, title: 'Crash', kind: 'bug' }],
-            },
-          },
-        },
-      );
-    });
-  });
-
   describe('updateFirst whose filter its own nested write stops matching', () => {
     useDatabase();
 

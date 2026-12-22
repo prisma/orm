@@ -112,6 +112,12 @@ export async function buildProject(): Promise<string> {
     providedInvariants: [],
     createdAt: '2026-01-01T10:01:00.000Z',
   });
+  for (const hash of [C1, C2]) {
+    await writeContractSnapshot(join(cwd, 'migrations'), hash, {
+      contractJson: contractEnvelope(hash),
+      contractDts: 'export type Contract = unknown;\n',
+    });
+  }
   await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(C2)));
   return cwd;
 }
@@ -213,6 +219,36 @@ export function ormConfig(
 
 export function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
+}
+
+/**
+ * A harness whose control client records the name of every method the command calls, and answers
+ * the reads as {@link mocks} does.
+ */
+export function recordingHarness(called: Set<string>) {
+  const reads: Record<string, Mock> = {
+    connect: mocks.connect,
+    readAllSignatures: mocks.readAllSignatures,
+    readDatabaseConfig: mocks.readDatabaseConfig,
+    readLedger: mocks.readLedger,
+    renderContractDts: vi.fn(async () => ok({ contractDts: '' })),
+    close: mocks.close,
+  };
+  const client = new Proxy(
+    {},
+    {
+      get: (_target, name) =>
+        typeof name !== 'string' || name === 'then'
+          ? undefined
+          : (...args: unknown[]) => {
+              called.add(name);
+              return reads[name]?.(...args);
+            },
+    },
+  );
+  const recordingCommands = createBinCommands(() => client as ControlClient);
+  return (config: Record<string, unknown>) =>
+    createOrmTestCli({ commands: recordingCommands, groups: BIN_GROUPS, orm: config });
 }
 
 /** Flattens a drawing block's span lines into plain strings. */

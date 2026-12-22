@@ -1297,16 +1297,15 @@ prisma migration show [target] [--config <path>] [--json] [-v] [-q] [--color/--n
 
 ### `prisma migration status`
 
-Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
+Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature and needs a connection; without one it refuses with `CONFIG.DB_CONNECTION_REQUIRED`, and `prisma migration graph` shows the graph alone. It has no `--from`: a status is about a database, and it starts where that database is.
 
 ```bash
-prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
+prisma migration status [--db <url>] [--to <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 **Options:**
 - `--db <url>`: Database connection string
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). Defaults to the emitted contract.
-- `--from <contract>`: Origin contract reference, with the same forms as `--to`. Defaults to the database's contract signature. With `--from`, the path is computed without reading the database, unless `--from` or `--to` is `@db`.
 - `--space <id>`: Narrow output to a single contract space
 - `--legend`: Print a key for the tree glyphs and lane colors
 - `--ascii`: Use ASCII glyphs
@@ -1315,12 +1314,12 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output
 
-`@db` in either `--to` or `--from` resolves to the database's contract signature, so the command reads the database and needs a connection. `--from` and `--to` apply to the app space. Each extension space goes to its own head: from its own signature when the command reads the database for the origin (no `--from`, or `--from @db`), and from the empty contract when `--from` names a contract.
+`--to @db` resolves to the database's contract signature. `--to` applies to the app space. Every space starts from its own signature, and each extension space goes to its own head.
 
 **What it does:**
 1. Reads migration packages from disk and reconstructs each space's migration graph
-2. Resolves the origin (the database's contract signature, or `--from`) and the target (the emitted contract, or `--to`)
-3. With a database connection, reads each space's signature and ledger to mark migrations applied or pending
+2. Resolves the target (the emitted contract, or `--to`)
+3. Reads each space's signature and ledger from the database, to start from its signature and mark migrations applied or pending
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
 5. Warns `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when a signature is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no signature and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
@@ -1329,7 +1328,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 Apply planned migrations to the database. Executes previously planned migrations (created by `migration plan`). Compares the database's contract signature against the migration graph to determine which migrations are pending, then executes them sequentially. Each migration runs in its own transaction. Does not plan new migrations — run `migration plan` first.
 
 ```bash
-prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--dry-run] [--from <contract>] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
+prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--dry-run] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 **Options:**
@@ -1337,8 +1336,7 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). When omitted, applies toward the emitted `contract.json`; `--to @contract` does the same. When `--to` resolves to another on-disk graph node, verification and apply use the snapshot store entry for that node's hash — so a planned rollback or other arbitrary-target edge applies without editing contract source. A ref name is a `--to` form; refs live in `migrations/<space>/refs/<name>.json`.
 - `--advance-ref <name>`: After a successful apply, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
 - `--no-advance-ref`: Apply without advancing any ref or writing any snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
-- `--dry-run`: Preview the migration route without applying anything (read-only). The `--json` result has `mode: 'plan'` and reports what an apply would do: `migrations`, `perSpace` (each space's operations), `pathDecision` and `advancedRef` (the ref it would advance). It has no `signature` and no `operationsExecuted`, since nothing ran
-- `--from <contract>`: The origin for the `--dry-run` preview, with the same forms as `--to`. Defaults to the database's contract signature. A contract other than `@db` makes the preview start offline; it still reads the database when `--to` is `@db`.
+- `--dry-run`: Preview the migration route without applying anything. It reads the database and starts where it is, as the run would, and refuses what the run refuses before it runs any operation; an operation's precheck or postcheck that finds the data not as it expects, an error the database returns, or a server that lacks a capability the contract requires can still stop the run; it writes nothing and takes none of the locks the run takes, so a role that may only read Prisma's own tables (on PostgreSQL, the schema `prisma`) can run it. A CI job that holds such a credential to production should not run on pull requests from forks. On a database whose Prisma tables a Prisma 8 release candidate left where it kept them, the run moves them first, and the dry run refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` until a command on the new release that changes the database, such as the deploy, has moved them. It takes no `--from`, because the run it previews has none. The `--json` result has `mode: 'plan'` and reports what an apply would do: `migrations`, `perSpace` (each space's operations), `pathDecision` and `advancedRef` (the ref it would advance). It has no `signature` and no `operationsExecuted`, since nothing ran
 - `--config <path>`: Path to `prisma.config.ts`
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
@@ -1396,7 +1394,7 @@ prisma migration ref policy delete <ref> <setting>  # Remove settings, so the re
 
 `migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`. Given another ref, it promotes: the ref takes that ref's contract and the invariants of both refs, keeps its own policies, and names the invariants it added (`addedInvariants` in `--json`). Given any other form, it keeps the ref's invariants.
 
-The `migration ref invariant` commands rewrite only the ref file, keep its hash and policies, and never connect to a database. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` whose `dataTransform` has that `invariantId` with `node` first. `add` with an id the ref already requires, or `delete` with one it does not, changes nothing. Every ref writer writes the invariants sorted. A refused deploy is not a reason to delete an id.
+The `migration ref invariant` commands rewrite only the ref file, keep its hash and policies, and never connect to a database. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` whose `dataTransform` has that `invariantId` with `node` first, when no database has applied that migration; for one a database has applied, since running it changes its hash, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run `migration new --from <ref> --name <name>`, add the `dataTransform` to the `migration.ts` it writes, run that file with `node`, then run `add` again. A deploy to the ref ends at the ref's contract, so a migration from there to another contract is not on its route. `add` with an id the ref already requires, or `delete` with one it does not, changes nothing. Every ref writer writes the invariants sorted. A refused deploy is not a reason to delete an id.
 
 The `migration ref policy` commands rewrite only the ref file and never connect to a database. `set` and `delete` label each change `tightens`, `loosens` or `unchanged`. A refused deploy or plan is not a reason to change a ref's policies.
 

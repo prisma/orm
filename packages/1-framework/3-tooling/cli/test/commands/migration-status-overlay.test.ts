@@ -18,22 +18,8 @@ describe('deriveStatusEdgeAnnotations', () => {
       targetHash: 'B',
       originHash: 'A',
       appliedMigrationHashes: new Set([graph.migrationByHash.get('mid_m1')!.migrationHash]),
-      showAppliedOverlay: true,
     });
     expect(statusForMigrationHash('mid_m1', annotations)).toBe('applied');
-    expect(statusForMigrationHash('mid_m2', annotations)).toBe('pending');
-  });
-
-  it('omits applied overlay when showAppliedOverlay is false', () => {
-    const graph = buildGraph([entry(ROOT, 'A', 'm1'), entry('A', 'B', 'm2')]);
-    const annotations = deriveStatusEdgeAnnotations({
-      graph,
-      targetHash: 'B',
-      originHash: ROOT,
-      appliedMigrationHashes: new Set([graph.migrationByHash.get('mid_m1')!.migrationHash]),
-      showAppliedOverlay: false,
-    });
-    expect(statusForMigrationHash('mid_m1', annotations)).toBeNull();
     expect(statusForMigrationHash('mid_m2', annotations)).toBe('pending');
   });
 
@@ -44,7 +30,6 @@ describe('deriveStatusEdgeAnnotations', () => {
       targetHash: 'A',
       originHash: 'off-graph-signature',
       appliedMigrationHashes: new Set(),
-      showAppliedOverlay: true,
     });
     expect([...annotations.values()].some((a) => a.status === 'pending')).toBe(false);
   });
@@ -57,7 +42,6 @@ describe('deriveStatusEdgeAnnotations', () => {
       targetHash: 'B',
       originHash: ROOT,
       appliedMigrationHashes: new Set([m2Hash]),
-      showAppliedOverlay: true,
     });
     expect(statusForMigrationHash(m2Hash, annotations)).toBe('applied');
   });
@@ -69,7 +53,6 @@ describe('deriveStatusEdgeAnnotations', () => {
       targetHash: 'B',
       originHash: ROOT,
       appliedMigrationHashes: new Set(),
-      showAppliedOverlay: true,
     });
     expect(statusForMigrationHash('mid_m1', annotations)).toBe('pending');
     expect(statusForMigrationHash('mid_m2', annotations)).toBe('pending');
@@ -85,7 +68,6 @@ describe('deriveStatusEdgeAnnotations', () => {
         graph.migrationByHash.get('mid_m1')!.migrationHash,
         graph.migrationByHash.get('mid_m2')!.migrationHash,
       ]),
-      showAppliedOverlay: true,
     });
     expect(statusForMigrationHash('mid_m1', annotations)).toBe('applied');
     expect(statusForMigrationHash('mid_m2', annotations)).toBe('applied');

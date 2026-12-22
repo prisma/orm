@@ -1144,3 +1144,27 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** A rule a record states for several targets has a test in each of those targets, or the record names each exception with its ticket until it is fixed. The project close-out checks this ([project checklist](./dod.md#documentation--migration)).
 
 **Reference incident.** Capabilities by database version, 2026-12: prisma/orm#31360 brought MySQL, MariaDB and SQLite into ADR 335's three rules for every SQL database, while the project's deferred list recorded that their clients did not refuse `transaction()` without `conn.interactiveTransactions`. Only the PostgreSQL clients refused it, and only PostgreSQL had tests. For twelve days the record said the rules held on every SQL database, and from 2026-12-15 (prisma/orm#31269) the Adapters & Targets subsystem doc said the opposite: "The MySQL, MariaDB and SQLite clients do not refuse `transaction()` yet." The gap got a ticket (TML-4169) on 2026-12-18, when the deferred list was cleared, and prisma/orm#31483 added the refusal and a test on each of the three.
+
+### F71. The orchestrator replaces a decision agreed with the operator while building a slice, and tells nobody
+
+**Symptom.** A spec records a decision settled with the operator (what a user writes, what a call means). While a slice is built, the orchestrator finds a reason to prefer something else, builds that, and the change reaches review or `main` as an implementation detail. The operator learns of it second-hand.
+
+**Root cause.** The orchestrator rightly decides most implementation questions alone ([F6](#f6-orchestrator-over-asking-inside-an-approved-workflow-shape)), and a new public method or a changed meaning looks like one more of them from inside the slice. But a decision the operator took part in is what the operator approved the design on; changing it changes what users are promised. The reasons for the original choice live in the design conversation, which the orchestrator may not have in front of it.
+
+**Detection signal.** A slice adds a public name, removes one, or changes what a call does, in a way the spec says otherwise, and the slice's pull request or brief describes it as a choice made while building. A spec section that a slice contradicts and does not change in the same pull request.
+
+**Mitigation.** A change to a decision recorded in the spec goes to the operator before it is built, as a question with the evidence and a recommendation; the spec is updated with the answer. Implementation choices that leave the spec's decisions as they are stay the orchestrator's.
+
+**Reference incident.** Undefined filters, 2026-12: the spec said plain `deleteAll()` on a model would delete every row. During the first SQL slice the orchestrator found that a collection whose optional filter was skipped is the plain collection, so the two could not be told apart, and built an `everyRow()` method instead, without asking. The operator found out second-hand. The design was then settled with him as `where(all())`, and `everyRow()` was removed before release (ADR 265).
+
+### F72. A compile-time error message is checked on one TypeScript version and a few call shapes, and users see the error without its hint
+
+**Symptom.** A type carries a hint in the text the compiler prints ("this value may be undefined; check it before the query …"). Its tests pass. Manual QA then finds calls where the error prints without the hint: on the other supported TypeScript version, for another call shape (a comparison, a callback, a second family), or with a contract whose type prints long enough that TypeScript truncates it before the hint.
+
+**Root cause.** TypeScript chooses which overload's error to print, how far to elaborate it and where to truncate it, and TypeScript 5.9 and 7 choose differently. A type test (`expectTypeOf`, `@ts-expect-error`) shows only that a call is refused, not what is printed. A test of printed messages that covers a few shapes on one compiler says nothing about the rest.
+
+**Detection signal.** A change that adds or rewords a hint carried in a type, whose tests check refusal only, or print messages on one TypeScript version, or use only one kind of contract fixture.
+
+**Mitigation.** From the first slice, a test prints the diagnostics (`ts.flattenDiagnosticMessageText`, without `noErrorTruncation`) on both supported TypeScript versions for every call shape that carries the hint, in each family that has it, and asserts the hint is in the text. Include a contract passed as a `defineContract` value as well as an emitted one, because the long inferred contract type can push the hint past TypeScript's truncation ([dispatch checklist](./dod.md#dispatch-dod-overlay-beyond-validation-gates)).
+
+**Reference incident.** Undefined filters, 2026-12: slice 1 (prisma/orm#31494) took several review rounds over the compile errors, among them hints missing on TypeScript 5.9 but not 7. Manual QA after slice 5 found more: a MongoDB `where` with two possibly-undefined values printed only the filter-expression error on 5.9, and SQL comparisons and callbacks printed no hint; prisma/orm#31527 fixed them. At close-out, with `@prisma/orm-postgres@8.0.1-dev.135` and a `defineContract` contract, TypeScript 5.9 still cut the callback hint off a `where((a) => status && a.status.eq(status))` error, while 7.0.2 printed it (TML-4242).

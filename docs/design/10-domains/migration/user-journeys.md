@@ -122,11 +122,12 @@ The CD signal is a three-part flow:
 migration check         # graph integrity: every migration self-consistent,
                         # every edge's from/to lines up, no orphans,
                         # no dangling refs. Read-only, no DB.
-migration status --from <contract>  # offline preview of the deploy path
-migrate --to production  # the actual execution
+db migrate --dry-run --to production --db <read-only url>
+                        # preview: reads production, writes nothing
+db migrate --to production  # the actual execution
 ```
 
-The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity; `migration status --from` previews the deploy path. Both are fully offline: diffing runs against on-disk contract snapshots, so there is no sandbox execution and no shadow database will ever exist. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
+The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity, offline. The dry run previews the deploy against production itself, with a connection whose role may only read: it takes exactly the inputs of the deploy, so it starts where production is and takes into account the data changes production has had, and exits `2` when the deploy would be refused before it runs any operation. One such refusal is left to the deploy: the check that the database server provides each capability the contract requires (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`), which lives in each target's runner. Without a connection to production there is no preview, because nothing offline knows where production is; the deploy is then the check: for every reason the dry run gives except a database a Prisma 8 release candidate left behind, it refuses before it applies any migration. There is still no sandbox execution and no shadow database. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
 
 **Exercised by:** `migration-check.e2e.test.ts` (integrity); the operational side rolls up through every end-to-end migration journey.
 
@@ -142,10 +143,9 @@ The preview is required to be **rock solid** — it is the go/no-go signal. `mig
 ```bash
 migration status                   # the single landing pad
 migration status --to <ref>        # path & pending against a target
-migration status --from <contract> # offline mode; ignore the live DB
 ```
 
-This is the load-bearing CI/CD question and the most-likely "I just got dropped into a repo and want to orient myself" verb. It is live but offline-capable via `--from`.
+This is the verb for orienting yourself against a database, the most-likely "I just got dropped into a repo" command. The CI preview of a deploy is `db migrate --dry-run`, in [Continuous deployment](#continuous-deployment). It reads the database; without one, `migration graph` shows the migrations alone.
 
 **Exercised by:** `migration-status-diagnostics.e2e.test.ts`.
 
