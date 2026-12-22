@@ -267,7 +267,14 @@ changes:
         - '@@base\s*\('
   - id: own-table-variant-missing-row
     summary: |
-      Earlier releases could leave a row in a base model's table whose discriminator names a variant stored in its own table, with no row in the variant's table. Deleting through the variant's collection (`db.orm.public.Feature.deleteAll()`) or through a relation to it deleted only the variant's row, and creating on the base model without `variant(value)` wrote only the base row. The variant's collection does not show such rows, so check for them once after upgrading.
+      Earlier releases could leave a row in a base model's table whose discriminator names a variant stored in its own table, with no row in the variant's table. Deleting through the variant's collection (`db.orm.public.Feature.deleteAll()`) or through a relation to it deleted only the variant's row, and creating on the base model without `variant(value)` wrote only the base row. Adding `@@map` to a variant planned an empty table and did not move its rows. The variant's collection does not show such rows, so check for them once after upgrading.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
+  - id: shared-table-variant-null-in-required-field
+    summary: |
+      A variant without its own `@@map` stores its fields in its base model's table, in columns that allow null, because the other variants leave them empty. So earlier releases could store a row of the variant with null in a field it declares required. Reads return null for the field, although its type says it cannot be null. On PostgreSQL, `required-variant-field-check` finds these rows, except in a table Prisma does not manage; on SQLite, MySQL and MariaDB nothing does, so check for them once.
     detection:
       glob: "**/*.prisma"
       matches:
@@ -1227,7 +1234,7 @@ For each use of a variant's collection:
 
 - **Check every read and bulk write of a variant without its own `@@map` first.** Nothing reports these, and they change which rows are read, updated and deleted. The collection used to cover every row of the shared table, and now covers only the variant's. If the code meant every row, use the base model's collection, such as `db.orm.public.Task`. If you can't tell which was meant, ask the user.
 - **Check deletes on a variant with its own `@@map`.** They used to leave the row in the base table, and now delete it too. Remove code that deleted the base row afterwards. The rows earlier deletes left behind are not in the variant's collection: follow `own-table-variant-missing-row` in this upgrade to find them.
-- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. `createAndCount()` is not available on a variant with its own `@@map`: use `createAll()` and count the rows it returns. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB, a variant with its own `@@map` cannot be created that way: do what `create-needs-variant` says.
+- **Add the base model's required fields to `create`, `createAll`, `createAndCount` and `upsert`'s `create`.** Their input is now the base model's fields and the variant's own. Leave the discriminator out: the client sets it. `createAndCount()` is not available on a variant with its own `@@map`: use `createAll()` and count the rows it returns. Code that created the base row and then the variant row becomes one `create` on the variant's collection. On MySQL and MariaDB that `create` is not available for a variant with its own `@@map`: insert both rows as `create-needs-variant` in this upgrade describes.
 - **Remove a raw SQL condition on the discriminator** that limited the collection to this variant's rows. The collection adds it. If that condition was the only filter before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`, write `.where(all())` in its place, with `all` from the client's `orm-client` entry, such as `@prisma/orm-postgres/orm-client`. Before `updateFirst` or `deleteFirst`, `.where(all())` would pick any one row of the variant, so work out which row the code meant and filter to it; if you can't tell, ask the user.
 - **Remove casts that added the base model's fields to the row.** The row has them, and its type is `Scalars<Models.public_Bug>`.
 
@@ -1394,8 +1401,9 @@ left join features f on f.id = t.id
 where t.type = 'feature' and f.id is null;
 ```
 
-If the query returns no rows, there is nothing to do. Otherwise the database does not say which of two things happened to a row, so show the user the list and ask, for each row:
+If the query returns no rows, there is nothing to do. Otherwise the database does not say which of three things happened to a row, so show the user the list and ask, for each row:
 
+- **The variant gained its own `@@map` on an earlier release.** That plan created an empty table and did not move the rows, so most or all of the variant's older rows are listed. Do not delete them. Look for their values in the base table's old columns, if the migration did not drop them, or in a backup from before that migration, and complete the rows from there, as for a row created without its variant's values. The migration history shows whether this happened: look for the migration that created the variant's table. `variant-storage-move-check` in this upgrade describes how such a change is planned now.
 - **It was deleted, and the base row was left behind.** Delete the base row: `await db.orm.public.Task.where({ id }).deleteAll()`. First check which other tables reference it, because a foreign key with a cascading delete removes those rows too.
 - **It was created without its variant's values.** Ask the user for those values, then add the missing row. An `upsert` keeps the base row as it is and creates only the variant's row:
 
@@ -1406,15 +1414,63 @@ If the query returns no rows, there is nothing to do. Otherwise the database doe
   });
   ```
 
-  Take `id` and `title` from the row the query returned, and `priority` from the user.
+  Take `id` and `title` from the row the query returned, and `priority` from the user, or from where you found the old values.
+
+  On MySQL and MariaDB, `upsert` on a variant with its own table throws `ORM.CAPABILITY_MISSING`. Insert the variant's row with SQL there, with the base row's key:
+
+  ```sql
+  insert into features (id, priority) values (3, 1);
+  ```
 
 Do not delete or complete any of these rows without the user's decision.
 
-Where that `upsert()` is refused with `ORM.CAPABILITY_MISSING`, as on MySQL and MariaDB, insert the missing row into the variant's table with the SQL query builder.
+## `shared-table-variant-null-in-required-field`
 
-## Rows of a variant with no value in a required field
+This affects a project only if a model has `@@base(...)`, no `@@map(...)`, and a required field of its own, such as `Bug.severity` here:
 
-<!-- TO FILL BEFORE RELEASE: text from menelaus-48. The query for null in a field a variant declares required, for a variant without `@@map`, on SQLite, MySQL and MariaDB, where no database check exists. -->
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+  @@base(Task, "bug")
+}
+```
+
+On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table that Prisma does not manage, such as one with `@@control(external)`, and always on SQLite, MySQL and MariaDB. There, the database accepts a bug with no severity.
+
+Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
+
+For each required field of such a variant, list the rows. Use the table and column names of the schema's `@@map` and `@map`, and the value from `@@base(...)`:
+
+```sql
+select * from tasks where type = 'bug' and severity is null;
+```
+
+Keep the condition on `type`: other variants may leave the same column empty on purpose. If there are no rows, there is nothing to do. Otherwise show the user the list, and ask which applies:
+
+- **The rows should have a value.** Ask for it. Set it row by row, here on SQLite, MySQL or MariaDB (on PostgreSQL, `db.orm.public.Task`):
+
+  ```ts
+  await db.orm.Task.variant('bug').where({ id: 1 }).updateFirst({ severity: 'low' });
+  ```
+
+  Or, if they all get the same one:
+
+  ```sql
+  update tasks set severity = 'low' where type = 'bug' and severity is null;
+  ```
+
+  Run the query again afterwards.
+- **A bug may have no severity.** Make the field optional, `severity String?`, as "Decide now which fields of a variant are required" says. The type then includes null, and the compiler shows the code that has to handle it.
+
+Do not fill in or delete any of these rows without the user's decision. The upgrade does not change them. Look again each time you add a required field to a variant that has rows.
 
 ## `variant-keeps-select-and-include`
 

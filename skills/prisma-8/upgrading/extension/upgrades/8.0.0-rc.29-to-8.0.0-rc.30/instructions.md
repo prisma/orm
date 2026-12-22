@@ -1215,6 +1215,7 @@ In every file matched by `detection`, find code that reads the `includes` of a c
 
 An include of a relation to a variant used to name the variant model and its table. It now has the shape of an include refined with `variant(...)`: the base model's name, namespace and table, with the variant's discriminator value in `include.nested.variantValue`.
 
+- Where the code reads `selectedFields`, a column of a variant's own table is named with that table's alias and two underscores, such as `features__priority`. A column of the base table keeps its own name.
 - Where the code needs the variant model, look it up in the contract: `variants[include.nested.variantValue]` of the base model.
 - Where the code builds the join from `include.targetColumns`, read them from the table of the variant `include.targetVariantValue` in `include.nested.tables.variants` when that value is set, and from `include.nested.tables.root` when it is not.
 

@@ -30,6 +30,13 @@ changes:
       matches:
         - '@@index\([^\n]*\bsort\([^\n]*\btype\s*:\s*"(?!btree")'
         - '@@index\([^\n]*\btype\s*:\s*"(?!btree")[^\n]*\bsort\('
+  - id: shared-table-variant-null-in-required-field
+    summary: |
+      A variant without its own `@@map` stores its fields in its base model's table, in columns that allow null, because the other variants leave them empty. So earlier releases could store a row of the variant with null in a field it declares required. Reads return null for the field, although its type says it cannot be null. On PostgreSQL, `required-variant-field-check` finds these rows, except in a table Prisma does not manage; on SQLite, MySQL and MariaDB nothing does, so check for them once.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@base\s*\('
 ---
 
 ## `yarn-management-api-sdk-range`
@@ -64,3 +71,51 @@ await db.transaction(async (tx) => {
 ## `index-type-without-column-order`
 
 Remove the `sort(...)` and write the plain field, or leave out `type:` if a B-tree index is meant, which keeps the order. The error names the index and the column. No database has the index as it was written, so nothing changes in a database that Prisma migrated.
+
+## `shared-table-variant-null-in-required-field`
+
+This affects a project only if a model has `@@base(...)`, no `@@map(...)`, and a required field of its own, such as `Bug.severity` here:
+
+```prisma
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+  @@base(Task, "bug")
+}
+```
+
+On PostgreSQL, skip this entry if Prisma manages the base table: `required-variant-field-check` covers it. Do it on PostgreSQL for a base table that Prisma does not manage, such as one with `@@control(external)`, and always on SQLite, MySQL and MariaDB. There, the database accepts a bug with no severity.
+
+Such a row can come from a create that left the field out, which compiled on earlier releases, from SQL or another application, or from adding a required field to a variant that already had rows: the migration adds an empty column and does not ask for a value. Reading the row gives `severity: null`, although its type is `string`, so code such as `bug.severity.toUpperCase()` fails.
+
+For each required field of such a variant, list the rows. Use the table and column names of the schema's `@@map` and `@map`, and the value from `@@base(...)`:
+
+```sql
+select * from tasks where type = 'bug' and severity is null;
+```
+
+Keep the condition on `type`: other variants may leave the same column empty on purpose. If there are no rows, there is nothing to do. Otherwise show the user the list, and ask which applies:
+
+- **The rows should have a value.** Ask for it. Set it row by row, here on SQLite, MySQL or MariaDB (on PostgreSQL, `db.orm.public.Task`):
+
+  ```ts
+  await db.orm.Task.variant('bug').where({ id: 1 }).updateFirst({ severity: 'low' });
+  ```
+
+  Or, if they all get the same one:
+
+  ```sql
+  update tasks set severity = 'low' where type = 'bug' and severity is null;
+  ```
+
+  Run the query again afterwards.
+- **A bug may have no severity.** Make the field optional, `severity String?`, as "Decide now which fields of a variant are required" says. The type then includes null, and the compiler shows the code that has to handle it.
+
+Do not fill in or delete any of these rows without the user's decision. The upgrade does not change them. Look again each time you add a required field to a variant that has rows.

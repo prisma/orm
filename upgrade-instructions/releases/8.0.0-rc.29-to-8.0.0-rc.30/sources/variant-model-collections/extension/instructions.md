@@ -23,7 +23,7 @@ For each variant model in the schema of a test or an example, find the code that
 - A variant without its own `@@map`: its collection used to cover every row of the shared table, and now covers only the variant's. Where the code means every row, use the base model's collection.
 - A variant with its own `@@map`: its rows now have the base model's fields too, a create takes the base model's required fields and writes both tables, and a delete removes both rows.
 - An `include` of a relation to a variant returns the variant's full row, and a nested create on it takes the base model's required fields.
-- `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model.
+- `ORM` errors name the variant (`Bug`) in the message and in `meta.model`, where they named the base model. `ORM.VARIANT_KEY_CONFLICT` and `ORM.FIELD_REQUIRED` still give the base model in `meta.model`, with the variant's discriminator value in `meta.variant`.
 - `Collection<Contract, 'Bug'>` becomes `VariantCollection<Contract, 'Bug', 'public'>`.
 
 ## `include-of-a-variant-names-its-base`
@@ -32,5 +32,6 @@ In every file matched by `detection`, find code that reads the `includes` of a c
 
 An include of a relation to a variant used to name the variant model and its table. It now has the shape of an include refined with `variant(...)`: the base model's name, namespace and table, with the variant's discriminator value in `include.nested.variantValue`.
 
+- Where the code reads `selectedFields`, a column of a variant's own table is named with that table's alias and two underscores, such as `features__priority`. A column of the base table keeps its own name.
 - Where the code needs the variant model, look it up in the contract: `variants[include.nested.variantValue]` of the base model.
 - Where the code builds the join from `include.targetColumns`, read them from the table of the variant `include.targetVariantValue` in `include.nested.tables.variants` when that value is set, and from `include.nested.tables.root` when it is not.
