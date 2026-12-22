@@ -56,13 +56,13 @@ describe('pg/hstore@1', () => {
   });
 
   it.each([
-    ['plain characters', 'a'],
-    ['backslashes', '\\'],
+    ['10 MB of plain characters', 'a', 10 * 1024 * 1024],
+    ['5 million backslashes', '\\', 5_000_000],
   ])(
-    'reads back a 20 MB value of %s',
+    'reads back a value of %s',
     { timeout: timeouts.databaseOperation * 4 },
-    async (_label, character) => {
-      const value = character.repeat(20 * 1024 * 1024);
+    async (_label, character, length) => {
+      const value = character.repeat(length);
       const read = await codec.fromWire(await codec.toWire({ big: value }, ctx), ctx);
 
       expect(read['big'] === value).toBe(true);

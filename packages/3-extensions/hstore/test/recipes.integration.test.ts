@@ -174,5 +174,12 @@ describe('the README examples', { concurrent: false, timeout: timeouts.spinUpPpg
     ).all();
 
     expect({ asText: ids(asText), heavy: ids(heavy) }).toEqual({ asText: [3, 4], heavy: [3] });
+
+    await db.orm.public.Product.create({ id: 5, name: 'slab', attributes: { weight: '10 kg' } });
+    await expect(
+      db.orm.public.Product.where((p, { fns }) =>
+        fns.raw`(${fns.get(p.attributes, 'weight')})::int > ${9}`.returns('pg/bool@1'),
+      ).all(),
+    ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '22P02' });
   });
 });

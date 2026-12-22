@@ -1096,7 +1096,7 @@ const exact = await db.orm.public.Product.where((p) =>
 
 Compare the lists from `keys` and `values` through `fns`, as above. The methods `p.attributes.keys()` and `p.attributes.values()` offer the comparisons of a single string. Except for `isNull` and `isNotNull`, they compile and then fail in PostgreSQL, usually with `malformed array literal`.
 
-Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL:
+Values are text, so `'10'` sorts before `'9'`. To compare numbers, cast with raw SQL. The query fails if any row's value is not a number:
 
 ```typescript
 const heavy = await db.orm.public.Product.where((p, { fns }) =>
