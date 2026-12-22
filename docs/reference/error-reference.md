@@ -1486,7 +1486,7 @@ Cursor pagination was requested but the cursor object lacks a value for one of t
 
 ### ORM.FIELD_IMMUTABLE
 
-A Mongo mutation payload attempts to write `_id`, which is immutable. Thrown by the Mongo ORM client for create/update/upsert payloads. Payload: `field`. The SQL ORM client raises it, before any statement runs, for update data that sets the discriminator of a polymorphic model, with `model` and `field` in the payload.
+A Mongo mutation payload attempts to write `_id`, which is immutable. Thrown by the Mongo ORM client for create/update/upsert payloads. Payload: `field`. The SQL ORM client raises it, before any statement runs, for update data that sets the discriminator of a polymorphic model, with `model` and `field` in the payload. It also raises it when the discriminator is a foreign key and a `create` or `connect` in a relation callback would give a row another variant: in a create or an update of the row, and in a write from the row the key points to. The payload then also has `relation`, `kind` (`create` or `connect`) and, for a write through a variant, `variant`, its discriminator value. The write is rolled back. From the row itself, link it to the row whose key is the variant's value, or leave the relation out, because `variant(value)` sets the discriminator. From the row the key points to, call `variant(value)` on the relation with that row's key.
 
 ### ORM.FIELD_REQUIRED
 
