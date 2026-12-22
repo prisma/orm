@@ -238,6 +238,13 @@ function isTranslationIrrelevant(repoRoot, prev, head, path) {
   return false;
 }
 
+/** The patterns of a change's `detection` that start with a lookahead over the whole file and are not tied to the start of the file. */
+function slowDetectionPatterns(detection) {
+  return [detection?.matches, detection?.regex]
+    .flat()
+    .filter((pattern) => typeof pattern === 'string' && /^\(\?[=!]\[\\s\\S\]\*/.test(pattern));
+}
+
 function validateInstructions(repoRoot, head, files, path, violations) {
   const raw = readFile(repoRoot, head, path);
   const regular = /^100(?:644|755)$/.test(files.get(path) ?? '');
@@ -250,7 +257,14 @@ function validateInstructions(repoRoot, head, files, path, violations) {
     return;
   }
   for (const change of parsed.changes) {
-    if (change === null || typeof change !== 'object' || !Object.hasOwn(change, 'script')) continue;
+    if (change === null || typeof change !== 'object') continue;
+    for (const pattern of slowDetectionPatterns(change.detection))
+      violations.push({
+        rule: 'slow-detection',
+        path,
+        reason: `in ${change.id}, the pattern ${pattern} looks through the whole file again from every position, so it hangs on a large file without a match; put (?<![\\s\\S]) in front of it`,
+      });
+    if (!Object.hasOwn(change, 'script')) continue;
     const script = change.script;
     const invalid =
       typeof script !== 'string' ||

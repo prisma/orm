@@ -140,6 +140,14 @@ describe('findMixedPackages', () => {
         findMixedPackages(tree, ['test']).map(({ pkg }) => pkg),
         ['test/integration'],
       );
+
+      write(`${app}/fixtures/db-init/db.ts`, published);
+      assert.deepEqual(
+        findMixedPackages(tree, ['test'])
+          .map(({ pkg }) => pkg)
+          .sort(),
+        ['test/integration', app],
+      );
     } finally {
       rmSync(tree, { recursive: true, force: true });
     }

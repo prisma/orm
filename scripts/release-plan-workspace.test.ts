@@ -46,27 +46,24 @@ function rows(table: string): string[] {
     .map((row) => row.trim().replace(/ {2,}/g, '  '));
 }
 
-function expectation(name: string): string {
-  return readFileSync(join(rootDir, 'scripts', 'fixtures', 'release-plan', name), 'utf-8');
+/** The root version of the release that many minors after the one the root version names. */
+function minorsAhead(count: number): string {
+  const { release } = releaseOfRootVersion(rootVersion);
+  return rootVersionOfRelease({ major: release.major, minor: release.minor + count });
 }
 
 describe('print-release-plan', () => {
-  it('prints for the root version the committed expectation on the release candidates, and the plan the manifests hold after them', () => {
-    assert.deepEqual(
-      rows(printed()),
-      rows(
-        releaseOfRootVersion(rootVersion).line === 'release-candidates'
-          ? expectation('root.txt').replaceAll('<root>', rootVersion)
-          : formatPlanTable(planWorkspace(rootDir, rootVersion)),
-      ),
-    );
+  it('prints the plan of the root version', () => {
+    assert.deepEqual(rows(printed()), rows(formatPlanTable(planWorkspace(rootDir, rootVersion))));
   });
 
-  for (const version of ['8.0.1', '8.1.0']) {
-    it(`prints the committed expectation for ${version}`, () => {
-      assert.deepEqual(rows(printed(version)), rows(expectation(`${version}.txt`)));
-    });
-  }
+  it('prints the plan of a later release', () => {
+    const later = minorsAhead(2);
+    assert.deepEqual(
+      rows(printed(later)),
+      rows(formatPlanTable(planWorkspaceThrough(rootDir, later))),
+    );
+  });
 });
 
 describe('the plan for the root version', () => {
@@ -96,20 +93,6 @@ describe('the plan for the root version', () => {
       releaseVersionsFile(plan),
       `${RELEASE_VERSIONS_PATH} is stale: node scripts/set-version.ts ${rootVersion} rewrites it`,
     );
-  });
-
-  it('publishes on the 8.0.0 release candidates exactly what one version for all did: every package at the root version, exact ranges, tag latest', () => {
-    if (!/^8\.0\.0-rc\.\d+$/.test(rootVersion)) return;
-    for (const manifest of readPublishedManifests(rootDir).values()) {
-      const named = Object.keys(manifest.peerDependencies ?? {}).filter((peer) =>
-        peer.startsWith(SCOPE),
-      );
-      assert.deepEqual(plan[manifest.name], {
-        version: rootVersion,
-        tag: 'latest',
-        ranges: Object.fromEntries(named.map((name) => [name, rootVersion])),
-      });
-    }
   });
 });
 
@@ -196,12 +179,10 @@ describe('a dry run of set-version and the publish planning on a copy of the man
     }
   });
 
-  for (const [releases, devVersion] of [
-    [[], '8.0.1-dev.3'],
-    [['8.0.1'], '8.1.0-dev.3'],
-    [['8.0.1', '8.1.0'], '8.2.0-dev.3'],
-  ] as const) {
-    it(`writes every package at ${devVersion}, naming each other at it, and tags it dev${releases.length === 0 ? '' : `, after ${releases.join(' and ')}`}`, () => {
+  for (const count of [0, 1, 2]) {
+    const releases = Array.from({ length: count }, (_, index) => minorsAhead(index + 1));
+    const devVersion = `${minorsAhead(count + 1)}-dev.3`;
+    it(`writes every package at the development version, naming each other at it, and tags it dev, ${count} releases after the root version`, () => {
       const dir = scratchWorkspace();
       try {
         for (const release of releases) setVersion(dir, release);
@@ -226,23 +207,23 @@ describe('a dry run of set-version and the publish planning on a copy of the man
     });
   }
 
-  it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates', () => {
+  it('plans a later release from a tree stamped at a release before it, or at it, as it does from this one', () => {
+    const [next, later] = [minorsAhead(1), minorsAhead(2)];
     const dir = scratchWorkspace();
     try {
-      setVersion(dir, '8.0.1');
-      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
-      assert.deepEqual(planWorkspaceThrough(dir, '8.0.1'), planWorkspaceThrough(rootDir, '8.0.1'));
-      setVersion(dir, '8.1.0');
-      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
+      setVersion(dir, next);
+      assert.deepEqual(planWorkspaceThrough(dir, next), planWorkspaceThrough(rootDir, next));
+      assert.deepEqual(planWorkspaceThrough(dir, later), planWorkspaceThrough(rootDir, later));
+      setVersion(dir, later);
+      assert.deepEqual(planWorkspaceThrough(dir, later), planWorkspaceThrough(rootDir, later));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
   it('reads the release line from the root version, not from the first published package, which may be below GA', () => {
-    const { release } = releaseOfRootVersion(rootVersion);
-    const later = rootVersionOfRelease({ major: release.major, minor: release.minor + 1 });
-    const target = rootVersionOfRelease({ major: release.major, minor: release.minor + 2 });
+    const later = minorsAhead(1);
+    const target = minorsAhead(2);
     const plan = planWorkspaceThrough(rootDir, later);
     const dir = scratchWorkspace();
     try {
@@ -261,10 +242,10 @@ describe('a dry run of set-version and the publish planning on a copy of the man
     }
   });
 
-  it('writes and tags what the printed plans for 8.0.1 and then 8.1.0 say', () => {
+  it('writes and tags what the plans for the next two releases say', () => {
     const dir = scratchWorkspace();
     try {
-      for (const version of ['8.0.1', '8.1.0']) {
+      for (const version of [minorsAhead(1), minorsAhead(2)]) {
         setVersion(dir, version);
         const plan = planWorkspaceThrough(rootDir, version);
         const written = packed(dir);

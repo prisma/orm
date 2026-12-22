@@ -356,6 +356,24 @@ describe('narrow guide validation', () => {
     commit();
     passes(base);
   });
+  // The first two hung in the 8.0.0-rc.30 guides as they were first published.
+  for (const pattern of [
+    String.raw`(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:`,
+    String.raw`(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b`,
+    String.raw`(?![\s\S]*"formatVersion"\s*:)[\s\S]*"migrationHash"\s*:`,
+  ]) {
+    it(`rejects the detection ${pattern} until it is tied to the start of the file`, () => {
+      const base = commit();
+      const guideWith = (matches) =>
+        `---\nchanges:\n  - id: slow\n    detection:\n      glob: "**/*.ts"\n      matches:\n        - '\\bfast\\b'\n        - '${matches}'\n---\n`;
+      write(pending('feature'), guideWith(pattern));
+      commit();
+      fails(base, /slow-detection.*in slow, the pattern/s);
+      write(pending('feature'), guideWith(String.raw`(?<![\s\S])${pattern}`));
+      commit();
+      passes(base);
+    });
+  }
   it('rejects trailing garbage after an empty change list', () => {
     const base = commit();
     write(pending('malformed'), '---\nchanges: [] garbage\n---\n');

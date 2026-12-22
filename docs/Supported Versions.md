@@ -11,7 +11,7 @@ See [ADR 222](./architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20pol
 | Node.js | 22.18 on the 22 line, 24.11 on the 24 line, or 26 |
 | Bun | 1.2 |
 
-Node.js is the primary supported runtime. As a version range, that is `^22.18.0 || ^24.11.0 || >=26.0.0`. Node.js 23 and 25 are not in it, because they never became long-term support releases. Our CI runs the tests on one version only, the one in [`.tool-versions`](../.tool-versions), so a problem on another supported version may reach you before we see it: please report it as a bug. `@prisma/orm-better-auth` 8.0.1 still declares Node.js 24 or newer in its `package.json`, so a package manager may warn about it on Node.js 22.
+Node.js is the primary supported runtime. As a version range, that is `^22.18.0 || ^24.11.0 || >=26.0.0`. Node.js 23 and 25 are not in it, because they never became long-term support releases. Our CI runs the tests on one version only, the one in [`.tool-versions`](../.tool-versions), so a problem on another supported version may reach you before we see it: please report it as a bug. `@prisma/orm-better-auth` 8.0.1 still declares Node.js 24 or newer in its `package.json`, so a package manager may warn about it on Node.js 22. The README that `prisma orm init` writes into a new project still says Node.js 24 LTS or newer.
 
 Bun is supported on a best-effort basis; if you encounter a Bun-specific issue, please file an issue and include your Bun version.
 

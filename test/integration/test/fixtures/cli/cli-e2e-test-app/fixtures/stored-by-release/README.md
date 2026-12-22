@@ -18,6 +18,6 @@ Each folder here is what one release wrote for four small projects: every file t
 
 **When your change stores something new** (a format version, a field in a stored file or record, a kind of operation, a way to store a value), extend the projects in `test/integration/scripts/stored-samples/` in the same pull request, so that they use it, and update the counts in their `sample.json`. Do not add a folder here: the next release does that. The same holds when an unchanged source makes the test's comparison of the emitted contract fail: the release that wrote the sample could not read what the code now writes, so fix the code.
 
-**When you cut a release,** save its samples if it stores something new. [Releasing](../../../../../../../../docs/oss/releasing.md#procedure-a-release-after-release-80) has the command that tells you and the one that saves them.
+**When you cut a release,** save its samples if it stores something new. [Releasing](../../../../../../../../docs/oss/releasing.md#procedure-cut-a-release) has the command that tells you and the one that saves them.
 
 In `database.json`, PostgreSQL's `statements` are the schema statements the release ran, recorded by the database, `rows` are the tables of the schema `prisma`, and `applicationRows` are the application's rows as PostgreSQL writes them; MongoDB's `collections` are in MongoDB Extended JSON. `sample.json` says what the project holds and what the test needs to know to use it. `application.ts` wrote one row of each model with the release's client, and has the values the client must read back.
