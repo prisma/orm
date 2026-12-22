@@ -268,10 +268,31 @@ describe('hstore against a database', {
       return explainedIndexes({
         sql,
         params: params.map((param) =>
-          param !== null && typeof param === 'object' ? '"colour"=>"red"' : param,
+          param !== null && typeof param === 'object' && !Array.isArray(param)
+            ? '"colour"=>"red"'
+            : param,
         ),
       });
     };
+
+    it('uses neither index for a comparison of one value got by key', async () => {
+      const where = db.orm.public.Product.select('id');
+
+      expect(await explained(where.where((c) => c.attributes.get('colour').eq('red')))).toEqual([]);
+    });
+
+    it('uses each index for hasAllKeys and hasAnyKeys', async () => {
+      const where = db.orm.public.Product.select('id');
+      const gin = expect.stringMatching(/^product_attributes_[0-9a-f]{8}$/);
+      const gist = expect.stringMatching(/^product_overrides_[0-9a-f]{8}$/);
+
+      expect({
+        ginAll: await explained(where.where((c) => c.attributes.hasAllKeys(['colour']))),
+        ginAny: await explained(where.where((c) => c.attributes.hasAnyKeys(['colour']))),
+        gistAll: await explained(where.where((c) => c.overrides.hasAllKeys(['colour']))),
+        gistAny: await explained(where.where((c) => c.overrides.hasAnyKeys(['colour']))),
+      }).toEqual({ ginAll: [gin], ginAny: [gin], gistAll: [gist], gistAny: [gist] });
+    });
 
     it('uses the GIN index and the GiST index for contains and hasKey', async () => {
       const where = db.orm.public.Product.select('id');

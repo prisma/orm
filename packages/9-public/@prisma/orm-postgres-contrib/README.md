@@ -8,7 +8,7 @@ Prisma 8 packs for the PostgreSQL contrib modules that PostgreSQL marks trusted,
 pnpm add @prisma/orm-postgres-contrib
 ```
 
-Every trusted contrib module gets its pack here, as one group of entrypoints named after the module. Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
+Every trusted contrib module that adds types or functions gets its pack here, as one group of entrypoints named after the module; `btree_gin` and `btree_gist` add only index support and [need no pack](#btree_gin-and-btree_gist). Third-party extensions such as pgvector and PostGIS keep a package each (`@prisma/orm-extension-<name>`); see [ADR 313](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md).
 
 ## Modules
 
@@ -1120,7 +1120,7 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`||` adds the key, and replaces its value if the key is already there. To remove a key:
+`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To remove a key:
 
 ```typescript
 await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
@@ -1130,7 +1130,7 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 
 ### Indexes
 
-A GIN or a GiST index with hstore's default operator class serves `contains`, `hasKey`, `hasAllKeys` and `hasAnyKeys`. It does not serve `get(key).eq(value)`: write that as `contains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
+A GIN or a GiST index with hstore's default operator class can serve `contains`, `hasKey`, `hasAllKeys` and `hasAnyKeys`. It does not serve `get(key).eq(value)`: write that as `contains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
 
 ```prisma
 @@index([attributes], type: "gin", name: "product_attributes")
@@ -1158,3 +1158,34 @@ Without the pack, `contract infer` fails and names each hstore column. It reads 
 - **Operations on `hstore[]` lists.** The operations apply to a single hstore.
 - **Enums of hstore values.** Use a text enum.
 - **The GiST operator class's `siglen` parameter.**
+
+## btree_gin and btree_gist
+
+These two modules let a GIN or a GiST index cover ordinary columns, such as integers, text and timestamps, so that one index can serve a filter on such a column and on a column that needs GIN or GiST. They add no type and no function, so there is no pack: nothing to import, and nothing to add to the config or the client.
+
+Declare the module in your contract, and name both columns in an index:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension btree_gin {}
+
+model Document {
+  id       Int      @id
+  tenantId Int
+  tags     String[]
+
+  @@index([tenantId, tags], type: "gin", name: "document_tenant")
+  @@map("document")
+}
+```
+
+This index serves `WHERE "tenantId" = 1 AND tags @> ARRAY['a']`. For a GiST index, declare `extension btree_gist {}` and use `type: "gist"`; its other column needs a type GiST covers, such as `hstore` or `ltree`, whose own extension you declare too. PostgreSQL has no default GiST operator class for a list column.
+
+Without the declaration, creating the index fails with `data type integer has no default operator class for access method "gin"`, or `"gist"`, and the apply rolls back. On Azure Database for PostgreSQL, add the module to the server parameter `azure.extensions` first, and see [Setting up a module](#setting-up-a-module) for the schema to put it in.
+

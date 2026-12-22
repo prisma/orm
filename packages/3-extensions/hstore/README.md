@@ -248,7 +248,7 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`||` adds the key, and replaces its value if the key is already there. To remove a key:
+`||` adds the key, and replaces its value if the key is already there. A `null` field stays `null`. To remove a key:
 
 ```typescript
 await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
@@ -258,7 +258,7 @@ await db.orm.public.Product.where({ id: 2 }).updateAll((p, { fns }) => ({
 
 ## Indexes
 
-A GIN or a GiST index with hstore's default operator class serves `contains`, `hasKey`, `hasAllKeys` and `hasAnyKeys`. It does not serve `get(key).eq(value)`: write that as `contains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
+A GIN or a GiST index with hstore's default operator class can serve `contains`, `hasKey`, `hasAllKeys` and `hasAnyKeys`. It does not serve `get(key).eq(value)`: write that as `contains({ [key]: value })` to use the index. Declare the index on the column with `type: "gin"` or `type: "gist"`:
 
 ```prisma
 @@index([attributes], type: "gin", name: "product_attributes")

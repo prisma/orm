@@ -2,65 +2,23 @@
  * Column defaults: a default written in PSL creates the column, plans nothing more, and fills a new row. Adding a required hstore column to a table with rows fills them with an empty hstore.
  */
 
-import { fileURLToPath } from 'node:url';
-import postgresAdapter from '@internal/adapter-postgres/control';
-import postgresDriver from '@internal/driver-postgres/control';
-import sqlFamily from '@internal/family-sql/control';
-import { createControlStack } from '@internal/framework-components/control';
-import { capabilityMixins } from '@internal/postgres/config';
 import {
   defineContract,
   extension,
   postgres18,
-  postgresDriver as postgresDriverCapability,
+  postgresDriver,
 } from '@internal/postgres/contract-builder';
-import { prismaContract } from '@internal/sql-contract-psl/provider';
-import postgresTarget from '@internal/target-postgres/control';
-import postgresPack from '@internal/target-postgres/pack';
-import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hstore } from '../src/exports/column-types';
-import hstoreControl from '../src/exports/control';
 import hstorePack from '../src/exports/pack';
 import { controlClient } from './helpers/control';
-
-const schemaPath = fileURLToPath(new URL('./fixtures/defaults.prisma', import.meta.url));
-const serializer = new PostgresContractSerializer();
-type SqlContract = Parameters<typeof serializer.serializeContract>[0];
-
-async function loadPsl(): Promise<SqlContract> {
-  const stack = createControlStack({
-    family: sqlFamily,
-    target: postgresTarget,
-    adapter: postgresAdapter,
-    driver: postgresDriver,
-    extensions: [hstoreControl],
-  });
-  const loaded = await prismaContract(schemaPath, {
-    capabilityMixins,
-    target: postgresPack,
-    createNamespace: postgresCreateNamespace,
-  }).source.load({
-    composedExtensions: [hstoreControl.id],
-    defaultNamespaceId: stack.target.defaultNamespaceId,
-    composedExtensionContracts: new Map(),
-    authoringContributions: stack.authoringContributions,
-    codecLookup: stack.codecLookup,
-    dataTypes: stack.dataTypes,
-    controlMutationDefaults: stack.controlMutationDefaults,
-    generatorFunctions: stack.generatorFunctions,
-    resolvedInputs: [schemaPath],
-  });
-  if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
-  return loaded.value as SqlContract;
-}
+import { loadPsl } from './helpers/psl';
 
 const itemContract = <const Extra extends boolean>(withAttributes: Extra) =>
   defineContract(
     {
-      requiredCapabilities: [...postgres18, ...postgresDriverCapability],
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       extensions: { hstore: hstorePack },
       entities: [extension('hstore')],
     },
@@ -94,7 +52,7 @@ describe('hstore column defaults', {
   }, timeouts.spinUpPpgDev);
 
   it('creates PSL defaults, plans nothing more, and fills a new row with them', async () => {
-    const contract = await loadPsl();
+    const contract = await loadPsl('defaults.prisma');
     const init = await control.dbInit(contract);
     if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
     const update = await control.planUpdate(contract);

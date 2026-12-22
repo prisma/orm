@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hstore } from '../src/exports/column-types';
 import hstorePack from '../src/exports/pack';
 import { controlClient } from './helpers/control';
+import { loadPsl } from './helpers/psl';
 
 const documentContract = <const Name extends 'btree_gin' | 'btree_gist'>(
   declared: readonly Name[],
@@ -73,6 +74,27 @@ function indexScans(node: unknown): readonly { name: string; condition: string }
       : [];
   return [...own, ...Object.values(record).flatMap(indexScans)];
 }
+
+it(
+  'creates the index of the README schema and plans nothing more',
+  async () => {
+    const database = await createDevDatabase();
+    const control = await controlClient(database.connectionString);
+    try {
+      const contract = await loadPsl('btree-gin.prisma');
+      const init = await control.dbInit(contract);
+      if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+      const update = await control.planUpdate(contract);
+      if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+
+      expect(update.value.plan.operations).toEqual([]);
+    } finally {
+      await control.close();
+      await database.close();
+    }
+  },
+  timeouts.spinUpPpgDev,
+);
 
 describe.each(cases)(
   'a multi-column $type index with $module',
