@@ -5,6 +5,8 @@ import type { MongoPreparedParamRef } from '@internal/mongo-value';
 
 export interface MongoIncludeExpr {
   readonly relationName: string;
+  /** The key the related documents have in a document the pipeline returns. The row has them under `relationName`. */
+  readonly alias: string;
   readonly targetModelName: string;
   readonly targetModel: ContractModel<MongoModelStorage>;
   readonly from: string;

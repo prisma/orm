@@ -225,6 +225,7 @@ describe('compileMongoQuery', () => {
       includes: [
         {
           relationName: 'author',
+          alias: 'author',
           targetModelName: 'User',
           targetModel: testUserModel,
           from: 'users',
@@ -254,6 +255,7 @@ describe('compileMongoQuery', () => {
       includes: [
         {
           relationName: 'posts',
+          alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
           from: 'posts',
@@ -276,6 +278,7 @@ describe('compileMongoQuery', () => {
       includes: [
         {
           relationName: 'posts',
+          alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
           from: 'posts',
@@ -346,6 +349,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'author',
+            alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
             from: 'users',
@@ -376,6 +380,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'posts',
+            alias: 'posts',
             targetModelName: 'Post',
             targetModel: testPostModel,
             from: 'posts',
@@ -400,6 +405,7 @@ describe('compileMongoQuery', () => {
         includes: [
           {
             relationName: 'author',
+            alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
             from: 'users',
