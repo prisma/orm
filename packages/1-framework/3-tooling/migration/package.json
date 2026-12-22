@@ -1,7 +1,7 @@
 {
   "name": "@internal/migration-tools",
   "private": true,
-  "version": "8.0.0-rc.29",
+  "version": "8.0.0-rc.30",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -16,18 +16,18 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.29",
-    "@internal/errors": "workspace:8.0.0-rc.29",
-    "@internal/framework-components": "workspace:8.0.0-rc.29",
-    "@internal/utils": "workspace:8.0.0-rc.29",
+    "@internal/contract": "workspace:8.0.0-rc.30",
+    "@internal/errors": "workspace:8.0.0-rc.30",
+    "@internal/framework-components": "workspace:8.0.0-rc.30",
+    "@internal/utils": "workspace:8.0.0-rc.30",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
     "prettier": "^3.9.10"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.29",
-    "@repo/tsconfig": "workspace:8.0.0-rc.29",
-    "@repo/tsdown": "workspace:8.0.0-rc.29",
+    "@repo/test-utils": "workspace:8.0.0-rc.30",
+    "@repo/tsconfig": "workspace:8.0.0-rc.30",
+    "@repo/tsdown": "workspace:8.0.0-rc.30",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
