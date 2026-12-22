@@ -7,13 +7,6 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
         - '\.variant\s*\('
-  - id: fragment-variant-field-nullability
-    summary: |
-      In the SQL ORM client, a `db.fragment` that declares a field of a variant matches a collection narrowed by `variant(...)` on the nullability the variant declares, not on its column's. A required field of a variant that shares its base table is declared without `.optional()`.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
-      matches:
-        - '\.fragment\s*\(\s*\{'
 ---
 
 ## `variant-keeps-select-and-include`
@@ -24,9 +17,3 @@ The result type used to be the variant's full row, without the included relation
 
 - Where the code reads a field the `select` leaves out, the compiler now reports it. The value was `undefined` at run time. Add the field to the `select`, or stop reading it.
 - Where the code cast the result to reach an included relation, such as `as unknown as Bug & { comments: Comment[] }`, remove the cast.
-
-## `fragment-variant-field-nullability`
-
-In every file matched by `detection`, find calls of the client's `fragment` that declare fields, such as `db.fragment({ severity: field.column(type.String()).optional() }, ...)`, and that are applied with `with` to a collection narrowed to a variant, such as `db.orm.public.Task.variant('bug')`.
-
-A field of a variant that shares its base table is stored in a column that the other variants leave null, so its column may be null even when the variant declares the field required. Such a fragment used to match the column, and had to declare a required field `.optional()`. It now matches the field: declare a required variant field without `.optional()`, and an optional one with it. A declaration that does not match is a type error, and is refused with `ORM.FIELD_UNKNOWN` when the fragment is applied. A field of the base model is still matched on its column.
