@@ -31,8 +31,14 @@ describe('the hashes of the MySQL and MariaDB migrations of Prisma’s own table
         to: metadata.to,
         migrationHash: metadata.migrationHash,
       })),
-      'Do not edit a released migration or change its hashes: add a migration, and a row for it here. See "Its released hashes never change" in ADR 339.',
+      'Do not edit a released migration or change its hashes: add a migration, a row for it here, and its contract to recordedContracts. See "Its released hashes never change" in ADR 339.',
     ).toEqual(shippedMigrations);
+  });
+
+  it('reach only contracts listed as recorded', () => {
+    expect(recordedContracts).toEqual(
+      expect.arrayContaining(shippedMigrations.map(({ to }) => to)),
+    );
   });
 
   it.each(recordedContracts)(
