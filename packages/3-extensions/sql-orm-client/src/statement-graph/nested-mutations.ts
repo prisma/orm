@@ -1,22 +1,26 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
+  AndExpr,
   type AnyExpression,
   BinaryExpr,
+  JoinAst,
   ListExpression,
+  ProjectionItem,
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast, castAs } from '@internal/utils/casts';
 import {
+  addressedModel,
   assertReturningCapability,
   columnOfContractField,
-  modelOf as contractModelOf,
   getModelFields,
   hasContractCapability,
   isToOneCardinality,
   type ResolvedRelation,
+  relationTargetName,
   resolveModelTableName,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
@@ -29,6 +33,7 @@ import {
   createCollectionTables,
   createStatementTables,
   requireVariantTable,
+  variantColumnLabel,
 } from '../collection-tables';
 import { shorthandToWhereExpr } from '../filters';
 import {
@@ -40,6 +45,7 @@ import {
   type VariantGuard,
 } from '../mutation-statements';
 import { ormError } from '../orm-errors';
+import { buildPrimaryKeyJoinOn } from '../query-plan-source';
 import {
   assertJunctionMetadataShape,
   assertJunctionPayloadWritable,
@@ -72,7 +78,6 @@ import {
   type ResolvedConflict,
   requireRowsThatCanConflict,
   resolveConflict,
-  type VariantInOwnTable,
   variantInOwnTableOf,
 } from './conflict-keys';
 import type { ColumnMapping, NodeId } from './edge';
@@ -83,6 +88,7 @@ import {
   deleteRows,
   findRows,
   insertRows,
+  type JunctionFilter,
   type KeyFilter,
   type KeyFilters,
   type Model,
@@ -98,6 +104,7 @@ import {
   type MtiCreateContext,
   modelOf,
   mtiCreateContextOf,
+  onTable,
   updateDefaultsOf,
   updatesNothing,
   updateValuesOf,
@@ -281,12 +288,20 @@ export interface VariantInserts {
   readonly variant: NodeId;
 }
 
+/** The keys a parent row gives the row of a variant with its own table, by the table that holds them. */
+export interface KeysFromParent {
+  readonly base: readonly KeyFilter[];
+  readonly variant: readonly KeyFilter[];
+}
+
+export const noKeysFromParent: KeysFromParent = { base: [], variant: [] };
+
 export function addVariantCreates(
   b: Builder,
   parent: ParentRow,
   { collection, mti, operation }: VariantCreate,
   rows: readonly ParsedMutationInput[],
-  keysFromParent: readonly KeyFilter[],
+  keysFromParent: KeysFromParent,
   added: (inserts: VariantInserts) => void,
 ): void {
   const { contract } = b.context;
@@ -310,14 +325,14 @@ export function addVariantCreates(
     const before = addBeforeWrite(b, model, parent, relationMutations);
     const base = addInsert(b, root, [row.base], {
       conflict: undefined,
-      keys: [...keysFromParent, ...before.keys],
+      keys: [...keysFromParent.base, ...before.keys],
       junction: undefined,
-      requires: keysFromParent.length === 0 ? parentRowRequired(parent) : [],
+      requires: keysFromParent.base.length === 0 ? parentRowRequired(parent) : [],
       owner: { operation, modelName: model.modelName },
     });
     const variant = addInsert(b, variantTable, [row.variant], {
       conflict: undefined,
-      keys: [{ from: base, columns: baseKey }],
+      keys: [{ from: base, columns: baseKey }, ...keysFromParent.variant],
       junction: undefined,
       requires: [],
       owner: { operation, modelName: mti.variant.modelName },
@@ -332,15 +347,17 @@ function addVariantInOwnTable(
   parent: ParentRow,
   { relation, relatedCollection }: Pick<ParsedRelationMutation, 'relation' | 'relatedCollection'>,
   { data, variant }: Extract<Mutation, { kind: 'create' }>,
-  keys: readonly KeyFilter[],
-  added: (base: NodeId) => void,
+  keysFromParent: (target: TargetSide) => readonly KeyFilter[],
+  added: (inserted: NodeId, target: TargetSide) => void,
 ): boolean {
   if (variant === undefined) {
     return false;
   }
+  const related = relatedCollection(relation);
+  const { state } = related.state.variantValue === undefined ? related.variant(variant) : related;
   const collection = {
     context: b.context,
-    state: relatedCollection(relation).variant(variant).state,
+    state,
     modelName: relation.to,
     namespaceId: relation.toNamespace,
   };
@@ -349,10 +366,110 @@ function addVariantInOwnTable(
     return false;
   }
   const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
-  addVariantCreates(b, parent, { collection, mti, operation: 'create' }, rows, keys, ({ base }) =>
-    added(base),
+  const target = targetSideOf(b.context.contract, relation, state.tables);
+  const keys = keysFromParent(target);
+  addVariantCreates(
+    b,
+    parent,
+    { collection, mti, operation: 'create' },
+    rows,
+    target.inOwnTable ? { base: [], variant: keys } : { base: keys, variant: [] },
+    (inserts) => added(target.inOwnTable ? inserts.variant : inserts.base, target),
   );
   return true;
+}
+
+/** The side of a relation's join its target holds: the table with the join columns, which is the own table of a variant when the relation joins on the variant's own field. */
+interface TargetSide {
+  readonly table: AliasedTable;
+  readonly columns: readonly string[];
+  readonly inOwnTable: boolean;
+}
+
+function targetSideOf(
+  contract: Contract<SqlStorage>,
+  relation: ResolvedRelation,
+  tables: Pick<CollectionTables, 'root' | 'variants'>,
+): TargetSide {
+  const { columns, ownTableOf } = resolveRelationTargetColumns(contract, relation);
+  return ownTableOf === undefined
+    ? { table: tables.root, columns, inOwnTable: false }
+    : { table: requireVariantTable(tables, ownTableOf), columns, inOwnTable: true };
+}
+
+/** The mapping from the join columns of target rows a statement found to `toColumns`. A column of a variant's own table is read under a label of its own, because the root table can have a column of the same name. */
+function fromFoundTarget(
+  contract: Contract<SqlStorage>,
+  { table, columns, inOwnTable }: TargetSide,
+  to: AliasedTable,
+  toColumns: readonly string[],
+): ColumnMapping[] {
+  const mappings = columnMappings(contract, table, columns, to, toColumns);
+  return inOwnTable
+    ? mappings.map(([source, target]) => [
+        ProjectionItem.of(variantColumnLabel(table, source.alias), source.expr, source.codec),
+        target,
+      ])
+    : mappings;
+}
+
+/** How rows of `holder`, whose `holderColumns` hold the relation's join values, select the target's rows by the root table's columns. A join on a variant's own table goes through that table to its base row. */
+function selectingTarget(
+  contract: Contract<SqlStorage>,
+  relation: ResolvedRelation,
+  tables: CollectionTables,
+  holder: AliasedTable,
+  holderColumns: readonly string[],
+): Pick<JunctionFilter, 'joins' | 'targets'> {
+  const { root } = tables;
+  const target = targetSideOf(contract, relation, tables);
+  if (!target.inOwnTable) {
+    return {
+      joins: [],
+      targets: columnMappings(contract, holder, holderColumns, root, target.columns),
+    };
+  }
+  const own = tables.scope.aliasTable(target.table.storage);
+  const key = resolvePrimaryKeyColumns(contract, root.storage.namespaceId, root.storage.tableName);
+  return {
+    joins: [
+      JoinAst.inner(
+        own.tableSource(contract),
+        AndExpr.of(
+          target.columns.map((column, index) =>
+            BinaryExpr.eq(
+              own.column(column),
+              holder.column(
+                blindCast<string, 'the contract validator gives both sides of a join one length'>(
+                  holderColumns[index],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+    targets: columnMappings(contract, own, key, root, key),
+  };
+}
+
+/** The condition on a variant's own table that its base row meets `where`. */
+function ownRowsWhere(
+  contract: Contract<SqlStorage>,
+  { root }: CollectionTables,
+  own: AliasedTable,
+  where: AnyExpression | undefined,
+): AnyExpression {
+  const key = resolvePrimaryKeyColumns(contract, root.storage.namespaceId, root.storage.tableName);
+  const rows = SelectAst.from(root.tableSource(contract)).withProjection(
+    projectTableColumns(contract, root, key),
+  );
+  const keys = key.map((column) => own.column(column));
+  const [only, ...others] = keys;
+  return BinaryExpr.in(
+    only !== undefined && others.length === 0 ? only : ListExpression.of(keys),
+    SubqueryExpr.of(where === undefined ? rows : rows.withWhere(where)),
+  );
 }
 
 export function addBeforeWrite(
@@ -371,7 +488,7 @@ export function addBeforeWrite(
   let unlinksAfterWrite = false;
   for (const relationMutation of relationMutations) {
     rejectFilteredWriteOnToOne(relationMutation);
-    rejectWriteWithoutCondition(relationMutation);
+    rejectWriteWithoutCondition(b.context.contract, relationMutation);
   }
   for (const relationMutation of parentOwned) {
     for (const mutation of relationMutation.mutations) {
@@ -501,11 +618,22 @@ function addConditionalUnlink(
   );
   const [only, ...others] = keys;
   const linked = only !== undefined && others.length === 0 ? only : ListExpression.of(keys);
-  const targets = projectTableColumns(
-    contract,
-    related.tables.root,
-    resolveRelationTargetColumns(contract, relation),
+  const { root } = related.tables;
+  const targetSide = targetSideOf(contract, relation, related.tables);
+  const rootKey = targetSide.inOwnTable
+    ? resolvePrimaryKeyColumns(contract, root.storage.namespaceId, root.storage.tableName)
+    : [];
+  const fromTargets = SelectAst.from(root.tableSource(contract)).withProjection(
+    projectTableColumns(contract, targetSide.table, targetSide.columns),
   );
+  const target = targetSide.inOwnTable
+    ? fromTargets.withJoins([
+        JoinAst.inner(
+          targetSide.table.tableSource(contract),
+          buildPrimaryKeyJoinOn(root, targetSide.table, rootKey),
+        ),
+      ])
+    : fromTargets;
   const { criteria } = mutation;
   const wheres =
     criteria === undefined
@@ -517,9 +645,6 @@ function addConditionalUnlink(
     ...updateDefaultsOf(context, model, { ...parent.setValues, ...nulls }),
   };
   for (const where of wheres) {
-    const target = SelectAst.from(related.tables.root.tableSource(contract)).withProjection(
-      targets,
-    );
     updateRows(b, model, unlink, {
       where: BinaryExpr.in(
         linked,
@@ -583,20 +708,24 @@ function isSingleRowWrite(mutation: Mutation): mutation is SingleRowWrite {
   return mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst';
 }
 
-function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelationMutation): void {
+function rejectWriteWithoutCondition(
+  contract: Contract<SqlStorage>,
+  { name, relation, mutations }: ParsedRelationMutation,
+): void {
   if (isToOneCardinality(relation.cardinality)) {
     return;
   }
+  const model = relationTargetName(contract, relation);
   for (const mutation of mutations.filter(isFilteredWrite)) {
     const { kind, state } = mutation;
-    const meta = { model: relation.to, method: kind, relation: name };
+    const meta = { model, method: kind, relation: name };
     if (isSingleRowWrite(mutation)) {
       if (hasCallerCondition(state)) {
         continue;
       }
       throw ormError(
         'ORM.WHERE_MISSING',
-        `Cannot ${kind} ${relation.to} through the relation ${name}: it has no filter`,
+        `Cannot ${kind} ${model} through the relation ${name}: it has no filter`,
         {
           why: `${name} holds many rows, and ${kind} changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a condition.'}`,
           fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
@@ -609,7 +738,7 @@ function rejectWriteWithoutCondition({ name, relation, mutations }: ParsedRelati
     }
     throw ormError(
       'ORM.WHERE_MISSING',
-      `Cannot ${kind} ${relation.to} through the relation ${name}: its where has no conditions`,
+      `Cannot ${kind} ${model} through the relation ${name}: its where has no conditions`,
       {
         why: `A where with no conditions is most likely a filter that came out empty. Without a where, ${kind} changes every row related to this one.`,
         fix: 'Add a condition to the where. To change every related row, remove the where.',
@@ -635,8 +764,7 @@ function addLinkedRowWrite(
     namespaceId: relation.toNamespace,
   };
   const localColumns = localColumnsOf(contract, model, relation);
-  const targetColumns = resolveRelationTargetColumns(contract, relation);
-  const target = mutation.state.tables.root;
+  const target = targetSideOf(contract, relation, mutation.state.tables);
   if (mutation.kind === 'deleteFirst') {
     addDeleteFirst(
       b,
@@ -654,13 +782,7 @@ function addLinkedRowWrite(
               { from: parent.node, columns: sameRowColumnsOf(contract, model.tables.root) },
               {
                 from: found,
-                columns: columnMappings(
-                  contract,
-                  target,
-                  targetColumns,
-                  model.tables.root,
-                  localColumns,
-                ),
+                columns: fromFoundTarget(contract, target, model.tables.root, localColumns),
               },
             ],
             links: [],
@@ -691,12 +813,12 @@ function throughUpdatedParent(
   model: Model,
   parent: ParentWrite,
   relation: ResolvedRelation,
-  { root, scope }: CollectionTables,
+  tables: CollectionTables,
 ): KeyFilters {
   const parentTable = model.tables.root;
   const { namespaceId, tableName } = parentTable.storage;
   const keyColumns = resolveRowIdentityColumns(contract, namespaceId, tableName);
-  const updated = scope.aliasTable({ namespaceId, tableName });
+  const updated = tables.scope.aliasTable({ namespaceId, tableName });
   return {
     filters: [],
     links: [
@@ -704,12 +826,12 @@ function throughUpdatedParent(
         from: parent.node,
         columns: columnMappings(contract, parentTable, keyColumns, updated, keyColumns),
         junction: updated.tableSource(contract),
-        targets: columnMappings(
+        ...selectingTarget(
           contract,
+          relation,
+          tables,
           updated,
           localColumnsOf(contract, model, relation),
-          root,
-          resolveRelationTargetColumns(contract, relation),
         ),
       },
     ],
@@ -741,13 +863,7 @@ function addParentOwned(
 ): KeyFilter[] {
   const { contract } = b.context;
   const related = relatedModel(contract, relation, variantOf(mutation));
-  const columns = columnMappings(
-    contract,
-    related.tables.root,
-    resolveRelationTargetColumns(contract, relation),
-    model.tables.root,
-    localColumnsOf(contract, model, relation),
-  );
+  const localColumns = localColumnsOf(contract, model, relation);
   if (mutation.kind === 'create') {
     const [row] = mutation.data;
     if (row === undefined) {
@@ -759,20 +875,35 @@ function addParentOwned(
     }
     const resolved = nestedConflictOf(b, name, relation, mutation);
     const keys: KeyFilter[] = [];
-    const added = (from: NodeId) => keys.push({ from, columns });
+    const added = (from: NodeId, { table, columns }: TargetSide) =>
+      keys.push({
+        from,
+        columns: columnMappings(contract, table, columns, model.tables.root, localColumns),
+      });
     if (
       addVariantInOwnTable(
         b,
         parent,
         { relation, relatedCollection },
         { ...mutation, data: [row] },
-        [],
+        () => [],
         added,
       )
     ) {
       return keys;
     }
-    addLinkedCreates(b, related, parent, name, relatedCollection, mutation, resolved, [row], added);
+    const target = targetSideOf(contract, relation, related.tables);
+    addLinkedCreates(
+      b,
+      related,
+      parent,
+      name,
+      relatedCollection,
+      mutation,
+      resolved,
+      [row],
+      (created) => added(created, target),
+    );
     return keys;
   }
   const [criterion] = mutation.criteria;
@@ -783,6 +914,12 @@ function addParentOwned(
       { meta: { kind: 'connect', relation: name, problem: 'missing-criterion' } },
     );
   }
+  const columns = fromFoundTarget(
+    contract,
+    targetSideOf(contract, relation, related.tables),
+    model.tables.root,
+    localColumns,
+  );
   return [
     {
       from: addFindAndAssert(b, parent, { name, relation }, mutation, criterion, columns),
@@ -800,21 +937,14 @@ function addChildOwned(
 ): void {
   const { context } = b;
   const { contract } = context;
-  const related = relatedModel(contract, relation, variantOf(mutation));
-  const targetColumns = resolveRelationTargetColumns(contract, relation);
-  const fromParent = columnMappings(
-    contract,
-    model.tables.root,
-    localColumnsOf(contract, model, relation),
-    related.tables.root,
-    targetColumns,
-  );
   if (isFilteredWrite(mutation)) {
     addFilteredWrite(b, model, parent, name, relation, mutation);
     return;
   }
+  const localColumns = localColumnsOf(contract, model, relation);
+  const fromParentTo = ({ table, columns }: TargetSide) =>
+    columnMappings(contract, model.tables.root, localColumns, table, columns);
   if (mutation.kind === 'create') {
-    const keys = [{ from: parent.node, columns: fromParent }];
     const resolved = nestedConflictOf(b, name, relation, mutation);
     if (
       addVariantInOwnTable(
@@ -822,12 +952,15 @@ function addChildOwned(
         parent,
         { relation, relatedCollection },
         mutation,
-        keys,
+        (target) => [{ from: parent.node, columns: fromParentTo(target) }],
         () => undefined,
       )
     ) {
       return;
     }
+    const related = relatedModel(contract, relation, undefined);
+    const target = targetSideOf(contract, relation, related.tables);
+    const keys = [{ from: parent.node, columns: fromParentTo(target) }];
     const variantValue = mutation.variant;
     const rows = mutation.data.map((row) => parseCreateInput(b, related, row, relatedCollection));
     const values = rows.map((row) =>
@@ -837,7 +970,7 @@ function addChildOwned(
       b,
       related,
       name,
-      targetColumns,
+      target.columns,
       resolved,
       rows,
       values,
@@ -871,14 +1004,20 @@ function addChildOwned(
     });
     return;
   }
+  const related = relatedModel(contract, relation, variantOf(mutation));
+  const target = targetSideOf(contract, relation, related.tables);
+  const fromParent = fromParentTo(target);
+  const written = target.inOwnTable ? onTable(related, target.table) : related;
+  const writtenWhere = (where: AnyExpression | undefined) =>
+    target.inOwnTable ? ownRowsWhere(contract, related.tables, target.table, where) : where;
   if (mutation.kind === 'connect') {
     for (const criterion of mutation.criteria) {
       updateRows(
         b,
-        related,
+        written,
         {},
         {
-          where: requiredCriterion(context, related, name, mutation, criterion),
+          where: writtenWhere(requiredCriterion(context, related, name, mutation, criterion)),
           filters: [],
           links: [],
           payloads: [{ from: parent.node, columns: fromParent }],
@@ -891,22 +1030,28 @@ function addChildOwned(
     }
     return;
   }
+  const [namespaceId, modelName] = addressedModel(
+    contract,
+    relation.toNamespace,
+    relation.to,
+    relation.toVariant,
+  );
   rejectNullOnRequiredKey(
     contract,
     mutation.kind,
     name,
-    { namespaceId: relation.toNamespace, modelName: relation.to },
+    { namespaceId, modelName },
     relation.on.targetFields,
   );
-  const unlink = Object.fromEntries(targetColumns.map((column) => [column, null]));
+  const unlink = Object.fromEntries(target.columns.map((column) => [column, null]));
   const { criteria } = mutation;
   const wheres =
     criteria === undefined
       ? [variantWhere(contract, mutation.state, undefined)]
       : criteria.map((criterion) => requiredCriterion(context, related, name, mutation, criterion));
   for (const where of wheres) {
-    updateRows(b, related, unlink, {
-      where,
+    updateRows(b, written, unlink, {
+      where: writtenWhere(where),
       filters: [{ from: parent.node, columns: fromParent }],
       links: [],
       payloads: [],
@@ -928,7 +1073,6 @@ function addJunctionOwned(
   const { context } = b;
   const { contract } = context;
   const { through } = relation;
-  const related = relatedModel(contract, relation, variantOf(mutation));
   const junction = createStatementTables({
     namespaceId: through.namespaceId,
     tableName: through.table,
@@ -940,18 +1084,18 @@ function addJunctionOwned(
     junction.root,
     through.parentColumns,
   );
-  const fromTarget = columnMappings(
-    contract,
-    related.tables.root,
-    through.targetColumns,
-    junction.root,
-    through.childColumns,
-  );
   if (isFilteredWrite(mutation)) {
     addFilteredWrite(b, model, parent, name, relation, mutation);
     return;
   }
-  const addLink = (target: NodeId, conflict: InsertConflictSkip | undefined) => {
+  const related = relatedModel(contract, relation, variantOf(mutation));
+  const fromInserted = ({ table, columns }: TargetSide) =>
+    columnMappings(contract, table, columns, junction.root, through.childColumns);
+  const addLink = (
+    target: NodeId,
+    fromTarget: readonly ColumnMapping[],
+    conflict: InsertConflictSkip | undefined,
+  ) => {
     const values = withCreateDefaults(context, through.namespaceId, through.table, {}, undefined);
     addInsert(b, junction.root, [values], {
       conflict,
@@ -968,12 +1112,18 @@ function addJunctionOwned(
   if (mutation.kind === 'create') {
     const resolved = nestedConflictOf(b, name, relation, mutation);
     if (
-      addVariantInOwnTable(b, parent, { relation, relatedCollection }, mutation, [], (base) =>
-        addLink(base, undefined),
+      addVariantInOwnTable(
+        b,
+        parent,
+        { relation, relatedCollection },
+        mutation,
+        () => [],
+        (inserted, target) => addLink(inserted, fromInserted(target), undefined),
       )
     ) {
       return;
     }
+    const fromCreated = fromInserted(targetSideOf(contract, relation, related.tables));
     const conflict = resolved === undefined ? undefined : linkKeyConflict(contract, relation);
     addLinkedCreates(
       b,
@@ -984,15 +1134,22 @@ function addJunctionOwned(
       mutation,
       resolved,
       mutation.data,
-      (created) => addLink(created, conflict),
+      (created) => addLink(created, fromCreated, conflict),
     );
     return;
   }
+  const fromTarget = fromFoundTarget(
+    contract,
+    targetSideOf(contract, relation, related.tables),
+    junction.root,
+    through.childColumns,
+  );
   if (mutation.kind === 'connect') {
     const conflict = linkKeyConflict(contract, relation);
     for (const criterion of mutation.criteria) {
       addLink(
         addFindAndAssert(b, parent, { name, relation }, mutation, criterion, fromTarget),
+        fromTarget,
         conflict,
       );
     }
@@ -1049,12 +1206,10 @@ function addFilteredWrite(
     return;
   }
   const set = updateValuesOf(related, mutation.data);
+  const target = targetSideOf(b.context.contract, relation, related.state.tables);
   const linkFields = relation.through === undefined ? relation.on.targetFields : [];
-  const linking = linkFields.filter((field) =>
-    Object.hasOwn(
-      set.base,
-      columnOfContractField(b.context.contract, relation.toNamespace, relation.to, field),
-    ),
+  const linking = linkFields.filter((_, index) =>
+    Object.hasOwn(target.inOwnTable ? set.variant : set.base, target.columns[index] ?? ''),
   );
   if (linking.length > 0) {
     throw ormError(
@@ -1084,22 +1239,46 @@ function keyFiltersOf(
   contract: Contract<SqlStorage>,
   model: Model,
   relation: ResolvedRelation,
-  { root, scope }: CollectionTables,
+  tables: CollectionTables,
   parent: NodeId,
 ): KeyFilters {
   const localColumns = localColumnsOf(contract, model, relation);
+  const target = targetSideOf(contract, relation, tables);
   const { through } = relation;
-  if (through === undefined) {
+  if (through === undefined && !target.inOwnTable) {
     const columns = columnMappings(
       contract,
       model.tables.root,
       localColumns,
-      root,
-      resolveRelationTargetColumns(contract, relation),
+      target.table,
+      target.columns,
     );
     return { filters: [{ from: parent, columns }], links: [] };
   }
-  const links = scope.aliasTable({ namespaceId: through.namespaceId, tableName: through.table });
+  if (through === undefined) {
+    const { root, scope } = tables;
+    const own = scope.aliasTable(target.table.storage);
+    const key = resolvePrimaryKeyColumns(
+      contract,
+      root.storage.namespaceId,
+      root.storage.tableName,
+    );
+    return {
+      filters: [],
+      links: [
+        {
+          from: parent,
+          columns: columnMappings(contract, model.tables.root, localColumns, own, target.columns),
+          junction: own.tableSource(contract),
+          targets: columnMappings(contract, own, key, root, key),
+        },
+      ],
+    };
+  }
+  const links = tables.scope.aliasTable({
+    namespaceId: through.namespaceId,
+    tableName: through.table,
+  });
   return {
     filters: [],
     links: [
@@ -1113,7 +1292,7 @@ function keyFiltersOf(
           through.parentColumns,
         ),
         junction: links.tableSource(contract),
-        targets: columnMappings(contract, links, through.childColumns, root, through.targetColumns),
+        ...selectingTarget(contract, relation, tables, links, through.childColumns),
       },
     ],
   };
@@ -1163,13 +1342,16 @@ function nestedConflictOf(
     return undefined;
   }
   const { contract } = b.context;
+  const { to, toNamespace, toVariant } = relation;
+  const variantValue = variant ?? toVariant;
+  const [namespaceId, modelName] = addressedModel(contract, toNamespace, to, variantValue);
   const resolved = resolveConflict(
     contract,
-    nestedCall(name, relation.to),
-    relation.toNamespace,
+    nestedCall(name, modelName),
+    namespaceId,
     options,
     ['skip', 'connect'],
-    variantTargetOf(contract, relation, variant),
+    variantInOwnTableOf(contract, toNamespace, to, variantValue),
   );
   if (resolved.onConflict === 'skip') {
     const reason = hasThrough(relation)
@@ -1186,26 +1368,6 @@ function nestedConflictOf(
     }
   }
   return resolved;
-}
-
-function variantTargetOf(
-  contract: Contract<SqlStorage>,
-  relation: ResolvedRelation,
-  variantValue: string | undefined,
-): VariantInOwnTable | undefined {
-  if (variantValue !== undefined) {
-    return variantInOwnTableOf(contract, relation.toNamespace, relation.to, variantValue);
-  }
-  const base = contractModelOf(contract, relation.toNamespace, relation.to)?.base;
-  if (base === undefined) {
-    return undefined;
-  }
-  const value = [
-    ...(resolvePolymorphismInfo(contract, base.namespace, base.model)?.variants.values() ?? []),
-  ].find(
-    (variant) => variant.modelName === relation.to && variant.namespaceId === relation.toNamespace,
-  )?.value;
-  return variantInOwnTableOf(contract, base.namespace, base.model, value);
 }
 
 function conflictOf(
@@ -1324,7 +1486,15 @@ function requiredCriterion(
   { kind, state: variant }: Extract<Mutation, { kind: 'connect' | 'disconnect' }>,
   criterion: Readonly<Record<string, unknown>>,
 ): AnyExpression {
-  const where = criterionWhere(context, model, criterion, kind);
+  const where = shorthandToWhereExpr(
+    context,
+    model.namespaceId,
+    model.modelName,
+    castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
+    model.tables,
+    kind,
+    variant?.variantValue,
+  );
   if (where === undefined) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
@@ -1358,22 +1528,6 @@ function variantWhere(
 
 function parentRowRequired({ rowBeforeWrite }: ParentRow): Requires[] {
   return rowBeforeWrite === undefined ? [] : [new Requires(rowBeforeWrite)];
-}
-
-function criterionWhere(
-  context: ExecutionContext,
-  model: Model,
-  criterion: Readonly<Record<string, unknown>>,
-  method: 'connect' | 'disconnect',
-) {
-  return shorthandToWhereExpr(
-    context,
-    model.namespaceId,
-    model.modelName,
-    castAs<MutationUpdateInput<Contract<SqlStorage>, string>>(criterion),
-    model.tables,
-    method,
-  );
 }
 
 function linkKeyConflict(

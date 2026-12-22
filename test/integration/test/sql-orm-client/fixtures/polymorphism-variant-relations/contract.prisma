@@ -1,0 +1,59 @@
+// use prisma-8
+
+// Relations whose target is a variant: to a variant in the base table (Bug) and to one with its own table (Feature), by a foreign key the variant holds and by one the other model holds.
+
+model Task {
+  id    Int    @id @default(autoincrement())
+  title String
+  type  String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity   String
+  assigneeId Int?   @map("bug_assignee_id")
+
+  assignee Person? @relation(fields: [assigneeId], references: [id])
+
+  @@base(Task, "bug")
+}
+
+model Feature {
+  code       String @unique
+  priority   Int
+  assigneeId Int?   @map("feature_assignee_id")
+
+  assignee Person?   @relation(fields: [assigneeId], references: [id])
+  releases Release[]
+
+  @@base(Task, "feature")
+  @@map("features")
+}
+
+model Chore {
+  effort Int?
+
+  @@base(Task, "chore")
+}
+
+model Person {
+  id   Int    @id
+  name String
+
+  bugs     Bug[]
+  features Feature[]
+
+  @@map("people")
+}
+
+model Release {
+  id          Int     @id
+  name        String
+  featureCode String? @map("feature_code")
+
+  feature Feature? @relation(fields: [featureCode], references: [code])
+
+  @@map("releases")
+}

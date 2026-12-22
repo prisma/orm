@@ -692,7 +692,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Bug', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -710,7 +710,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
+        meta: { method: 'upsert()', model: 'Bug', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
@@ -907,7 +907,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
         }),
       ).rejects.toMatchObject({
         code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert()', model: 'Task', problem: 'row-outside-filter' },
+        meta: { method: 'upsert()', model: 'Bug', problem: 'row-outside-filter' },
       });
       expect(runtime.executions.map(({ plan }) => plan.ast.kind)).toEqual([
         'select',
@@ -928,7 +928,7 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
         }),
       ).rejects.toMatchObject({
         code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert()', model: 'Task', problem: 'existing-row-outside-filter' },
+        meta: { method: 'upsert()', model: 'Bug', problem: 'existing-row-outside-filter' },
       });
     });
   });

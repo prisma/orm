@@ -9,7 +9,6 @@ import type { HasCapabilities } from '@internal/sql-contract/capability-provider
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import {
-  BinaryExpr,
   LockingClause,
   type LockOptionCapabilities,
   type LockStrength,
@@ -69,6 +68,7 @@ import type {
   IncludeRefinementResult,
   IncludeRefinementValue,
   IsToManyRelation,
+  RelatedTypeState,
   WhereInput,
   WithVariantState,
 } from './collection-internal-types';
@@ -171,6 +171,8 @@ import {
   type CollectionFieldsRow,
   type CollectionQueryable,
   type CollectionState,
+  type CollectionTarget,
+  type CollectionTargetRow,
   type CollectionTypeState,
   type CursorValues,
   type DefaultCollectionTypeState,
@@ -190,8 +192,7 @@ import {
   type MutationCreateInput,
   type MutationCreateInputWithRelations,
   type MutationUpdateInput,
-  type RelatedModelName,
-  type RelationTargetNamespace,
+  type RelationTarget,
   type ResolvedCreateInput,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
@@ -213,7 +214,7 @@ import {
   describeGiven,
   isNestedWrite,
 } from './undefined-values';
-import { paramRefForStorageColumn } from './where-binding';
+import { narrowedToVariant } from './variant-condition';
 import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './where-interop';
 import {
   assertBulkWriteIgnoresNothing,
@@ -621,7 +622,7 @@ export class CollectionBase<
       ),
       this.#callbackTools(tables, place),
     );
-    assertReturnedCondition(condition, { ...place, model: this.modelName });
+    assertReturnedCondition(condition, { ...place, model: this.#addressedModelName() });
     return whereArgOf(condition);
   }
 
@@ -642,10 +643,20 @@ export class CollectionBase<
 
   whereUnique<Self>(
     this: Self,
-    criterion: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>,
+    criterion: UniqueConstraintCriterion<
+      TContract,
+      ModelName,
+      State['nsId'],
+      State['variantValue']
+    >,
   ): UniquelyFiltered<Self>;
   whereUnique(
-    criterion: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>,
+    criterion: UniqueConstraintCriterion<
+      TContract,
+      ModelName,
+      State['nsId'],
+      State['variantValue']
+    >,
   ): UniquelyFiltered<this> {
     if (this.includeRefinementMode) {
       throw ormError(
@@ -654,11 +665,21 @@ export class CollectionBase<
         { meta: { action: 'whereUnique()' } },
       );
     }
-    if (!hasCompleteUniqueKey(this.contract, this.namespaceId, this.modelName, criterion)) {
+    if (
+      !hasCompleteUniqueKey(
+        this.contract,
+        this.namespaceId,
+        this.modelName,
+        this.state.variantValue,
+        criterion,
+      )
+    ) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `whereUnique() for model "${this.modelName}" needs a value for every field of the primary key or of one unique constraint`,
-        { meta: { method: 'whereUnique', argument: 'criterion', model: this.modelName } },
+        `whereUnique() for model "${this.#addressedModelName()}" needs a value for every field of the primary key or of one unique constraint`,
+        {
+          meta: { method: 'whereUnique', argument: 'criterion', model: this.#addressedModelName() },
+        },
       );
     }
     const tables = withScopeCopy(this.state.tables);
@@ -667,9 +688,13 @@ export class CollectionBase<
         this.ctx.context,
         this.namespaceId,
         this.modelName,
-        criterion,
+        blindCast<
+          ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
+          'a unique criterion gives values to fields of the model and the variant'
+        >(criterion),
         tables,
         'whereUnique',
+        this.state.variantValue,
       ),
       { contract: this.contract, tables: tableAliases(tables) },
     );
@@ -738,14 +763,18 @@ export class CollectionBase<
     if (typeof result !== 'object' && typeof result !== 'function') {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `Cannot apply with to ${this.modelName}: its function returned ${describeGiven(result)}`,
+        `Cannot apply with to ${this.#addressedModelName()}: its function returned ${describeGiven(result)}`,
         {
           why:
             typeof result === 'number' || typeof result === 'bigint'
               ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
               : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
           fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
-          meta: { method: 'with', model: this.modelName, problem: 'with-result-invalid' },
+          meta: {
+            method: 'with',
+            model: this.#addressedModelName(),
+            problem: 'with-result-invalid',
+          },
         },
       );
     }
@@ -887,25 +916,18 @@ export class CollectionBase<
       );
     }
 
-    const columnName = polyInfo.discriminatorColumn;
-    const filter = BinaryExpr.eq(
-      this.state.tables.root.column(columnName),
-      paramRefForStorageColumn(
-        this.contract,
-        this.state.tables.root.storage,
-        columnName,
-        variantInfo.value,
-      ),
-    );
-
     return this.#cloneWithRow<
       VariantModelRow<TContract, ModelName, V, State['nsId']>,
       WithVariantState<State, V>
-    >({
-      filters: [...this.state.filters, filter],
-      variantValue: variantInfo.value,
-      variantFilter: filter,
-    });
+    >(
+      narrowedToVariant(
+        this.contract,
+        this.namespaceId,
+        this.modelName,
+        this.state,
+        variantInfo.value,
+      ),
+    );
   }
 
   /**
@@ -958,9 +980,10 @@ export class CollectionBase<
       RelName,
       State['nsId']
     >,
-    RelatedName extends RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> &
-      string = RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> & string,
-    TargetNs extends string = RelationTargetNamespace<TContract, RelationOwner, RelName, OwnerNs>,
+    Target extends CollectionTarget = RelationTarget<TContract, RelationOwner, RelName, OwnerNs>,
+    RelatedRow = SimplifyDeep<
+      CollectionTargetRow<TContract, Target['model'], Target['namespace'], Target['variantValue']>
+    >,
     Self extends HasRow = never,
   >(
     this: Self,
@@ -968,13 +991,7 @@ export class CollectionBase<
   ): Including<
     Self,
     {
-      [K in RelName]: IncludeRelationValue<
-        TContract,
-        RelationOwner,
-        K,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        OwnerNs
-      >;
+      [K in RelName]: IncludeRelationValue<TContract, RelationOwner, K, RelatedRow, OwnerNs>;
     }
   >;
   include<
@@ -999,15 +1016,15 @@ export class CollectionBase<
       RelName,
       State['nsId']
     >,
-    RelatedName extends RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> &
-      string = RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> & string,
-    TargetNs extends string = RelationTargetNamespace<TContract, RelationOwner, RelName, OwnerNs>,
+    Target extends CollectionTarget = RelationTarget<TContract, RelationOwner, RelName, OwnerNs>,
+    RelatedRow = SimplifyDeep<
+      CollectionTargetRow<TContract, Target['model'], Target['namespace'], Target['variantValue']>
+    >,
     IsToMany extends boolean = IsToManyRelation<TContract, RelationOwner, RelName, OwnerNs>,
     RefinedResult extends IncludeRefinementResult<
-      RelatedName,
+      Target['model'],
       IsToMany
-    > = IncludeRefinementCollectionResult<RelatedName> &
-      HasRow<SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>>,
+    > = IncludeRefinementCollectionResult<Target['model']> & HasRow<RelatedRow>,
     Self extends HasRow = never,
   >(
     this: Self,
@@ -1016,9 +1033,9 @@ export class CollectionBase<
       collection: NoInfer<
         IncludeRefinementCollection<
           TContract,
-          RelatedName,
-          SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-          DefaultCollectionTypeState,
+          Target['model'],
+          RelatedRow,
+          RelatedTypeState<Target['variantValue']>,
           IsToMany
         >
       >,
@@ -1030,7 +1047,7 @@ export class CollectionBase<
         TContract,
         RelationOwner,
         K,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+        RelatedRow,
         RefinedResult,
         OwnerNs
       >;
@@ -1058,23 +1075,23 @@ export class CollectionBase<
       RelName,
       State['nsId']
     >,
-    RelatedName extends RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> &
-      string = RelatedModelName<TContract, RelationOwner, RelName, OwnerNs> & string,
-    TargetNs extends string = RelationTargetNamespace<TContract, RelationOwner, RelName, OwnerNs>,
+    Target extends CollectionTarget = RelationTarget<TContract, RelationOwner, RelName, OwnerNs>,
+    RelatedRow = SimplifyDeep<
+      CollectionTargetRow<TContract, Target['model'], Target['namespace'], Target['variantValue']>
+    >,
     IsToMany extends boolean = IsToManyRelation<TContract, RelationOwner, RelName, OwnerNs>,
     RefinedResult extends IncludeRefinementResult<
-      RelatedName,
+      Target['model'],
       IsToMany
-    > = IncludeRefinementCollectionResult<RelatedName> &
-      HasRow<SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>>,
+    > = IncludeRefinementCollectionResult<Target['model']> & HasRow<RelatedRow>,
   >(
     relationName: RelName,
     refineFn?: (
       collection: IncludeRefinementCollection<
         TContract,
-        RelatedName,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState,
+        Target['model'],
+        RelatedRow,
+        RelatedTypeState<Target['variantValue']>,
         IsToMany
       >,
     ) => RefinedResult,
@@ -1087,7 +1104,7 @@ export class CollectionBase<
           TContract,
           RelationOwner,
           K,
-          SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+          RelatedRow,
           RefinedResult,
           OwnerNs
         >;
@@ -1104,18 +1121,24 @@ export class CollectionBase<
     );
 
     const child = createIncludeTables(this.contract, this.state.tables, relation);
-    let nestedState = emptyState(child.tables);
+    let nestedState = narrowedToVariant(
+      this.contract,
+      relation.relatedNamespaceId,
+      relation.relatedModelName,
+      emptyState(child.tables),
+      relation.relatedVariantValue,
+    );
     let adoptedScope = child.tables.scope;
     let scalarSelector: IncludeScalar<unknown> | undefined;
     let combineBranches: Readonly<Record<string, IncludeCombineBranch>> | undefined;
 
     if (refineFn) {
       const nestedCollection = this.#createCollection<
-        RelatedName,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState
+        Target['model'],
+        RelatedRow,
+        RelatedTypeState<Target['variantValue']>
       >(
-        blindCast<RelatedName, 'resolved include target matches the type-level relation owner'>(
+        blindCast<Target['model'], 'resolved include target matches the type-level relation owner'>(
           relation.relatedModelName,
         ),
         {
@@ -1164,6 +1187,7 @@ export class CollectionBase<
       relatedNamespaceId: relation.relatedNamespaceId,
       relatedTableName: relation.relatedTableName,
       ...ifDefined('localVariantValue', relation.localVariantValue),
+      ...ifDefined('targetVariantValue', relation.targetVariantValue),
       targetColumns: relation.targetColumns,
       localColumns: relation.localColumns,
       cardinality: relation.cardinality,
@@ -1181,7 +1205,7 @@ export class CollectionBase<
             TContract,
             RelationOwner,
             K,
-            SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+            RelatedRow,
             RefinedResult,
             OwnerNs
           >;
@@ -1873,7 +1897,7 @@ export class CollectionBase<
     const [filter] = args;
     if (filter === undefined && args.length !== 1) return this.limit(1);
     if (typeof filter !== 'function') {
-      assertFilter(filter, { model: this.modelName, method });
+      assertFilter(filter, { model: this.#addressedModelName(), method });
     }
     const given = blindCast<
       WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
@@ -2184,7 +2208,7 @@ export class CollectionBase<
       throw ormError(
         'ORM.AGGREGATE_SELECTOR_MISSING',
         'aggregate() requires at least one aggregation selector',
-        { meta: { method: 'aggregate', model: this.modelName } },
+        { meta: { method: 'aggregate', model: this.#addressedModelName() } },
       );
     }
 
@@ -2194,7 +2218,7 @@ export class CollectionBase<
           'ORM.AGGREGATE_SELECTOR_INVALID',
           `aggregate() selector "${alias}" is invalid`,
           {
-            meta: { method: 'aggregate', model: this.modelName, alias },
+            meta: { method: 'aggregate', model: this.#addressedModelName(), alias },
           },
         );
       }
@@ -2301,7 +2325,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    assertCreateIgnoresNothing(this.state, this.modelName, 'create()');
+    assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'create()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'create');
     return runOrmCall(
       this.ctx.runtime,
@@ -2338,8 +2362,8 @@ export class CollectionBase<
 
     throw ormError(
       'ORM.MUTATION_ROW_MISSING',
-      `create() for model "${this.modelName}" did not return a row`,
-      { meta: { operation: 'create', model: this.modelName } },
+      `create() for model "${this.#addressedModelName()}" did not return a row`,
+      { meta: { operation: 'create', model: this.#addressedModelName() } },
     );
   }
 
@@ -2415,7 +2439,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    assertCreateIgnoresNothing(this.state, this.modelName, 'createAll()');
+    assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'createAll()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAll()');
     const annotations = this.#collectAnnotationsFromMeta(configureCallback, 'write', 'createAll');
@@ -2468,10 +2492,16 @@ export class CollectionBase<
     if (!createAll) {
       this.#assertNotMtiVariant(method);
     }
+    const [namespaceId, modelName] = addressedModel(
+      this.contract,
+      this.namespaceId,
+      this.modelName,
+      this.state.variantValue,
+    );
     const { columns } = resolveConflict(
       this.contract,
-      { action: method, modelName: this.modelName, meta: { method, model: this.modelName } },
-      this.namespaceId,
+      { action: method, modelName, meta: { method, model: modelName } },
+      namespaceId,
       options,
       ['skip'],
       createAll
@@ -2489,7 +2519,7 @@ export class CollectionBase<
   #assertNotMtiVariant(method: string): void {
     this.#refuseOnMtiVariant(
       method,
-      `${method} is not supported for MTI variant "${this.#variantModelName()}" on model "${this.modelName}". Use createAll() instead.`,
+      `${method} is not supported for MTI variant "${this.#addressedModelName()}" on model "${this.modelName}". Use createAll() instead.`,
     );
   }
 
@@ -2499,13 +2529,14 @@ export class CollectionBase<
       meta: {
         method,
         model: this.modelName,
-        variant: this.#variantModelName(),
+        variant: this.#addressedModelName(),
         reason: 'mti-variant',
       },
     });
   }
 
-  #variantModelName(): string {
+  /** The model's name for messages: the variant's, on a collection narrowed to one. */
+  #addressedModelName(): string {
     return addressedModel(
       this.contract,
       this.namespaceId,
@@ -2552,7 +2583,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): Promise<number> {
     assertLockCompatible(this.state, 'mutation');
-    assertCreateIgnoresNothing(this.state, this.modelName, 'createAndCount()');
+    assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'createAndCount()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAndCount()');
     const annotations = this.#collectAnnotationsFromMeta(
@@ -2644,7 +2675,7 @@ export class CollectionBase<
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
-    assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
+    assertCreateIgnoresNothing(this.state, this.#addressedModelName(), 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
     const conflictColumns = resolveUpsertConflictColumns(
@@ -2656,8 +2687,8 @@ export class CollectionBase<
     if (conflictColumns.length === 0) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `upsert() for model "${this.modelName}" requires conflict columns`,
-        { meta: { method: 'upsert', model: this.modelName } },
+        `upsert() for model "${this.#addressedModelName()}" requires conflict columns`,
+        { meta: { method: 'upsert', model: this.#addressedModelName() } },
       );
     }
 
@@ -2682,8 +2713,8 @@ export class CollectionBase<
         }
         throw ormError(
           'ORM.MUTATION_ROW_MISSING',
-          `upsert() for model "${this.modelName}" did not return a row`,
-          { meta: { operation: 'upsert', model: this.modelName } },
+          `upsert() for model "${this.#addressedModelName()}" did not return a row`,
+          { meta: { operation: 'upsert', model: this.#addressedModelName() } },
         );
       },
     );
@@ -2748,7 +2779,7 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
-    assertWriteHasCondition(this.state, this.modelName, 'updateFirst');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateFirst');
     return runOrmCall(
@@ -2792,7 +2823,7 @@ export class CollectionBase<
             this.#relatedCollection,
           );
     if (parsed.relationMutations.length > 0 || variantParsed.relationMutations.length > 0) {
-      assertRelationUpdateIgnoresNothing(this.state, this.modelName);
+      assertRelationUpdateIgnoresNothing(this.state, this.#addressedModelName());
     }
     assertModelFieldNames(
       this.contract,
@@ -2859,8 +2890,8 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
-    assertWriteHasCondition(this.state, this.modelName, 'updateAll');
-    assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAll');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateAll');
+    assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'updateAll');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
@@ -2950,8 +2981,8 @@ export class CollectionBase<
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
-    assertWriteHasCondition(this.state, this.modelName, 'updateAndCount');
-    assertBulkWriteIgnoresNothing(this.state, this.modelName, 'updateAndCount');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'updateAndCount');
+    assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'updateAndCount');
     assertLockCompatible(this.state, 'mutation');
     const values = updateValuesOf(this.#descriptionOptions(), this.#updateData(data));
     const graph = updatesNothing(values)
@@ -2981,7 +3012,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
   async deleteFirst(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
-    assertWriteHasCondition(this.state, this.modelName, 'deleteFirst');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteFirst');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteFirst');
     const graph = deleteFirstGraph(this.#descriptionOptions());
@@ -3016,8 +3047,8 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   deleteAll(configure?: (meta: MetaBuilder<'write'>) => void): AsyncIterableResult<unknown> {
-    assertWriteHasCondition(this.state, this.modelName, 'deleteAll');
-    assertBulkWriteIgnoresNothing(this.state, this.modelName, 'deleteAll');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteAll');
+    assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'deleteAll');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAll');
     const graph = deleteAllGraph(this.#descriptionOptions(), 'rows');
@@ -3041,8 +3072,8 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
-    assertWriteHasCondition(this.state, this.modelName, 'deleteAndCount');
-    assertBulkWriteIgnoresNothing(this.state, this.modelName, 'deleteAndCount');
+    assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteAndCount');
+    assertBulkWriteIgnoresNothing(this.state, this.#addressedModelName(), 'deleteAndCount');
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAndCount');
     const graph = deleteAllGraph(this.#descriptionWithoutIncludes(), 'count');
@@ -3127,6 +3158,13 @@ export class CollectionBase<
   ): RelationCollection<Contract<SqlStorage>, string> =>
     this.#createCollection(relation.to, {
       namespaceId: relation.toNamespace,
+      state: narrowedToVariant(
+        this.contract,
+        relation.toNamespace,
+        relation.to,
+        emptyState(createCollectionTables(this.contract, relation.toNamespace, relation.to)),
+        relation.toVariant,
+      ),
       includeRefinementMode: false,
     });
 

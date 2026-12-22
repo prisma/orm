@@ -115,20 +115,22 @@ function createFilteredRelationMutator<
   };
 }
 
-export function createRelationMutator<
+type CreateData<TContract extends Contract<SqlStorage>, ModelName extends string> =
+  | MutationCreateInput<TContract, ModelName>
+  | ConflictRowCreateInput<TContract, ModelName>;
+
+/** The operations on related rows that carry the variant their collection is narrowed to, if it is. */
+function createVariantAwareMutator<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
->(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
-  const mutator = {
+>(related: RelationCollection<TContract, ModelName>) {
+  const { state } = related;
+  const { variantValue } = state;
+  const narrowed = variantValue === undefined ? undefined : state;
+  return {
     ...createFilteredRelationMutator<TContract, ModelName>(related),
     create(
-      data:
-        | MutationCreateInput<TContract, ModelName>
-        | ConflictRowCreateInput<TContract, ModelName>
-        | readonly (
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-          )[],
+      data: CreateData<TContract, ModelName> | readonly CreateData<TContract, ModelName>[],
       options?: NestedCreateOptions<TContract, ModelName>,
     ) {
       const rows = Array.isArray(data) ? [...data] : [data];
@@ -136,46 +138,15 @@ export function createRelationMutator<
         kind: 'create',
         data: rows,
         ...ifDefined('options', options),
+        ...ifDefined('variant', variantValue),
       } as RelationMutationCreate<TContract, ModelName>;
-    },
-    variant(value: string) {
-      const variantCollection = related.variant(value);
-      const { state } = variantCollection;
-      const { variantValue } = state;
-      return {
-        ...createFilteredRelationMutator<TContract, ModelName>(variantCollection),
-        create: (
-          data:
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
-            | readonly (
-                | MutationCreateInput<TContract, ModelName>
-                | ConflictRowCreateInput<TContract, ModelName>
-              )[],
-          options?: NestedCreateOptions<TContract, ModelName>,
-        ): RelationMutationCreate<TContract, ModelName> => ({
-          ...mutator.create(data, options),
-          ...ifDefined('variant', variantValue),
-        }),
-        connect: (
-          criteria: Record<string, unknown> | readonly Record<string, unknown>[],
-        ): RelationMutationConnect<TContract, ModelName> => ({
-          ...mutator.connect(criteria),
-          state,
-        }),
-        disconnect: (
-          ...criteria: DisconnectArguments
-        ): RelationMutationDisconnect<TContract, ModelName> => ({
-          ...mutator.disconnect(...criteria),
-          state,
-        }),
-      };
     },
     connect(criteria: Record<string, unknown> | readonly Record<string, unknown>[]) {
       const values = Array.isArray(criteria) ? [...criteria] : [criteria];
       return {
         kind: 'connect',
         criteria: values,
+        ...ifDefined('state', narrowed),
       } as RelationMutationConnect<TContract, ModelName>;
     },
     disconnect(...args: DisconnectArguments) {
@@ -197,17 +168,22 @@ export function createRelationMutator<
           },
         );
       }
-      if (criteria === undefined) {
-        return {
-          kind: 'disconnect',
-        } as RelationMutationDisconnect<TContract, ModelName>;
-      }
-
       return {
         kind: 'disconnect',
-        criteria: [...criteria],
+        ...ifDefined('criteria', criteria === undefined ? undefined : [...criteria]),
+        ...ifDefined('state', narrowed),
       } as RelationMutationDisconnect<TContract, ModelName>;
     },
+  };
+}
+
+export function createRelationMutator<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+>(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
+  const mutator = {
+    ...createVariantAwareMutator<TContract, ModelName>(related),
+    variant: (value: string) => createVariantAwareMutator(related.variant(value)),
   };
   return mutator as RelationMutator<TContract, ModelName>;
 }

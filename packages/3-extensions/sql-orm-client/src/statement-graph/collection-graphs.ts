@@ -77,6 +77,7 @@ import {
   addCreateWithRelations,
   addVariantCreates,
   type BeforeWrite,
+  noKeysFromParent,
   type ParentRow,
   rejectForeignKeyWithRelationMutation,
   type VariantInserts,
@@ -155,7 +156,7 @@ export function addUpdateAll(
   returns: Returns,
   where: AnyExpression | undefined,
 ): NodeId {
-  const owner = { operation: 'updateAll', modelName: collection.modelName };
+  const owner = { operation: 'updateAll', modelName: addressedName(collection) };
   if (set.variantTable === undefined) {
     return updateRows(b, modelOf(collection), set.base, {
       where,
@@ -351,7 +352,7 @@ export function addUpdateFirst(
   set: UpdateValues,
   keyFilters: KeyFilters,
 ): void {
-  const owner = { operation: 'updateFirst', modelName: collection.modelName };
+  const owner = { operation: 'updateFirst', modelName: addressedName(collection) };
   if (set.variantTable !== undefined) {
     const locked = addFindOfFirstRelated(
       b,
@@ -482,7 +483,7 @@ export function updateFirstGraph(
           unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
         }
       : before;
-  const owner = { operation: 'updateFirst', modelName: collection.modelName };
+  const owner = { operation: 'updateFirst', modelName: addressedName(collection) };
   const defaults = rowDefaults(context, [set, variant], [before, variantBefore]);
   const values = defaults.withDefaults(model, set, baseBefore);
   const variantValues =
@@ -664,7 +665,7 @@ export function createAllGraph(
       requires: [],
       owner: {
         operation: rows.length === 1 ? 'create' : 'createAll',
-        modelName: collection.modelName,
+        modelName: addressedName(collection),
       },
       returns,
       shape: shapeOf(collection),
@@ -677,7 +678,7 @@ export function createAllGraph(
           returns === 'rows' ? 'createAll()' : 'createAndCount()',
           {
             operation: rows.length === 1 ? 'create' : 'createAll',
-            modelName: collection.modelName,
+            modelName: addressedName(collection),
           },
           undefined,
         ),
@@ -714,7 +715,7 @@ export function createGraph(
             inserted,
             identityColumnsOf(collection),
             'create()',
-            { operation: 'create', modelName: collection.modelName },
+            { operation: 'create', modelName: addressedName(collection) },
             undefined,
           ),
       },
@@ -740,7 +741,7 @@ export function createVariantGraph(
     { rowBeforeWrite: undefined, setValues: {} },
     { collection, mti, operation },
     rows,
-    [],
+    noKeysFromParent,
     (inserted) => inserts.push(inserted),
   );
   const [first, ...others] = inserts;
@@ -752,7 +753,7 @@ export function createVariantGraph(
     root.storage.namespaceId,
     root.storage.tableName,
   );
-  const owner = { operation, modelName };
+  const owner = { operation, modelName: addressedName(collection) };
   for (const { base } of inserts) {
     addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner, undefined);
   }
@@ -836,7 +837,7 @@ export function upsertGraph(
       : Object.fromEntries(
           conflictColumns.slice(0, 1).map((column) => [column, ColumnRef.of('excluded', column)]),
         );
-  const owner = { operation: 'upsert', modelName: collection.modelName };
+  const owner = { operation: 'upsert', modelName: addressedName(collection) };
   addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upsert = new Insert(
     [upsertAst(contract, root, create, targeted ? conflictColumns : [], updateSet)],
@@ -857,6 +858,16 @@ export function upsertGraph(
 }
 
 const noInputs = { filter: [], requires: [] };
+
+/** The name of the collection's model for messages: the variant's, on a collection narrowed to one. */
+function addressedName({
+  context,
+  namespaceId,
+  modelName,
+  state,
+}: DescribeCollectionRowsOptions): string {
+  return addressedModel(context.contract, namespaceId, modelName, state.variantValue)[1];
+}
 
 /**
  * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
@@ -885,7 +896,7 @@ function upsertCheckRefusals(
   conflictColumns: readonly string[],
 ): CheckRefusals | undefined {
   if (hasCallerCondition(collection.state)) {
-    return filterRefusals('upsert()', collection.modelName);
+    return filterRefusals('upsert()', addressedName(collection));
   }
   const variant = checkedVariantOf(collection);
   return variant === undefined
@@ -944,7 +955,7 @@ function addFilterCheck(
       variantFilter: state.variantFilter,
     },
     { written, keyColumns, owner },
-    filterRefusals(method, modelName),
+    filterRefusals(method, addressedName(collection)),
     otherVariant,
   );
 }
@@ -1048,7 +1059,7 @@ function addExistingRowCheck(
   }
   const { contract } = context;
   if (!interactiveTransactionsAvailable(contract)) {
-    throw filterRefusals('upsert()', collection.modelName).capabilityMissing();
+    throw filterRefusals('upsert()', addressedName(collection)).capabilityMissing();
   }
   const model = modelOf(collection);
   const { root } = model.tables;
