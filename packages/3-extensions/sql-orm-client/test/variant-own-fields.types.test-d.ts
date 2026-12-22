@@ -41,6 +41,16 @@ describe('after variant(), update data', () => {
       update: { priority: 1 },
       conflictOn: ['id'],
     });
+    features.upsert({
+      create: { title: 'Dark mode', priority: 1 },
+      update: { title: 'Dark theme', priority: 2 },
+      conflictOn: ['pinnedById'],
+    });
+    features.upsert({
+      create: { title: 'Dark mode', priority: 1 },
+      // @ts-expect-error severity is a field of Bug
+      update: { severity: 'low' },
+    });
   });
 });
 
