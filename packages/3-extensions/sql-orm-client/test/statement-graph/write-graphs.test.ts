@@ -508,27 +508,48 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
     );
   });
 
-  it('locks the rows it finds where the contract can lock them', () => {
-    const lockingContract = withCapabilities(contract, [
-      ...contract.requiredCapabilities,
-      'db.forUpdate',
-    ]);
-    const lockingContext = { ...context, contract: lockingContract };
-    const features = createCollectionFor('Task' as never, lockingContract)
+  it('without db.forUpdate, keeps the filter on the base UPDATE and writes the variant table by its keys', () => {
+    const unlocking = withCapabilities(
+      contract,
+      contract.requiredCapabilities.filter((capability) => capability !== 'db.forUpdate'),
+    );
+    const features = createCollectionFor('Task' as never, unlocking)
       .collection.variant('feature' as never)
       .where({ title: 'Dark mode' } as never);
     const narrowed = {
-      context: lockingContext,
+      context: { ...context, contract: unlocking },
       state: features.state,
       modelName: 'Task',
       namespaceId: 'public',
     };
     expect(
-      asRun(updateAllGraph(narrowed, updateValuesOf(narrowed, { priority: 2 }), 'count')),
+      asRun(
+        updateAllGraph(
+          narrowed,
+          updateValuesOf(narrowed, { title: 'Dark theme', priority: 2 }),
+          'count',
+        ),
+      ),
     ).toMatchInlineSnapshot(`
-      "n1 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update
+      "n1 Update tasks set title = 'Dark theme' where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode'))
       n2 Update features set priority = 2 <- FilterData n1 (id->id)
-      result: n2"
+      result: n1"
+    `);
+  });
+
+  it('after distinct, which cannot carry a lock, finds the rows again with the filter and locks them', () => {
+    const features = createCollectionFor('Task' as never, contract)
+      .collection.variant('feature' as never)
+      .where({ title: 'Dark mode' } as never)
+      .orderBy(((task: { id: { asc(): unknown } }) => task.id.asc()) as never)
+      .distinct('title' as never);
+    const narrowed = { context, state: features.state, modelName: 'Task', namespaceId: 'public' };
+    expect(asRun(updateFirstGraph(narrowed, { priority: 2 }))).toMatchInlineSnapshot(`
+      "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
+      n3 Update features set priority = 2 <- FilterData n2 (id->id)
+      n4 Find tasks <- FilterData n1 (id->id)
+      result: n4"
     `);
   });
 

@@ -88,7 +88,7 @@ describe('a fragment for any model checks what it is given and what its body ret
       context: buildTestContextFromContract(contract),
     });
     const bySeverity = fragmentMember<PolyContract>().fragment(
-      { severity: field.column(textColumn).optional() },
+      { severity: field.column(textColumn) },
       (rows) => rows.where((r) => r.severity.eq('high')),
     );
     const tasks = client.public.Task;
@@ -103,6 +103,17 @@ describe('a fragment for any model checks what it is given and what its body ret
         }),
       );
     }
+    const optionalSeverity = fragmentMember<PolyContract>().fragment(
+      { severity: field.column(textColumn).optional() },
+      (rows) => rows.where((r) => r.severity.isNull()),
+    );
+    expect(() => untyped(optionalSeverity)(tasks.variant('bug'))).toThrow(
+      expect.objectContaining({
+        code: 'ORM.FIELD_UNKNOWN',
+        message:
+          'Cannot apply a fragment to Task: its field severity does not match the declaration',
+      }),
+    );
   });
 });
 

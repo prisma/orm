@@ -158,17 +158,18 @@ export type MissingDeclaredFieldsFragmentFields<
   ModelName extends string,
   NsId extends string,
   Fields extends Readonly<Record<string, AnyDeclaredField>>,
+  Nullability extends 'column' | 'field' = 'column',
 > = ModelName extends string
   ? {
       [K in keyof Fields & string]: K extends keyof FieldsOf<TContract, ModelName, NsId>
         ? [
             FieldCodecId<TContract, ModelName, K, NsId>,
-            FieldNullable<TContract, ModelName, K, NsId>,
+            MatchedNullability<TContract, ModelName, K, NsId, Nullability>,
             ContractFieldMultiplicity<FieldsOf<TContract, ModelName, NsId>[K]>,
           ] extends [Fields[K]['codecId'], Fields[K]['nullable'], DeclaredMultiplicity<Fields[K]>]
           ? [Fields[K]['codecId'], Fields[K]['nullable'], DeclaredMultiplicity<Fields[K]>] extends [
               FieldCodecId<TContract, ModelName, K, NsId>,
-              FieldNullable<TContract, ModelName, K, NsId>,
+              MatchedNullability<TContract, ModelName, K, NsId, Nullability>,
               ContractFieldMultiplicity<FieldsOf<TContract, ModelName, NsId>[K]>,
             ]
             ? never
@@ -177,6 +178,19 @@ export type MissingDeclaredFieldsFragmentFields<
         : K;
     }[keyof Fields & string]
   : never;
+
+/** The nullability a declared field is matched on: its column's, or, for the own field of a narrowed variant, the field's declared one. */
+type MatchedNullability<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  K extends string,
+  NsId extends string,
+  Nullability extends 'column' | 'field',
+> = Nullability extends 'field'
+  ? FieldsOf<TContract, ModelName, NsId>[K] extends { readonly nullable: infer N extends boolean }
+    ? N
+    : FieldNullable<TContract, ModelName, K, NsId>
+  : FieldNullable<TContract, ModelName, K, NsId>;
 
 /** What a fragment for any model requires of its receiver beyond the collection's own members: nothing when the model has the declared fields, otherwise a property whose name says why it is refused. */
 export type DeclaredFieldsFragmentFieldsCheck<
@@ -216,7 +230,8 @@ type MissingCollectionFields<
           TContract,
           Variant['model'],
           Variant['namespace'],
-          Fields
+          Fields,
+          'field'
         >
   : MissingDeclaredFieldsFragmentFields<TContract, ModelName, NsId, Fields>;
 
@@ -625,15 +640,22 @@ function assertDeclaredFieldsFragmentFields(
         },
       );
     }
-    const fieldMany = multiplicity(
-      domainFieldOf(contract, fieldsNamespaceId, fieldsModelName, name)?.many,
-    );
-    const column = resolveColumn(
+    const domainField = domainFieldOf(contract, fieldsNamespaceId, fieldsModelName, name);
+    const fieldMany = multiplicity(domainField?.many);
+    const resolved = resolveColumn(
       contract,
       fieldColumn.namespaceId,
       fieldColumn.table,
       fieldColumn.column,
     );
+    const column =
+      resolved === undefined || !isNarrowedVariantField(collection, name)
+        ? resolved
+        : {
+            codecId: resolved.codecId,
+            nullable:
+              typeof domainField?.nullable === 'boolean' ? domainField.nullable : resolved.nullable,
+          };
     const actual =
       column === undefined
         ? `${label}.${name} has no column.`
@@ -863,7 +885,7 @@ function domainFieldOf(
   namespaceId: string,
   modelName: string,
   name: string,
-): { readonly many?: unknown } | undefined {
+): { readonly many?: unknown; readonly nullable?: unknown } | undefined {
   let model = modelOf(contract, namespaceId, modelName);
   while (model !== undefined) {
     const fields = model.fields ?? {};
@@ -872,6 +894,22 @@ function domainFieldOf(
     model = base === undefined ? undefined : modelOf(contract, base.namespace, base.model);
   }
   return undefined;
+}
+
+/**
+ * Whether `field` is one of the own fields of the variant the collection is narrowed to. Such a field is matched on the variant's declared nullability: a variant that shares its base table stores it in a column other variants leave null, and the database keeps it non-null for the variant's rows when the variant requires it.
+ */
+function isNarrowedVariantField(collection: RuntimeModelCollection, field: string): boolean {
+  const variantValue = collection.state?.variantValue;
+  if (variantValue === undefined) return false;
+  const { contract } = collection.ctx.context;
+  const [namespaceId, modelName] = addressedModel(
+    contract,
+    collection.namespaceId,
+    collection.modelName,
+    variantValue,
+  );
+  return Object.hasOwn(modelOf(contract, namespaceId, modelName)?.fields ?? {}, field);
 }
 
 function canOrder(collection: RuntimeModelCollection, field: string): boolean {

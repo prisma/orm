@@ -197,6 +197,36 @@ function lockOfFind(
   return [LockingClause.of('forUpdate', { of: [state.tables.root.alias] })];
 }
 
+/**
+ * The keys a write to a variant's own table follows when no base `UPDATE` checks the filter again: the keys `found` read, found again with the filter and locked, unless `found` locked them already or the contract cannot lock. The second find has no `distinct`, so it can carry the lock the first could not.
+ */
+function lockedKeys(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  found: NodeId,
+  where: AnyExpression | undefined,
+): NodeId {
+  const { context, state } = collection;
+  if (
+    lockOfFind(collection) !== undefined ||
+    !hasContractCapability(context.contract, 'db.forUpdate')
+  ) {
+    return found;
+  }
+  const { root } = state.tables;
+  return findRows(
+    b,
+    SelectAst.from(root.tableSource(context.contract))
+      .withProjection(identityProjection(collection))
+      .withWhere(where)
+      .withLocking([LockingClause.of('forUpdate', { of: [root.alias] })]),
+    {
+      filter: [new FilterData(found, sameRowColumns(collection))],
+      requires: [],
+    },
+  );
+}
+
 function addVariantTableUpdate(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
@@ -228,7 +258,7 @@ function addVariantTableUpdate(
 }
 
 /**
- * Updates the rows `found` holds the keys of, in the base table and in the own table of the variant the collection is narrowed to, and reads them back. The base `UPDATE` keeps `where`; the variant's own table, joined to the base table by its key, is written by the keys the base `UPDATE` returned, or by the keys `found` read when only the variant's table changes.
+ * Updates the rows `found` holds the keys of, in the base table and in the own table of the variant the collection is narrowed to, and reads them back. The base `UPDATE` keeps `where`; the variant's own table, joined to the base table by its key, is written by the keys the base `UPDATE` returned, or, when only the variant's table changes, by the keys of `lockedKeys`.
  */
 function updateBothTables(
   b: Builder,
@@ -259,7 +289,7 @@ function updateBothTables(
           shape: allColumns,
           afterWrite: undefined,
         });
-  const written = base ?? found;
+  const written = base ?? lockedKeys(b, collection, found, where);
   const variant =
     Object.keys(set.variant).length === 0
       ? undefined
@@ -471,7 +501,7 @@ export function updateFirstGraph(
     }
   };
   if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
-    const written = writeVariant(find);
+    const written = writeVariant(lockedKeys(b, collection, find, whereOf(collection)));
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
     writeVariantRelations(written);
     b.graph.setResult(
