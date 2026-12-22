@@ -683,7 +683,7 @@ await db.Post.create({ title: 'Hello', comments: (comments) => comments.create([
 - On a variant, the callback of a base model's relation supplies the base model's key, and the callback of the variant's own relation supplies the variant's own key. Neither supplies the other's. `variant(value)` sets the discriminator, also when it is a foreign key.
 - A field that other models' relations point to, such as an `id` without a default, is always required: a callback on such a relation copies the value from this row, and never supplies it.
 
-**Reading the error.** Read the last message the compiler prints. It names the keys that nothing in the row supplies, or a relation that would supply one, on a variant too. TypeScript 5.9 prints another message before it, whose list also has the keys a callback supplies. A list that ends in "and 2 more" leaves out the rest, and a row without any key or callback may get only its first missing key, so compile again after each fix.
+**Reading the error.** Read the last message the compiler prints. It names the keys that nothing in the row supplies, on a variant too. TypeScript 5.9 prints another message before it, whose list also has the keys a callback supplies. A list that ends in "and 2 more" leaves out the rest, and a row without any key or callback may get only its first missing key, so compile again after each fix.
 
 **What the types do not check.** `create()` refuses a row only when its type certainly lacks a key. In these cases the row compiles, and the database refuses it when a key is missing:
 
