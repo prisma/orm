@@ -60,7 +60,7 @@ describe('SqlOperationRegistry', () => {
 
   it.each([
     ['pgvector', 'cosineDistance'],
-    ['postgis', 'distance'],
+    ['postgis', 'stDistance'],
   ])(
     "lists %s's operation %s, which it has in 8.0, beside an extension's of its name",
     (packId, name) => {

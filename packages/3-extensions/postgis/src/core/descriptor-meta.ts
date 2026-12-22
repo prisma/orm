@@ -85,9 +85,9 @@ function geometryDistance(
   return geometryOperation(method, template, () => ({ codecId: FLOAT8, nullable: true }), 1, []);
 }
 
-const postgisMakePoint = (x: unknown, y: unknown, srid?: unknown) =>
+const stMakePoint = (x: unknown, y: unknown, srid?: unknown) =>
   buildOperation({
-    method: 'postgisMakePoint',
+    method: 'stMakePoint',
     args: [
       toExpr(x, float8Ref),
       toExpr(y, float8Ref),
@@ -103,7 +103,7 @@ const postgisMakePoint = (x: unknown, y: unknown, srid?: unknown) =>
     },
   });
 
-const postgisMakeEnvelope = (
+const stMakeEnvelope = (
   xmin: unknown,
   ymin: unknown,
   xmax: unknown,
@@ -111,7 +111,7 @@ const postgisMakeEnvelope = (
   srid: unknown,
 ) =>
   buildOperation({
-    method: 'postgisMakeEnvelope',
+    method: 'stMakeEnvelope',
     args: [
       toExpr(xmin, float8Ref),
       toExpr(ymin, float8Ref),
@@ -133,63 +133,69 @@ const postgisMakeEnvelope = (
  */
 export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
-    distance: geometryDistance('distance', '(({{self}}) <-> ({{arg0}}))'),
-    distanceSphere: geometryDistance('distanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'),
-    dwithin: onGeometry('dwithin', 'ST_DWithin({{self}}, {{arg0}}, {{arg1}})', BOOL, 1, float8Ref),
-    contains: onGeometry('contains', 'ST_Contains({{self}}, {{arg0}})', BOOL, 1),
-    within: onGeometry('within', 'ST_Within({{self}}, {{arg0}})', BOOL, 1),
-    intersects: onGeometry('intersects', 'ST_Intersects({{self}}, {{arg0}})', BOOL, 1),
-    intersectsBbox: onGeometry('intersectsBbox', '(({{self}}) && ({{arg0}}))', BOOL, 1),
+    stDistance: geometryDistance('stDistance', '(({{self}}) <-> ({{arg0}}))'),
+    stDistanceSphere: geometryDistance('stDistanceSphere', 'ST_DistanceSphere({{self}}, {{arg0}})'),
+    stDwithin: onGeometry(
+      'stDwithin',
+      'ST_DWithin({{self}}, {{arg0}}, {{arg1}})',
+      BOOL,
+      1,
+      float8Ref,
+    ),
+    stContains: onGeometry('stContains', 'ST_Contains({{self}}, {{arg0}})', BOOL, 1),
+    stWithin: onGeometry('stWithin', 'ST_Within({{self}}, {{arg0}})', BOOL, 1),
+    stIntersects: onGeometry('stIntersects', 'ST_Intersects({{self}}, {{arg0}})', BOOL, 1),
+    stIntersectsBbox: onGeometry('stIntersectsBbox', '(({{self}}) && ({{arg0}}))', BOOL, 1),
 
-    postgisMakePoint: { impl: postgisMakePoint },
-    postgisMakeEnvelope: { impl: postgisMakeEnvelope },
-    setSrid: onGeometry(
-      'setSrid',
+    stMakePoint: { impl: stMakePoint },
+    stMakeEnvelope: { impl: stMakeEnvelope },
+    stSetSrid: onGeometry(
+      'stSetSrid',
       'ST_SetSRID({{self}}, {{arg0}})',
       POSTGIS_GEOMETRY_CODEC_ID,
       0,
       int4Ref,
     ),
-    transform: onGeometry(
-      'transform',
+    stTransform: onGeometry(
+      'stTransform',
       'ST_Transform({{self}}, ({{arg0}})::int4)',
       POSTGIS_GEOMETRY_CODEC_ID,
       0,
       int4Ref,
     ),
 
-    area: onGeometry('area', 'ST_Area({{self}})', FLOAT8, 0),
-    length: onGeometry('length', 'ST_Length({{self}})', FLOAT8, 0),
-    perimeter: onGeometry('perimeter', 'ST_Perimeter({{self}})', FLOAT8, 0),
+    stArea: onGeometry('stArea', 'ST_Area({{self}})', FLOAT8, 0),
+    stLength: onGeometry('stLength', 'ST_Length({{self}})', FLOAT8, 0),
+    stPerimeter: onGeometry('stPerimeter', 'ST_Perimeter({{self}})', FLOAT8, 0),
 
-    distanceMeters: geometryDistance(
-      'distanceMeters',
+    stDistanceMeters: geometryDistance(
+      'stDistanceMeters',
       'ST_Distance(({{self}})::geography, ({{arg0}})::geography)',
     ),
-    dwithinMeters: onGeometry(
-      'dwithinMeters',
+    stDwithinMeters: onGeometry(
+      'stDwithinMeters',
       'ST_DWithin(({{self}})::geography, ({{arg0}})::geography, {{arg1}})',
       BOOL,
       1,
       float8Ref,
     ),
 
-    covers: onGeometry('covers', 'ST_Covers({{self}}, {{arg0}})', BOOL, 1),
-    coveredBy: onGeometry('coveredBy', 'ST_CoveredBy({{self}}, {{arg0}})', BOOL, 1),
-    touches: onGeometry('touches', 'ST_Touches({{self}}, {{arg0}})', BOOL, 1),
-    crosses: onGeometry('crosses', 'ST_Crosses({{self}}, {{arg0}})', BOOL, 1),
-    overlaps: onGeometry('overlaps', 'ST_Overlaps({{self}}, {{arg0}})', BOOL, 1),
-    disjoint: onGeometry('disjoint', 'ST_Disjoint({{self}}, {{arg0}})', BOOL, 1),
-    equals: onGeometry('equals', 'ST_Equals({{self}}, {{arg0}})', BOOL, 1),
+    stCovers: onGeometry('stCovers', 'ST_Covers({{self}}, {{arg0}})', BOOL, 1),
+    stCoveredBy: onGeometry('stCoveredBy', 'ST_CoveredBy({{self}}, {{arg0}})', BOOL, 1),
+    stTouches: onGeometry('stTouches', 'ST_Touches({{self}}, {{arg0}})', BOOL, 1),
+    stCrosses: onGeometry('stCrosses', 'ST_Crosses({{self}}, {{arg0}})', BOOL, 1),
+    stOverlaps: onGeometry('stOverlaps', 'ST_Overlaps({{self}}, {{arg0}})', BOOL, 1),
+    stDisjoint: onGeometry('stDisjoint', 'ST_Disjoint({{self}}, {{arg0}})', BOOL, 1),
+    stEquals: onGeometry('stEquals', 'ST_Equals({{self}}, {{arg0}})', BOOL, 1),
 
-    buffer: onGeometry(
-      'buffer',
+    stBuffer: onGeometry(
+      'stBuffer',
       'ST_Buffer({{self}}, {{arg0}})',
       POSTGIS_GEOMETRY_CODEC_ID,
       0,
       float8Ref,
     ),
-    centroid: onGeometry('centroid', 'ST_Centroid({{self}})', POSTGIS_GEOMETRY_CODEC_ID, 0),
+    stCentroid: onGeometry('stCentroid', 'ST_Centroid({{self}})', POSTGIS_GEOMETRY_CODEC_ID, 0),
   };
 }
 

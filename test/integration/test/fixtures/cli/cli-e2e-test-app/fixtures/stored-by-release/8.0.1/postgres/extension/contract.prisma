@@ -1,0 +1,16 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+namespace audit {
+  model AuditEvent {
+    id     Uuid   @id @onCreate(uuid())
+    actor  String
+    action String
+
+    @@map("audit_event")
+  }
+}

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import type { InitWarning } from '../../src/orm/init-warnings';
 import { initWarnings } from '../helpers/init-warnings';
+import { MONGODB } from '../utils/listed-drivers';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -119,7 +120,7 @@ describe(
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo dotenv mongodb',
+            command: `pnpm add @prisma/orm-mongo dotenv "${MONGODB}"`,
           },
           {
             kind: 'run-command',
@@ -206,7 +207,7 @@ describe(
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv mongodb',
+            command: `pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv "${MONGODB}"`,
           },
         ]),
       });
@@ -236,7 +237,7 @@ describe(
       expect({ error, warnings }).toMatchObject({
         error: {
           nextActions: expect.arrayContaining([
-            expect.objectContaining({ command: 'pnpm add @prisma/orm-mongo dotenv mongodb' }),
+            expect.objectContaining({ command: `pnpm add @prisma/orm-mongo dotenv "${MONGODB}"` }),
           ]),
         },
         warnings: [

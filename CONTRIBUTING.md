@@ -4,11 +4,10 @@ Thanks for your interest in Prisma 8. This document is the entry point for exter
 
 ## Status — please read first
 
-Prisma 8 ships as a release candidate (`8.0.0-rc.N`), and `8.0.0` final is expected within four to eight weeks. While we are on the release-candidate line:
-
-- **Expect breaking changes between release candidates.** APIs, contract schemas, on-disk formats, and CLI flags can shift without a deprecation cycle. Every release ships an upgrade recipe under [`skills/prisma-8/upgrading/`](./skills/prisma-8/upgrading/) that the `prisma-8` skill applies, and the churn settles as we approach final.
-- **Only the latest Prisma 8 release receives security fixes.** Older Prisma 8 releases are not backported. Prisma 7 is the exception: it is maintained on the `v7` branch for eighteen months after `8.0.0` final. See [`SECURITY.md`](./SECURITY.md#supported-versions).
-- **New projects should start on Prisma 8.** The release candidate is a complete implementation; the gap you are most likely to hit is a feature that is not built yet, and the [`prisma-8` skill](./skills/prisma-8/) lists them. Existing [Prisma 7](https://www.prisma.io/docs/orm) applications should migrate incrementally. Prisma 7 continues on the [`v7` branch](https://github.com/prisma/orm/tree/v7), maintained for eighteen months after `8.0.0` final.
+- **What is Generally Available (GA) stays compatible for all of Prisma 8.** A pull request may break something GA only in the next major version. [What stays compatible](./docs/oss/versioning.md#what-stays-compatible) says what the promise covers and lists its four exceptions, and [Which packages are at which level](./docs/oss/versioning.md#which-packages-are-at-which-level) says what is GA. Something below GA, such as MongoDB or SQLite support, may still change in any release.
+- **A change that users or extension authors must act on carries upgrade instructions.** The [upgrade instruction lifecycle](./upgrade-instructions/README.md) says how to write them. Each release publishes them under [`skills/prisma-8/upgrading/`](./skills/prisma-8/upgrading/), and the `prisma-8` skill applies them.
+- **Only the latest Prisma 8 release receives fixes, security fixes included.** Prisma 7 is maintained on the `v7` branch. See [Supported versions](./docs/oss/versioning.md#supported-versions).
+- **New projects should start on Prisma 8.** The gap you are most likely to hit is a feature that is not built yet, and the [`prisma-8` skill](./skills/prisma-8/) lists them. Existing [Prisma 7](https://www.prisma.io/docs/orm) applications should migrate incrementally. Prisma 7 continues on the [`v7` branch](https://github.com/prisma/orm/tree/v7), maintained for eighteen months after release 8.0 was published.
 
 ## Before you start a substantive change
 
@@ -116,7 +115,7 @@ A few conventions that will save review round-trips:
 - **One logical change per PR.** If you find an unrelated bug while working, file a separate issue or open a separate PR. The same bug in another place is not unrelated: see [Fix the cause, everywhere it occurs](#fix-the-cause-everywhere-it-occurs).
 - **Conventional commit titles.** Maintainers write the release notes from your PR's title and description, so `feat(sql-orm-client): support computed includes` is more useful than `update sql-orm-client`. The section a note goes in comes from the Kind of change boxes, not from the title's type. Common prefixes: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
 - **Update tests in the same PR.** A behavioural change without a test usually triggers a review comment asking for one.
-- **No backward-compat shims.** Prisma 8 is still on the release-candidate line; if you change an API, update the call sites instead of leaving an alias behind.
+- **Keep a GA API working when you replace it.** Add the new form beside it, mark the old one deprecated, and move our own call sites to the new one; the old form goes in the next major version. For internal code and for anything below GA, change it and update the call sites, and leave no alias behind.
 
 ### Fix the cause, everywhere it occurs
 

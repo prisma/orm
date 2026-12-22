@@ -19,6 +19,7 @@ import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { PG } from '../utils/listed-drivers';
 import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
@@ -154,6 +155,28 @@ describe('init with a facade that is in no list', () => {
           deps: [UNLISTED, 'dotenv', 'somedb-driver'],
         },
       });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'installs the driver at the range the installed package requires it at',
+    async () => {
+      writeProjectFile(
+        `node_modules/${UNLISTED}/package.json`,
+        JSON.stringify({
+          name: UNLISTED,
+          version: '1.0.0',
+          peerDependencies: { 'somedb-driver': '^2.0.0' },
+        }),
+      );
+
+      const run = await harness(await unlistedPackage()).run(starter(UNLISTED), {
+        cwd: projectDir,
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(installs[1]).toEqual(['add', 'somedb-driver@^2.0.0']);
     },
     timeouts.coldTransformImport,
   );
@@ -827,7 +850,7 @@ describe('init with a listed facade', () => {
       expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_INSTALL_FAILED' } });
       expect(installs).toEqual([
-        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
       ]);
       expect(projectEntries()).toEqual([]);
     },
@@ -859,7 +882,7 @@ describe('init with a listed facade', () => {
         'add',
         `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
         'dotenv',
-        'pg',
+        PG,
       ]);
       expect(run.presented?.data).toMatchObject({
         targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },

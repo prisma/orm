@@ -2,7 +2,7 @@
 
 Geospatial columns, operators, and indexes for Prisma 8 on PostgreSQL, powered by [PostGIS](https://postgis.net).
 
-> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
+> **Maturity level: Generally Available.** No later 8.x release breaks code that uses this package. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 Model points, lines, and polygons as first-class columns, query them with a type-safe DSL, and let the framework handle the wire format and SRID metadata. Your contract declares the `postgis` extension, and the planner creates it.
 
@@ -25,9 +25,9 @@ Geometry storage and query semantics: the `geometry` column type and its SRID pa
 
 - **`Geometry` column type** — store Points, LineStrings, Polygons, and their Multi-\* variants as a single `geometry` column. Optional SRID parameter (e.g. `Geometry(4326)` for WGS84 lng/lat) flows through to `contract.d.ts` and DDL.
 - **GeoJSON-shaped runtime values** — read and write geometries as plain `{ type, coordinates }` objects. No PostGIS-specific client APIs to learn.
-- **Query operations** on geometry columns: constructors and conversions, measures, distance in metres, spatial predicates, `buffer` and `centroid`. See [Operations reference](#operations-reference).
-- **Aggregates**: `postgisExtent`, `postgisUnion` and `postgisCollect`.
-- **Nearest first**: `<field>_nearest(geometry, { maxDistance })`, ordered by `distance`, the `<->` operator, so a GiST index serves it.
+- **Query operations** on geometry columns: constructors and conversions, measures, distance in metres, spatial predicates, `stBuffer` and `stCentroid`. See [Operations reference](#operations-reference).
+- **Aggregates**: `stExtent`, `stUnion` and `stCollect`.
+- **Nearest first**: `<field>_nearest(geometry, { maxDistance })`, ordered by `stDistance`, the `<->` operator, so a GiST index serves it.
 - **Indexes**: GiST, SP-GiST and BRIN on a geometry column, and a GiST index on the column cast to `geography` for distances in metres. See [Indexes](#indexes).
 - **`CREATE EXTENSION` from your contract** — declare `postgis` in your contract and `prisma db init` and `prisma db migrate` create it before the tables that use `geometry`; `prisma db sign` and `prisma db verify` check it is where the contract says.
 - **Both authoring paths** — works with PSL schemas and the TypeScript contract builder.
@@ -145,8 +145,8 @@ const closest = await db.orm.public.Cafe.using.location_nearest(ferryBuilding).l
 const withMetres = await db.query(
   db.sql.public.cafe
     .select('id', 'name')
-    .select('meters', (f, fns) => fns.distanceMeters(f.location, ferryBuilding))
-    .orderBy((f, fns) => fns.distance(f.location, ferryBuilding), { direction: 'asc' })
+    .select('meters', (f, fns) => fns.stDistanceMeters(f.location, ferryBuilding))
+    .orderBy((f, fns) => fns.stDistance(f.location, ferryBuilding), { direction: 'asc' })
     .limit(5)
     .build(),
 );
@@ -244,20 +244,20 @@ const route: Geometry = {
 
 ## Querying
 
-Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `postgisMakePoint` and `postgisMakeEnvelope` apply to no field, so they are `fns` only, and take the package's name as a prefix so that they cannot clash with a function of the same name from the target or another extension. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
+Every operation is a method on a `geometry` field in the ORM client, and a function in `fns` in the SQL query builder and in ORM `where` and `orderBy` callbacks. `stMakePoint` and `stMakeEnvelope` apply to no field, so they are `fns` only. Each name is `st` followed by the PostGIS function's name in camel case, with one capital per word: `stContains` calls `ST_Contains`, `stSetSrid` calls `ST_SetSRID`, and `ST_DWithin` is `stDwithin`, not `stDWithin`. Four names do not call a function of the same name: `stDistance` uses the `<->` operator, `stIntersectsBbox` uses `&&`, and `stDistanceMeters` and `stDwithinMeters` call `ST_Distance` and `ST_DWithin` on `geography`. Each group of operations in the [reference](#operations-reference) is used the same way as the examples below.
 
 ```typescript
 // Places inside a polygon, boundary included.
-await db.orm.public.Place.where((p) => p.location.coveredBy(tenSquare)).all();
+await db.orm.public.Place.where((p) => p.location.stCoveredBy(tenSquare)).all();
 
 // Places within 111 km of a point, measured on the spheroid.
-await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(0, 1, 4326), 111_000)).all();
+await db.orm.public.Place.where((p) => p.location.stDwithinMeters(point(0, 1, 4326), 111_000)).all();
 
 // Places less than 2 units of the SRID from a point.
-await db.orm.public.Place.where((p) => p.location.distance(point(3, 3, 4326)).lt(2)).all();
+await db.orm.public.Place.where((p) => p.location.stDistance(point(3, 3, 4326)).lt(2)).all();
 
 // Places that touch a polygon's boundary.
-await db.orm.public.Place.where((p) => p.location.touches(tenSquare)).all();
+await db.orm.public.Place.where((p) => p.location.stTouches(tenSquare)).all();
 
 // Places nearest a point first, only those within 3 units of the SRID.
 await db.orm.public.Place.using.location_nearest(point(2, 2, 4326), { maxDistance: 3 }).all();
@@ -267,9 +267,9 @@ An operation that returns a geometry or a number can be passed to another throug
 
 ```typescript
 db.sql.public.region
-  .select('centroid', (f, fns) => fns.centroid(f.boundary))
-  .select('bufferedArea', (_f, fns) => fns.area(fns.buffer(point(0, 0, 4326), 1)))
-  .select('mercator', (_f, fns) => fns.transform(fns.postgisMakePoint(1, 0, 4326), 3857))
+  .select('centroid', (f, fns) => fns.stCentroid(f.boundary))
+  .select('bufferedArea', (_f, fns) => fns.stArea(fns.stBuffer(point(0, 0, 4326), 1)))
+  .select('mercator', (_f, fns) => fns.stTransform(fns.stMakePoint(1, 0, 4326), 3857))
   .build();
 ```
 
@@ -283,62 +283,62 @@ The three distances are always typed `number | null`. Every other result is null
 
 | Method | SQL | Returns |
 | --- | --- | --- |
-| `setSrid(srid)` | `ST_SetSRID(self, srid)` | geometry |
-| `transform(srid)` | `ST_Transform(self, srid)` | geometry |
-| `area()` | `ST_Area(self)` | `float8` |
-| `length()` | `ST_Length(self)` | `float8` |
-| `perimeter()` | `ST_Perimeter(self)` | `float8` |
-| `distance(other)` | `self <-> other` | `float8`, in the SRID's units, or null when either geometry is empty; the same value as `ST_Distance`, and a GiST index serves an order by it |
-| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere, or null when either geometry is empty |
-| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid, or null when either geometry is empty |
-| `dwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` |
-| `dwithinMeters(other, metres)` | `ST_DWithin(self::geography, other::geography, metres)` | `boolean` |
-| `contains(other)` | `ST_Contains(self, other)` | `boolean` |
-| `within(other)` | `ST_Within(self, other)` | `boolean` |
-| `covers(other)` | `ST_Covers(self, other)` | `boolean` |
-| `coveredBy(other)` | `ST_CoveredBy(self, other)` | `boolean` |
-| `intersects(other)` | `ST_Intersects(self, other)` | `boolean` |
-| `intersectsBbox(other)` | `self && other` | `boolean` |
-| `touches(other)` | `ST_Touches(self, other)` | `boolean` |
-| `crosses(other)` | `ST_Crosses(self, other)` | `boolean` |
-| `overlaps(other)` | `ST_Overlaps(self, other)` | `boolean` |
-| `disjoint(other)` | `ST_Disjoint(self, other)` | `boolean` |
-| `equals(other)` | `ST_Equals(self, other)` | `boolean` |
-| `buffer(radius)` | `ST_Buffer(self, radius)` | geometry |
-| `centroid()` | `ST_Centroid(self)` | geometry |
+| `stSetSrid(srid)` | `ST_SetSRID(self, srid)` | geometry |
+| `stTransform(srid)` | `ST_Transform(self, srid)` | geometry |
+| `stArea()` | `ST_Area(self)` | `float8` |
+| `stLength()` | `ST_Length(self)` | `float8` |
+| `stPerimeter()` | `ST_Perimeter(self)` | `float8` |
+| `stDistance(other)` | `self <-> other` | `float8`, in the SRID's units, or null when either geometry is empty; the same value as `ST_Distance`, and a GiST index serves an order by it |
+| `stDistanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere, or null when either geometry is empty |
+| `stDistanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid, or null when either geometry is empty |
+| `stDwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` |
+| `stDwithinMeters(other, metres)` | `ST_DWithin(self::geography, other::geography, metres)` | `boolean` |
+| `stContains(other)` | `ST_Contains(self, other)` | `boolean` |
+| `stWithin(other)` | `ST_Within(self, other)` | `boolean` |
+| `stCovers(other)` | `ST_Covers(self, other)` | `boolean` |
+| `stCoveredBy(other)` | `ST_CoveredBy(self, other)` | `boolean` |
+| `stIntersects(other)` | `ST_Intersects(self, other)` | `boolean` |
+| `stIntersectsBbox(other)` | `self && other` | `boolean` |
+| `stTouches(other)` | `ST_Touches(self, other)` | `boolean` |
+| `stCrosses(other)` | `ST_Crosses(self, other)` | `boolean` |
+| `stOverlaps(other)` | `ST_Overlaps(self, other)` | `boolean` |
+| `stDisjoint(other)` | `ST_Disjoint(self, other)` | `boolean` |
+| `stEquals(other)` | `ST_Equals(self, other)` | `boolean` |
+| `stBuffer(radius)` | `ST_Buffer(self, radius)` | geometry |
+| `stCentroid()` | `ST_Centroid(self)` | geometry |
 
 In `fns` only:
 
 | Function | SQL | Returns |
 | --- | --- | --- |
-| `postgisMakePoint(x, y, srid?)` | `ST_MakePoint(x, y)`, in `ST_SetSRID(..., srid)` when `srid` is given | geometry |
-| `postgisMakeEnvelope(xmin, ymin, xmax, ymax, srid)` | `ST_MakeEnvelope(...)` | geometry |
+| `stMakePoint(x, y, srid?)` | `ST_MakePoint(x, y)`, in `ST_SetSRID(..., srid)` when `srid` is given | geometry |
+| `stMakeEnvelope(xmin, ymin, xmax, ymax, srid)` | `ST_MakeEnvelope(...)` | geometry |
 
-In `postgisMakePoint`, `x` is the longitude and `y` the latitude. Without `srid` the point has SRID 0, and PostGIS refuses to compare it with a column of SRID 4326 ("Operation on mixed SRID geometries"), so pass `4326` when you compare with such a column.
+In `stMakePoint`, `x` is the longitude and `y` the latitude. Without `srid` the point has SRID 0, and PostGIS refuses to compare it with a column of SRID 4326 ("Operation on mixed SRID geometries"), so pass `4326` when you compare with such a column.
 
-`contains` is false for a point on the boundary; `covers` is true. `within` and `coveredBy` are the same pair the other way round.
+`stContains` is false for a point on the boundary; `stCovers` is true. `stWithin` and `stCoveredBy` are the same pair the other way round.
 
 ### Distance in metres
 
-`distanceMeters` and `dwithinMeters` cast both sides to `geography`, so they measure in metres on the spheroid whatever the SRID's units. The geometries must be longitude and latitude (SRID 4326). An index on the column cast to `geography` serves `dwithinMeters`; see [Indexes](#indexes). `distanceSphere` measures on a sphere, which is faster and less exact.
+`stDistanceMeters` and `stDwithinMeters` cast both sides to `geography`, so they measure in metres on the spheroid whatever the SRID's units. The geometries must be longitude and latitude (SRID 4326). An index on the column cast to `geography` serves `stDwithinMeters`; see [Indexes](#indexes). `stDistanceSphere` measures on a sphere, which is faster and less exact.
 
 ### Nearest first
 
-`<field>_nearest(geometry, maxDistanceOrOptions?)` is a collection method for each `geometry` field. It orders by `distance`, the `<->` operator, nearest first. Its second argument is `maxDistance` as a bare number, as in pgvector, or an options object `{ maxDistance }`. Without `maxDistance`, a GiST index on the field serves the order, and rows whose field is null come last.
+`<field>_nearest(geometry, maxDistanceOrOptions?)` is a collection method for each `geometry` field. It orders by `stDistance`, the `<->` operator, nearest first. Its second argument is `maxDistance` as a bare number, as in pgvector, or an options object `{ maxDistance }`. Without `maxDistance`, a GiST index on the field serves the order, and rows whose field is null come last.
 
-`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN`, negative or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
+`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN`, negative or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `stDwithinMeters` instead:
 
 ```typescript
-await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
+await db.orm.public.Place.where((p) => p.location.stDwithinMeters(point(2, 2, 4326), 400_000))
   .using.location_nearest(point(2, 2, 4326))
   .all();
 ```
 
-That example filters in metres but orders by planar distance in degrees. Away from the equator a degree of longitude is shorter than a degree of latitude, so this order can differ from the order in metres. For the exact order in metres, sort by `distanceMeters`, which no index serves:
+That example filters in metres but orders by planar distance in degrees. Away from the equator a degree of longitude is shorter than a degree of latitude, so this order can differ from the order in metres. For the exact order in metres, sort by `stDistanceMeters`, which no index serves:
 
 ```typescript
-await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))
-  .orderBy((p) => p.location.distanceMeters(point(2, 2, 4326)).asc())
+await db.orm.public.Place.where((p) => p.location.stDwithinMeters(point(2, 2, 4326), 400_000))
+  .orderBy((p) => p.location.stDistanceMeters(point(2, 2, 4326)).asc())
   .all();
 ```
 
@@ -346,24 +346,24 @@ await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326
 
 | Aggregate | SQL | Returns |
 | --- | --- | --- |
-| `postgisExtent` | `ST_SetSRID(ST_Extent(x)::geometry, MAX(ST_SRID(x)))` | the bounding box, as a polygon (a point or line when the input is degenerate), with the column's SRID |
-| `postgisUnion` | `ST_Union(x)` | the union of the geometries |
-| `postgisCollect` | `ST_Collect(x)` | a Multi-\* geometry of the inputs |
+| `stExtent` | `ST_SetSRID(ST_Extent(x)::geometry, MAX(ST_SRID(x)))` | the bounding box, as a polygon (a point or line when the input is degenerate), with the column's SRID |
+| `stUnion` | `ST_Union(x)` | the union of the geometries |
+| `stCollect` | `ST_Collect(x)` | a Multi-\* geometry of the inputs |
 
-They are ORM aggregates, include reducers and `fns` in an aggregate position of the SQL query builder. Every collection gets them, whatever its fields, so they take the package's name as a prefix. They are available in a projection only, not in `having` or `orderBy`. An aggregate cannot be passed to another function either: `fns.area(fns.postgisCollect(f.location))` throws when the query is built.
+They are ORM aggregates, include reducers and `fns` in an aggregate position of the SQL query builder. Every collection gets them, whatever its fields. They are available in a projection only, not in `having` or `orderBy`. An aggregate cannot be passed to another function either: `fns.stArea(fns.stCollect(f.location))` throws when the query is built.
 
 ```typescript
-await db.orm.public.Region.aggregate((aggregate) => ({ union: aggregate.postgisUnion('boundary') }));
-await db.orm.public.Region.select('id').include('places', (places) => places.postgisCollect('location')).all();
-await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent: aggregate.postgisExtent('location') }));
+await db.orm.public.Region.aggregate((aggregate) => ({ union: aggregate.stUnion('boundary') }));
+await db.orm.public.Region.select('id').include('places', (places) => places.stCollect('location')).all();
+await db.orm.public.Place.groupBy('regionId').aggregate((aggregate) => ({ extent: aggregate.stExtent('location') }));
 ```
 
-- `postgisExtent` over zero rows is `null`. It keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs. On a column declared without an SRID, every row must have the same SRID: rows of different SRIDs give a box labelled with the largest one, with no error.
-- `postgisCollect` of geometries of different types, and `postgisUnion` of some mixes, return a GeometryCollection, which the codec does not read yet: the query fails with a decode error.
+- `stExtent` over zero rows is `null`. It keeps the column's SRID. PostGIS's bounding box has none, so the lowering sets it back from the inputs. On a column declared without an SRID, every row must have the same SRID: rows of different SRIDs give a box labelled with the largest one, with no error.
+- `stCollect` of geometries of different types, and `stUnion` of some mixes, return a GeometryCollection, which the codec does not read yet: the query fails with a decode error.
 
 ## Indexes
 
-GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `distance`, the `maxDistance` filter, `dwithin`, `intersectsBbox` and the predicates other than `disjoint`, which PostGIS never serves from an index. For `dwithinMeters`, index the column cast to `geography`, as an expression index. In PSL:
+GiST, SP-GiST and BRIN indexes on a geometry column use their default operator classes, so they are ordinary indexes with a `type`. The GiST index serves the order of `<field>_nearest` and of `stDistance`, the `maxDistance` filter, `stDwithin`, `stIntersectsBbox` and the predicates other than `stDisjoint`, which PostGIS never serves from an index. For `stDwithinMeters`, index the column cast to `geography`, as an expression index. In PSL:
 
 ```prisma
 model Place {
@@ -409,7 +409,7 @@ Place: model('Place', {
 
 - Declare an SRID at the column level (`postgis.Geometry(4326)` / `geometry({ srid: 4326 })`) to constrain the column and have the runtime preserve the SRID through writes.
 - `point(lng, lat, srid)`, `polygon(ring, srid)`, and `bboxPolygon(box, srid)` attach the SRID to the value; the codec emits it as `SRID=4326;…` on the wire.
-- `distance`, `dwithin`, `length`, `perimeter`, `buffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. `area` uses their square: square degrees for SRID 4326, square metres for a projected SRID in metres. For metres on longitude and latitude, use `distanceMeters`, `dwithinMeters` or `distanceSphere`, or `transform` to a projected SRID first.
+- `stDistance`, `stDwithin`, `stLength`, `stPerimeter`, `stBuffer` and `<field>_nearest`'s `maxDistance` use the units of the SRID: degrees for SRID 4326. `stArea` uses their square: square degrees for SRID 4326, square metres for a projected SRID in metres. For metres on longitude and latitude, use `stDistanceMeters`, `stDwithinMeters` or `stDistanceSphere`, or `stTransform` to a projected SRID first.
 
 ## Wire format
 
@@ -445,7 +445,7 @@ A column declared as plain `geometry` becomes `postgis.Geometry()`. The field th
 ## Not supported yet
 
 - Geometry subtypes such as `geometry(Point,4326)`. A column is `geometry` or `geometry(Geometry, <srid>)`, and `contract infer` fails on a column of a subtype.
-- `geography` columns. Use a `geometry` column with `distanceMeters` and `dwithinMeters`.
+- `geography` columns. Use a `geometry` column with `stDistanceMeters` and `stDwithinMeters`.
 - 3D coordinates and GeometryCollection values.
 - Nearest-first ordering in metres. `<field>_nearest` orders by planar distance in the SRID's units.
 - List columns of geometries (`geometry[]`). PostGIS separates the elements of a geometry array with a colon, and the Postgres target writes and reads arrays with commas.
