@@ -7,6 +7,7 @@ export type {
   Vector,
 } from '../types/codec-types';
 export type {
+  QueryOperationTypes,
   QueryOperationTypesForCodecs,
   VectorDistanceOptions,
 } from '../types/operation-types';

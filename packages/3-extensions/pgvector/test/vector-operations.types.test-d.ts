@@ -1,7 +1,10 @@
 import type { ResultType } from '@internal/framework-components/runtime';
 import { defineContract, postgres18, postgresDriver } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
+import type { QueryOperationTypeEntry } from '@internal/sql-contract/types';
 import { describe, expectTypeOf, test } from 'vitest';
+import type { CodecTypes } from '../src/exports/codec-types';
+import type { QueryOperationTypes } from '../src/exports/operation-types';
 import pgvectorPack from '../src/exports/pack';
 import pgvectorRuntime from '../src/exports/runtime';
 
@@ -28,6 +31,12 @@ const db = postgres({
   extensions: [pgvectorRuntime],
 });
 const q = [1, 0, 0];
+
+test('each entry of QueryOperationTypes is a query operation', () => {
+  expectTypeOf<QueryOperationTypes<CodecTypes>>().toExtend<
+    Readonly<Record<string, QueryOperationTypeEntry>>
+  >();
+});
 
 describe('pgvector operations in the query builder', () => {
   test('read as the type of their result', () => {

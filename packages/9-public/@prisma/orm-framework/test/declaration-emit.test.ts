@@ -22,9 +22,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(testDir, '..', '..', '..', '..', '..');
 const sourcesDir = join(testDir, 'fixtures', 'declaration-emit', 'sources');
+const readersDir = join(testDir, 'fixtures', 'declaration-emit', 'readers');
 const indexTypeExtensionDir = join(testDir, 'fixtures', 'declaration-emit', 'index-type-extension');
 const emittedPostgisContractDir = join(repoRoot, 'examples/prisma-8-postgis-demo/src/prisma');
 const sources = readdirSync(sourcesDir)
+  .filter((name) => name.endsWith('.ts'))
+  .sort();
+
+/** Each reads the emitted declaration of the source it is named after, and uses what the source's packs contribute. An emit can succeed and still lose a pack's operations. */
+const readers = readdirSync(readersDir)
   .filter((name) => name.endsWith('.ts'))
   .sort();
 
@@ -69,6 +75,7 @@ function platformImports(text: string): string[] {
 
 const applicationFiles: readonly { readonly name: string; readonly path: string }[] = [
   ...sources.map((name) => ({ name, path: join(sourcesDir, name) })),
+  ...readers.map((name) => ({ name: `readers/${name}`, path: join(readersDir, name) })),
   { name: 'emitted/contract.d.ts', path: join(emittedPostgisContractDir, 'contract.d.ts') },
 ];
 
@@ -137,12 +144,7 @@ function packIndexTypeExtension(outDir: string): PackedShell {
   return packShell(packageDir, outDir);
 }
 
-function declarationErrors(applicationSourcesDir: string, source: string): readonly string[] {
-  const fileName = join(applicationSourcesDir, source);
-  const program = ts.createProgram([fileName], applicationOptions);
-  const sourceFile = program.getSourceFile(fileName);
-  const result = program.emit(sourceFile, () => {}, undefined, true);
-  const diagnostics = [...ts.getPreEmitDiagnostics(program, sourceFile), ...result.diagnostics];
+function messagesOf(diagnostics: readonly ts.Diagnostic[]): readonly string[] {
   return [
     ...new Set(
       diagnostics.map(
@@ -151,6 +153,34 @@ function declarationErrors(applicationSourcesDir: string, source: string): reado
       ),
     ),
   ];
+}
+
+function emitDeclaration(
+  applicationSourcesDir: string,
+  source: string,
+): { readonly errors: readonly string[]; readonly declaration: string } {
+  const fileName = join(applicationSourcesDir, source);
+  const program = ts.createProgram([fileName], applicationOptions);
+  const sourceFile = program.getSourceFile(fileName);
+  let declaration = '';
+  const result = program.emit(
+    sourceFile,
+    (_path, text) => {
+      declaration = text;
+    },
+    undefined,
+    true,
+  );
+  return {
+    errors: messagesOf([...ts.getPreEmitDiagnostics(program, sourceFile), ...result.diagnostics]),
+    declaration,
+  };
+}
+
+function readerErrors(applicationSourcesDir: string, reader: string): readonly string[] {
+  const fileName = join(applicationSourcesDir, 'readers', reader);
+  const program = ts.createProgram([fileName], applicationOptions);
+  return messagesOf(ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName)));
 }
 
 describe('declaration emit of an exported contract, of rows read through one, or of values taken from an open set of values, in an application that installed the published packages', () => {
@@ -172,6 +202,11 @@ describe('declaration emit of an exported contract, of rows read through one, or
     mkdirSync(join(applicationSourcesDir, 'emitted'), { recursive: true });
     for (const source of sources) {
       copyFileSync(join(sourcesDir, source), join(applicationSourcesDir, source));
+    }
+    mkdirSync(join(applicationSourcesDir, 'declared'));
+    mkdirSync(join(applicationSourcesDir, 'readers'));
+    for (const reader of readers) {
+      copyFileSync(join(readersDir, reader), join(applicationSourcesDir, 'readers', reader));
     }
     for (const file of ['contract.d.ts', 'contract.json']) {
       copyFileSync(
@@ -262,6 +297,18 @@ describe('declaration emit of an exported contract, of rows read through one, or
   });
 
   it.each(sources)('%s', (source) => {
-    expect(declarationErrors(applicationSourcesDir, source)).toEqual([]);
+    expect(emitDeclaration(applicationSourcesDir, source).errors).toEqual([]);
+  });
+
+  it('has a reader for the contract that composes several packs with operations', () => {
+    expect(readers).toEqual(['mixed.ts']);
+  });
+
+  it.each(readers)("reads each pack's operations back from the declaration of %s", (reader) => {
+    writeFileSync(
+      join(applicationSourcesDir, 'declared', reader.replace(/\.ts$/, '.d.ts')),
+      emitDeclaration(applicationSourcesDir, reader).declaration,
+    );
+    expect(readerErrors(applicationSourcesDir, reader)).toEqual([]);
   });
 });
