@@ -500,7 +500,7 @@ After `.select(...)` or `.variant(...)` the class methods are gone: those return
 
 A variant model (declared with `@@base`) takes no class: `collections: { Bug: BugCollection }` is a type error, and the client throws `ORM.ARGUMENT_INVALID` when it is created. Register the class for its base model and call its methods before `.variant(...)`. That class can only hold methods that use the base model's fields; a query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection and applied with `with`: `const critical = db.orm.public.Task.variant('bug').fragment((bugs) => bugs.where({ severity: 'critical' }))`, then `db.orm.public.Task.variant('bug').with(critical).all()`.
 
-After `.variant(...)`, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
+After `.variant(...)`, the variant's own fields work wherever a field does: in update data, an object `where`, `optionalFilters`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
 
 An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
 
