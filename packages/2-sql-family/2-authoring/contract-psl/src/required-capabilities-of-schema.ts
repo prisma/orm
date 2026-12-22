@@ -7,7 +7,6 @@ import { basename } from 'pathe';
 
 /** What a target does for a Prisma schema whose contract lists its required capabilities neither in a `capabilities` block nor in the config: refuse with `message`, which shows the block to add. */
 export interface MissingRequiredCapabilities {
-  readonly kind: 'refuse';
   readonly message: string;
 }
 

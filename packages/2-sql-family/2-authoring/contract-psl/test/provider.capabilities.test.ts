@@ -105,7 +105,6 @@ function diagnostics(
 }
 
 const refusal: MissingRequiredCapabilities = {
-  kind: 'refuse',
   message: 'Add a capabilities block',
 };
 

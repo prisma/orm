@@ -9,6 +9,7 @@ const notRepositoryContracts = [
   ':(exclude,glob)test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/prisma7-rc18-stored/**',
   ':(exclude,glob)test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/required-variant-field-rc29-stored/**',
   ':(exclude,glob)**/test/fixtures/hash-rules/**',
+  ':(exclude,glob)**/fixtures/release-candidate/**',
   ':(exclude,glob)test/integration/test/release-candidate-projects/fixtures/**',
   ':(exclude,glob)packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/**',
 ];

@@ -28,8 +28,8 @@ import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-post
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { moduleBase } from '../config/module-base';
-import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 import type { ExtensionHandle } from './extension';
+import { requiredCapabilityLists } from './required-capability-lists';
 import type { RlsEntityHandle } from './rls';
 
 type SqlFamily = typeof sqlFamilyPack;
@@ -137,10 +137,7 @@ type PostgresScaffold<
   readonly namespaces?: Namespaces;
 };
 
-const fix = requiredCapabilitiesFix(
-  `${moduleBase}/contract-builder`,
-  defaultRequiredCapabilityLists,
-);
+const fix = requiredCapabilitiesFix(`${moduleBase}/contract-builder`, requiredCapabilityLists);
 
 /** Defines a PostgreSQL contract. `requiredCapabilities` lists everything it requires of the database and the connection. */
 export function defineContract<

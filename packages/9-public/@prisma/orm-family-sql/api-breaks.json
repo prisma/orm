@@ -18538,5 +18538,32 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed with no replacement. It served only the stopgap that gave a PostgreSQL contract that lists no required capabilities a default list. That stopgap is removed: PostgreSQL now requires the list, as every SQL database does (upgrade-instructions/pending/postgres-requires-capability-list)."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "prismaContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cc0e7f480be1bfbf",
+    "reason": "`missingRequiredCapabilities` is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }`, which gave a PostgreSQL schema that lists no capabilities a default list, is removed, and the refusal loses its `kind`, since no other form is left (upgrade-instructions/pending/postgres-requires-capability-list)."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "PrismaContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "159359de3511dd77",
+    "reason": "`missingRequiredCapabilities` is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }`, which gave a PostgreSQL schema that lists no capabilities a default list, is removed, and the refusal loses its `kind`, since no other form is left (upgrade-instructions/pending/postgres-requires-capability-list)."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "MissingRequiredCapabilities",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a88690c9b3c9782c",
+    "reason": "`missingRequiredCapabilities` is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }`, which gave a PostgreSQL schema that lists no capabilities a default list, is removed, and the refusal loses its `kind`, since no other form is left (upgrade-instructions/pending/postgres-requires-capability-list)."
   }
 ]

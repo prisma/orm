@@ -148,6 +148,10 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     why: 'the contracts 8.0.0-rc.25 wrote, kept as it wrote them: this release refuses them until the contract hash script renames their capabilities',
   })),
   {
+    path: 'test/e2e/framework/test/fixtures/release-candidate/',
+    why: 'the files 8.0.0-rc.25 stored, which a test shows are refused and rewritten by the contract hash script',
+  },
+  {
     path: 'packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/',
     why: 'a contract 8.0.0-rc.25 emitted, which a test shows is refused',
   },
@@ -219,6 +223,10 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
   {
     path: 'packages/9-public/@prisma/orm-better-auth/test/fixtures/release-candidate/',
     why: 'a contract a release candidate emitted',
+  },
+  {
+    path: 'test/e2e/framework/test/fixtures/release-candidate/',
+    why: 'contracts a release candidate emitted',
   },
   {
     path: 'test/integration/test/date-time-defaults/_fixture-before-canonical-form/',

@@ -22,7 +22,7 @@ import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 
@@ -84,13 +84,12 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, defaultRequiredCapabilityLists),
+        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, requiredCapabilityLists),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,
     missingRequiredCapabilities: {
-      kind: 'refuse',
-      message: capabilitiesBlockMissing(defaultRequiredCapabilityLists),
+      message: capabilitiesBlockMissing(requiredCapabilityLists),
     },
   });
 }

@@ -44,7 +44,7 @@ describe('requiredCapabilitiesFor', () => {
     const entry = {
       line: "contract: prisma7Schema('s.prisma', { requiredCapabilities: [...postgres18] })",
       imports: "import { postgres18 } from '@prisma/orm-postgres/config';",
-      where: 'as the contract entry in the config',
+      writeIn: 'as the contract entry in the config',
     };
 
     expect(() =>

@@ -9,12 +9,13 @@ changes:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: missing-capability-list-default-removed
     summary: |
-      `MissingRequiredCapabilities`, the `missingRequiredCapabilities` option of `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, has only one form now, `{ kind: 'refuse', message }`; the form `{ kind: 'default', requiredCapabilities, onDefaulted }` is removed. `rebuildOfSourceGivenNoCapabilities`, `SourceRebuild`, `RebuildWithRequiredCapabilities`, `RebuildWithTargetCapabilities` and `TargetCapabilityOptions` are removed from the same path, with no replacement. A target's config refuses a Prisma schema that lists no capabilities, with the block to add, and passes its `capabilityMixins` to `prismaContract` itself.
+      `MissingRequiredCapabilities`, the `missingRequiredCapabilities` option of `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }` is removed, and the refusal `{ kind: 'refuse', message }` loses its `kind`. `rebuildOfSourceGivenNoCapabilities`, `SourceRebuild`, `RebuildWithRequiredCapabilities`, `RebuildWithTargetCapabilities` and `TargetCapabilityOptions` are removed from the same path, with no replacement. A target's config refuses a Prisma schema that lists no capabilities, with the block to add, and passes its `capabilityMixins` to `prismaContract` itself.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\w$])(?:rebuildOfSourceGivenNoCapabilities|SourceRebuild|RebuildWithRequiredCapabilities|RebuildWithTargetCapabilities|TargetCapabilityOptions)(?![\w$])'
         - '(?<![\w$])kind\s*:\s*[''"]default[''"]\s*,\s*requiredCapabilities(?![\w$])'
+        - '(?<![\w$])missingRequiredCapabilities\s*:\s*\{\s*kind\s*:'
   - id: create-execution-context-takes-no-driver
     summary: |
       `createExecutionContext` from `@prisma/orm-family-sql/runtime` no longer takes the `driver` option, which it ignored. Remove it from the call.
@@ -52,7 +53,7 @@ export const contract = defineContract(
 
 ## `missing-capability-list-default-removed`
 
-A target's config that passed `missingRequiredCapabilities: { kind: 'default', requiredCapabilities, onDefaulted }` to `prismaContract` passes a refusal instead, with the block the author adds, as the MySQL, MariaDB, SQLite and PostgreSQL configs do:
+A target's config that passed `missingRequiredCapabilities: { kind: 'default', requiredCapabilities, onDefaulted }` to `prismaContract` passes a refusal instead, with the block the author adds, as the MySQL, MariaDB, SQLite and PostgreSQL configs do. A config that passed `{ kind: 'refuse', message }` deletes `kind`:
 
 ```ts
 import { capabilitiesBlockMissing } from '@prisma/orm-family-sql/contract/required-capabilities';
@@ -61,7 +62,6 @@ prismaContract(path, {
   // ...
   capabilityMixins,
   missingRequiredCapabilities: {
-    kind: 'refuse',
     message: capabilitiesBlockMissing(['postgres18', 'postgresDriver']),
   },
 });

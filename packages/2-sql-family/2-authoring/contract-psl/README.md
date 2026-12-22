@@ -170,7 +170,7 @@ Contract-level default (specifier options bag):
     - `requiredCapabilities`: the list the author writes in the config, beside the schema's path. A schema with a `capabilities` block lists them there; writing both is refused with `CONTRACT.ARGUMENT_INVALID`.
     - `capabilityMixins`: the named lists a `capabilities` block includes as `+<name>`, which a target's config supplies. The source exposes them, and `interpret` refuses a binder built without them.
     - The source's `requiredCapabilitiesInConfig` says whether `requiredCapabilities` was given, so a schema may not also have a `capabilities` block; `contract infer` writes none then. It goes when Prisma 9.0 removes the list beside the path.
-    - `missingRequiredCapabilities`: what a schema that lists its capabilities in neither place gets: a default list, with a callback `load` calls on the contract it returns, or a refusal with the target's message, reported at the start of the first schema file. With no rule, such a contract requires nothing.
+    - `missingRequiredCapabilities`: the refusal a target gives a schema that lists its capabilities in neither place, `{ message }`, reported at the start of the first schema file. With none, such a contract requires nothing (a known gap, to be refused before 8.0).
   - Provider input is fully preassembled by composition layers (for example `@internal/family-sql/control` helpers).
 - `@internal/sql-contract-psl/map-names`
   - `pslModelMapName(modelName, tableName)` and `pslFieldMapName(fieldName, columnName)` — the `@@map` or `@map` name a model or field must carry to read back with that table or column name, or `undefined` when the name this source derives already matches. Code that writes PSL uses them to decide when to write the attribute.

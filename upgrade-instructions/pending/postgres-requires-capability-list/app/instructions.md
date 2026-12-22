@@ -39,7 +39,7 @@ changes:
 
 # PostgreSQL requires the list of capabilities a contract requires
 
-These changes apply to a project on `@prisma/orm-postgres`. Each one adds the list the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` showed. That list is the one the project's contract already required by default, so the emitted `contract.json` does not change, its profile hash stays the same, and no database needs to be signed again. A `contract.json` the project already emitted needs nothing.
+These changes apply to a project on `@prisma/orm-postgres`. Each change that adds a list adds the one the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` showed. That list is the one the project's contract already required by default, so the emitted `contract.json` does not change, its profile hash stays the same, and no database needs to be signed again. A `contract.json` the project already emitted needs nothing.
 
 ## `postgres-schema-lists-capabilities`
 
@@ -133,7 +133,7 @@ export default definePrismaConfig({
 });
 ```
 
-A call with an empty second argument, `prisma7Schema(path, {})`, needs the same list; `detection` does not find it, but type-checking does. Then run `prisma contract emit`.
+A call with an empty second argument, `prisma7Schema(path, {})`, or whose path is itself a call, such as `prisma7Schema(join(root, 'schema.prisma'))`, needs the same list; `detection` does not find it. Type-check the project, which reports each call without the list. Then run `prisma contract emit`.
 
 ## `postgres-built-source-lists-capabilities`
 

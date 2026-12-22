@@ -23,7 +23,7 @@ function wholeEntry(schemaPath: string): RequiredCapabilitiesFix {
     imports: renderImports(
       entry.importRequirements().filter(({ symbol }) => symbol !== 'prisma7Schema'),
     ).trim(),
-    where: 'as the contract entry in the config',
+    writeIn: 'as the contract entry in the config',
   };
 }
 

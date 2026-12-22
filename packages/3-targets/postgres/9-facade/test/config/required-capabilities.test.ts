@@ -202,9 +202,14 @@ describe('a contract that lists no required capabilities', () => {
       const { dir, schemaPath } = await schemaDir();
       const config = defineConfig({ contract: contractOf(schemaPath) });
 
-      const refused = await emitted(config, dir).catch((error: unknown) => error);
-
-      expect(JSON.stringify(refused)).toContain(JSON.stringify(blockMissing).slice(1, -1));
+      await expect(emitted(config, dir)).rejects.toMatchObject({
+        code: 'CONTRACT.SOURCE_LOAD_FAILED',
+        meta: {
+          diagnostics: [
+            expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID', message: blockMissing }),
+          ],
+        },
+      });
     },
   );
 
