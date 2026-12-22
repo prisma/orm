@@ -815,7 +815,15 @@ export function upsertGraph(
       owner,
     );
   }
-  const create = createRowOf(context, model, state.variantValue, createData, new Map(), 'upsert');
+  const create = createRowOf(
+    context,
+    model,
+    state.variantValue,
+    createData,
+    new Map(),
+    'upsert',
+    [],
+  );
   addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upserted = addUpsert(b, model, create, update.base, conflictColumns, [], owner);
   const readKey = upsertReadKey(collection, create, conflictColumns);
@@ -862,6 +870,7 @@ function upsertVariantGraph(
     createData,
     new Map(),
     'upsert',
+    [],
   );
   addExistingRowCheck(b, collection, create.base, conflictColumns, owner);
   const upserted = addUpsert(b, model, create.base, update.base, conflictColumns, [], owner);

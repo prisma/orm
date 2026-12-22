@@ -544,11 +544,11 @@ await db.orm.public.Task.variant('bug').create({ title: 'Crash on login', severi
 
 `create`, `createAll`, `createAndCount` and `upsert` on the base model without `variant()`, and a nested `r.create(...)` on a relation whose target is the base model, are type errors, and throw `ORM.VARIANT_REQUIRED` at run time before anything is written. A default on the discriminator does not choose a variant. Data typed `any` hides the mistake from the compiler, so only the run-time check refuses it.
 
-A field the variant declares required must be given, unless it has a default or a generator. The type of the row requires it, and a create without it, or with `null`, throws `ORM.FIELD_REQUIRED` before anything is written. The row given to `upsert`'s `create` is checked the same way, whether or not the row exists. This holds for a variant that shares the base model's table too, although its column is nullable there, because the rows of other variants leave it null. A missing required field of the base model, such as `title`, is a type error too, but `ORM.FIELD_REQUIRED` does not cover it: at run time the database refuses the row, as for any other model.
+A field the variant declares required must be given, unless it has a default or a generator, or it is a foreign key that a relation callback in the row or the parent of a nested create supplies. The type of the row requires it, and a create without it, or with `null`, throws `ORM.FIELD_REQUIRED` before anything is written. The row given to `upsert`'s `create` is checked the same way, whether or not the row exists. This holds for a variant that shares the base model's table too, although its column is nullable there, because the rows of other variants leave it null. A missing required field of the base model, such as `title`, is a type error too, but `ORM.FIELD_REQUIRED` does not cover it: at run time the database refuses the row, as for any other model.
 
 ## Variant collections
 
-A variant model, one declared with `@@base`, has a collection of its own, and it is the base model's collection narrowed to the variant: `db.Bug` is `db.Task.variant('bug')` ([ADR 352](../../../docs/architecture%20docs/adrs/ADR%20352%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
+A variant model, one declared with `@@base`, has a collection of its own, and it is the base model's collection narrowed to the variant: `db.Bug` is `db.Task.variant('bug')` ([ADR 353](../../../docs/architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
 ```typescript
 await db.Bug.where({ title: 'Crash', severity: 'high' }).all(); // only bugs, with Task's fields and Bug's

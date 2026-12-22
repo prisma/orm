@@ -179,7 +179,15 @@ function insertWithRelations(
   );
   const row =
     storageRow ??
-    createRowOf(b.context, model, variantValue, parsed.scalarData, undefined, 'create');
+    createRowOf(
+      b.context,
+      model,
+      variantValue,
+      parsed.scalarData,
+      undefined,
+      'create',
+      columnsFromRelations(b, model, variantValue, parsed, keysFromParent),
+    );
   return insertRows(b, model, [row], {
     conflict: nested?.conflict,
     keys: [...keysFromParent, ...keysBefore],
@@ -213,6 +221,28 @@ function relationsOf(
           relationMutations: variantRelationMutations,
         },
       ];
+}
+
+/** The columns of a new row of a variant that hold the key of another row: one that a callback of the variant's own relation creates or connects, or the parent of a nested create. */
+function columnsFromRelations(
+  { context }: Builder,
+  model: Model,
+  variantValue: string | undefined,
+  { variantRelationMutations }: ParsedMutationInput,
+  keysFromParent: readonly KeyFilter[],
+): readonly string[] {
+  if (variantValue === undefined) {
+    return [];
+  }
+  const { contract } = context;
+  const variant = variantModelOf(contract, model, variantValue);
+  const fromCallbacks = partitionByOwnership(variantRelationMutations)
+    .parentOwned.filter(({ mutations }) =>
+      mutations.some(({ kind }) => kind === 'create' || kind === 'connect'),
+    )
+    .flatMap(({ relation }) => localColumnsOf(contract, variant, relation));
+  const fromParent = keysFromParent.flatMap(({ columns }) => columns.map(([, { alias }]) => alias));
+  return [...fromCallbacks, ...fromParent];
 }
 
 function withCheck(
@@ -290,7 +320,15 @@ function addLinkedCreates(
     parseCreateInput(b, related, row, relatedCollection, mutation.variant),
   );
   const values = rows.map((row) =>
-    createRowOf(b.context, related, mutation.variant, row.scalarData, undefined, 'create'),
+    createRowOf(
+      b.context,
+      related,
+      mutation.variant,
+      row.scalarData,
+      undefined,
+      'create',
+      columnsFromRelations(b, related, mutation.variant, row, []),
+    ),
   );
   const nested = conflictOf(b, related, name, [], resolved, rows, values, mutation.variant);
   rows.forEach((row, index) => {
@@ -356,6 +394,8 @@ export function addVariantCreates(
     variantTable,
     rows,
     operation,
+    (row) =>
+      columnsFromRelations(b, model, ownTableVariant.variant.value, row, keysFromParent.variant),
   )) {
     const { relationMutations, variantRelationMutations } = row;
     const before = addBeforeWrite(b, model, parent, relationMutations);
@@ -1006,7 +1046,15 @@ function addChildOwned(
       parseCreateInput(b, related, row, relatedCollection, mutation.variant),
     );
     const values = rows.map((row) =>
-      createRowOf(context, related, variantValue, row.scalarData, undefined, 'create'),
+      createRowOf(
+        context,
+        related,
+        variantValue,
+        row.scalarData,
+        undefined,
+        'create',
+        columnsFromRelations(b, related, variantValue, row, keys),
+      ),
     );
     const nested = conflictOf(
       b,

@@ -1328,7 +1328,7 @@ export type VariantModelRow<
       : DefaultModelRow<TContract, ModelName, NsId>
     : DefaultModelRow<TContract, ModelName, NsId>;
 
-/** The collection a model name stands for: the model's own, or, for a variant, its base model's narrowed to the variant (ADR 352). */
+/** The collection a model name stands for: the model's own, or, for a variant, its base model's narrowed to the variant (ADR 353). */
 export interface CollectionTarget<
   Model extends string = string,
   Namespace extends string = string,
@@ -2619,7 +2619,17 @@ export type ResolvedCreateInputWithRelations<
   IsPolymorphicBase<TContract, ModelName, NsId> extends true
     ? VariantValue extends string
       ? NestedVariantCreateInput<TContract, ModelName, VariantValue, NsId> &
-          AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>
+          (
+            | AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>
+            | AtLeastOne<
+                RelationMutationFields<
+                  TContract,
+                  VariantModelName<TContract, ModelName, VariantValue, NsId>,
+                  'create',
+                  VariantModelNamespace<TContract, ModelName, VariantValue, NsId>
+                >
+              >
+          )
       : BaseRowRefusal<TContract, ModelName, NsId>
     : MutationCreateInputWithRelations<TContract, ModelName, NsId>;
 

@@ -1487,7 +1487,7 @@ A Mongo mutation payload attempts to write `_id`, which is immutable. Thrown by 
 
 ### ORM.FIELD_REQUIRED
 
-A new row of a variant of a polymorphic model leaves out a field the variant declares required, or gives it `null`. A field with a default or a generator may be left out, but `null` is refused for it too. Raised by the SQL ORM client for `create()`, `createAll()`, `createAndCount()` and the `create` row of `upsert()` on a collection narrowed with `variant(value)`, and for a nested `r.variant(value).create(...)`, before anything is written. Give the field a value. The column of a variant that shares its base model's table is nullable, so not every database would refuse the row. Payload: `method` (`'create'` for a nested create), `model`, the base model, `field`, and `variant`, the variant's discriminator value.
+A new row of a variant of a polymorphic model leaves out a field the variant declares required, or gives it `null`. A field with a default or a generator may be left out, but `null` is refused for it too. A foreign key may be left out when `create` or `connect` on its relation, or the parent of a nested create, supplies it. Raised by the SQL ORM client for `create()`, `createAll()`, `createAndCount()` and the `create` row of `upsert()` on a collection narrowed with `variant(value)`, and for a nested `r.variant(value).create(...)`, before anything is written. Give the field a value. The column of a variant that shares its base model's table is nullable, so not every database would refuse the row. Payload: `method` (`'create'` for a nested create), `model`, the base model, `field`, and `variant`, the variant's discriminator value.
 
 ### ORM.FIELD_UNKNOWN
 

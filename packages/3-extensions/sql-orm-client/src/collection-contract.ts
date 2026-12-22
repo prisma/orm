@@ -173,7 +173,7 @@ export interface CollectionTarget {
 }
 
 /**
- * Resolves the collection a model name stands for. Everything that builds a collection from a model name, or follows a relation to one, resolves it here, so that a variant model is always its base narrowed to the variant (ADR 352).
+ * Resolves the collection a model name stands for. Everything that builds a collection from a model name, or follows a relation to one, resolves it here, so that a variant model is always its base narrowed to the variant (ADR 353).
  */
 export function collectionTargetOf(
   contract: Contract<SqlStorage>,
@@ -332,6 +332,7 @@ export function getModelAndEveryVariantFieldColumns(
 
 export interface RequiredField {
   readonly name: string;
+  readonly column: string;
   /** Whether a row that leaves the field out still gets a value: from the column's default, or generated on create. */
   readonly hasDefault: boolean;
 }
@@ -351,6 +352,7 @@ export function getOwnRequiredFields(
       .filter(([name]) => model?.fields?.[name]?.nullable === false)
       .map(([name, column]) => ({
         name,
+        column,
         hasDefault:
           columns[column]?.default !== undefined ||
           hasExecutionCreateDefault(contract, namespaceId, table, column),

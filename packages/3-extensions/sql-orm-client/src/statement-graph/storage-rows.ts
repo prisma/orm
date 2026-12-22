@@ -66,6 +66,7 @@ export function createRowsOf(
       row,
       defaultValueCache,
       method,
+      [],
     ),
   );
 }
@@ -77,13 +78,14 @@ export function createRowOf(
   row: ModelData,
   defaultValueCache: Map<string, unknown> | undefined,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Record<string, unknown> {
   const { namespaceId, tableName } = model.tables.root.storage;
   return withCreateDefaults(
     context,
     namespaceId,
     tableName,
-    mappedCreateRow(context.contract, model, variantValue, row, method),
+    mappedCreateRow(context.contract, model, variantValue, row, method, columnsFromRelations),
     defaultValueCache,
   );
 }
@@ -114,6 +116,7 @@ function mappedCreateRow(
   variantValue: string | undefined,
   row: ModelData,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Record<string, unknown> {
   const { namespaceId, modelName } = model;
   assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
@@ -144,7 +147,7 @@ function mappedCreateRow(
       )
     ] = value;
   }
-  assertRequiredVariantFields(contract, modelName, variant, row, method);
+  assertRequiredVariantFields(contract, modelName, variant, row, method, columnsFromRelations);
   mapped[polyInfo.discriminatorColumn] = variant.value;
   return mapped;
 }
@@ -178,19 +181,21 @@ export function variantCreateRowsOf(
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
   method: CreateMethod,
+  columnsFromRelations: (row: ParsedMutationInput) => readonly string[],
 ): VariantCreateRow[] {
   const defaultValueCache = new Map<string, unknown>();
-  return rows.map(({ scalarData, relationMutations, variantRelationMutations }) => ({
+  return rows.map((row) => ({
     ...variantCreateRowOf(
       collection,
       ownTableVariant,
       variantTable,
-      scalarData,
+      row.scalarData,
       defaultValueCache,
       method,
+      columnsFromRelations(row),
     ),
-    relationMutations,
-    variantRelationMutations,
+    relationMutations: row.relationMutations,
+    variantRelationMutations: row.variantRelationMutations,
   }));
 }
 
@@ -201,6 +206,7 @@ export function variantCreateRowOf(
   data: ModelData,
   defaultValueCache: Map<string, unknown>,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Pick<VariantCreateRow, 'base' | 'variant'> {
   const { context, modelName, namespaceId, state } = collection;
   const { root } = state.tables;
@@ -218,7 +224,14 @@ export function variantCreateRowOf(
     );
     (table === root ? baseRow : variantRow)[column] = value;
   }
-  assertRequiredVariantFields(context.contract, modelName, variant, data, method);
+  assertRequiredVariantFields(
+    context.contract,
+    modelName,
+    variant,
+    data,
+    method,
+    columnsFromRelations,
+  );
   baseRow[polyInfo.discriminatorColumn] = variant.value;
   const withDefaults = ({ storage }: AliasedTable, row: ModelData) =>
     withCreateDefaults(context, storage.namespaceId, storage.tableName, row, defaultValueCache);

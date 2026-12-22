@@ -171,7 +171,7 @@ describe('integration/variant-collections', () => {
         expect(() => db.Bug.variant('bug')).toThrow(
           expect.objectContaining({
             code: 'ORM.OPERATION_UNSUPPORTED',
-            meta: expect.objectContaining({ variant: 'Bug', reason: 'variant-already-selected' }),
+            meta: expect.objectContaining({ variant: 'bug', variantModel: 'Bug', reason: 'variant-already-selected' }),
           }),
         );
         expect(() => db.Bug.select('nope' as never)).toThrow(
@@ -290,6 +290,38 @@ describe('integration/variant-collections', () => {
         }),
       ).rejects.toMatchObject({ code: 'ORM.VARIANT_KEY_CONFLICT' });
       expect(await Bug.first({ id: 1 })).toEqual(crash);
+    });
+  });
+
+  test('a base row without its variant row is found by SQL, and completed by upsert or deleted through the base', async () => {
+    await withRows(async (runtime) => {
+      const { Task, Feature } = clientOf(runtime);
+      const missing = () =>
+        runtime.query(
+          "select t.id, t.title from tasks t left join features f on f.id = t.id where t.type = 'feature' and f.id is null order by t.id",
+        );
+      const baseRows = () => runtime.query('select * from tasks where id in (3, 4) order by id');
+      await runtime.query('delete from releases');
+      await runtime.query('delete from features where id in (3, 4)');
+      const before = await baseRows();
+      expect(await missing()).toEqual([
+        { id: 3, title: 'Dark mode' },
+        { id: 4, title: 'Export' },
+      ]);
+      expect(await Feature.all()).toEqual([search]);
+
+      await Task.variant('feature').upsert({
+        create: { id: 3, title: 'Dark mode', code: 'dark', priority: 7 },
+        update: {},
+      });
+      expect(await baseRows()).toEqual(before);
+      expect(await Feature.where({ id: 3 }).all()).toEqual([
+        { ...darkMode, priority: 7, assigneeId: null },
+      ]);
+
+      await Task.where({ id: 4 }).deleteAll();
+      expect(await missing()).toEqual([]);
+      expect(await storedIds(runtime)).toEqual({ tasks: [1, 2, 3, 5, 6], features: [3, 5] });
     });
   });
 
@@ -826,7 +858,7 @@ describe.each(includeStrategies)('integration/variant-collections relations (%s)
     await run(async (db) => {
       const refused = expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        meta: expect.objectContaining({ variant: 'Feature', reason: 'variant-already-selected' }),
+        meta: expect.objectContaining({ variant: 'feature', variantModel: 'Feature', reason: 'variant-already-selected' }),
       });
       // @ts-expect-error the variant is already selected
       expect(() => db.Person.include('features', (f) => f.variant('feature'))).toThrow(refused);
