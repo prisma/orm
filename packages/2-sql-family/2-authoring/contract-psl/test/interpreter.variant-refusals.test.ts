@@ -212,6 +212,31 @@ model Feature {
       ]);
     });
 
+    it('is refused when a relation of the variant uses the base key it restates', () => {
+      const schema = `model Person {
+  id       Int       @id
+  features Feature[]
+}
+
+${task()}
+
+model Feature {
+  id     Int    @id @default(autoincrement())
+  person Person @relation(fields: [id], references: [id])
+
+  @@base(Task, "feature")
+  @@map("features")
+}`;
+      expect(diagnosticsOf(schema)).toEqual([
+        expect.objectContaining({
+          code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+          message:
+            'Field "Feature.id" restates field "id" of base model "Task", so "Feature" inherits it, but its @relation uses it, and a relation of a variant cannot use a field it inherits yet. Declare the relation on "Task", or use a field of "Feature" of its own.',
+          span: at(schema, '@relation(fields: [id]'),
+        }),
+      ]);
+    });
+
     it('is refused when a relation of the variant uses it, with a diagnostic', () => {
       const schema = `model Person {
   id       Int       @id

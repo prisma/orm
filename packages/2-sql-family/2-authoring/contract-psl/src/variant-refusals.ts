@@ -119,7 +119,7 @@ export function variantRefusals(
         const listedBy = site === undefined ? `its ${refusal.what}` : `its ${site.label}`;
         refuse(variant, {
           code: 'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
-          message: `Field "${variant.name}.${refusal.fieldName}" restates field "${refusal.fieldName}" of base model "${base.name}", so "${variant.name}" inherits it, but ${listedBy} uses it, and the table of "${variant.name}" has no column for an inherited field. Declare the ${refusal.what} on "${base.name}", or use a field of "${variant.name}" of its own.`,
+          message: `Field "${variant.name}.${refusal.fieldName}" restates field "${refusal.fieldName}" of base model "${base.name}", so "${variant.name}" inherits it, but ${listedBy} uses it, and ${refusal.what === 'relation' ? 'a relation of a variant cannot use a field it inherits yet' : `the table of "${variant.name}" has no column for an inherited field`}. Declare the ${refusal.what} on "${base.name}", or use a field of "${variant.name}" of its own.`,
           ...(site?.location ?? at(symbol)),
         });
       }
@@ -265,7 +265,7 @@ interface RestatedFieldUse {
   readonly node: object;
 }
 
-/** The primary key beyond the base's join key, uniques, indexes and foreign keys of a variant with a table of its own that use a field it restates, which its table has no column for. The base's key columns are left out: the variant's table gets them back to join on. */
+/** The primary key beyond the base's join key, uniques, indexes and foreign keys of a variant with a table of its own that use a field it restates, which its table has no column for. The base's key columns are left out, since the variant's table gets them back to join on, except in a foreign key: it comes from a relation, which has no field of the variant to join on. */
 function usesOfRestatedFields(
   variant: ModelNode,
   base: ModelNode,
@@ -274,10 +274,11 @@ function usesOfRestatedFields(
   const joinKey = new Set(base.id?.columns ?? []);
   const fieldOfColumn = new Map(
     variant.fields
-      .filter((field) => restated.has(field.fieldName) && !joinKey.has(field.columnName))
+      .filter((field) => restated.has(field.fieldName))
       .map((field) => [field.columnName, field.fieldName]),
   );
-  if (fieldOfColumn.size === 0) return [];
+  const outsideJoinKey = (columns: readonly string[]) =>
+    columns.filter((column) => !joinKey.has(column));
   const uses: RestatedFieldUse[] = [];
   const check = (node: object, what: string, columns: readonly string[]) => {
     const used = columns.find((column) => fieldOfColumn.has(column));
@@ -285,15 +286,13 @@ function usesOfRestatedFields(
     if (fieldName !== undefined) uses.push({ fieldName, what, node });
   };
   if (variant.id !== undefined) {
-    check(
-      variant.id,
-      'primary key',
-      variant.id.columns.filter((column) => !joinKey.has(column)),
-    );
+    check(variant.id, 'primary key', outsideJoinKey(variant.id.columns));
   }
-  for (const unique of variant.uniques ?? []) check(unique, 'unique constraint', unique.columns);
+  for (const unique of variant.uniques ?? []) {
+    check(unique, 'unique constraint', outsideJoinKey(unique.columns));
+  }
   for (const index of variant.indexes ?? []) {
-    check(index, 'index', (index.columns ?? []).map(indexColumnName));
+    check(index, 'index', outsideJoinKey((index.columns ?? []).map(indexColumnName)));
   }
   for (const foreignKey of variant.foreignKeys ?? []) {
     check(foreignKey, 'relation', foreignKey.columns);

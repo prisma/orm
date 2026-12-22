@@ -62,6 +62,18 @@ describe('contract emit of polymorphic shapes the contract cannot honour', () =>
     expect(await codesOf(`${keyless}\n\n${feature}`)).toEqual(['PSL_VARIANT_TABLE_NEEDS_BASE_KEY']);
   });
 
+  it('refuses a relation of an own-table variant over the base key it restates', async () => {
+    const person = 'model Person {\n  id       Int       @id\n  features Feature[]\n}';
+    const feature = variant(
+      'Feature',
+      'feature',
+      '  id     Int    @id\n  person Person @relation(fields: [id], references: [id])\n  @@map("features")',
+    );
+    expect(await codesOf(`${person}\n\n${task()}\n\n${feature}`)).toEqual([
+      'PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+    ]);
+  });
+
   it('refuses autoincrement() on a shared-table variant field', async () => {
     const bug = variant('Bug', 'bug', '  seq Int @default(autoincrement())');
     expect(await codesOf(`${task()}\n\n${bug}`)).toEqual(['PSL_VARIANT_SHARED_AUTOINCREMENT']);
@@ -84,6 +96,10 @@ describe('contract emit of polymorphic shapes the contract cannot honour', () =>
     [
       'an exact restatement on an own-table variant',
       `${task()}\n\n${variant('Feature', 'feature', '  id       Int    @id\n  title    String\n  priority Int\n  @@map("features")')}`,
+    ],
+    [
+      'an index of an own-table variant over the base key it restates',
+      `${task()}\n\n${variant('Feature', 'feature', '  id       Int @id\n  priority Int\n  @@index([priority, id])\n  @@map("features")')}`,
     ],
     [
       'two variants giving one column one type',

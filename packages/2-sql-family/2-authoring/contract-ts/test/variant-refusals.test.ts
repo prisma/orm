@@ -317,67 +317,6 @@ describe('a variant with a table of its own', () => {
     );
   });
 
-  describe('when another model references a field it restates exactly', () => {
-    const feature = linked([field('title', 'pg/text@1'), field('priority')]);
-    const post = (column: string, codecId: string, uses: 'foreignKey' | 'relation'): ModelNode => ({
-      modelName: 'Post',
-      tableName: 'posts',
-      fields: [field('id'), field('ref', codecId)],
-      id: { columns: ['id'] },
-      ...(uses === 'foreignKey'
-        ? {
-            foreignKeys: [
-              {
-                columns: ['ref'],
-                references: { model: 'Feature', table: 'features', columns: [column] },
-                constraint: true,
-              },
-            ],
-          }
-        : {
-            relations: [
-              {
-                fieldName: 'feature',
-                toModel: 'Feature',
-                toTable: 'features',
-                cardinality: 'N:1',
-                nullable: false,
-                on: {
-                  parentTable: 'posts',
-                  parentColumns: ['ref'],
-                  childTable: 'features',
-                  childColumns: [column],
-                },
-              },
-            ],
-          }),
-    });
-
-    it.each(['foreignKey', 'relation'] as const)(
-      'is refused in a %s, since its table has no column for the field',
-      (uses) => {
-        expect(() =>
-          build(definitionOf([task(), feature, post('title', 'pg/text@1', uses)])),
-        ).toThrow(
-          expect.objectContaining({
-            code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
-            message:
-              'Model "Post" references field "title" of model "Feature", which restates it and so inherits it from its base model "Task", and the table "features" of "Feature" has no column for an inherited field. Reference "title" of "Task" instead.',
-          }),
-        );
-      },
-    );
-
-    it.each(['foreignKey', 'relation'] as const)(
-      'accepts the base key in a %s, which its table holds',
-      (uses) => {
-        expect(() =>
-          accepted(definitionOf([task(), feature, post('id', 'pg/int4@1', uses)])),
-        ).not.toThrow();
-      },
-    );
-  });
-
   it('leaves out the execution default of the base key its table joins on, which the base fills', () => {
     const generatedId = field('id', 'pg/text@1', {
       executionDefaults: { onCreate: { kind: 'generator', id: 'uuidv4' } },
@@ -600,5 +539,183 @@ describe('a variant field or relation with the name of one its base declares', (
     ['own-table', feature('approver')],
   ])('accepts another name on a %s variant', (_what, variant) => {
     expect(() => accepted(definitionOf([user, base, variant]))).not.toThrow();
+  });
+});
+
+describe('a reference to a field a variant restates', () => {
+  type Uses = 'foreignKey' | 'relation';
+  const uses: readonly Uses[] = ['foreignKey', 'relation'];
+  const post = (
+    model: string,
+    table: string,
+    column: string,
+    codecId: string,
+    by: Uses,
+  ): ModelNode => ({
+    modelName: 'Post',
+    tableName: 'posts',
+    fields: [field('id'), field('ref', codecId)],
+    id: { columns: ['id'] },
+    ...(by === 'foreignKey'
+      ? {
+          foreignKeys: [
+            { columns: ['ref'], references: { model, table, columns: [column] }, constraint: true },
+          ],
+        }
+      : {
+          relations: [
+            {
+              fieldName: 'target',
+              toModel: model,
+              toTable: table,
+              cardinality: 'N:1' as const,
+              nullable: false,
+              on: {
+                parentTable: 'posts',
+                parentColumns: ['ref'],
+                childTable: table,
+                childColumns: [column],
+              },
+            },
+          ],
+        }),
+  });
+  const refusal = (variant: string, fieldName: string) =>
+    expect.objectContaining({
+      code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+      message: `Model "Post" references field "${fieldName}" of model "${variant}", which "${variant}" restates and so inherits from its base model "Task". A reference to a field a variant inherits is not supported yet; reference "${fieldName}" of "Task" instead.`,
+    });
+  const feature = linked([field('title', 'pg/text@1'), field('priority')]);
+
+  it.each(uses)('is refused for a field of an own-table variant, in a %s', (by) => {
+    expect(() =>
+      build(definitionOf([task(), feature, post('Feature', 'features', 'title', 'pg/text@1', by)])),
+    ).toThrow(refusal('Feature', 'title'));
+  });
+
+  it.each(uses)('is refused for the base key of an own-table variant, in a %s', (by) => {
+    expect(() =>
+      build(definitionOf([task(), feature, post('Feature', 'features', 'id', 'pg/int4@1', by)])),
+    ).toThrow(refusal('Feature', 'id'));
+  });
+
+  it.each(uses)('is refused for the base key of a shared-table variant, in a %s', (by) => {
+    const bug = sharing('Bug', [field('id')]);
+    expect(() =>
+      build(definitionOf([task(), bug, post('Bug', 'tasks', 'id', 'pg/int4@1', by)])),
+    ).toThrow(refusal('Bug', 'id'));
+  });
+
+  it('is refused in a foreign key of a table no model maps', () => {
+    const { foreignKeys } = post('Feature', 'features', 'id', 'pg/int4@1', 'foreignKey');
+    const definition = definitionOf([task(), feature], {
+      tables: [
+        {
+          tableName: 'links',
+          columns: [{ columnName: 'ref', descriptor: { codecId: 'pg/int4@1' }, nullable: false }],
+          ...(foreignKeys === undefined ? {} : { foreignKeys }),
+        },
+      ],
+    });
+    expect(() => build(definition)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message: expect.stringContaining('Table "links" references field "id" of model "Feature"'),
+      }),
+    );
+  });
+
+  it.each(uses)("accepts a shared-table variant's own column, in a %s", (by) => {
+    const note = nullableText('note');
+    const bug = sharing('Bug', [note]);
+    expect(() =>
+      accepted(definitionOf([task([note]), bug, post('Bug', 'tasks', 'note', 'pg/text@1', by)])),
+    ).not.toThrow();
+  });
+
+  it('accepts the base key, referenced on the base', () => {
+    const toBase = post('Task', 'tasks', 'id', 'pg/int4@1', 'relation');
+    const bug = sharing('Bug', [field('severity')]);
+    expect(() =>
+      accepted(definitionOf([task([field('severity')]), feature, bug, toBase])),
+    ).not.toThrow();
+  });
+});
+
+describe('the base key an own-table variant restates', () => {
+  const linkedFeature = linked([field('priority')]);
+  const holdingKey: ModelNode = {
+    ...linkedFeature,
+    uniques: [{ columns: ['priority', 'id'] }],
+    foreignKeys: [
+      ...(linkedFeature.foreignKeys ?? []),
+      {
+        columns: ['id'],
+        references: { model: 'Person', table: 'people', columns: ['id'] },
+        constraint: true,
+      },
+    ],
+  };
+  const person = (relations: ModelNode['relations'] = []): ModelNode => ({
+    modelName: 'Person',
+    tableName: 'people',
+    fields: [field('id')],
+    id: { columns: ['id'] },
+    relations,
+  });
+
+  it('is accepted in a unique constraint and a foreign key of the variant', () => {
+    expect(() => accepted(definitionOf([task(), person(), holdingKey]))).not.toThrow();
+  });
+
+  it('is refused in a relation of the variant', () => {
+    const variant: ModelNode = {
+      ...holdingKey,
+      relations: [
+        {
+          fieldName: 'person',
+          toModel: 'Person',
+          toTable: 'people',
+          cardinality: 'N:1',
+          nullable: false,
+          on: {
+            parentTable: 'features',
+            parentColumns: ['id'],
+            childTable: 'people',
+            childColumns: ['id'],
+          },
+        },
+      ],
+    };
+    expect(() => build(definitionOf([task(), person(), variant]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message:
+          'Model "Feature" restates field "id" of its base model "Task", so it inherits the field, but its relation "person" uses it. A relation of a variant cannot use a field it inherits yet; declare the relation on the base model, or use a field of the variant\'s own.',
+      }),
+    );
+  });
+
+  it('is refused in the other side of such a relation', () => {
+    const owner = person([
+      {
+        fieldName: 'features',
+        toModel: 'Feature',
+        toTable: 'features',
+        cardinality: '1:N',
+        on: {
+          parentTable: 'people',
+          parentColumns: ['id'],
+          childTable: 'features',
+          childColumns: ['id'],
+        },
+      },
+    ]);
+    expect(() => build(definitionOf([task(), owner, holdingKey]))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        message: expect.stringContaining('Model "Person" references field "id" of model "Feature"'),
+      }),
+    );
   });
 });

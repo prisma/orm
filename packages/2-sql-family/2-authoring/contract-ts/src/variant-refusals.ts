@@ -6,7 +6,12 @@ import {
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
-import type { ContractDefinition, ModelNode } from './contract-definition';
+import type {
+  ContractDefinition,
+  ForeignKeyNode,
+  ModelNode,
+  RelationNode,
+} from './contract-definition';
 import { contractError } from './contract-errors';
 import { modelNamespaceId } from './model-references';
 import { sameForeignKeyNode } from './shared-table-constraints';
@@ -269,51 +274,43 @@ function withOmissionsOfBaseKey(own: ModelField, inherited: ModelField): ModelFi
   };
 }
 
-/** Refuses a foreign key or relation of any model or table that references a field a variant with a table of its own restates and so inherits: the variant's table has no column for it. */
+/**
+ * Refuses a foreign key or relation of another model or table that references a field a variant inherits, which the client cannot follow: it has to reference the base's field. A relation is refused from either side, since the variant's side of it has no field to join on.
+ */
 function assertNotReferenced(
   variant: ModelNode,
   base: ModelNode,
   inherited: readonly ModelField[],
   definition: ContractDefinition,
 ): void {
+  if (inherited.length === 0) return;
   const defaultNamespaceId = definition.target.defaultNamespaceId;
   const namespaceId = modelNamespaceId(variant, defaultNamespaceId);
   const isVariantTable = (tableName: string | undefined, tableNamespaceId: string | undefined) =>
     tableName === variant.tableName && (tableNamespaceId || namespaceId) === namespaceId;
   const inheritedIn = (columns: readonly string[]) =>
     inherited.find((field) => columns.includes(field.columnName));
-  const referencedBy = (owner: Pick<ModelNode, 'foreignKeys' | 'relations'>) =>
-    (owner.foreignKeys ?? [])
-      .filter(
-        ({ references }) =>
-          references.spaceId === undefined &&
-          isVariantTable(references.table, references.namespaceId),
-      )
-      .map(({ references }) => inheritedIn(references.columns))
-      .concat(
-        (owner.relations ?? [])
-          .filter(
-            (relation) =>
-              relation.spaceId === undefined &&
-              relation.toModel === variant.modelName &&
-              isVariantTable(relation.toTable, relation.toNamespaceId),
-          )
-          .map((relation) => inheritedIn(relation.on.childColumns)),
-      )
-      .find((field) => field !== undefined);
-  const owners = [
-    ...definition.models.map((model) => ({ owner: model, label: `Model "${model.modelName}"` })),
-    ...(definition.tables ?? []).map((table) => ({
-      owner: table,
-      label: `Table "${table.tableName}"`,
-    })),
-  ];
-  for (const { owner, label } of owners) {
-    const used = referencedBy(owner);
-    if (used === undefined) continue;
+  const foreignKeyTarget = ({ references }: ForeignKeyNode) =>
+    references.spaceId === undefined &&
+    (references.model === undefined
+      ? variant.sharesBaseTable !== true
+      : references.model === variant.modelName) &&
+    isVariantTable(references.table, references.namespaceId)
+      ? inheritedIn(references.columns)
+      : undefined;
+  const relationTarget = (relation: RelationNode) =>
+    relation.spaceId === undefined &&
+    relation.toModel === variant.modelName &&
+    isVariantTable(relation.toTable, relation.toNamespaceId)
+      ? inheritedIn(
+          relation.through === undefined ? relation.on.childColumns : (variant.id?.columns ?? []),
+        )
+      : undefined;
+  const refuse = (owner: string, used: ModelField | undefined) => {
+    if (used === undefined) return;
     throw contractError(
       'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
-      `${label} references field "${used.fieldName}" of model "${variant.modelName}", which restates it and so inherits it from its base model "${base.modelName}", and the table "${variant.tableName}" of "${variant.modelName}" has no column for an inherited field. Reference "${used.fieldName}" of "${base.modelName}" instead.`,
+      `${owner} references field "${used.fieldName}" of model "${variant.modelName}", which "${variant.modelName}" restates and so inherits from its base model "${base.modelName}". A reference to a field a variant inherits is not supported yet; reference "${used.fieldName}" of "${base.modelName}" instead.`,
       {
         meta: {
           modelName: variant.modelName,
@@ -324,6 +321,22 @@ function assertNotReferenced(
         },
       },
     );
+  };
+  for (const model of definition.models) {
+    const owner = `Model "${model.modelName}"`;
+    const isVariantOfThis =
+      model.base?.model === variant.modelName && model.base.namespace === namespaceId;
+    for (const foreignKey of isVariantOfThis ? [] : (model.foreignKeys ?? [])) {
+      refuse(owner, foreignKeyTarget(foreignKey));
+    }
+    for (const relation of model.relations ?? []) {
+      refuse(owner, relationTarget(relation));
+    }
+  }
+  for (const table of definition.tables ?? []) {
+    for (const foreignKey of table.foreignKeys ?? []) {
+      refuse(`Table "${table.tableName}"`, foreignKeyTarget(foreignKey));
+    }
   }
 }
 
@@ -334,7 +347,7 @@ export interface ModelToDescribe {
 }
 
 /**
- * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. Refuses a variant field or relation that takes the name of a base field or relation it inherits. Refuses also such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, a field that restates a base field differently, and a field of another name in the column of the base's key. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it.
+ * The models of a definition, each variant with a table of its own without the fields it restates exactly as its base declares them, which it inherits, and with the fields that hold the base's key in its table, which its domain leaves out. Refuses a variant field or relation that takes the name of a base field or relation it inherits. Refuses also such a variant whose base has no primary key, since its rows are joined to the base's rows by that key, a field that restates a base field differently, and a field of another name in the column of the base's key. A constraint, index or foreign key of the variant over a field it inherits is refused too, since its table has no column for it, and so is a reference to a field it inherits.
  */
 export function modelsWithoutRestatedBaseFields(
   definition: ContractDefinition,
@@ -353,8 +366,12 @@ export function modelsWithoutRestatedBaseFields(
     const namespaceId = modelNamespaceId(model, defaultNamespaceId);
     const baseFields = fieldsKeptByBase(base, definition);
     assertNoNameOfBase(model, base, baseFields, namespaceId);
-    if (model.sharesBaseTable === true) return { model, joinKeyFields: [] };
     const baseKey = base.id?.columns ?? [];
+    if (model.sharesBaseTable === true) {
+      const restatedKey = model.fields.filter((field) => baseKey.includes(field.columnName));
+      assertNotReferenced(model, base, restatedKey, definition);
+      return { model, joinKeyFields: [] };
+    }
     if (baseKey.length === 0) {
       throw contractError(
         'CONTRACT.VARIANT_TABLE_NEEDS_BASE_KEY',
@@ -405,6 +422,27 @@ export function modelsWithoutRestatedBaseFields(
       joinKeyFields.push(field.fieldName);
       return true;
     });
+    const restated = model.fields.filter(
+      (field) => !fields.includes(field) || joinKeyFields.includes(field.fieldName),
+    );
+    for (const relation of model.relations ?? []) {
+      const used = restated.find((field) => relation.on.parentColumns.includes(field.columnName));
+      if (used === undefined) continue;
+      throw contractError(
+        'CONTRACT.VARIANT_CONSTRAINT_ON_INHERITED_FIELD',
+        `Model "${model.modelName}" restates field "${used.fieldName}" of its base model "${base.modelName}", so it inherits the field, but its relation "${relation.fieldName}" uses it. A relation of a variant cannot use a field it inherits yet; declare the relation on the base model, or use a field of the variant's own.`,
+        {
+          meta: {
+            modelName: model.modelName,
+            baseModelName: base.modelName,
+            namespaceId,
+            tableName: model.tableName,
+            fieldName: used.fieldName,
+          },
+        },
+      );
+    }
+    assertNotReferenced(model, base, restated, definition);
     if (fields.length === model.fields.length) return { model, joinKeyFields };
     const kept = new Set(fields.map((field) => field.columnName));
     const dropped = model.fields.filter((field) => !kept.has(field.columnName));
@@ -435,7 +473,6 @@ export function modelsWithoutRestatedBaseFields(
         },
       );
     }
-    assertNotReferenced(model, base, dropped, definition);
     return { model: { ...model, fields }, joinKeyFields };
   });
 }
