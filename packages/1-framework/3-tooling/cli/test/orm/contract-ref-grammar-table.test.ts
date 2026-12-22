@@ -10,10 +10,7 @@ import {
   resolveFromForPlan,
   resolveToForPlan,
 } from '../../src/control-api/operations/plan-resolution';
-import {
-  liveSignatureUse,
-  resolveContractRef,
-} from '../../src/control-api/operations/ref-resolution';
+import { resolveContractRef } from '../../src/control-api/operations/ref-resolution';
 import type { CliStructuredError } from '../../src/utils/cli-errors';
 import { harness as offlineHarness } from './fixtures/migration-plan-project';
 import {
@@ -140,19 +137,8 @@ const ROWS: ReadonlyArray<{
   readonly '@empty': Outcome;
 }> = [
   {
-    argument: 'migration status --from, db migrate --dry-run --from',
-    resolve: viaLiveSignatureOr(
-      (input) => liveSignatureUse({ from: input, to: undefined }).liveOrigin,
-    ),
-    '@contract': ACCEPTED,
-    '@db': LIVE,
-    '@empty': ACCEPTED,
-  },
-  {
     argument: 'migration status --to, db migrate --dry-run --to',
-    resolve: viaLiveSignatureOr(
-      (input) => liveSignatureUse({ from: '@empty', to: input }).liveTarget,
-    ),
+    resolve: viaLiveSignatureOr(isLiveSignatureRef),
     '@contract': ACCEPTED,
     '@db': LIVE,
     '@empty': ACCEPTED,

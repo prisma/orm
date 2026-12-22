@@ -78,42 +78,16 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('resolves --from @contract offline', async () => {
-    const project = await projectWithOneMigration();
-    const db = fakeDatabase();
-
-    const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@contract'],
-      { cwd: project.dir },
-    );
-
-    expect(run.exitCode).toBe(0);
-    expect(db.counters.connections).toBe(0);
-    expect(statusHeadline(run)).toEqual('Up to date');
-    expect(run.presented?.data).toMatchObject({
-      spaces: [{ currentContract: HASH_HEAD, targetContract: HASH_HEAD }],
-    });
-  });
-
-  it('resolves --from and --to given as paths to migration directories', async () => {
+  it('resolves --to given as a path to a migration directory', async () => {
     const project = await projectWithTwoMigrations();
-    const db = fakeDatabase();
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(
-      [
-        'migration',
-        'status',
-        '--from',
-        `migrations/app/${DIR_HEAD}^`,
-        '--to',
-        `./migrations/app/${DIR_HEAD}/`,
-        '--json',
-      ],
+      ['migration', 'status', '--to', `./migrations/app/${DIR_HEAD}/`, '--json'],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
-    expect(db.counters.connections).toBe(0);
     expect(run.presented?.data).toMatchObject({
       spaces: [{ currentContract: HASH_BASE, targetContract: HASH_HEAD }],
     });
@@ -138,7 +112,7 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('reports the migration pending between the live signature and --to when --from is @db', async () => {
+  it('reports the migration pending between the live signature and --to', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({
       signatures: signaturesAt(HASH_BASE),
@@ -146,7 +120,7 @@ describe('migration status with reserved contract references', () => {
     });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@db', '--to', DIR_HEAD],
+      ['migration', 'status', '--to', DIR_HEAD],
       { cwd: project.dir },
     );
 
@@ -169,37 +143,12 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
-  it('reads the database only for the target when --from is a hash and --to is @db', async () => {
-    const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({
-      signatures: signaturesAt(HASH_HEAD),
-      ledger: [{ migrationHash: project.baseMigrationHash }],
-    });
-
-    const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_BASE, '--to', '@db', '--json'],
-      { cwd: project.dir },
-    );
-
-    expect(run.exitCode).toBe(0);
-    expect(db.counters.connections).toBe(1);
-    expect(run.presented?.data).toMatchObject({
-      spaces: [
-        {
-          currentContract: HASH_BASE,
-          targetContract: HASH_HEAD,
-          migrations: expect.not.arrayContaining([expect.objectContaining({ status: 'applied' })]),
-        },
-      ],
-    });
-  });
-
-  it('labels the database signature @db in the tree when --from is a hash and --to is @db', async () => {
+  it('labels the database signature @db in the tree for --to @db', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_BASE, '--to', '@db'],
+      ['migration', 'status', '--to', '@db'],
       { cwd: project.dir, isTty: { stdout: true, stderr: true } },
     );
     const dbLines = stripAnsi(run.stderr)
@@ -231,30 +180,12 @@ describe('migration status with reserved contract references', () => {
     expect(dbLines[0]).toContain('∅');
   });
 
-  it('reports no path when --from @contract is ahead of the database named by --to @db', async () => {
-    const project = await projectWithTwoMigrations();
-    const db = fakeDatabase({
-      signatures: signaturesAt(HASH_BASE),
-      ledger: [{ migrationHash: project.baseMigrationHash }],
-    });
-
-    const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@contract', '--to', '@db'],
-      { cwd: project.dir },
-    );
-
-    expect(run.exitCode).toBe(0);
-    expect(statusHeadline(run)).toEqual(
-      `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}). Run \`prisma-test migration plan --from ${HASH_HEAD} --to ${HASH_BASE} --name <name>\` to author one, or pass \`--to <contract>\` to pick a reachable target.`,
-    );
-  });
-
-  it('warns when --to @db reads a signature outside the graph and --from is a hash', async () => {
+  it('warns when --to @db reads a signature outside the graph', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_BASE, '--to', '@db'],
+      ['migration', 'status', '--to', '@db'],
       { cwd: project.dir },
     );
 
@@ -272,7 +203,7 @@ describe('migration status with reserved contract references', () => {
     const config = driverConfig(project);
 
     const run = await harness({ ...config, db: undefined }).run(
-      ['migration', 'status', '--from', HASH_HEAD, '--to', '@db', '--json'],
+      ['migration', 'status', '--to', '@db', '--json'],
       { cwd: project.dir },
     );
 
@@ -285,28 +216,10 @@ describe('migration status with reserved contract references', () => {
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining(
-              `migration status --from ${HASH_HEAD} --to @db --db $DATABASE_URL`,
-            ),
+            label: expect.stringContaining('migration status --to @db --db $DATABASE_URL'),
           }),
         ],
       },
-    });
-  });
-
-  it('errors with the connection-required envelope for --from @db without a connection', async () => {
-    const project = await projectWithOneMigration();
-    const config = driverConfig(project);
-
-    const run = await harness({ ...config, db: undefined }).run(
-      ['migration', 'status', '--from', '@db', '--json'],
-      { cwd: project.dir },
-    );
-
-    expect(run.exitCode).toBe(2);
-    expect(run.envelope).toMatchObject({
-      ok: false,
-      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
     });
   });
 });

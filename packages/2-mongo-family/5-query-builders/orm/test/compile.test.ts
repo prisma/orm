@@ -271,6 +271,8 @@ describe('compileMongoQuery', () => {
   it('orders stages: $match → $lookup → $sort → $skip → $limit → $project', () => {
     const state: MongoCollectionState = {
       filters: [MongoFieldFilter.eq('active', true)],
+      variantFilter: undefined,
+      whereAll: false,
       includes: [
         {
           relationName: 'posts',

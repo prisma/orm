@@ -8,8 +8,6 @@ import {
 import {
   errorDatabasePoliciesReadFailed,
   errorLedgerReadFailed,
-  errorSignatureReadFailed,
-  errorSignatureRowCorrupt,
   rethrowSignatureReadError,
   withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
@@ -45,14 +43,12 @@ import {
   type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaContractSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
   ContractCodecRegistry,
@@ -93,8 +89,6 @@ import {
   PRISMA_TABLES_SCHEMA,
   prismaTableLocation,
   qualifiedPrismaTable,
-  RELEASE_CANDIDATE_MARKER_TABLE,
-  RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
 } from '@internal/target-postgres/contract-free';
 import type {
   AddColumnAction,
@@ -150,6 +144,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
+import {
+  type PrismaTableRead,
+  releaseCandidateMarkerExists,
+  withReadAdvice,
+} from './prisma-table-read';
 import { reportedSqlType } from './reported-sql-type';
 import {
   config,
@@ -159,30 +158,24 @@ import {
   ledgerReadShape,
   mergeInvariants,
   NOW,
-  type PostgresSignatureDriver,
   PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   prismaTableExists,
   prismaTableHasColumns,
   signatures,
 } from './signature-ledger';
+import {
+  decodePostgresSignatureRow,
+  POSTGRES_SIGNATURES_TABLE,
+  readPostgresSignature,
+  SIGNATURES_READ,
+} from './signature-read';
 import { renderLoweredSql } from './sql-renderer';
 import type { PostgresContract } from './types';
 
-const POSTGRES_SIGNATURES_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.signatures);
 const POSTGRES_CONFIG_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.config);
 /** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
 const POSTGRES_DATABASE_CONFIG_LOCATION = `the table ${POSTGRES_CONFIG_TABLE}`;
 const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
-
-/** Whether the release candidates' table `prisma_contract.marker` is present, which says an earlier release left Prisma's own tables. */
-function releaseCandidateMarkerExists(driver: PostgresSignatureDriver): () => Promise<boolean> {
-  return () =>
-    prismaTableExists(
-      driver,
-      RELEASE_CANDIDATE_MARKER_TABLE,
-      RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
-    );
-}
 
 /** The contract store in the table `prisma.contract`, keyed by storage hash. */
 export const postgresContractStore: SqlContractStore<'postgres'> = {
@@ -217,40 +210,11 @@ export const postgresContractStore: SqlContractStore<'postgres'> = {
   },
 };
 
-function signatureRowDecodeWhy(detail: string): string {
-  return `Invalid contract signature row: ${detail}`;
-}
-
 /** Whether the role may read the policies column of `prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
 const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SELECT') AS "readable",
   pg_catalog.row_security_active(c.oid) AS "filtered"
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`;
-
-const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
-
-/** One of Prisma's own tables a command reads, and what it records, as the advice for a role that may not read it names them. */
-interface PrismaTableRead {
-  readonly location: string;
-  readonly records: string;
-  readonly refused: (options: {
-    readonly why: string;
-    readonly space: string | undefined;
-    readonly fix: string;
-    readonly cause: unknown;
-  }) => Error;
-}
-
-const SIGNATURES_READ: PrismaTableRead = {
-  location: POSTGRES_SIGNATURES_TABLE,
-  records: 'the contract signatures',
-  refused: ({ space, ...rest }) =>
-    errorSignatureReadFailed({
-      ...rest,
-      space: space ?? APP_SPACE_ID,
-      signatureLocation: POSTGRES_SIGNATURES_TABLE,
-    }),
-};
 
 const LEDGER_READ: PrismaTableRead = {
   location: POSTGRES_LEDGER_TABLE,
@@ -258,43 +222,6 @@ const LEDGER_READ: PrismaTableRead = {
   refused: (options) =>
     errorLedgerReadFailed({ ...options, ledgerLocation: POSTGRES_LEDGER_TABLE }),
 };
-
-/** The grants a role needs to read `table`, as the server's refusal names them; both when its message is not recognised, for example in another language. */
-function missingReadGrants(
-  table: PrismaTableRead,
-  message: string,
-): {
-  readonly text: string;
-  readonly count: number;
-} {
-  const usage = `USAGE on the schema ${PRISMA_TABLES_SCHEMA}`;
-  const select = `SELECT on the table ${table.location}`;
-  if (/permission denied for schema/i.test(message)) return { text: usage, count: 1 };
-  if (/permission denied for (?:table|relation)/i.test(message)) return { text: select, count: 1 };
-  return { text: `${usage} and ${select}`, count: 2 };
-}
-
-/** A read of one of Prisma's own tables the role may not make names the table and the grant, as the policies read does; any other failure keeps the generic advice. */
-async function withReadAdvice<T>(
-  table: PrismaTableRead,
-  operation: () => Promise<T>,
-  space: string | undefined,
-): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
-      const grants = missingReadGrants(table, error.message);
-      throw table.refused({
-        why: `The role that runs this command may not read the table ${table.location}, which records ${table.records}: ${error.message}`,
-        space,
-        fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
-        cause: error,
-      });
-    }
-    throw error;
-  }
-}
 
 function errorConfigUnreadable(
   why: string,
@@ -335,38 +262,6 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
         fix: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
       },
     );
-  }
-}
-
-/** A row of `prisma.signatures` in the form the SQL family's signature parser reads, whose `updated_at` is the row's `signed_at`. */
-function decodePostgresSignatureRow(row: unknown, space: string): Record<string, unknown> {
-  if (typeof row !== 'object' || row === null) {
-    const cause = new TypeError(`expected object signature row, got ${typeof row}`);
-    throw errorSignatureRowCorrupt({
-      why: signatureRowDecodeWhy(cause.message),
-      space,
-      signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      cause,
-    });
-  }
-  const { signed_at, invariants, ...record } = blindCast<
-    { readonly invariants: unknown; readonly signed_at?: unknown } & Record<string, unknown>,
-    'Postgres signature rows are object-shaped at this boundary'
-  >(row);
-  try {
-    return {
-      ...record,
-      ...ifDefined('updated_at', signed_at),
-      invariants: parsePostgresListText(invariants),
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw errorSignatureRowCorrupt({
-      why: signatureRowDecodeWhy(message),
-      space,
-      signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      cause: error,
-    });
   }
 }
 
@@ -479,10 +374,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
   ): Promise<ContractSignatureReadResult> {
-    const signatureContext = { space, signatureLocation: POSTGRES_SIGNATURES_TABLE };
-    return withSignatureReadErrorHandling(
-      () => withReadAdvice(SIGNATURES_READ, () => this.readSignatureResult(driver, space), space),
-      signatureContext,
+    return readPostgresSignature(
+      driver,
+      (query) => this.lower(query, { contract: undefined }),
+      space,
     );
   }
 
@@ -806,51 +701,6 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         })
         .build(),
     );
-  }
-
-  /**
-   * A signatures table in `prisma` that lacks a column the Prisma contract space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
-   */
-  private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
-    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver)))
-        ? { kind: 'earlier-contract' as const }
-        : { kind: 'no-table' as const };
-    }
-
-    if (
-      isPrismaContractSpace(space) &&
-      !(await prismaTableHasColumns(
-        driver,
-        PRISMA_TABLE_NAMES.signatures,
-        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
-      ))
-    ) {
-      return { kind: 'absent' as const };
-    }
-
-    const selected = isPrismaContractSpace(space)
-      ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
-      : [
-          signatures.core_hash,
-          signatures.profile_hash,
-          signatures.signed_at,
-          signatures.invariants,
-        ];
-    const signature = signatures
-      .select(...selected)
-      .where(signatures.space.eq(space))
-      .build();
-    const result = await execute(lower, driver, signature);
-    const row = result[0];
-    if (!row) return { kind: 'absent' as const };
-    try {
-      const decodedRow = decodePostgresSignatureRow(row, space);
-      return { kind: 'present' as const, record: parseContractSignatureRow(decodedRow) };
-    } catch (error) {
-      rethrowSignatureReadError(error, { space, signatureLocation: POSTGRES_SIGNATURES_TABLE });
-    }
   }
 
   /**

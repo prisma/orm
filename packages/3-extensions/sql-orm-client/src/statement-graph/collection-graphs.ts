@@ -16,6 +16,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,
   isAutoIncrementColumn,
+  resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
   type UniqueStructure,
@@ -44,7 +45,6 @@ import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
 import { ExistingRowCheck } from './existing-row-check';
-import { FilterCheck } from './filter-check';
 import { FilterData, keyCondition } from './filter-data';
 import { Find } from './find';
 import { Graph } from './graph';
@@ -86,6 +86,13 @@ import {
 import { UnionAll } from './union-all';
 import { pinsUniqueKey } from './unique-condition';
 import { WholeRows } from './whole-rows';
+import {
+  type CheckedVariant,
+  type CheckRefusals,
+  filterRefusals,
+  variantRefusals,
+  WrittenRowCheck,
+} from './written-row-check';
 
 export function updateAllGraph(
   collection: DescribeCollectionRowsOptions,
@@ -402,6 +409,7 @@ export function createAllGraph(
             operation: rows.length === 1 ? 'create' : 'createAll',
             modelName: collection.modelName,
           },
+          undefined,
         ),
     }),
   );
@@ -430,10 +438,15 @@ export function createGraph(
         shape: shapeOf(collection),
         variantValue: collection.state.variantValue,
         checkWritten: (inserted) =>
-          addFilterCheck(b, collection, inserted, identityColumnsOf(collection), 'create()', {
-            operation: 'create',
-            modelName: collection.modelName,
-          }),
+          addFilterCheck(
+            b,
+            collection,
+            inserted,
+            identityColumnsOf(collection),
+            'create()',
+            { operation: 'create', modelName: collection.modelName },
+            undefined,
+          ),
       },
     ),
   );
@@ -471,7 +484,7 @@ export function createVariantGraph(
   );
   const owner = { operation, modelName };
   for (const { base } of inserts) {
-    addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner);
+    addFilterCheck(b, collection, base, keyColumns, `${operation}()`, owner, undefined);
   }
   const callbacksMayChangeRows = rows.some(({ relationMutations }) => relationMutations.length > 0);
   if (state.selectedFields !== undefined || state.includes.length > 0 || callbacksMayChangeRows) {
@@ -556,7 +569,8 @@ export function upsertGraph(
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
   const readKey = upsertReadKey(collection, create, conflictColumns);
-  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
+  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner, conflictColumns);
+  addVariantRowCheck(b, collection, upserted, readKey, conflictColumns, owner);
   b.graph.setResult(
     readBack(b, modelOf(collection), upserted, readKey, {
       shape: shapeOf(collection),
@@ -577,43 +591,43 @@ function upsertReadKey(
   create: Readonly<Record<string, unknown>>,
   conflictColumns: readonly string[],
 ): readonly string[] {
-  const { context, state, modelName } = collection;
+  const { context } = collection;
   const identity = identityColumnsOf(collection);
   if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
     return identity;
   }
-  if (!hasCallerCondition(state)) {
-    return conflictColumns;
-  }
+  const refusals = upsertCheckRefusals(collection, conflictColumns);
   const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
-  if (nullColumn !== undefined) {
-    throw ormError(
-      'ORM.OPERATION_UNSUPPORTED',
-      `upsert() through a filtered collection on model "${modelName}" cannot check its row against the filter: its conflict column "${nullColumn}" is null, so the row cannot be read back by its conflict values, and without RETURNING the database does not report the row's key. Give the conflict column a value, or call upsert() on the collection without the filter.`,
-      { meta: { method: 'upsert()', model: modelName, reason: 'null-conflict-value' } },
-    );
+  if (refusals !== undefined && nullColumn !== undefined) {
+    throw refusals.nullConflictValue(nullColumn);
   }
   return conflictColumns;
 }
 
-/** Refuses a write through a filtered collection on a contract that does not require interactive transactions: the write and its check run in one, which rolls the write back when a row is outside the filter. */
-function requireInteractiveTransactions(
-  contract: Contract<SqlStorage>,
-  method: string,
-  modelName: string,
-): void {
-  if (interactiveTransactionsAvailable(contract)) {
-    return;
+/** The refusals of the check an upsert's row gets after the upsert: against the caller's filter when there is one, else against the variant's condition when the collection is narrowed to a variant, else none. */
+function upsertCheckRefusals(
+  collection: DescribeCollectionRowsOptions,
+  conflictColumns: readonly string[],
+): CheckRefusals | undefined {
+  if (hasCallerCondition(collection.state)) {
+    return filterRefusals('upsert()', collection.modelName);
   }
-  throw ormError(
-    'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(
-      `\`${method}\` through a filtered collection on model "${modelName}"`,
-      ['conn.interactiveTransactions'],
-      'It writes the rows, then reads them back with the filter in the same transaction, and rolls the write back when a row is outside the filter.',
-    ),
-    { meta: { capability: 'conn.interactiveTransactions', method, model: modelName } },
+  const variant = checkedVariantOf(collection);
+  return variant === undefined
+    ? undefined
+    : variantRefusals(variant, collection.modelName, conflictColumns);
+}
+
+function checkedVariantOf(collection: DescribeCollectionRowsOptions): CheckedVariant | undefined {
+  const { context, modelName, namespaceId, state } = collection;
+  const { variantFilter, variantValue } = state;
+  if (variantValue === undefined || variantFilter === undefined) {
+    return undefined;
+  }
+  const variant = resolvePolymorphismInfo(context.contract, namespaceId, modelName)?.variants.get(
+    variantValue,
   );
+  return variant === undefined ? undefined : { value: variantValue, modelName: variant.modelName };
 }
 
 /**
@@ -626,37 +640,120 @@ function addFilterCheck(
   keyColumns: readonly string[],
   method: string,
   owner: { readonly operation: string; readonly modelName: string },
+  upsertConflictColumns: readonly string[] | undefined,
 ): void {
-  const { context, state, modelName } = collection;
+  const { state, modelName } = collection;
   if (!hasCallerCondition(state)) {
     return;
   }
-  const model = modelOf(collection);
-  const { root } = model.tables;
-  if (keyColumns.length === 0) {
-    const table = root.storage.tableName;
-    throw ormError(
-      'ORM.ROW_IDENTITY_MISSING',
-      `Cannot check ${method} through a filtered collection of model "${modelName}": table "${table}" has no primary key, and no unique constraint whose columns are all NOT NULL, to read the written rows back by.`,
-      { meta: { model: modelName, table, method } },
-    );
-  }
-  requireInteractiveTransactions(context.contract, method, modelName);
-  const ast = selectAstOf(
-    context,
-    model,
+  const variant = checkedVariantOf(collection);
+  const otherVariant =
+    upsertConflictColumns === undefined ||
+    variant === undefined ||
+    state.variantFilter === undefined
+      ? undefined
+      : {
+          condition: {
+            filters: [state.variantFilter],
+            variantValue: variant.value,
+            variantFilter: state.variantFilter,
+          },
+          refusal: () => variantRefusals(variant, modelName, upsertConflictColumns).outside(1, 1),
+        };
+  addCheck(
+    b,
+    collection,
     {
-      ...emptyState(model.tables),
       filters: state.filters,
       variantValue: state.variantValue,
       variantFilter: state.variantFilter,
     },
-    'identity',
+    { written, keyColumns, owner },
+    filterRefusals(method, modelName),
+    otherVariant,
   );
-  const mappings = projectTableColumns(context.contract, root, keyColumns).map(
-    (column): ColumnMapping => [column, column],
+}
+
+/**
+ * Adds the check that the row an upsert on a variant wrote is a row of the variant. The variants share the model's key, so the upsert's conflict values can be held by a row of another variant, which the upsert would otherwise update. A caller's filter is checked before the upsert, by `addExistingRowCheck`, so this check is added only without one.
+ */
+function addVariantRowCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  written: NodeId,
+  keyColumns: readonly string[],
+  conflictColumns: readonly string[],
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { modelName, state } = collection;
+  const variant = checkedVariantOf(collection);
+  if (variant === undefined || state.variantFilter === undefined || hasCallerCondition(state)) {
+    return;
+  }
+  addCheck(
+    b,
+    collection,
+    {
+      filters: [state.variantFilter],
+      variantValue: variant.value,
+      variantFilter: state.variantFilter,
+    },
+    { written, keyColumns, owner },
+    variantRefusals(variant, modelName, conflictColumns),
+    undefined,
   );
-  const check = new FilterCheck(ast, mappings, owner, method);
+}
+
+function addCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  condition: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
+  {
+    written,
+    keyColumns,
+    owner,
+  }: {
+    readonly written: NodeId;
+    readonly keyColumns: readonly string[];
+    readonly owner: { readonly operation: string; readonly modelName: string };
+  },
+  refusals: CheckRefusals,
+  otherVariant:
+    | {
+        readonly condition: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>;
+        readonly refusal: () => Error;
+      }
+    | undefined,
+): void {
+  const { context } = collection;
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  if (keyColumns.length === 0) {
+    throw refusals.identityMissing(root.storage.tableName);
+  }
+  if (!interactiveTransactionsAvailable(context.contract)) {
+    throw refusals.capabilityMissing();
+  }
+  const keys = projectTableColumns(context.contract, root, keyColumns);
+  const keyRead = (
+    rows: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
+  ): SelectAst =>
+    selectAstOf(
+      context,
+      model,
+      { ...emptyState(model.tables), ...rows },
+      'identity',
+    ).withProjection(keys);
+  const mappings = keys.map((column): ColumnMapping => [column, column]);
+  const check = new WrittenRowCheck(
+    keyRead(condition),
+    mappings,
+    owner,
+    refusals,
+    otherVariant === undefined
+      ? undefined
+      : { ast: keyRead(otherVariant.condition), refusal: otherVariant.refusal },
+  );
   b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
 }
 
@@ -675,7 +772,9 @@ function addExistingRowCheck(
     return;
   }
   const { contract } = context;
-  requireInteractiveTransactions(contract, 'upsert()', collection.modelName);
+  if (!interactiveTransactionsAvailable(contract)) {
+    throw filterRefusals('upsert()', collection.modelName).capabilityMissing();
+  }
   const model = modelOf(collection);
   const { root } = model.tables;
   const columns = projectTableColumns(contract, root, conflictColumns);
@@ -690,23 +789,40 @@ function addExistingRowCheck(
   const existing = locked(
     SelectAst.from(root.tableSource(contract)).withProjection(columns).withWhere(condition),
   );
-  const filtered = selectAstOf(
-    context,
-    model,
-    {
-      ...emptyState(model.tables),
-      filters: state.filters,
-      variantValue: state.variantValue,
-      variantFilter: state.variantFilter,
-    },
-    'identity',
-  );
-  const inside = locked(
-    filtered.withWhere(
-      filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
-    ),
-  );
-  const check = new ExistingRowCheck(existing, inside, owner);
+  const rowsMatching = (
+    filter: Pick<CollectionState, 'filters' | 'variantValue' | 'variantFilter'>,
+  ): SelectAst => {
+    const filtered = selectAstOf(
+      context,
+      model,
+      { ...emptyState(model.tables), ...filter },
+      'identity',
+    );
+    return locked(
+      filtered.withWhere(
+        filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
+      ),
+    );
+  };
+  const inside = rowsMatching({
+    filters: state.filters,
+    variantValue: state.variantValue,
+    variantFilter: state.variantFilter,
+  });
+  const variant = checkedVariantOf(collection);
+  const variantFilter = state.variantFilter;
+  const ofVariant =
+    variant === undefined || variantFilter === undefined
+      ? undefined
+      : {
+          rows: rowsMatching({
+            filters: [variantFilter],
+            variantValue: variant.value,
+            variantFilter,
+          }),
+          refusal: variantRefusals(variant, collection.modelName, conflictColumns).outside,
+        };
+  const check = new ExistingRowCheck(existing, inside, owner, ofVariant);
   b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
 }
 

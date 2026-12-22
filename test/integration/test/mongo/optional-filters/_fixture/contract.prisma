@@ -1,0 +1,16 @@
+// use prisma-8
+
+model Article {
+  id        ObjectId @id @map("_id")
+  tenantId  Int
+  status    String
+  title     String
+  slug      String
+  stock     Int
+  published Boolean
+  authorId  Int?
+  createdAt DateTime
+  tags      String[]
+
+  @@map("articles")
+}

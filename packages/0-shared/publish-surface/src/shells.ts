@@ -723,6 +723,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'ir',
             'migration',
             'pack',
+            'prisma-tables',
             'psl-build',
             'psl-infer',
             'runtime',

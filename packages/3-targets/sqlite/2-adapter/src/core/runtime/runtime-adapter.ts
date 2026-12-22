@@ -51,13 +51,9 @@ const sqliteRuntimeAdapterDescriptor: Omit<
   mutationDefaultGenerators: createSqliteMutationDefaultGenerators,
   rawCodecInferer: sqliteRawCodecInferer,
   create(stack): SqliteRuntimeAdapterInstance {
+    assembleDataTypes([stack.target, stack.adapter, ...stack.extensions]);
     const codecRegistry = assembleSqliteCodecRegistry(stack.target, stack.extensions);
-    return createSqliteAdapterWithCodecRegistry(
-      codecRegistry,
-      assembleDataTypes([stack.target, stack.adapter, ...stack.extensions]).declared.map(
-        ({ type }) => type,
-      ),
-    );
+    return createSqliteAdapterWithCodecRegistry(codecRegistry);
   },
 };
 
