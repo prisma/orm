@@ -21,6 +21,21 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\bsubjectsOfCalls\s*\('
+  - id: upsert-refuses-another-unique-index
+    summary: |
+      On MySQL and MariaDB, `upsert()` in the SQL ORM client is refused with `ORM.CAPABILITY_MISSING` when the `create` values can also collide on another unique index of the table, as it already was for another unique constraint or primary key. These databases apply the update to a row that collides on any unique key, so such a call could update a row `conflictOn` does not name.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.upsert\s*(?:\?\.)?\('
+  - id: index-type-without-column-order
+    summary: |
+      `prisma contract emit` refuses a `sort(...)` column on an index whose type has no column order, such as `gin`, `gist` or `hash`, with `CONTRACT.INDEX_INVALID`. PostgreSQL refused to create such an index before.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@index\([^\n]*\bsort\([^\n]*\btype\s*:\s*"(?!btree")'
+        - '@@index\([^\n]*\btype\s*:\s*"(?!btree")[^\n]*\bsort\('
 ---
 
 ## `required-capabilities-beside-schema-takes-the-path`
@@ -34,3 +49,20 @@ Where code reads an index constraint's `fields` as names, read each with `typeof
 ## `subjects-of-calls-takes-moved-variants`
 
 Pass `movedVariants` beside `removedVariants`. A planner that never moves a variant between its base's table and a table of its own passes `[]`.
+
+## `upsert-refuses-another-unique-index`
+
+MySQL and MariaDB only. The error names the other key. Where a call is refused, find the row by its conflict fields and write it in a transaction, so that only that row can be updated:
+
+```ts
+await db.transaction(async (tx) => {
+  const updated = await tx.orm.User.where({ email }).updateFirst(update);
+  if (updated === null) await tx.orm.User.create({ ...create, email });
+});
+```
+
+`updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
+
+## `index-type-without-column-order`
+
+Remove the `sort(...)` and write the plain field, or leave out `type:` if a B-tree index is meant, which keeps the order. The error names the index and the column. No database has the index as it was written, so nothing changes in a database that Prisma migrated.

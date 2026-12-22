@@ -82,6 +82,14 @@ changes:
       glob: "**/*.prisma"
       matches:
         - 'sort\([^)]*\bnulls\s*:\s*(?:First|Last)'
+  - id: index-type-without-column-order
+    summary: |
+      `prisma contract emit` refuses a `sort(...)` column on an index whose type has no column order, such as `gin`, `gist` or `hash`, with `CONTRACT.INDEX_INVALID`. PostgreSQL refused to create such an index before.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@index\([^\n]*\bsort\([^\n]*\btype\s*:\s*"(?!btree")'
+        - '@@index\([^\n]*\btype\s*:\s*"(?!btree")[^\n]*\bsort\('
   - id: removed-renamed-type-names
     summary: |
       The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. This covers an extension's own contract and its example and test projects.
@@ -115,6 +123,22 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?:\.\s*defaultSql|\[\s*[''"`]defaultSql[''"`]\s*\])\s*(?:\?\.\s*)?\('
+  - id: citext-column-removed
+    summary: |
+      `citextColumn` is no longer exported from `@prisma/orm-postgres-contrib/citext/column-types`. Use `citext`, from the same entrypoint: `citextColumn()` becomes `citext()`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\{[^{}]*(?<![\w$])citextColumn(?![\w$])[^{}]*\}\s*from\s*[''"]@prisma/orm-postgres-contrib/citext/column-types[''"]'
+        - '\.\s*citextColumn(?![\w$])'
+  - id: citext-extension-descriptor-removed
+    summary: |
+      `citextExtensionDescriptor` is no longer exported by name from `@prisma/orm-postgres-contrib/citext/control`. The default export is the same descriptor.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\{[^{}]*(?<![\w$])citextExtensionDescriptor(?![\w$])[^{}]*\}\s*from\s*[''"]@prisma/orm-postgres-contrib/citext/control[''"]'
+        - '\.\s*citextExtensionDescriptor(?![\w$])'
   - id: removed-scalar-type-set-keys
     summary: |
       The scalar type sets a target or the SQL family exports no longer hold the removed names. `sqliteScalarTypeConstructors`, from `@prisma/orm-target-sqlite/target` and `@prisma/orm-target-sqlite/target/control`, has no `BigIntNumber`. The `sql` namespace that `sqlTargetTypeConstructors(...)`, from `@prisma/orm-family-sql/family/pack`, returns has no `String`. The `authoring.type` of each target's pack and control descriptor, and of `prisma7PostgresBinding` from `@prisma/orm-target-postgres/target/prisma7-binding`, no longer holds the PostgreSQL names, SQLite's `BigIntNumber`, MongoDB's `Int64` or `sql.String`. Code that reads one of those keys reads `undefined` now, or fails to compile.
@@ -325,6 +349,14 @@ changes:
       matches:
         - '\bCollectionState\b'
         - '\bemptyState\b'
+  - id: distinct-and-group-columns-are-column-references
+    summary: |
+      In the SQL ORM client, `CollectionState.distinct` and `distinctOn`, `GroupedCollection.groupByColumns`, and the `column` of an `AggregateSelector` and of an `IncludeScalar`, hold column references (`ColumnRef`, with the table and the column) instead of column names. `ref.column` gives the old name.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.(?:distinct|distinctOn|groupByColumns)\b(?!\s*\()'
+        - '\bAggregateSelector\b|\bIncludeScalar\b|kind:\s*[''"](?:aggregate|includeScalar)[''"]'
   - id: creates-honor-where
     summary: |
       In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys (per row on an MTI variant), and for an upsert one or two before the write and one after.
@@ -363,6 +395,13 @@ changes:
       matches:
         - '\.upsert\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
         - '\[[''"]upsert[''"]\]'
+  - id: upsert-refuses-another-unique-index
+    summary: |
+      On MySQL and MariaDB, `upsert()` in the SQL ORM client is refused with `ORM.CAPABILITY_MISSING` when the `create` values can also collide on another unique index of the table, as it already was for another unique constraint or primary key. These databases apply the update to a row that collides on any unique key, so such a call could update a row `conflictOn` does not name.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.upsert\s*(?:\?\.)?\('
   - id: variant-collection-class-refused
     summary: |
       In the SQL ORM client, a custom collection class can no longer be registered for a variant model, a model declared with `@@base`. `collections: { Bug: BugCollection }` is a type error, and creating a client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Move methods that use only base fields to a class for the base model, and turn methods that use the variant's own fields into fragments made with `db.orm.public.Bug.fragment(...)`.
@@ -382,7 +421,7 @@ changes:
         - 'Parameters<typeof [^>]*\.where>'
   - id: mongo-write-with-an-empty-filter-is-refused
     summary: |
-      The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition, such as after `where({})` or `variant(...)` alone. `where(all())` lets the four bulk writes change every document.
+      The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition. A write after `variant(...)` alone is newly refused; one after `where({})` was refused before with a plain error. `where(all())` lets the four bulk writes change every document.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -410,7 +449,7 @@ Skip any entry whose `detection` finds nothing. An entry that names a "target" o
 5. **Emit once** in each project, and plan a migration where the storage hash changed: "Emit, plan and sign".
 6. **Extension code:** "Names and signatures an extension uses", "Middleware and collection methods", then "Code that adds a database".
 7. **ORM code** in the extension, its examples and its tests: "ORM client, SQL", "ORM client, MongoDB".
-8. Type-check, test, build and publish. In the release notes, tell applications what they must declare (`pack-declares-no-extension`), and that they sign each database once with `prisma db sign --no-advance-ref` after `prisma db migrate`, as the application guide of this release says.
+8. Type-check, test, build and publish. In the release notes, tell applications what they must declare (`pack-declares-no-extension`), and that their databases must be signed again, as the application guide of this release says.
 
 # Install
 
@@ -467,7 +506,7 @@ The extension package "<id>" (version <version>) in your extensions list declare
 2. If the contract now describes nothing your extension installs in the database (no tables, types or other objects), remove the contract space: delete `contractSpace` from the control descriptor, the contract source and its emitted `contract.json` and `contract.d.ts`, the `migrations/` folder, and the `prisma.config.ts` that emitted them. Keep the codecs, data types, query operations and codec control hooks. pgvector, PostGIS and citext do this.
 
    Otherwise plan a migration from the old head to the new contract. Because the old head declared the extension and the new one does not, the plan holds a `dropExtension` operation. Remove it from the migration's `operations` in `migration.ts` and run the file with `node`: the application's contract now creates and keeps the extension, and a drop would fail while its columns exist, or remove it from a database that still needs it.
-3. Tell your users, in your README and release notes, to declare the extension in their contract, for example `namespace unbound { extension vector {} }` to accept it wherever their connection's search path finds it, or `extension vector {}` for schema `public`. Their columns name your types with no schema, so the extension's schema must be on the search path of the connections that run migrations and queries. Also tell those who already have migrations to put `this.createExtension({ extension: '<name>' })` before the first operation in them that uses your type, and to run that `migration.ts` with `node`: your own migration no longer creates the extension first, so without this a new database stops with `type "<type>" does not exist`.
+3. Tell your users, in your README and release notes, to declare the extension in their contract, normally `extension <name> {}` for schema `public`, which works on every new database. A database that has the extension in another schema needs that one named, as in `namespace extensions { extension <name> {} }`. An extension that installs only into a schema of its own, as `pg_search` does into `paradedb`, is declared as `namespace unbound { extension <name> {} }`, which accepts it wherever the search path finds it. Their columns name your types with no schema, so the extension's schema must be on the search path of the connections that run migrations and queries. Also tell those who already have migrations to put `this.createExtension({ schema: 'public', extension: '<name>' })` before the first operation in them that uses your type, and to run that `migration.ts` with `node`: your own migration no longer creates the extension first, so without this a new database stops with `type "<type>" does not exist`. For an extension declared in `namespace unbound`, leave `schema` out of the call.
 
 An application that composed the old version keeps a signature row for your space. Once `contract emit` has removed the space's folder, the next `db init`, `db update` or `db migrate` that applies a migration removes the row, and so does a `db sign` in which every space signs; until then the row is harmless.
 
@@ -482,7 +521,7 @@ Read nothing from the `contractSpace` of these descriptors: there is none. A tes
 | `postgres15` to `postgres18`, and a PostgreSQL contract that lists no capabilities | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
 | `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
 
-You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`: the contract the extension ships, and those of its example and test projects. The `storageHash` stays the same, so no migration is needed.
+You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`: the contract the extension ships, and those of its example and test projects. The `storageHash` stays the same, so no migration is needed. A PostgreSQL contract that lists no capabilities gets the default list, so its `profileHash` changes too; we recommend that you write its list, such as `+postgres17` and `+postgresDriver`.
 
 A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
 
@@ -542,6 +581,10 @@ Search for these calls now, and change the capability list where one of the firs
 - **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and nothing needs to change.
 - **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`.
 - **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
+
+## `index-type-without-column-order`
+
+Remove the `sort(...)` and write the plain field, or leave out `type:` if a B-tree index is meant, which keeps the order. The error names the index and the column. No database has the index as it was written, so nothing changes in a database that Prisma migrated.
 
 ## `removed-renamed-type-names` and `removed-renamed-type-helpers`
 
@@ -628,11 +671,37 @@ A `sql` value stores its canonical text, while `.defaultSql()` stored the string
 
 1. Run `prisma contract emit` once in the extension and in each example and test project.
 2. Where `storageHash` changed, plan a migration, in the extension's own `migrations/` for the contract it ships. It changes when a PostgreSQL extension moves between contracts (`pack-declares-no-extension`), for some rewritten defaults (`remove-default-sql`), and, on PostgreSQL, for a required field of a variant that shares its base's table: the contract now has a check for it, which the database refuses while a row of the variant holds NULL there (`prisma migration plan --backfill <Model>.<field>` fills such rows in the migration).
-3. An example or test project that uses pgvector, PostGIS or citext declares the extension itself, for example `namespace unbound { extension vector {} }`. If it already has migrations, put `this.createExtension({ extension: 'vector' })` before the first operation in them that uses the type, and run that `migration.ts` with `node`; otherwise a new database stops with `type "vector" does not exist`. For a named schema other than `public`, add `schema: '<name>'` and put `this.createSchema({ schema: '<name>' })` before it.
+3. An example or test project that uses pgvector, PostGIS or citext declares the extension itself, normally `extension vector {}`, for schema `public`. If it already has migrations, put `this.createExtension({ schema: 'public', extension: 'vector' })` before the first operation in them that uses the type, and run that `migration.ts` with `node`; otherwise a new database stops with `type "vector" does not exist`. For another named schema, name it there and put `this.createSchema({ schema: '<name>' })` before it. For `namespace unbound`, leave `schema` out.
 4. Commit what these commands wrote, including deleted folders and rewritten snapshots.
-5. For each example or test database that is not created anew, run `prisma db migrate`, then `prisma db sign --no-advance-ref` once: its signature records the old capability list, and `db migrate` signs for the new one only where it applies a migration. MongoDB needs no sign. SQLite needs one only if you changed the capability list.
+5. For each example or test database that is not created anew: in a project with no migrations, run `prisma db update`, which also signs. In a project that keeps migrations, run `prisma db migrate`, then `prisma db sign --no-advance-ref` once: its signature records the old capability list, and `db migrate` signs for the new one only where it applies a migration. MongoDB needs no sign. SQLite needs one only if you changed the capability list.
 
 # Names and signatures an extension uses
+
+## `citext-column-removed`
+
+```typescript
+// before
+import { citextColumn } from '@prisma/orm-postgres-contrib/citext/column-types';
+email: field.column(citextColumn()),
+
+// after
+import { citext } from '@prisma/orm-postgres-contrib/citext/column-types';
+email: field.column(citext()),
+```
+
+If the file already uses the name `citext`, for example for the pack, rename one of the two imports, such as `import citextPack from '@prisma/orm-postgres-contrib/citext/pack'`.
+
+## `citext-extension-descriptor-removed`
+
+```typescript
+// before
+import { citextExtensionDescriptor } from '@prisma/orm-postgres-contrib/citext/control';
+
+// after
+import citext from '@prisma/orm-postgres-contrib/citext/control';
+```
+
+Rename the uses in the file to the name you import it under. An import through a namespace (`import * as control`) reads `control.default`.
 
 ## `removed-scalar-type-set-keys`
 
@@ -686,6 +755,8 @@ Code that passes `db.runtime()` to a prepared statement's `query` or `execute`, 
 ## `lints-and-budgets-middleware-removed`
 
 Remove these names from imports, each `lints(…)` and `budgets(…)` call, and each use of a value one of those calls returned, such as an entry in a `middleware` array. Remove a `middleware` option left empty, helpers that only built these middleware, and comments or README text that mention them or their settings.
+
+Also remove `mode: 'permissive'` or `mode: 'strict'` from a client, unless a middleware of your own reads `ctx.mode`.
 
 ## `lint-and-budget-error-codes-removed`
 
@@ -966,6 +1037,12 @@ Code that builds a `CollectionState` object property by property must add `where
 
 Code that builds a `CollectionState` itself, in place of spreading `emptyState(...)` or a collection's `state`, sets `whereCalled`: `true` when the state stands for a collection after `where`, otherwise `false`. A nested `updateAll` or `deleteAll` whose state has `whereCalled: true` and no condition is refused, as `where({}).deleteAll()` is. Code that only reads the state is unchanged.
 
+## `distinct-and-group-columns-are-column-references`
+
+In every file matched by `detection`, find code that reads `distinct` or `distinctOn` from a collection's `state`, `groupByColumns` from a `GroupedCollection`, or `column` from an aggregate selector (`{ kind: 'aggregate', fn, column }`) or a scalar include reducer (`{ kind: 'includeScalar', fn, column, state }`), and code that builds any of them. Calls of the methods `distinct(...)` and `distinctOn(...)` are unchanged; the pattern leaves them out.
+
+Each entry is now a `ColumnRef` from `@prisma/orm-family-sql/relational-core/ast`, which names the table alias and the column, because after `variant(...)` a column can be on the variant's own table. Where the code used the entries as column names, read `ref.column`. Where it builds a state or a selector by hand, write `table.column(name)`, or `ColumnRef.of(alias, name)` with the alias of the table in the collection's state, the root table's or the variant's.
+
 ## `creates-honor-where`
 
 In every file matched by `detection` in an extension, its example projects or its test projects, find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection filtered with `where()` or `whereUnique()`, whether in one chain or through a variable or a query fragment that adds the filter. For each:
@@ -1036,6 +1113,19 @@ Because of the check, an `upsert()` on a variant without a filter now runs one m
 - **Update that row, as the call did before.** Keep the `upsert()`. When it rejects with that error, apply the same update through the model's collection without `variant()`, keeping every `where()` condition of the original call and adding one on the conflict values, such as `db.orm.public.Task.where({ tenantId }).where({ id: 1 }).updateFirst({ title: 'Dishes' })` for a call made with `where({ tenantId })`. Dropping the call's conditions could update a row the call was not allowed to reach, such as another tenant's. The update returns a row of the base model, or `null` when no row matches.
 
 The MongoDB ORM is unchanged.
+
+## `upsert-refuses-another-unique-index`
+
+MySQL and MariaDB only. The error names the other key. Where a call is refused, find the row by its conflict fields and write it in a transaction, so that only that row can be updated:
+
+```ts
+await db.transaction(async (tx) => {
+  const updated = await tx.orm.User.where({ email }).updateFirst(update);
+  if (updated === null) await tx.orm.User.create({ ...create, email });
+});
+```
+
+`updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
 
 ## `variant-collection-class-refused`
 

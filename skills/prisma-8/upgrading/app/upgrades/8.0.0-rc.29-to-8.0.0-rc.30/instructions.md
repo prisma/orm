@@ -9,6 +9,13 @@ changes:
       glob: "**/{package.json,pnpm-workspace.yaml}"
       matches:
         - '@prisma/cli-engine(?:@[^''"\s:]*)?[''"]?\s*:(?!\s*[''"]?0\.12\.5[''"]?\s*(?:[,}\r\n#]|$))'
+  - id: yarn-management-api-sdk-range
+    summary: |
+      With Yarn, a `package.json` that lists `@prisma/management-api-sdk` at an exact version, as Yarn apps made by create-prisma do, makes Yarn install `@prisma/orm-toolchain` twice, and every ORM command stops with `CLI.SECOND_PACKAGE_COPY`. Write the range the new `prisma` version lists.
+    detection:
+      glob: "**/package.json"
+      matches:
+        - '"@prisma/management-api-sdk"\s*:\s*"\d'
   - id: format-version-0-refused
     summary: |
       A `migration.json` or a ref file without `"formatVersion"`, as a release candidate wrote it, is refused with `MIGRATION.FORMAT_VERSION_MISSING`, and a `contract.json` or snapshot with `"schemaVersion"` in its place with `CONTRACT.FORMAT_VERSION_MISSING`. Release candidates up to `8.0.0-rc.29` read such a file. Run the script of the `stored-files-format-version` change in the `8.0.0-rc.25` to `8.0.0-rc.26` guide, which adds the version to each file and changes no hash.
@@ -61,6 +68,14 @@ changes:
       glob: "**/*.prisma"
       matches:
         - 'sort\([^)]*\bnulls\s*:\s*(?:First|Last)'
+  - id: index-type-without-column-order
+    summary: |
+      `prisma contract emit` refuses a `sort(...)` column on an index whose type has no column order, such as `gin`, `gist` or `hash`, with `CONTRACT.INDEX_INVALID`. PostgreSQL refused to create such an index before.
+    detection:
+      glob: "**/*.prisma"
+      matches:
+        - '@@index\([^\n]*\bsort\([^\n]*\btype\s*:\s*"(?!btree")'
+        - '@@index\([^\n]*\btype\s*:\s*"(?!btree")[^\n]*\bsort\('
   - id: declare-extension-for-pack
     summary: |
       pgvector (`@prisma/orm-extension-pgvector`), PostGIS (`@prisma/orm-extension-postgis`) and citext (`@prisma/orm-postgres-contrib/citext`) no longer declare or create their PostgreSQL extension. The application's contract declares it, in the schema the application chooses. Without the declaration, the first migration that creates a column of the extension's type fails with `type "vector" does not exist` and rolls back.
@@ -78,6 +93,22 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs}"
       matches:
         - "prisma7Schema\\("
+  - id: citext-column-removed
+    summary: |
+      `citextColumn` is no longer exported from `@prisma/orm-postgres-contrib/citext/column-types`. Use `citext`, from the same entrypoint: `citextColumn()` becomes `citext()`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\{[^{}]*(?<![\w$])citextColumn(?![\w$])[^{}]*\}\s*from\s*[''"]@prisma/orm-postgres-contrib/citext/column-types[''"]'
+        - '\.\s*citextColumn(?![\w$])'
+  - id: citext-extension-descriptor-removed
+    summary: |
+      `citextExtensionDescriptor` is no longer exported by name from `@prisma/orm-postgres-contrib/citext/control`. The default export is the same descriptor.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\{[^{}]*(?<![\w$])citextExtensionDescriptor(?![\w$])[^{}]*\}\s*from\s*[''"]@prisma/orm-postgres-contrib/citext/control[''"]'
+        - '\.\s*citextExtensionDescriptor(?![\w$])'
   - id: removed-renamed-type-names
     summary: |
       The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. The script rewrites each to its replacement; the contract does not change.
@@ -124,6 +155,14 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?=[\s\S]*\bmodel\s*\()[\s\S]*\b(?:discriminator|variants|base)\s*:'
+  - id: sqlite-unique-index-in-migrations
+    summary: |
+      On SQLite, `createIndex` in a migration now takes `unique: true`, and the planner writes it for `@@index(..., unique: true)`. Up to `8.0.0-rc.29` the planned migration created the index without `UNIQUE`, so applying it failed with `MIGRATION.SCHEMA_VERIFY_FAILED`. Such a migration needs `unique: true` added by hand.
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '@@index\([^\n]*\bunique\s*:\s*true'
+        - '\bindex\s*\([\s\S]{0,300}?\bunique\s*:\s*true'
   - id: required-variant-field-check
     summary: |
       On PostgreSQL, a required field of a variant that shares its base model's table (a model with `@@base(...)` and no `@@map`) is now enforced, when Prisma manages the base table (no `@@control(external)`), by a check on the base table, such as `"type" NOT IN ('bug') OR "severity" IS NOT NULL`. The contract's storage hash changes, so the next `prisma db update` or `prisma migration plan` adds the check. Earlier releases stored such a field in a nullable column with nothing enforcing it, so rows of the variant may hold NULL in it; applying the check then stops before changing anything, names the field and gives the `--backfill` route.
@@ -256,6 +295,27 @@ changes:
       matches:
         - '\.upsert\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
         - '\[[''"]upsert[''"]\]'
+  - id: upsert-refuses-another-unique-index
+    summary: |
+      On MySQL and MariaDB, `upsert()` in the SQL ORM client is refused with `ORM.CAPABILITY_MISSING` when the `create` values can also collide on another unique index of the table, as it already was for another unique constraint or primary key. These databases apply the update to a row that collides on any unique key, so such a call could update a row `conflictOn` does not name.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\.upsert\s*(?:\?\.)?\('
+  - id: variant-keeps-select-and-include
+    summary: |
+      In the SQL ORM client, `variant(...)` after `select(...)` or `include(...)` keeps the selected fields and the included relations in the result type, as the rows already did. Code that reads a field the selection leaves out no longer compiles, and casts that worked around the old type can be removed.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
+  - id: variant-update-applies-both-tables-defaults
+    summary: |
+      In the SQL ORM client, an update after `variant(...)` that sets a field of either table applies the update defaults of the variant's own table too, such as an `updatedAt` field in it. No code change is needed unless something relied on that field staying as it was.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.variant\s*\('
   - id: variant-collection-class-refused
     summary: |
       In the SQL ORM client, a custom collection class can no longer be registered for a variant model, a model declared with `@@base`. `postgres({ contract, url, collections: { Bug: BugCollection } })` is a type error, and creating the client with it throws `ORM.ARGUMENT_INVALID`, which names the base model. Move methods that use only base fields to a class for the base model, and turn methods that use the variant's own fields into fragments made with `db.orm.public.Bug.fragment(...)`.
@@ -289,7 +349,7 @@ changes:
         - 'Parameters<typeof [^>]*\.where>'
   - id: mongo-write-with-an-empty-filter-is-refused
     summary: |
-      The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition, such as after `where({})`, a filter object that came out empty, or `variant(...)` alone, which used to count. To change every document on purpose, write `where(all())`, with `all` from `@prisma/orm-mongo/orm`; it does not satisfy `updateFirst`, `deleteFirst` or `upsert`.
+      The MongoDB ORM's `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `updateFirst`, `deleteFirst` and `upsert` throw `ORM.WHERE_MISSING` when the collection has no condition. A write after `variant(...)` alone is newly refused, because the variant used to count as a condition. A write after `where({})`, or a filter object that came out empty, was refused before with a plain error, and now has this code. To change every document on purpose, write `where(all())`, with `all` from `@prisma/orm-mongo/orm`; it does not satisfy `updateFirst`, `deleteFirst` or `upsert`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -455,24 +515,26 @@ changes:
 
 # Order of the steps
 
+First find out how the project changes its databases, because the deploy differs. **It keeps migrations** if `migrations/app/` holds migration directories. **It has no migrations** if that folder holds only `refs/`, or does not exist, as in a project fresh from `prisma orm init`; it changes each database with `prisma db update`. **Another tool migrates it** if, for example, the project still runs Prisma 7's migrations; Prisma 8 only signs the database.
+
 Every project does the steps marked "all". Skip any other step whose condition the project does not meet, and any entry whose `detection` finds nothing.
 
 1. **Before you upgrade, with the release you are on now** (all): bring every database to `8.0.0-rc.29`, with no pending migration ("Before you upgrade").
-2. **Bump and install** (all): fix the `@prisma/cli-engine` pins (`engine-pin-moves-to-0-12-5`), move every `@prisma/orm-*` package, `prisma` and every extension together, and install once.
+2. **Bump and install** (all): fix the `@prisma/cli-engine` pins (`engine-pin-moves-to-0-12-5`) and, with Yarn, `@prisma/management-api-sdk` (`yarn-management-api-sdk-range`), move every `@prisma/orm-*` package, `prisma` and every extension together, and install once.
 3. **Stored files**, only if a file lacks its format version (`format-version-0-refused`). Do this before any other `prisma` command.
 4. **Change the contract source**, without emitting yet: "The contract source". All the changes there go into one emit.
-5. **Emit once** (all), then **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
+5. **Emit once** (all), then, if the project keeps migrations, **plan at most one migration**: "Emit and plan". Plan before you run `prisma db update` or `prisma db sign` on any database: both can move the `db` ref the plan starts from.
 6. **Application code**, then type-check and test: "ORM client, SQL", "ORM client, MongoDB", "SQL query builder", "Clients, runtimes and middleware".
 7. **Scripts, CI and code that reads command output**: "Command output and errors".
-8. **Deploy**, then sign each database once: "Deploy and sign every database". The other sections do not repeat it.
+8. **Deploy**: "Deploy and sign every database". A project that keeps migrations runs `prisma db migrate` and then signs each database once; one with no migrations runs `prisma db update` instead; where another tool migrates, only the sign is needed. The other sections do not repeat it.
 
 Which databases need what:
 
 | Project | Migration | `db sign` after the deploy |
 | --- | --- | --- |
-| PostgreSQL | Only if the storage hash changes, as "Emit and plan" says | Yes, unless the emit changed no `profileHash` and no extension has a contract of its own |
+| PostgreSQL | Only if the project keeps migrations and the storage hash changes, as "Emit and plan" says | Yes, if the project keeps migrations or another tool migrates the database (`prisma db update` signs by itself), unless the emit changed no `profileHash` and no extension has a contract of its own |
 | MySQL, MariaDB | As above | As above |
-| SQLite | As above | Only if you changed the capability list |
+| SQLite | As above | As for PostgreSQL, but only if you changed the capability list |
 | MongoDB | None | No |
 
 # Before you upgrade
@@ -483,6 +545,8 @@ Do both with `8.0.0-rc.29` installed:
 - **Apply every pending migration,** the application's and every extension's. This matters most for a project that uses `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis` or `@prisma/orm-postgres-contrib/citext`: this release removes those packages' own migrations.
 
 If you cannot reach a database, ask the user to confirm both for it.
+
+If the project uses an extension package that is not published with Prisma ORM, check that it has a version for this release. None works yet for ParadeDB (`@prisma/orm-extension-paradedb`): see `declare-extension-for-pack`. Without one, stop here, change nothing, and tell the user.
 
 # Install
 
@@ -508,6 +572,10 @@ Change every other `@prisma/cli-engine` version, such as `0.12.4`, `0.12.3`, `0.
 - **A workspace-root pin that an ORM package uses.** For example, a root `package.json` lists `"devDependencies": { "@prisma/cli-engine": "0.11.0" }`, and `apps/web` lists `@prisma/orm-postgres` and takes the engine from the root: change the root pin to `0.12.5`.
 
 Projects assembled by the `prisma` CLI resolve the engine automatically.
+
+## `yarn-management-api-sdk-range`
+
+This applies to Yarn. If your `package.json` lists `@prisma/management-api-sdk` at an exact version, such as `"1.119.0"`, change it to the range that the `prisma` version you are moving to lists in its `dependencies`, such as `"^1.126.0"`, and run `yarn install`. Take the range from that `prisma` version, not from this example. Otherwise Yarn installs `@prisma/orm-toolchain` twice, and every ORM command stops with `CLI.SECOND_PACKAGE_COPY`.
 
 # Stored files
 
@@ -539,6 +607,15 @@ A contract requires capabilities by naming lists: the database version's, such a
 | `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
 
 You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`. Its `storageHash` stays the same, so it needs no migration, only the `db sign` in "Deploy and sign every database". An installed extension with a contract of its own, such as Supabase, changes in the same way, so a project that uses one signs too, whatever its own list.
+
+A PostgreSQL contract that lists no capabilities gets the default list, so its `profileHash` changes too, and its databases must be signed like the others. It keeps working without a list. We recommend that you write one while you change the source, so that the contract says what it requires: the list for the oldest PostgreSQL version any of your databases runs, and the driver's.
+
+```prisma
+capabilities {
+  +postgres17
+  +postgresDriver
+}
+```
 
 A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
 
@@ -599,53 +676,61 @@ Search for these calls now, and change the capability list where one of the firs
 - **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`.
 - **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
 
+## `index-type-without-column-order`
+
+Remove the `sort(...)` and write the plain field, or leave out `type:` if a B-tree index is meant, which keeps the order. The error names the index and the column. No database has the index as it was written, so nothing changes in a database that Prisma migrated.
+
 ## PostgreSQL extensions
 
 ## `declare-extension-for-pack`
 
 The pgvector, PostGIS and citext packages bring their types, codecs and query operations. They no longer declare the PostgreSQL extension, and they no longer write a folder under `migrations/`. Your contract declares the extension.
 
-Add the declaration for each of these packages your `prisma.config.ts` composes. The packages used to declare the extension in the unbound namespace, which accepts it in any schema on the connection's search path. Declare it the same way to keep today's behaviour; this also fits databases that keep it in different schemas, such as `public` locally and `extensions` on Supabase:
+**Find out where the extension is** in every existing database: `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;`. If you cannot reach one, ask the user. Then add the declaration for each of these packages that your `prisma.config.ts` composes. The table shows pgvector; write `postgis` for `@prisma/orm-extension-postgis` and `citext` for `@prisma/orm-postgres-contrib/citext`:
 
-| Package | Declaration in the Prisma schema |
-| --- | --- |
-| `@prisma/orm-extension-pgvector` | `namespace unbound { extension vector {} }` |
-| `@prisma/orm-extension-postgis` | `namespace unbound { extension postgis {} }` |
-| `@prisma/orm-postgres-contrib/citext` | `namespace unbound { extension citext {} }` |
+| Where it is | Declaration in the Prisma schema | In a TypeScript contract's `entities` | In a migration |
+| --- | --- | --- | --- |
+| `public` in every database | `extension vector {}` | `extension('vector')` | `this.createExtension({ schema: 'public', extension: 'vector' })` |
+| One other schema in every database, such as `extensions` on Supabase | `namespace extensions { extension vector {} }` | `extension('vector', { namespace: 'extensions' })` | `this.createSchema({ schema: 'extensions' })`, then `this.createExtension({ schema: 'extensions', extension: 'vector' })` |
+| A different schema in different databases, such as `public` locally and `extensions` on Supabase | `namespace unbound { extension vector {} }` | `extension('vector', { namespace: unbound })` | `this.createExtension({ extension: 'vector' })` |
+| `prisma` in any database | `extension vector {}`, and move it to `public` there (`extension-in-prisma-schema`) | As in the first row | As in the first row |
 
-In a TypeScript contract, list `extension('vector', { namespace: unbound })` in `entities`, with `extension` and `unbound` from `@prisma/orm-postgres/contract-builder`.
+`extension` and `unbound` come from `@prisma/orm-postgres/contract-builder`.
 
-With `namespace unbound`, PostgreSQL creates the extension on a new database in the first schema on the search path. If your database role is named `prisma`, that is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema, as below.
+- **`public` is the one to prefer for these three extensions.** It works on every new database, whatever the role.
+- **`namespace unbound`** accepts the extension in any schema on the connection's search path, as the packages did until now. On a new database, PostgreSQL creates it in the first schema on that path. If the database role is named `prisma`, that is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back. So don't use it with such a role.
+- **A named schema** such as `extensions` must be on the search path of every connection that runs migrations or queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of the type fails with `type "vector" does not exist`.
+- **PostgreSQL cannot move PostGIS.** Declare it in the schema where it already is, or in `namespace unbound`, unless that schema is `prisma`.
 
-The other placements are for a project that wants every database to have the extension in one schema, and moves it there where it is elsewhere (see `extension-in-prisma-schema` for the move):
+**Any other extension package** that still declares a PostgreSQL extension stops `prisma contract emit` with `CONTRACT.PACK_CONTRIBUTION_INVALID`, which names the package and the extension. Move to a version of it made for this release, and add the declaration its README gives. Until there is one, the project stays on `8.0.0-rc.29`: tell the user, and stop the upgrade.
 
-| Declaration | Where |
-| --- | --- |
-| `extension vector {}` (TypeScript: `extension('vector')`) | schema `public` |
-| `namespace extensions { extension vector {} }` (TypeScript: `extension('vector', { namespace: 'extensions' })`) | schema `extensions` |
+**ParadeDB.** `@prisma/orm-extension-paradedb` 8.0.0-rc.29 is refused in this way. The package to move to is ParadeDB's own, [`@paradedb/prisma-paradedb`](https://github.com/paradedb/prisma-paradedb), but its version 0.6.0 also requires exactly `8.0.0-rc.29`. So the project stays on `8.0.0-rc.29` until a version of that package names this release in its `peerDependencies`. Once there is one, make the whole move in this upgrade:
 
-A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of the extension's type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. To see where the extension is today, run `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace;`.
+1. Replace the package and its imports.
+2. Change each index's type from `"bm25"` to `"paradedb"`, with `expression: indexing.indexExpression(...)`, as the package's README shows.
+3. Declare the extension as `namespace unbound { extension pg_search {} }`, not as a plain `extension pg_search {}`: `pg_search` installs only into the schema `paradedb`, which must be on the connection's search path. In the migration step below, the call is `this.createExtension({ extension: 'pg_search' })`.
+4. Type-check, and review the search queries: the arguments of the search functions were not compared.
 
-An extension package from another publisher that still declares a PostgreSQL extension stops every command with `CONTRACT.PACK_CONTRIBUTION_INVALID`, which names the package and the extension. Move to a version of the package made for this release, and add the declaration its message or README gives.
+The migration drops the old index before it builds the new one, so search has no index meanwhile. Tell the user. This was tried on one table with one index.
 
 The declaration changes the storage hash. So in "Emit and plan", in this order:
 
 1. **Emit.** `prisma contract emit` removes the package's old folder, `migrations/pgvector/`, `migrations/postgis/` or `migrations/citext/`. Commit the deletion. Keep `migrations/snapshots/`: the package's old contract there is how Prisma recognises the package's old signature row in a database as one it may remove.
-2. **If the project already has migrations, add the extension to the first one that creates a column of its type,** so that a new database has the extension before the column. In that migration's `migration.ts`, put `this.createExtension({ extension: 'vector' })` before the operation that uses the type, then run `node <migration directory>/migration.ts` and commit the `ops.json` and `migration.json` it writes:
+2. **If the project already has migrations, add the extension to the first one that creates a column of its type,** so that a new database has the extension before the column. In that migration's `migration.ts`, put the call from the table's last column before the operation that uses the type, then run `node <migration directory>/migration.ts` and commit the `ops.json` and `migration.json` it writes:
 
    ```ts
    override get operations() {
      return [
-       this.createExtension({ extension: 'vector' }),
+       this.createExtension({ schema: 'public', extension: 'vector' }),
        // the operations that were here before
      ];
    }
    ```
 
-   If your contract declares the extension in a named schema, add `schema: '<name>'`. For any schema but `public`, also put `this.createSchema({ schema: '<name>' })` before it, unless the migration already creates that schema earlier: PostgreSQL does not create the schema for an extension.
+   Keep `schema: 'public'` for an extension declared in `public`: without it, PostgreSQL picks the schema, and for a role named `prisma` it picks `prisma`, so `db migrate` stops with `MIGRATION.SCHEMA_VERIFY_FAILED`. For another named schema, leave out `this.createSchema(...)` only if the migration already creates that schema earlier: PostgreSQL does not create it for an extension.
 
    Without this step, a new database, such as one for CI, a preview or a new developer, stops with `type "vector" does not exist`: the package's own migration used to create the extension first. A database that already ran the migration does not run it again; `prisma migration status` just stops marking it as applied there. If the old `migration.ts` no longer runs, leave it as it is, tell the user, and create the extension by hand on each new database before its first `db migrate`.
-3. **Plan** the upgrade's migration, which declares the extension. On a database that already has it, the operation is skipped, and applying the migration removes the package's old signature row.
+3. **If the project keeps migrations, plan** the upgrade's migration, which declares the extension. On a database that already has it, the operation is skipped, and applying the migration removes the package's old signature row.
 
 If `db migrate` rolls back because the extension is in another schema than the declaration says, follow `extension-in-prisma-schema` with that schema.
 
@@ -659,7 +744,18 @@ On a database whose connecting role is named `prisma`, an extension created with
    - `prisma db update`, which reads the database and plans `ALTER EXTENSION "vector" SET SCHEMA "public"`; or
    - `prisma migration plan`, then add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` to the planned migration's `operations`, run the migration file with `node`, and run `prisma db migrate`.
 
-PostgreSQL cannot relocate PostGIS, so do not plan a move for it. It can only be reinstalled: `DROP EXTENSION postgis CASCADE` drops every column of its types, with their data, before `CREATE EXTENSION postgis WITH SCHEMA public` can run. Save those tables' data first, for example with `pg_dump`, and restore it after the extension is recreated.
+To move an extension to a schema other than `public`, first put that schema on the search path of every connection that runs migrations or queries, for example with `ALTER DATABASE <db> SET search_path = public, extensions`, which new connections take. Without it, `db migrate`, `db verify` and `db sign` succeed, and the application's queries then fail with `type "vector" does not exist`.
+
+**PostGIS.** PostgreSQL cannot move it, so do not plan a move, even where the error suggests one. PostGIS in the schema `prisma` has to be installed again, and such a database cannot upgrade without it. This deletes and restores data: ask the user, back up the database, and stop the application first. Do it before that database's `prisma db migrate` or `prisma db update` of this upgrade. Then, in this order:
+
+1. Dump the tables that have PostGIS columns, for example with `pg_dump --table`.
+2. `DROP EXTENSION postgis CASCADE;`, which also drops every column of its types.
+3. Drop those tables.
+4. `CREATE EXTENSION postgis WITH SCHEMA public;`
+5. In the dump, change the type's old schema to the new one: `prisma.geometry(Geometry,4326)` becomes `public.geometry(Geometry,4326)`.
+6. Restore the dump.
+
+This was tried on a table with no foreign keys. If other tables refer to one of these, tell the user: their foreign keys have to be dropped before step 3 and created again after step 6.
 
 ## `prisma7-listed-extension-unbound`
 
@@ -669,6 +765,32 @@ The contract now declares each listed extension, so its storage hash changes at 
 - `extensions = [vector]`, `[postgis]` or `[citext]` no longer needs the package in `prisma.config.ts`. Keep the package for columns of its type, such as `@db.Citext`.
 
 ## Names and defaults
+
+## `citext-column-removed`
+
+```typescript
+// before
+import { citextColumn } from '@prisma/orm-postgres-contrib/citext/column-types';
+email: field.column(citextColumn()),
+
+// after
+import { citext } from '@prisma/orm-postgres-contrib/citext/column-types';
+email: field.column(citext()),
+```
+
+If the file already uses the name `citext`, for example for the pack, rename one of the two imports, such as `import citextPack from '@prisma/orm-postgres-contrib/citext/pack'`.
+
+## `citext-extension-descriptor-removed`
+
+```typescript
+// before
+import { citextExtensionDescriptor } from '@prisma/orm-postgres-contrib/citext/control';
+
+// after
+import citext from '@prisma/orm-postgres-contrib/citext/control';
+```
+
+Rename the uses in the file to the name you import it under. An import through a namespace (`import * as control`) reads `control.default`.
 
 ## `removed-renamed-type-names` and `removed-renamed-type-helpers`
 
@@ -785,9 +907,21 @@ Find each `model()` call of the SQL TypeScript contract builder (imported from t
 5. If it changed and the project keeps no migrations, there is nothing to plan: the deploy's `prisma db update` makes the change.
 6. Commit everything the emit, the plan and the edited migrations wrote, including deleted folders and snapshots under `migrations/snapshots/`.
 
-## Variants of polymorphic models
+## Indexes and variants
 
-Skip this section if the schema has no `@@base`.
+The first entry is for SQLite only. Skip the others if the schema has no `@@base`.
+
+## `sqlite-unique-index-in-migrations`
+
+This applies to a SQLite project whose contract declares an index with `unique: true` and that keeps migrations. Neither hash changes, so `prisma migration plan` does not correct it.
+
+Find each existing `migration.ts` that creates such an index and does not say `unique: true`. Add it to the `createIndex` call, or to the index's entry in a `recreateTable` call, then run the file with `node` and commit the `ops.json` and `migration.json` it writes:
+
+```ts
+this.createIndex({ table: 'Account', index: 'acc_ab', columns: ['a', 'b'], unique: true }),
+```
+
+No database holds the index from such a migration, because applying it failed. If one got the index another way, `prisma db verify` tells whether it is right.
 
 ## `required-variant-field-check`
 
@@ -1064,6 +1198,39 @@ Because of the check, an `upsert()` on a variant without a filter now runs one m
 
 The MongoDB ORM is unchanged.
 
+## `upsert-refuses-another-unique-index`
+
+MySQL and MariaDB only. The error names the other key. Where a call is refused, find the row by its conflict fields and write it in a transaction, so that only that row can be updated:
+
+```ts
+await db.transaction(async (tx) => {
+  const updated = await tx.orm.User.where({ email }).updateFirst(update);
+  if (updated === null) await tx.orm.User.create({ ...create, email });
+});
+```
+
+`updateFirst` returns `null` when no row matches. A `create` that collides on the other key now fails with a unique constraint error and changes nothing, as does one of two calls that create the same row at the same time: run that one again. A call whose `create` leaves out an auto-increment key is not refused for that key.
+
+## `variant-keeps-select-and-include`
+
+In every file matched by `detection`, find chains of the SQL ORM client where `select(...)` or `include(...)` comes before `variant(...)`, such as `db.orm.public.Task.select('id', 'title').variant('bug')` or `db.orm.public.Task.include('comments').variant('bug')`.
+
+The result type used to be the variant's full row, without the included relations, although the query returned only the selected fields and did return the relations. It is now what the query returns: after `select`, the selected fields, with the discriminator (the field that says which variant a row is, such as `Task.type`) narrowed to the variant's value when it is selected; after `include`, the variant's row with the included relations.
+
+- Where the code reads a field the `select` leaves out, the compiler now reports it. The value was `undefined` at run time. Add the field to the `select`, or stop reading it.
+- Where the code cast the result to reach an included relation, such as `as unknown as Bug & { comments: Comment[] }`, remove the cast.
+
+## `variant-update-applies-both-tables-defaults`
+
+This applies only when a variant is stored in its own table and a field in that table has an update default. In the schema, that is a model with `@@base(...)` and its own `@@map(...)`, and a field such as `updatedAt temporal.UpdatedAt`. If no model is like that, there is nothing to do.
+
+For example, `Feature` has `@@base(Task, "feature")` and `@@map("features")`, and both `Task` and `Feature` have a field with an update default. `db.orm.public.Task.variant('feature').where({ id }).updateAll({ title: 'Later' })` sets a field of `tasks`. It used to change only the timestamp in `tasks`. It now changes the one in `features` too, because the two rows are one feature. `updateAndCount` and `updateFirst` do the same.
+
+In every file matched by `detection`, find `updateFirst`, `updateAll` and `updateAndCount` calls after `variant(...)` of such a variant. Then look for code that reads the timestamp in the variant's table, such as a sync job that selects `features` rows changed since its last run.
+
+- Where that code should see these updates, change nothing. It now does. It still misses three kinds of change, which move only the timestamp in the base table, so read that one too if they matter: an update made without `variant(...)`, and, in an `updateFirst` that sets nothing else, `disconnect` with criteria or `deleteFirst` on a relation whose key is in the base table.
+- Where it relied on the timestamp moving only when a field of the variant's own table changed, that no longer holds. Record that change in a field of its own, set by the calls that make it.
+
 ## `variant-collection-class-refused`
 
 In every file matched by `detection`, find each `collections` option passed to a SQL client (`postgres()`, `postgresServerless()`, `mysql()`, `mariadb()`, `sqlite()`, `supabase()`) or to `orm()`. For each key, check in the contract source whether the model is a variant: its `model` block in `schema.prisma` has `@@base(Base, "value")`. Skip keys whose model has no `@@base`.
@@ -1134,9 +1301,9 @@ A type written as `Parameters<typeof collection.where>[0]` now names `MongoFilte
 
 ## `mongo-write-with-an-empty-filter-is-refused`
 
-For each write of the MongoDB ORM matched by `detection`, follow its collection back to the `where` calls that filter it. The write is now refused when none of them adds a condition:
+For each write of the MongoDB ORM matched by `detection`, follow its collection back to the `where` calls that filter it. What is newly refused is a write after `variant(...)` alone. A write after `where({})` was refused before too; only its error changed:
 
-- **`where({})`, or a filter object built at run time that can be empty.** Decide what an empty filter should do. If it should change nothing, stop before the write. If it should change every document, write `where(all())` in place of the empty filter, with `import { all } from '@prisma/orm-mongo/orm'`. This works for `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` only. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document: the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so `where(all())` would change any document, and `upsert` finds its document by the filter. Give them one, or the code was relying on whichever document came first.
+- **`where({})`, or a filter object built at run time that can be empty.** The error now has the code `ORM.WHERE_MISSING`. If the code should survive an empty filter, decide what it means. If it should change nothing, stop before the write. If it should change every document, write `where(all())` in place of the empty filter, with `import { all } from '@prisma/orm-mongo/orm'`. This works for `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` only. `updateFirst`, `deleteFirst` and `upsert` need a condition that names the document: the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so `where(all())` would change any document, and `upsert` finds its document by the filter. Give them one, or the code was relying on whichever document came first.
 - **`variant(...)` with no `where`**, such as `db.orm.tasks.variant('bug').deleteAll()`. A variant names a kind of document and is not a filter. To change every document of the variant, write `.variant('bug').where(all()).deleteAll()`. `.variant('bug').upsert(...)` needs a `where` that names the document.
 
 Do not add `where(all())` only to make the error go away: check first that the code is meant to change every document. `where({ tenantId }).where({})` still runs, because the first `where` adds a condition.
@@ -1208,6 +1375,8 @@ Find where a prepared statement runs (`ps.query(target, params)` and its other r
 
 Remove these names from imports, each `lints(…)` and `budgets(…)` call, and each use of a value one of those calls returned, such as an entry in a `middleware` array. Remove a `middleware` option left empty, helpers that only built these middleware, and comments or README text that mention them or their settings.
 
+Also remove `mode: 'permissive'` or `mode: 'strict'` from the client, unless a middleware of your own reads `ctx.mode`.
+
 ## `lint-and-budget-error-codes-removed`
 
 Remove code that handles these codes, and code whose only purpose is to trigger them. Keep a query that used to trigger one, and keep handling of a code your own middleware raises.
@@ -1223,6 +1392,8 @@ No code change is required. Queries through `db.asServiceRole().supabase` (its `
 For every file matched by `detection` that uses `.supabase` from `asServiceRole()`, the login-role note below applies. For every file matched by `detection` that grants `service_role` privileges on an `auth` table only so that `.supabase` could read it, tell the user the grant is no longer needed, and leave it in place unless they ask to remove it.
 
 If the application's database connection (its `DATABASE_URL`, or the `pg.Pool` it passes to `supabase()`) logs in as a role other than `postgres`, for example a role created for Prisma, `.supabase` reads of `auth.*` now run with that role's privileges. Supabase gives a new role none on `auth`, so unless that role was given privileges on the tables it reads, they now fail with `permission denied for table …`. Most `auth` and `storage` tables also have row-level security enabled, so a role without `BYPASSRLS` can now get fewer rows, with no error. Before, `.supabase` ran as `service_role`, which bypasses row-level security; `postgres` does too. Tell the user that `.supabase` reads `auth.*` with the project's `postgres` connection string.
+
+Writes change too. On a Supabase project, creates, updates and deletes on `auth.*` through `.supabase` used to fail with `permission denied`; as `postgres` they now succeed. Look for code that relied on the refusal, and use `.supabase` for reads only. To manage users, prefer the Supabase Auth admin API.
 
 # Command output and errors
 
@@ -1378,23 +1549,25 @@ No change for an existing project.
 
 # Deploy and sign every database
 
-The new capability keys change what a database's contract signature records (its `profile_hash`), so `prisma db verify` fails with "The database is signed for other capabilities" until the database is signed again. The table in "Order of the steps" says which projects need this. The others deploy as usual and skip this section. You usually cannot reach production: tell the user what to run.
+The new capability keys change what a database's contract signature records (its `profile_hash`), so `prisma db verify` fails with "The database is signed for other capabilities" until the database is signed again. A project whose `storageHash` and `profileHash` both stayed the same, and that uses no extension with a contract of its own, deploys as usual and skips this section, as every MongoDB project does. You usually cannot reach production: tell the user what to run.
 
-In the deploy of the release that upgrades Prisma, in this order:
+Which commands to run depends on how the project changes its databases:
+
+- **It has no migrations** (`migrations/app/` holds only `refs/`, or does not exist): run `prisma db update` against each database. Where the upgrade changed storage, ask the user before you run it against production. It makes the storage changes and signs for the new keys. Do not run `db migrate`, which refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and skip the rest of this section.
+- **Another tool migrates the database,** such as Prisma 7: run only `prisma db sign --no-advance-ref`, once that tool's migrations have run. Do not run `prisma db update`. The point on `--force` below applies.
+- **It keeps migrations:** in the deploy of the release that upgrades Prisma, run these in this order:
 
 ```sh
 prisma db migrate
 prisma db sign --no-advance-ref
 ```
 
-- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails with `CONTRACT.SCHEMA_VERIFICATION_FAILED`, or, where the schema happens to match, signs the database past a migration that then never runs.
+- **Migrate first.** `db sign` checks the database against the new contract, so before the planned migration it fails with `MIGRATION.SIGN_SPACES_NOT_SIGNED` and `CONTRACT.SCHEMA_VERIFICATION_FAILED`. Do not run the `prisma db update` it suggests: run `prisma db migrate`, then sign. Where the schema happens to match, it signs the database past a migration that then never runs.
 - **Sign even when `db migrate` ran.** `db migrate` records the new keys only for a contract it applies a migration to. One `db sign` covers the application, every extension and every entry in this guide. Where there is nothing left to sign, it changes nothing.
 - Add `--force` to `db sign` where the database's change policy permits only migrations (usually production). It overrides only that refusal; the schema is still checked. Ask the user before running it against production yourself.
 - If the deploy names a ref, such as `prisma db migrate --to production`, sign for the same one: `prisma db sign production --no-advance-ref`.
 - Run both from a checkout of the deployed commit. `--no-advance-ref` keeps the checkout unchanged.
 - **A new, empty database** needs only `db migrate`. The `db sign` after it does no harm, so one script can serve both.
-- **A database you change with `prisma db update`** needs only that command: it makes the storage changes and signs for the new keys.
-- **A database another tool migrates,** such as Prisma 7, needs only the `db sign`, once that tool's migrations have run.
 - Until a database is signed, running clients log one `CONTRACT.SIGNATURE_MISMATCH` warning each; queries still run.
 
 Do the same for each development and test database that is not created anew. After every database is deployed, `prisma db verify` passes; then remove the `db sign` line.
