@@ -7,4 +7,11 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
         - '\bfns\.(?:cosineDistance|cosineSimilarity|l2Distance|negativeInnerProduct|innerProduct|l1Distance|vectorDims|vectorNorm|l2Normalize|subvector|binaryQuantize|ilike|fullText(?:Matches|Rank|Headline)|trgm\w+|unaccent|fuzzy\w+|distance|distanceSphere|distanceMeters|dwithin|dwithinMeters|contains|within|intersects|intersectsBbox|covers|coveredBy|touches|crosses|overlaps|disjoint|equals|area|length|perimeter|centroid|buffer|transform|setSrid|postgisMake\w+)\s*\('
+  - id: in-over-a-list-with-nulls-can-be-null
+    summary: |
+      In the SQL query builder and the ORM's `fns`, `fns.in(value, list)` and `fns.notIn(value, list)` are now typed as conditions that can be null when `list` is a list column or parameter whose elements can be null. The database returns null there when the value is not found and the list holds a null. In a `where` nothing changes. A selected result becomes `boolean | null`, so handle the null where you read the row.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\bfns\.(?:in|notIn)\s*\('
 ---
