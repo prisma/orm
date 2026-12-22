@@ -45,11 +45,11 @@ const sqlOf = (plan: Parameters<typeof db.toSql>[0]): string => db.toSql(plan).s
 const selecting = (expression: string) => `SELECT ${expression} AS "value" FROM "public"."place"`;
 
 describe('the SQL of the PostGIS operations', () => {
-  it('setSrid, transform and buffer take the geometry and a number', () => {
+  it('stSetSrid, stTransform and stBuffer take the geometry and a number', () => {
     expect([
-      sqlOf(place.select('value', (f, fns) => fns.setSrid(f.location, 3857)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.transform(f.location, 3857)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.buffer(f.location, 3857)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stSetSrid(f.location, 3857)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stTransform(f.location, 3857)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stBuffer(f.location, 3857)).build()),
     ]).toEqual([
       selecting('ST_SetSRID("place"."location", $1)'),
       selecting('ST_Transform("place"."location", ($1)::int4)'),
@@ -57,12 +57,12 @@ describe('the SQL of the PostGIS operations', () => {
     ]);
   });
 
-  it('area, length, perimeter and centroid take the geometry alone', () => {
+  it('stArea, stLength, stPerimeter and stCentroid take the geometry alone', () => {
     expect([
-      sqlOf(place.select('value', (f, fns) => fns.area(f.location)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.length(f.location)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.perimeter(f.location)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.centroid(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stArea(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stLength(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stPerimeter(f.location)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stCentroid(f.location)).build()),
     ]).toEqual([
       selecting('ST_Area("place"."location")'),
       selecting('ST_Length("place"."location")'),
@@ -71,17 +71,17 @@ describe('the SQL of the PostGIS operations', () => {
     ]);
   });
 
-  it('the predicates, distance and distanceMeters take two geometries', () => {
+  it('the predicates, stDistance and stDistanceMeters take two geometries', () => {
     expect([
-      sqlOf(place.select('value', (f, fns) => fns.covers(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.coveredBy(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.touches(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.crosses(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.overlaps(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.disjoint(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.equals(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.distanceMeters(f.location, square)).build()),
-      sqlOf(place.select('value', (f, fns) => fns.distance(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stCovers(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stCoveredBy(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stTouches(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stCrosses(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stOverlaps(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stDisjoint(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stEquals(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stDistanceMeters(f.location, square)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stDistance(f.location, square)).build()),
     ]).toEqual([
       selecting('ST_Covers("place"."location", $1::geometry)'),
       selecting('ST_CoveredBy("place"."location", $1::geometry)'),
@@ -95,26 +95,26 @@ describe('the SQL of the PostGIS operations', () => {
     ]);
   });
 
-  it('dwithinMeters casts both geometries to geography', () => {
+  it('stDwithinMeters casts both geometries to geography', () => {
     expect(
-      sqlOf(place.select('value', (f, fns) => fns.dwithinMeters(f.location, here, 500)).build()),
+      sqlOf(place.select('value', (f, fns) => fns.stDwithinMeters(f.location, here, 500)).build()),
     ).toBe(
       'SELECT ST_DWithin(("place"."location")::geography, ($1::geometry)::geography, $2) AS "value" FROM "public"."place"',
     );
   });
 
-  it('postgisMakePoint builds a point, with an SRID when one is given', () => {
-    expect(sqlOf(place.select('value', (_f, fns) => fns.postgisMakePoint(1, 2)).build())).toBe(
+  it('stMakePoint builds a point, with an SRID when one is given', () => {
+    expect(sqlOf(place.select('value', (_f, fns) => fns.stMakePoint(1, 2)).build())).toBe(
       'SELECT ST_MakePoint($1, $2) AS "value" FROM "public"."place"',
     );
-    expect(
-      sqlOf(place.select('value', (_f, fns) => fns.postgisMakePoint(1, 2, 4326)).build()),
-    ).toBe('SELECT ST_SetSRID(ST_MakePoint($1, $2), $3) AS "value" FROM "public"."place"');
+    expect(sqlOf(place.select('value', (_f, fns) => fns.stMakePoint(1, 2, 4326)).build())).toBe(
+      'SELECT ST_SetSRID(ST_MakePoint($1, $2), $3) AS "value" FROM "public"."place"',
+    );
   });
 
-  it('postgisMakeEnvelope builds a rectangle', () => {
+  it('stMakeEnvelope builds a rectangle', () => {
     expect(
-      sqlOf(place.select('value', (_f, fns) => fns.postgisMakeEnvelope(0, 0, 1, 1, 4326)).build()),
+      sqlOf(place.select('value', (_f, fns) => fns.stMakeEnvelope(0, 0, 1, 1, 4326)).build()),
     ).toBe('SELECT ST_MakeEnvelope($1, $2, $3, $4, $5) AS "value" FROM "public"."place"');
   });
 });
@@ -122,11 +122,11 @@ describe('the SQL of the PostGIS operations', () => {
 describe('the SQL of the PostGIS aggregates', () => {
   it.each([
     [
-      'postgisExtent',
+      'stExtent',
       'ST_SetSRID(CAST(ST_Extent("place"."location") AS geometry), MAX(ST_SRID("place"."location")))',
     ],
-    ['postgisUnion', 'ST_Union("place"."location")'],
-    ['postgisCollect', 'ST_Collect("place"."location")'],
+    ['stUnion', 'ST_Union("place"."location")'],
+    ['stCollect', 'ST_Collect("place"."location")'],
   ] as const)('%s aggregates the geometries', (name, rendered) => {
     const plan = db.sql.public.place.select('value', (f, fns) => fns[name](f.location)).build();
     expect(db.toSql(plan).sql).toBe(`SELECT ${rendered} AS "value" FROM "public"."place"`);
@@ -134,8 +134,8 @@ describe('the SQL of the PostGIS aggregates', () => {
 
   it('cannot be passed to another function', () => {
     expect(() =>
-      place.select('value', (f, fns) => fns.area(fns.postgisCollect(f.location))).build(),
-    ).toThrow("Aggregate operation 'postgisCollect' is projection-only");
+      place.select('value', (f, fns) => fns.stArea(fns.stCollect(f.location))).build(),
+    ).toThrow("Aggregate operation 'stCollect' is projection-only");
   });
 });
 

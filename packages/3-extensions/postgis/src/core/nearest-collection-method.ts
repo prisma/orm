@@ -22,7 +22,7 @@ type GeometryFieldNames<Fields> = {
 
 /** Options of `<field>_nearest`. */
 export interface NearestOptions {
-  /** Keep only the rows within this distance, inclusive, in the units of the column's SRID: degrees for SRID 4326. For metres, filter with `dwithinMeters`. */
+  /** Keep only the rows within this distance, inclusive, in the units of the column's SRID: degrees for SRID 4326. For metres, filter with `stDwithinMeters`. */
   readonly maxDistance?: number;
 }
 
@@ -37,7 +37,7 @@ type NearestMethodTable<Model extends CollectionMethodModelType> = {
   };
 };
 
-/** One method for each geometry field of a model, named `<field>_nearest`: the rows nearest to a geometry, nearest first, ordered by `distance`, the `<->` operator, so a GiST index on the field serves the order. With `maxDistance` it keeps only the rows within that distance, through `ST_DWithin`. Without it, it only orders, so rows whose field is null come back too, last. */
+/** One method for each geometry field of a model, named `<field>_nearest`: the rows nearest to a geometry, nearest first, ordered by `stDistance`, the `<->` operator, so a GiST index on the field serves the order. With `maxDistance` it keeps only the rows within that distance, through `ST_DWithin`. Without it, it only orders, so rows whose field is null come back too, last. */
 export interface PostgisNearestMethods extends CollectionMethodContributionType {
   readonly methods: NearestMethodTable<this['model']>;
 }
@@ -49,8 +49,8 @@ declare module '@internal/sql-relational-core/collection-methods' {
 }
 
 interface GeometryField {
-  distance(geometry: Geometry): { asc(): unknown };
-  dwithin(geometry: Geometry, distance: number): unknown;
+  stDistance(geometry: Geometry): { asc(): unknown };
+  stDwithin(geometry: Geometry, distance: number): unknown;
 }
 
 function geometryField(model: unknown, field: string): GeometryField {
@@ -165,10 +165,12 @@ function nearestMethod(model: string, field: string): CollectionMethodBody {
       'the type half declares a geometry and an optional distance or options'
     >(args);
     const maxDistance = maxDistanceOf({ model, method: `${field}_nearest` }, maxDistanceOrOptions);
-    const ordered = collection.orderBy((row) => geometryField(row, field).distance(geometry).asc());
+    const ordered = collection.orderBy((row) =>
+      geometryField(row, field).stDistance(geometry).asc(),
+    );
     return maxDistance === undefined
       ? ordered
-      : ordered.where((row) => geometryField(row, field).dwithin(geometry, maxDistance));
+      : ordered.where((row) => geometryField(row, field).stDwithin(geometry, maxDistance));
   };
 }
 
