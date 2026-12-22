@@ -112,12 +112,12 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     expect(rows).toEqual(places.map(({ id, location }) => ({ id, location })));
   });
 
-  it('distance gives the planar distance in the units of the SRID', async () => {
+  it('stDistance gives the planar distance in the units of the SRID', async () => {
     const rows = await db
       .query(
         db.sql.public.place
           .select('name')
-          .select('distance', (f, fns) => fns.distance(f.location, origin))
+          .select('distance', (f, fns) => fns.stDistance(f.location, origin))
           .orderBy((f) => f.id, { direction: 'asc' })
           .build(),
       )
@@ -129,7 +129,7 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     ]);
   });
 
-  it('distance and intersectsBbox take a raw expression as either operand, and their results go into raw SQL', async () => {
+  it('stDistance and stIntersectsBbox take a raw expression as either operand, and their results go into raw SQL', async () => {
     const rows = await db
       .query(
         db.sql.public.place
@@ -139,12 +139,14 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
               'pg/geometry@1',
             );
             return {
-              distanceRight: fns.distance(f.location, below),
-              distanceLeft: fns.distance(below, f.location),
-              bboxRight: fns.intersectsBbox(f.location, same),
-              bboxLeft: fns.intersectsBbox(same, f.location),
-              doubled: fns.raw`2 * ${fns.distance(f.location, origin)} * 2`.returns('pg/float8@1'),
-              negated: fns.raw`NOT ${fns.intersectsBbox(f.location, same)}`.returns('pg/bool@1'),
+              distanceRight: fns.stDistance(f.location, below),
+              distanceLeft: fns.stDistance(below, f.location),
+              bboxRight: fns.stIntersectsBbox(f.location, same),
+              bboxLeft: fns.stIntersectsBbox(same, f.location),
+              doubled: fns.raw`2 * ${fns.stDistance(f.location, origin)} * 2`.returns(
+                'pg/float8@1',
+              ),
+              negated: fns.raw`NOT ${fns.stIntersectsBbox(f.location, same)}`.returns('pg/bool@1'),
             };
           })
           .where((f, fns) => fns.eq(f.id, 2))
@@ -163,11 +165,11 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     ]);
   });
 
-  it('distanceSphere gives the distance in metres on a sphere', async () => {
+  it('stDistanceSphere gives the distance in metres on a sphere', async () => {
     const rows = await db
       .query(
         db.sql.public.place
-          .select('metres', (f, fns) => fns.distanceSphere(f.location, point(0, 1, 4326)))
+          .select('metres', (f, fns) => fns.stDistanceSphere(f.location, point(0, 1, 4326)))
           .where((f, fns) => fns.eq(f.id, 1))
           .build(),
       )
@@ -176,17 +178,17 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     expect(rows[0]?.metres).toBeCloseTo(111_195, -1);
   });
 
-  it('dwithin keeps the geometries within a distance, inclusive', async () => {
-    expect(await namesOf((all) => all.where((p) => p.location.dwithin(origin, 5)))).toEqual([
+  it('stDwithin keeps the geometries within a distance, inclusive', async () => {
+    expect(await namesOf((all) => all.where((p) => p.location.stDwithin(origin, 5)))).toEqual([
       'corner',
       'inside',
     ]);
   });
 
-  it('contains is true when the receiver contains the argument', async () => {
+  it('stContains is true when the receiver contains the argument', async () => {
     const containing = async (location: typeof origin) =>
       (
-        await db.orm.public.Area.where((a) => a.boundary.contains(location))
+        await db.orm.public.Area.where((a) => a.boundary.stContains(location))
           .select('id')
           .all()
       ).map((row) => row.id);
@@ -194,22 +196,23 @@ describe.runIf(postgisServerUrl)('PostGIS operations against a PostGIS server', 
     expect(await containing(point(20, 20, 4326))).toEqual([]);
   });
 
-  it('within excludes a point on the boundary', async () => {
-    expect(await namesOf((all) => all.where((p) => p.location.within(square)))).toEqual(['inside']);
+  it('stWithin excludes a point on the boundary', async () => {
+    expect(await namesOf((all) => all.where((p) => p.location.stWithin(square)))).toEqual([
+      'inside',
+    ]);
   });
 
-  it('intersects includes a point on the boundary', async () => {
-    expect(await namesOf((all) => all.where((p) => p.location.intersects(square)))).toEqual([
+  it('stIntersects includes a point on the boundary', async () => {
+    expect(await namesOf((all) => all.where((p) => p.location.stIntersects(square)))).toEqual([
       'corner',
       'inside',
     ]);
   });
 
-  it('intersectsBbox compares bounding boxes, not the geometries', async () => {
-    expect(await namesOf((all) => all.where((p) => p.location.intersects(diagonal)))).toEqual([]);
-    expect(await namesOf((all) => all.where((p) => p.location.intersectsBbox(diagonal)))).toEqual([
-      'corner',
-      'inside',
-    ]);
+  it('stIntersectsBbox compares bounding boxes, not the geometries', async () => {
+    expect(await namesOf((all) => all.where((p) => p.location.stIntersects(diagonal)))).toEqual([]);
+    expect(await namesOf((all) => all.where((p) => p.location.stIntersectsBbox(diagonal)))).toEqual(
+      ['corner', 'inside'],
+    );
   });
 });

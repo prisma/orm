@@ -12586,39 +12586,119 @@
     "file": "app/page.tsx",
     "line": 441,
     "code": "TS2322",
-    "message": "Type '{ kind: \"near\"; rows: { id: NonNullable<Char<36>>; name: string; meters: number | null; }[]; }' is not assignable to type 'ActiveResult'. Types of property 'rows' are incompatible. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }[]' is not assignable to type 'NearRow[]'. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }' is not assignable to type 'NearRow'. Type '{ id: NonNullable<Char<36>>; name: string; meters: number | null; }' is not assignable to type '{ meters: number; }'. Types of property 'meters' are incompatible. Type 'number | null' is not assignable to type 'number'. Type 'null' is not assignable to type 'number'.",
+    "message": "Type '{ kind: \"near\"; rows: { id: NonNullable<Char<36>>; name: string; meters: unknown; }[]; }' is not assignable to type 'ActiveResult'. Types of property 'rows' are incompatible. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }[]' is not assignable to type 'NearRow[]'. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }' is not assignable to type 'NearRow'. Type '{ id: NonNullable<Char<36>>; name: string; meters: unknown; }' is not assignable to type '{ meters: number; }'. Types of property 'meters' are incompatible. Type 'unknown' is not assignable to type 'number'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-in-bbox.ts",
+    "line": 15,
+    "code": "TS2551",
+    "message": "Property 'intersectsBbox' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stIntersectsBbox'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-in-neighborhood.ts",
+    "line": 10,
+    "code": "TS2551",
+    "message": "Property 'within' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stWithin'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-near-point.ts",
+    "line": 29,
+    "code": "TS2551",
+    "message": "Property 'distanceSphere' does not exist on type 'AggregateFunctions<ContractToQC<Contract, \"public\", \"cafe\">>'. Did you mean 'stDistanceSphere'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-near-point.ts",
+    "line": 30,
+    "code": "TS2551",
+    "message": "Property 'distanceSphere' does not exist on type 'Functions<ContractToQC<Contract, \"public\", \"cafe\">>'. Did you mean 'stDistanceSphere'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-within-radius.ts",
+    "line": 20,
+    "code": "TS2551",
+    "message": "Property 'distanceSphere' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stDistanceSphere'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-cafes-within-radius.ts",
+    "line": 21,
+    "code": "TS2551",
+    "message": "Property 'distanceSphere' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stDistanceSphere'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-neighborhood-for-point.ts",
+    "line": 10,
+    "code": "TS2551",
+    "message": "Property 'contains' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stContains'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "src/queries/find-routes-intersecting.ts",
+    "line": 11,
+    "code": "TS2551",
+    "message": "Property 'intersects' does not exist on type 'QueryOperationReturn & { readonly returnType: { codecId: \"pg/geometry@1\"; nullable: false; } & { input?: Geometry; }; buildAst(): AnyExpression; } & ComparisonMethods<...> & CodecOperations<...>'. Did you mean 'stIntersects'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app calls a PostGIS operation by its old name. The operations are now named after PostGIS's `ST_` functions, and the upgrade instructions rename the call (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
     "file": "test/queries.e2e.test.ts",
     "line": 105,
-    "code": "TS18047",
-    "message": "'m' is possibly 'null'.",
+    "code": "TS18046",
+    "message": "'m' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
     "file": "test/queries.e2e.test.ts",
     "line": 106,
-    "code": "TS18047",
-    "message": "'a' is possibly 'null'.",
+    "code": "TS18046",
+    "message": "'a' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   },
   {
     "app": "prisma-8-postgis-demo",
     "file": "test/queries.e2e.test.ts",
     "line": 106,
-    "code": "TS18047",
-    "message": "'b' is possibly 'null'.",
+    "code": "TS18046",
+    "message": "'b' is of type 'unknown'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "reason": "The last release's app treats a distance as never null. It is null when a vector is null or a geometry is empty, and is now typed `number | null`; the upgrade instructions say to handle the null where the row is read."
+    "reason": "Follows from the renamed `distanceSphere` in src/queries/find-cafes-near-point.ts: the distance it selected has no type until the call is renamed to `stDistanceSphere`, and is then `number | null` (upgrade-instructions/releases/8.0.0-rc.29-to-8.0.0-rc.30/sources/postgis-st-operation-names)."
   }
 ]
