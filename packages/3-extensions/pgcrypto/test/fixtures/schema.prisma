@@ -1,0 +1,18 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension pgcrypto {}
+
+model Account {
+  id           Int     @id
+  email        String
+  passwordHash String?
+  note         String?
+  secret       Bytes?
+
+  @@map("account")
+}

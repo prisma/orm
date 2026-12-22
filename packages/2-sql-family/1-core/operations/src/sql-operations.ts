@@ -116,6 +116,18 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   [
+    'pgcrypto',
+    new Set([
+      'pgcryptoCrypt',
+      'pgcryptoDigest',
+      'pgcryptoGenRandomBytes',
+      'pgcryptoGenSalt',
+      'pgcryptoHmac',
+      'pgcryptoPgpSymDecrypt',
+      'pgcryptoPgpSymEncrypt',
+    ]),
+  ],
+  [
     'pg_trgm',
     new Set([
       'trgmDistance',
