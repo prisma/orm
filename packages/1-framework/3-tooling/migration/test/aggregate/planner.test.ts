@@ -492,7 +492,7 @@ describe('planMigration', () => {
 
   it('rejects with extensionPathUnreachable when an empty-graph space declares a managed element', async () => {
     // Advancing a signature without migrations (declared-state) is valid only
-    // for a space Prisma only reads: it owns nothing there. An
+    // for a space Prisma emits no DDL for. An
     // extension that declares a managed element but ships no migrations is
     // an authoring bug and must fail loudly, not silently advance.
     const managedContract = createSqlContract({
@@ -553,7 +553,7 @@ describe('planMigration', () => {
   it.each(['external', 'observed'] as const)(
     'declares the no-op state for an empty-graph space whose elements are all %s',
     async (control) => {
-      const readOnlyContract = {
+      const contractWithoutDdl = {
         ...createSqlContract({
           target: 'postgres',
           storage: {
@@ -569,7 +569,7 @@ describe('planMigration', () => {
       };
       const extension = makeSpace({
         spaceId: 'supabase-like',
-        contract: readOnlyContract,
+        contract: contractWithoutDdl,
         headRef: { hash: 'supabase-like-head', invariants: [] },
       });
       const aggregate = makeAggregate({

@@ -633,7 +633,7 @@ A contract-level default can be set via `defaultControlPolicy` on `prismaContrac
 
 ## Workflow — `@prisma/orm-extension-supabase`
 
-The concept: the Supabase extension provides the `supabase` contract space (the `auth` / `storage` tables, which Prisma never writes to, plus the platform roles) and its own role-first runtime factory. Its descriptor is the `pack` export, and it goes into the same `extensions` array as any other extension. See `examples/supabase` for the full working pattern.
+The concept: the Supabase extension provides the `supabase` contract space (the `auth` / `storage` tables, whose schema Prisma never changes, plus the platform roles) and its own role-first runtime factory. Its descriptor is the `pack` export, and it goes into the same `extensions` array as any other extension. See `examples/supabase` for the full working pattern.
 
 `prisma.config.ts` (mirrors `examples/supabase/prisma.config.ts`):
 

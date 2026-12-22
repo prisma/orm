@@ -119,7 +119,7 @@ describe('AC7 — cross-contract FK: public.profile.user_id → auth.users.id', 
       // Step 2 — Materialise the supabase extension space artifacts on disk.
       //
       // The supabase pack ships zero migration packages — it declares only a schema
-      // Prisma never writes to. We write `contract.json` + `refs/head.json` so the aggregate loader
+      // Prisma never changes. We write `contract.json` + `refs/head.json` so the aggregate loader
       // discovers the space via its normal on-disk read path.
       const supabaseSpace = supabasePack.contractSpace;
       if (!supabaseSpace) {

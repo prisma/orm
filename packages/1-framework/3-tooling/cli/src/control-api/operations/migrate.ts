@@ -24,7 +24,7 @@ import type {
   ContractSpaceAggregate,
 } from '@internal/migration-tools/aggregate-loading';
 import {
-  allStorageElementsReadOnly,
+  allStorageElementsWithoutDdl,
   buildFabricatedMigrationEdge,
   type PerSpacePlan,
   type ResolveRecordedPathOutcome,
@@ -561,7 +561,7 @@ export interface RunnerSchedule {
   readonly canonicalOrder: readonly string[];
   /** The spaces of {@link perSpacePlans}, in that order. */
   readonly applyOrder: readonly string[];
-  /** Whether a plan for the runner runs operations or advances a signature, as a zero-op plan for an extension space Prisma only reads does. */
+  /** Whether a plan for the runner runs operations or advances a signature, as a zero-op plan for an extension space Prisma emits no DDL for does. */
   readonly hasPendingWork: boolean;
 }
 
@@ -823,13 +823,13 @@ export function planSpacePath({
     // Empty-graph extension space not yet at head: the space ships no
     // migration packages at all. Advancing the signature without migrations
     // (the db-init aggregate planner's declared-state strategy, mirrored
-    // here) is valid only when Prisma writes to no element the space
-    // declares (e.g. Supabase's auth/storage), so its declared state needs
+    // here) is valid only when Prisma emits no DDL for any element the
+    // space declares (e.g. Supabase's auth/storage), so its declared state needs
     // no migration to be true, and there is no command that could author an
-    // edge for it. A space that declares an element Prisma writes to, but
+    // edge for it. A space that declares an element Prisma emits DDL for, but
     // ships no migration graph, is an authoring bug: it falls through to the
     // never-planned failure, like an app space with no authored graph.
-    if (!isAppSpace && allStorageElementsReadOnly(space.contract())) {
+    if (!isAppSpace && allStorageElementsWithoutDdl(space.contract())) {
       if (headRef.invariants.length > 0) {
         const required = lackedInvariants(headRef.invariants, liveSignature);
         return {
@@ -1066,7 +1066,7 @@ export async function planEverySpace(
 /**
  * Build a zero-op {@link PerSpacePlan} for an empty-graph space —
  * either one whose live signature already matches the target (at-head), or
- * an extension space Prisma only reads, whose signature must advance to the head
+ * an extension space Prisma emits no DDL for, whose signature must advance to the head
  * ref with no DDL (declared-state). Lets the apply pipeline thread the
  * space through `perSpacePlans` -> `applyOrder` -> the success
  * envelope's `perSpace[]` block so the result reflects every loaded
@@ -1162,7 +1162,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
   // One entry per migration directory that ran. A space with no migration directory, such as an
-  // one Prisma only reads, moves its signature through a fabricated edge with no `dirName`; that is not
+  // one Prisma emits no DDL for, moves its signature through a fabricated edge with no `dirName`; that is not
   // a migration, and `perSpace[]` reports it.
   const applied = args.orderedResolutions.flatMap((r) => {
     const edges = r.entry.migrationEdges.filter((edge) => edge.dirName !== '');
@@ -1299,7 +1299,7 @@ export function planEndOf(target: MigrateTarget | undefined): PlanEnd {
 /**
  * Build the `neverPlanned` failure raised when a contract space that
  * declares managed storage elements has no on-disk migration graph but
- * migrate was asked to reach a target hash. Extension spaces Prisma only reads never reach
+ * migrate was asked to reach a target hash. Extension spaces Prisma emits no DDL for never reach
  * this: they resolve declaratively (signature advances to the head ref with
  * zero operations). The `why` states only the condition; the recovery
  * sequence is `planThenApply`'s.

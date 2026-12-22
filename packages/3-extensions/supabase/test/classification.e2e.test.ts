@@ -112,7 +112,7 @@ describe('supabase platform-schema classification (db init + db verify)', () => 
 
       // 2. Materialise the supabase extension contract space on disk.
       //
-      // The supabase pack is migration-less: it declares only a schema Prisma never writes to
+      // The supabase pack is migration-less: it declares only a schema Prisma never changes
       // (auth.* / storage.* are Supabase-managed tables). We emit the space
       // artifacts (contract.json, refs/head.json) so `db init` discovers the
       // extension space. No migration packages are written — the loader accepts a

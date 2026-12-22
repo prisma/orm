@@ -121,7 +121,7 @@ describe('supabase walking skeleton — platform-contract migrate/verify + publi
       // Step 2 — Materialise the supabase extension space on disk.
       //
       // `db init` discovers extension spaces by scanning `migrations/<space>/`.
-      // The supabase pack is migration-less: it declares only a schema Prisma never writes to
+      // The supabase pack is migration-less: it declares only a schema Prisma never changes
       // (auth.* / storage.* are Supabase-managed tables) and ships zero DDL
       // migrations. We write the space artifacts (contract.json + refs/head.json)
       // so the aggregate loader picks the space up via the uniform read path —

@@ -96,9 +96,10 @@ describe('strict gating keys on subject granularity', () => {
     granularity: DiffSubjectGranularity,
     strict: boolean,
     tablePolicy?: ControlPolicy,
+    outcome: ExpectationFailureReason = 'not-expected',
   ) {
     return computeSqlDiffVerdict({
-      issues: [issueOf('not-expected', table)],
+      issues: [issueOf(outcome, table)],
       resolveControlPolicy: () => tablePolicy,
       strict,
       defaultControlPolicy: undefined,
@@ -120,9 +121,9 @@ describe('strict gating keys on subject granularity', () => {
   });
 
   it('a not-expected structural extra on an observed table is a warning in strict mode only', () => {
-    expect(verdictFor('structural', true, 'observed')).toMatchObject({
+    expect(verdictFor('structural', true, 'observed')).toEqual({
       failures: [],
-      warnings: [{ path: ['database', table.id] }],
+      warnings: [issueOf('not-expected', table)],
     });
     expect(verdictFor('structural', false, 'observed')).toEqual({ failures: [], warnings: [] });
   });
@@ -130,19 +131,9 @@ describe('strict gating keys on subject granularity', () => {
   it.each(['not-found', 'not-equal'] as const)(
     'a %s structural issue on an observed table is a warning in both modes',
     (outcome) => {
-      const verdicts = [true, false].map((strict) =>
-        computeSqlDiffVerdict({
-          issues: [issueOf(outcome, table)],
-          resolveControlPolicy: () => 'observed',
-          strict,
-          defaultControlPolicy: undefined,
-          granularityOf: fixedGranularity('structural'),
-        }),
-      );
-      expect(verdicts.map(({ failures, warnings }) => [failures.length, warnings.length])).toEqual([
-        [0, 1],
-        [0, 1],
-      ]);
+      const warning = { failures: [], warnings: [issueOf(outcome, table)] };
+      expect(verdictFor('structural', true, 'observed', outcome)).toEqual(warning);
+      expect(verdictFor('structural', false, 'observed', outcome)).toEqual(warning);
     },
   );
 });

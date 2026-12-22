@@ -2,7 +2,7 @@ import type { ControlPolicy } from '@internal/contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { allStorageElementsReadOnly } from '../../src/aggregate/all-read-only';
+import { allStorageElementsWithoutDdl } from '../../src/aggregate/all-without-ddl';
 
 function contractWith(
   defaultControlPolicy: ControlPolicy | undefined,
@@ -31,61 +31,66 @@ function contractWith(
   };
 }
 
-describe('allStorageElementsReadOnly', () => {
+describe('allStorageElementsWithoutDdl', () => {
   it.each<{
     name: string;
     defaultPolicy: ControlPolicy | undefined;
     tables: readonly (ControlPolicy | undefined)[];
-    readOnly: boolean;
+    withoutDdl: boolean;
   }>([
-    { name: 'external default', defaultPolicy: 'external', tables: [undefined], readOnly: true },
-    { name: 'observed default', defaultPolicy: 'observed', tables: [undefined], readOnly: true },
+    { name: 'external default', defaultPolicy: 'external', tables: [undefined], withoutDdl: true },
+    { name: 'observed default', defaultPolicy: 'observed', tables: [undefined], withoutDdl: true },
     {
       name: 'external element under an observed default',
       defaultPolicy: 'observed',
       tables: [undefined, 'external'],
-      readOnly: true,
+      withoutDdl: true,
     },
     {
       name: 'observed element under an external default',
       defaultPolicy: 'external',
       tables: [undefined, 'observed'],
-      readOnly: true,
+      withoutDdl: true,
     },
     {
       name: 'external and observed elements with no default',
       defaultPolicy: undefined,
       tables: ['external', 'observed'],
-      readOnly: true,
+      withoutDdl: true,
     },
-    { name: 'no elements', defaultPolicy: undefined, tables: [], readOnly: true },
-    { name: 'no policy', defaultPolicy: undefined, tables: [undefined], readOnly: false },
+    { name: 'no elements', defaultPolicy: undefined, tables: [], withoutDdl: true },
+    { name: 'no policy', defaultPolicy: undefined, tables: [undefined], withoutDdl: false },
     {
       name: 'managed element among observed ones',
       defaultPolicy: 'observed',
       tables: [undefined, 'managed'],
-      readOnly: false,
+      withoutDdl: false,
     },
     {
       name: 'tolerated element among observed ones',
       defaultPolicy: 'observed',
       tables: [undefined, 'tolerated'],
-      readOnly: false,
+      withoutDdl: false,
     },
-    { name: 'tolerated default', defaultPolicy: 'tolerated', tables: [undefined], readOnly: false },
+    {
+      name: 'tolerated default',
+      defaultPolicy: 'tolerated',
+      tables: [undefined],
+      withoutDdl: false,
+    },
     {
       name: 'element policy this release does not know',
       defaultPolicy: 'observed',
       tables: ['archived'],
-      readOnly: false,
+      withoutDdl: false,
     },
     {
       name: 'default this release does not know, even for observed and external elements',
       defaultPolicy: 'archived',
       tables: ['observed', 'external'],
-      readOnly: false,
+      withoutDdl: false,
     },
-  ])('$name: $readOnly', ({ defaultPolicy, tables, readOnly }) => {
-    expect(allStorageElementsReadOnly(contractWith(defaultPolicy, ...tables))).toBe(readOnly);
+  ])('$name: $withoutDdl', ({ defaultPolicy, tables, withoutDdl }) => {
+    expect(allStorageElementsWithoutDdl(contractWith(defaultPolicy, ...tables))).toBe(withoutDdl);
   });
 });

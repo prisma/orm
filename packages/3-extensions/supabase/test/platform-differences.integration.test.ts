@@ -152,7 +152,7 @@ describe("differences in Supabase's own tables", () => {
   );
 
   it(
-    'tables, indexes and enum values Supabase changed since are warnings, and both spaces sign',
+    'tables, indexes and enum values Supabase changed since are warnings, and db sign accepts both spaces',
     async () => {
       const result = await initThenCheck({ before: applyHostedChanges });
 

@@ -34,7 +34,7 @@ The contract expresses this with one field. The Supabase extension ships its con
 }
 ```
 
-The planner emits zero DDL into `auth`. If Supabase drops an index on `auth.users`, `db verify` lists it as a warning and passes, and `db sign`, which records in the database that it matches the contract, succeeds too. Two kinds of missing object still fail both commands:
+The planner emits zero DDL into `auth`. If Supabase drops an index on `auth.users`, `db verify` lists it as a warning and passes, and `db sign`, which records which contract the database was signed with, succeeds too. Two kinds of missing object still fail both commands:
 
 - **The application's own foreign key.** The application's contract declares it, so a missing key or a missing `auth.users` is a failure there.
 - **A missing platform role** (`anon`, `authenticated` or `service_role`). The extension declares the roles, and a Postgres role never takes the contract's default: a missing one is always a failure.
@@ -89,7 +89,7 @@ The four values sit on a spectrum of framework ownership:
 | `external` | Declared columns must match exactly; extra columns and constraints are ignored. | Never emit DDL. |
 | `observed` | May exist or not, may mismatch; a reported divergence is a `warn`, never a `fail`. | Never emit DDL. |
 
-`managed` is the framework's home ground: it owns the object end to end. Under `external` and `observed` it never writes to the object, which is what referencing someone else's schema requires. They differ in what a difference means. Choose `external` when the application cannot work with a different object and its author can get the object or the declaration corrected, such as a table that another team in the same company migrates. Choose `observed` when the object's owner may change it and the application's author can do nothing about it: the verifier warns about differences and fails on none. `tolerated` creates an object once and then leaves it alone, which is useful for objects the framework introduces but does not keep in lockstep.
+`managed` is the framework's home ground: it owns the object end to end. Under `external` and `observed` it never creates, alters or drops the object, which is what referencing someone else's schema requires. They differ in what a difference means. Choose `external` when the application cannot work with a different object and its author can get the object or the declaration corrected, such as a table that another team in the same company migrates. Choose `observed` when the object's owner may change it and the application's author can do nothing about it: the verifier warns about differences and fails on none. `tolerated` creates an object once and then leaves it alone, which is useful for objects the framework introduces but does not keep in lockstep.
 
 A later 8.x release may add a value, so the type is an open set: `NonExhaustive<…>` accepts the four values and any other string, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read.
 
@@ -170,7 +170,7 @@ The Mongo family base mirrors the same four-way severity dispatch over collectio
 
 ## Advancing a contract space that ships no migrations
 
-Each extension's contract is a [contract space](ADR%20212%20-%20Contract%20spaces.md) of its own, and the database holds a [contract signature](ADR%20021%20-%20Contract%20Signature%20Storage.md) for each space: the contract the space was last brought to. A signature normally moves to a new contract when the migrations that lead there run. The Supabase extension ships none, because there is nothing for Prisma to create in it. `db init`, `db update` and `db migrate` therefore record the extension's current contract in such a space's signature, with zero operations, when every storage element in it resolves to `external` or `observed`. Prisma writes nothing there, so there is no work a migration would have done.
+Each extension's contract is a [contract space](ADR%20212%20-%20Contract%20spaces.md) of its own, and the database holds a [contract signature](ADR%20021%20-%20Contract%20Signature%20Storage.md) for each space: the contract the space was last brought to. A signature normally moves to a new contract when the migrations that lead there run. The Supabase extension ships none, because there is nothing for Prisma to create in it. `db init`, `db update` and `db migrate` therefore record the extension's current contract in such a space's signature, with zero operations, when every storage element in it resolves to `external` or `observed`. Prisma changes nothing there, so there is no work a migration would have done.
 
 A space with a `managed` or `tolerated` element and no migrations cannot be moved to a new contract by those commands, because Prisma would have to create that element and nothing says how. An extension that declares one `managed` table and forgets its migration is refused this way. This check reads each element's own policy without the [`external` floor](#the-external-namespace-safety-floor), so a `managed` element under an `external` default is refused too. A space with no storage elements advances whatever its default, since there is nothing to change.
 
@@ -206,7 +206,7 @@ The contract default is set wherever a contract is specified, with parity across
 
 An extension that wraps an externally-owned schema sets `defaultControlPolicy` once. Every object it declares stays out of application migration plans automatically, with no per-object ceremony. With `external` the verifier fails on any declared object that is missing or different; with `observed`, as in the opening example, it warns.
 
-The cost of `observed` is that a difference the application does depend on, such as a dropped column that a query reads, is a warning among the others and not a failure.
+The cost of `observed` is that a difference the application does depend on, such as a dropped column that a query reads, is a warning among the others and not a failure. It also weakens what a contract signature says: a current signature for the Supabase extension's space means the database was signed with that contract and has the platform roles, not that its tables match it exactly.
 
 The common case stays free. An application that owns its whole schema names no policies, resolves to `managed` everywhere, and produces byte-identical contract hashes to a world without control policy. The field is invisible to anyone who does not use it.
 
