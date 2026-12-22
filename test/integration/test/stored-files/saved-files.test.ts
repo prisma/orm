@@ -99,7 +99,7 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
   },
   {
     path: 'packages/3-targets/sqlite/1-target/migrations/snapshots/9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507/',
-    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.27 and rc.28 wrote it, which the migration that renames the namespace starts from",
+    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.26 to rc.28 wrote it, which the migration that renames the namespace starts from",
   },
   {
     path: `${upgrade}/contract-hash-inputs/fixtures/`,
