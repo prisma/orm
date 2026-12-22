@@ -123,7 +123,7 @@ describe.runIf(postgisServerUrl)('PostGIS indexes against a PostGIS server', () 
     }
   }
 
-  // Introspection reads `spatial_ref_sys`, a table the postgis extension owns, as a table the contract does not have, so the second plan drops it. The Postgres target should skip tables an extension owns; until it does, this pins the behaviour.
+  // Pins a bug in the Postgres target: its introspection reads `spatial_ref_sys`, a table the postgis extension owns, as a table missing from the contract, so `db update` plans a drop of it. The fix, skipping tables an extension owns, goes in its own pull request and will change this expectation to an empty plan.
   it('creates GiST, SP-GiST, BRIN and geography cast indexes, and plans only a drop of spatial_ref_sys more', {
     timeout: timeouts.spinUpPpgDev,
   }, async () => {
