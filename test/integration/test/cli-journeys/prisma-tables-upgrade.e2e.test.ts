@@ -655,7 +655,7 @@ withTempDir(({ createTempDir }) => {
             'Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.',
           ),
           explanation: output.includes(
-            'Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>',
+            'If no model maps to a table in the schema, rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>',
           ),
           objects: output.includes(
             'In this database, those objects are table prisma.users and view prisma.emails.',

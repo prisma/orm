@@ -12,4 +12,5 @@ declare const capabilities: readonly string[];
 
 renderLoweredSql(ast, contract, codecs, dataTypeLookup);
 
+// @ts-expect-error renderLoweredSql takes no capabilities
 renderLoweredSql(ast, contract, codecs, dataTypeLookup, capabilities);

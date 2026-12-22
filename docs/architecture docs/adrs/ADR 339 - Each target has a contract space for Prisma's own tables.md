@@ -80,7 +80,11 @@ The migrating role must own Prisma's tables, since a later migration that adds a
 
 A database records the hash of each migration of this space it ran and of the contract each one reached. A later release finds the database's form only through those hashes. So once a release has shipped a migration of this space, its hash and the hash of the contract it reaches stay as they are for every later release. A change to the emitter or to the hashing rules that would change them must keep the released ones.
 
-The same holds for the release candidates' migrations of this space. A later release may ship fewer migrations in their place, but it must still recognise every hash a release candidate's database may have recorded, treating such a database as one that must run the first migration again. That is safe because each step of the first migration skips what already holds.
+The same holds for the release candidates' migrations of this space. `8.0.0` ships fewer migrations in their place, but it, and every later release, still recognises every contract a release candidate's database may have recorded: a release recognises a contract when one of the migrations it ships starts from it or reaches it. A test in each target package lists those contracts and fails when one no longer leads to the current one.
+
+On every target the first migration reaches the current contract, so a new database runs one migration. PostgreSQL, MySQL and MongoDB ship no other. SQLite ships a second one, `20261214T1419_rename_unbound_namespace`, as `8.0.0-rc.29` released it. It has no operations, and only a database that `8.0.0-rc.26`, `rc.27` or `rc.28` set up or brought up to date runs it: those releases recorded a contract that differs from the current one only in the name of a namespace, and this migration starts from that contract. Without it, `8.0.0` would refuse such a database with `MIGRATION.INSTALLED_SPACE_UNREACHABLE`. A list of replaced contracts on the contract space, each of which makes the database run the first migration again, would allow a single migration, but it would add a concept to the framework for one empty migration.
+
+The first migrations of PostgreSQL and SQLite have other hashes in `8.0.0` than in the release candidates, because the text of one of their checks changed. No command compares the hash in a ledger row of this space with the installed migration's, so a database that ran the earlier form needs nothing. The command-line tools of `8.0.0-rc.26` to `rc.28` refuse a SQLite database that `8.0.0` set up, with `MIGRATION.INSTALLED_SPACE_UNREACHABLE` and without changing it, because its ledger never names the contract they know.
 
 ### A database that is ahead of the installed release
 
@@ -110,7 +114,7 @@ More cases stop it without changing anything, each checked on its own with a mes
 
 A user's own `prisma.signatures` that lacks the columns Prisma reads is treated as no row, so the first migration's checks run and stop the command with a message that names the table. A command that only reads gets the database's own error in that case.
 
-The text of a failed check is part of the migration's hash, so it carries no address. The command-line error around it adds the advice. After a failed check, the client reads the database's contract signatures, and the result decides the advice:
+The text of a failed check is part of the migration's hash, so it cannot change once released. The checks that stop on a project's own table, collection or schema name the address of the upgrade instructions, so that address must keep working for all of Prisma 8. The command-line error around the check adds more advice. After a failed check, the client reads the database's contract signatures, and the result decides the advice:
 
 - The `_prisma` space has a signature row: an earlier release of Prisma 8 set up its records, so the error gives the address of the upgrade instructions.
 - The read is refused with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, because the records are still where a release candidate kept them: the same.

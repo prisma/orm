@@ -111,8 +111,8 @@
     }
   },
   "extensions": {},
-  "requiredCapabilities": [],
-  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
   "meta": {},
   "storage": {
     "storageHash": "f04586bbcd11955c8dba8886c01a75c7c4faefb118284aa36a2d73acef1a0a88",

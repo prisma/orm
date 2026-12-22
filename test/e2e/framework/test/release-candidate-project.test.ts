@@ -1,5 +1,5 @@
 /**
- * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project still type-checks once the upgrade scripts have rewritten a copy of it. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with advice to follow the upgrade instructions, and the format version and contract hash upgrade scripts, run in that order on a copy, rewrite it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
+ * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project type-checks once a copy of it has been upgraded: rewritten by the upgrade scripts, and given the list of capabilities it requires as the `postgres-requires-capability-list` instructions say, which a project of the release candidate's could leave out. Without the list, emit refuses its contract source with what to add. With the list, the source emits, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with advice to follow the upgrade instructions, and the format version and contract hash upgrade scripts, run in that order on a copy, rewrite it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
  *
  * Each copy first goes through the upgrade scripts of the releases since the fixtures' tag, listed in `UPGRADE_SCRIPTS` and found by name whether pending or published; a release whose upgrade changes what the fixtures import adds its script there. The scripts run first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
@@ -33,7 +33,7 @@ import { runDbInit } from './utils';
 
 /** A contract type the release candidate emitted, with the capabilities the contract emitted again requires: its `contract.d.ts` still names `capabilities`, which this release does not read. */
 type EmittedAgain<TContract> = TContract & {
-  readonly requiredCapabilities: typeof defaultCapabilities;
+  readonly requiredCapabilities: typeof listedCapabilities;
 };
 
 const execFileAsync = promisify(execFile);
@@ -75,31 +75,78 @@ const CONTRACT_HASH_INPUTS_SCRIPT = upgradeScript('contract-hash-inputs');
 // Inside the fixtures package, so the copy resolves its packages and reads its manifest.
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 
-const notListed = (where: string, line: string, imports: string) =>
-  `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
+const capabilitiesBlock = 'capabilities {\n  +postgres18\n  +postgresDriver\n}';
 
-const blockNotListed =
-  'Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}';
+const blockMissing = `State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\n${capabilitiesBlock}`;
+
+const builtSourceListMissing =
+  "State the capabilities your contract requires in a capabilities block in your schema, or in requiredCapabilities in the options of prismaContract('./src/contract.prisma'). The schema has no block, and the options have no list.";
+
+const listMissing =
+  "State the capabilities your contract requires in requiredCapabilities in defineContract. The list is missing. Write this in defineContract, with its import:\n\nrequiredCapabilities: [...postgres18, ...postgresDriver]\n\nimport { postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';";
+
+/** In `file` of `scratch`, `from`, which must occur exactly once, replaced by `to`. */
+async function replaceOnce(scratch: string, file: string, from: string, to: string) {
+  const path = join(scratch, file);
+  const text = await readFile(path, 'utf-8');
+  if (text.split(from).length !== 2) throw new Error(`expected ${file} to hold ${from} once`);
+  await writeFile(path, text.replace(from, to));
+}
+
+async function addCapabilitiesBlock(scratch: string) {
+  await replaceOnce(
+    scratch,
+    'src/contract.prisma',
+    '// use prisma-8\n',
+    `// use prisma-8\n\n${capabilitiesBlock}\n`,
+  );
+}
 
 const projects = {
   prismaSchema: {
     dir: join(FIXTURES, 'prisma-schema'),
     contractJson: 'src/contract.json',
-    warning: `src/contract.prisma ${blockNotListed}`,
+    refusal: blockMissing,
+    listCapabilities: addCapabilitiesBlock,
   },
   typescript: {
     dir: join(FIXTURES, 'typescript'),
     contractJson: 'generated/contract.json',
-    warning: `contract.ts ${notListed(
-      'in defineContract',
-      'requiredCapabilities: [...postgres18, ...postgresDriver]',
-      "import { postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';",
-    )}`,
+    refusal: listMissing,
+    listCapabilities: async (scratch: string) => {
+      await replaceOnce(
+        scratch,
+        'contract.ts',
+        "import { autoincrement, defineContract, now } from '@prisma/orm-postgres/contract-builder';",
+        "import {\n  autoincrement,\n  defineContract,\n  now,\n  postgres18,\n  postgresDriver,\n} from '@prisma/orm-postgres/contract-builder';",
+      );
+      await replaceOnce(
+        scratch,
+        'contract.ts',
+        '{ codecLookup: postgresCodecLookup,',
+        '{ requiredCapabilities: [...postgres18, ...postgresDriver], codecLookup: postgresCodecLookup,',
+      );
+    },
   },
   readySource: {
     dir: join(FIXTURES, 'ready-source'),
     contractJson: 'src/contract.json',
-    warning: `src/contract.prisma ${blockNotListed}`,
+    refusal: builtSourceListMissing,
+    listCapabilities: async (scratch: string) => {
+      await addCapabilitiesBlock(scratch);
+      await replaceOnce(
+        scratch,
+        'prisma.config.ts',
+        "import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';",
+        "import { capabilityMixins, defineConfig as ormConfig } from '@prisma/orm-postgres/config';",
+      );
+      await replaceOnce(
+        scratch,
+        'prisma.config.ts',
+        'createNamespace: postgresCreateNamespace,\n',
+        'createNamespace: postgresCreateNamespace,\n      capabilityMixins,\n',
+      );
+    },
   },
 } as const;
 
@@ -124,7 +171,7 @@ const fixtureHashes = {
   'typescript/prisma.config.ts': 'c648ca42c27e9e298db037511c2e84b7603afb255be91b65d358709b7ab72b68',
 };
 
-const defaultCapabilities = [...postgresDriver, ...postgres18];
+const listedCapabilities = [...postgresDriver, ...postgres18];
 
 /** The keys the released contract-hash-inputs script writes for these projects: their release candidate's `sql.` and `postgres.` keys, renamed. The script is frozen, so a key a later release adds to postgres18 is not among them. */
 const keysTheUpgradeScriptWrites = [
@@ -163,13 +210,24 @@ async function readJson(path: string): Promise<unknown> {
 
 type Project = (typeof projects)[keyof typeof projects];
 
-async function upgradedCopyOf(project: Project): Promise<string> {
+/** A copy of `project` rewritten by the upgrade scripts, and, unless `listed` is false, given the list of capabilities it requires as the upgrade instructions say. */
+async function upgradedCopyOf(project: Project, { listed = true } = {}): Promise<string> {
   await mkdir(SCRATCH_PARENT, { recursive: true });
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
   for (const script of UPGRADE_SCRIPTS) await execFileAsync('node', [script, scratch]);
+  if (listed) await project.listCapabilities(scratch);
   return scratch;
+}
+
+async function emitIn(scratch: string): Promise<string> {
+  const { stdout, stderr } = await execFileAsync(
+    'node',
+    [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
+    { cwd: scratch },
+  );
+  return `${stdout}\n${stderr}`;
 }
 
 async function typecheck(scratch: string): Promise<void> {
@@ -186,14 +244,10 @@ async function typecheck(scratch: string): Promise<void> {
 
 async function emitCopyOf(project: Project) {
   const scratch = await upgradedCopyOf(project);
-  const { stdout, stderr } = await execFileAsync(
-    'node',
-    [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
-    { cwd: scratch },
-  );
+  const output = await emitIn(scratch);
   const contractJsonPath = join(scratch, project.contractJson);
   return {
-    output: `${stdout}\n${stderr}`,
+    output,
     contract: await readJson(contractJsonPath),
     contractJsonPath,
   };
@@ -221,23 +275,39 @@ describe('a project as the last release candidate left it', {
   });
 
   it.each(Object.entries(projects))(
-    '%s: type-checks once the upgrade script has rewritten it',
+    '%s: type-checks once it has been upgraded',
     async (_, project) => {
       await expect(typecheck(await upgradedCopyOf(project))).resolves.toBeUndefined();
     },
   );
 
   it.each(Object.entries(projects))(
-    '%s: emit succeeds with the newest version’s list and the driver’s, each key prefixed by its provider, and warns what to write',
+    '%s: emit refuses the source that lists no capabilities, with what to add',
+    async (_, project) => {
+      const scratch = await upgradedCopyOf(project, { listed: false });
+
+      await expect(emitIn(scratch)).rejects.toThrow(project.refusal);
+    },
+  );
+
+  it('readySource: emit refuses a block that includes a supplied mixin the source was not given, and says to pass capabilityMixins', async () => {
+    const scratch = await upgradedCopyOf(projects.readySource, { listed: false });
+    await addCapabilitiesBlock(scratch);
+
+    await expect(emitIn(scratch)).rejects.toThrow(
+      'pass it `capabilityMixins` from the `/config` of your database package',
+    );
+  });
+
+  it.each(Object.entries(projects))(
+    '%s: once the list is written, emit writes it, each key prefixed by its provider',
     async (_, project) => {
       const emitted = await emitCopyOf(project);
 
-      expect(emitted.output).toContain(
-        `[CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED] ${project.warning}`,
-      );
-      expect(emitted.contract).toHaveProperty('requiredCapabilities', defaultCapabilities);
+      expect(emitted.output).not.toContain('CONTRACT.');
+      expect(emitted.contract).toHaveProperty('requiredCapabilities', listedCapabilities);
       expect(emitted.contract).not.toHaveProperty('capabilities');
-      expect(defaultCapabilities[0]).toBe('conn.interactiveTransactions');
+      expect(listedCapabilities[0]).toBe('conn.interactiveTransactions');
     },
   );
 

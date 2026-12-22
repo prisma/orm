@@ -4327,5 +4327,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "A variant model takes no custom collection class, so `CollectionClasses` takes the contract type and a client's `collections` option refuses a variant model's key; write `CollectionClasses<TContract>`."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5820ae0183bb39af",
+    "reason": "It requires `requiredCapabilities`, as on every SQL database: a contract that leaves the list out is a type error and is refused with CONTRACT.ARGUMENT_INVALID, which shows the line to add, such as `requiredCapabilities: [...postgres18, ...postgresDriver]`. The type parameter `Required` has no default. Before, such a contract got the newest version's list and the driver's, with the warning CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED."
+  },
+  {
+    "path": "./config",
+    "export": "prisma7Schema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5e383eb44377228a",
+    "reason": "Its options and their `requiredCapabilities` are required, since a Prisma 7 schema has no capabilities block: a call without them is a type error and is refused with CONTRACT.ARGUMENT_INVALID, which shows the line to add. Before, such a call got the newest version's list and the driver's, with the warning CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED."
   }
 ]

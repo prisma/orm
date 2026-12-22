@@ -13,6 +13,10 @@ import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 const SCHEMA = 'prisma';
 const RELEASE_CANDIDATE_SCHEMA = 'prisma_contract';
 const APPLICATION_SPACE = 'app';
+const UPGRADE_INSTRUCTIONS =
+  'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
+
+const projectSchemaRename = `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to a table in the schema, rename it with ALTER SCHEMA "${SCHEMA}" RENAME TO <other schema>, change the code that names it, then run the command again. If a model maps to a table in it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${UPGRADE_INSTRUCTIONS} say, then upgrade and run the command again.`;
 
 type TableName = 'signatures' | 'config' | 'ledger' | 'contract';
 type ReleaseCandidateTableName = 'marker' | 'ledger' | 'contract';
@@ -392,7 +396,7 @@ export default class M extends Migration {
         target: { id: 'postgres' },
         precheck: [
           {
-            description: `Schema "${SCHEMA}" must hold nothing but Prisma's own tables, because this release keeps its own tables in "${SCHEMA}" and never mixes them with a project's own objects. A schema "${SCHEMA}" that holds anything else, and has no table "signatures" of Prisma's, is the project's own. Rename it with ALTER SCHEMA "${SCHEMA}" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create.`,
+            description: `Schema "${SCHEMA}" must hold nothing but Prisma's own tables, because this release keeps its own tables in "${SCHEMA}" and never mixes them with a project's own objects. A schema "${SCHEMA}" that holds anything else, and has no table "signatures" of Prisma's, is the project's own. ${projectSchemaRename} This command found objects there that Prisma did not create.`,
             sql: `SELECT ${holdsPrismaSignatures} OR NOT EXISTS (${objectsNotExpected}) AS "result"`,
             params: [SCHEMA, expectedColumnsJson(tablesPrismaKeepsInItsSchema)],
             meta: schemaHoldsOnly(SCHEMA, tablesPrismaKeepsInItsSchema),

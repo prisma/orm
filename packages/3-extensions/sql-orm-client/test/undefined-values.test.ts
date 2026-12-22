@@ -401,7 +401,8 @@ describe('an argument that was passed and is undefined, or is no filter at all',
 
 describe('disconnect without an argument', () => {
   it('still builds, also after variant', () => {
-    const related = { state: {}, modelName: 'Post', variant: () => related };
+    const narrowed = { state: { variantValue: 'x' }, modelName: 'Post' };
+    const related = { state: {}, modelName: 'Post', variant: () => narrowed };
     const mutator = createRelationMutator(
       blindCast<never, 'disconnect reads only the state and the model name'>(related),
     );
@@ -409,7 +410,7 @@ describe('disconnect without an argument', () => {
     const variant = blindCast<{ variant(value: string): { disconnect(): unknown } }, 'a variant'>(
       mutator,
     ).variant('x');
-    expect(variant.disconnect()).toEqual({ kind: 'disconnect', state: {} });
+    expect(variant.disconnect()).toEqual({ kind: 'disconnect', state: narrowed.state });
   });
 });
 

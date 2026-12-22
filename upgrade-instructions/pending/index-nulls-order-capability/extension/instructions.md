@@ -2,7 +2,7 @@
 changes:
   - id: postgres-lists-gain-index-nulls-order
     summary: |
-      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
     detection:
       glob: "**/contract.json"
       matches:
@@ -25,7 +25,7 @@ For each contract an extension emits, including the contract space it ships, and
 1. Run `prisma contract emit`. These contracts now list `db.indexNullsOrder` and have a new profile hash:
    - a contract built from `postgres15` to `postgres18`, or from the matching mixins in a `capabilities` block;
    - a contract built from one of those lists with keys filtered out, such as `postgres18.filter((key) => key !== 'db.distinctOn')`;
-   - a PostgreSQL contract that lists no capabilities and so gets the default list.
+   - a PostgreSQL contract that listed no capabilities, once you have added the list. Add it before you emit: see `postgres-define-contract-lists-capabilities`, which also covers Prisma schemas and sources a config builds itself.
 
    A contract whose keys are written out one by one does not change. Add `db.indexNullsOrder` to it only when one of its indexes places nulls, then run `prisma contract emit` again and follow steps 2 to 4. If the project installs another extension with its own contract, such as Supabase, steps 2 to 4 still apply, because that extension's contract changes.
 2. Commit what `prisma contract emit` writes. That is the contract, the migration snapshot of the current contract if it rewrote one, and, in a project that installs another extension with its own contract (such as Supabase), that extension's current contract in the project's snapshot store, which `prisma contract emit` replaces because the installed extension's contract changed in the same way.
@@ -41,6 +41,6 @@ If the release you upgrade across also adds `db.fullJoin` and `db.rightJoin` to 
 
 `detection` finds each Prisma schema with a `sort(...)` that places nulls. For each one, run `prisma contract emit`. A schema whose contract lists its capabilities and lacks the key is refused at each such `sort(...)` with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, whose message names the field and `db.indexNullsOrder`:
 
-- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and the schema emits as before, with the new profile hash of `postgres-lists-gain-index-nulls-order`.
+- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`): the list has the key, and the schema emits as before, with the new profile hash of `postgres-lists-gain-index-nulls-order`.
 - **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`, then emit, commit, deploy and sign as in `postgres-lists-gain-index-nulls-order`.
 - **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
