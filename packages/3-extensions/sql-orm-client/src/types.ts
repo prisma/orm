@@ -415,13 +415,6 @@ export type ComparisonMethods<
 };
 
 /**
- * Extract the `{codecId, nullable}` spec carried inside an `Expression<T>`. Used to recover the op's return spec from its impl signature.
- */
-type SpecOf<E> = E extends Expression<infer T> ? T : never;
-
-type ImplReturnSpec<Impl> = Impl extends (...args: never[]) => infer Ret ? SpecOf<Ret> : never;
-
-/**
  * Whether an operation's result on a field can be null. On a field that cannot be null it can only if the operation has no overload that is never null: an operation that is null when an operand is has one for operands that cannot be null, and a last one for the rest. The arguments of the call do not count.
  */
 type OperationResultNullable<Impl, ReceiverNullable extends boolean> = [ReceiverNullable] extends [
@@ -434,14 +427,12 @@ type OperationResultNullable<Impl, ReceiverNullable extends boolean> = [Receiver
 
 type OperationResult<
   TContract extends Contract<SqlStorage>,
-  Returns,
+  CodecId extends string,
   Nullable extends boolean,
-> = Returns extends { readonly codecId: infer Id extends string }
-  ? Id extends keyof ExtractCodecTypes<TContract>
-    ? CodecField<TContract, Id, Nullable>
-    : Expression<{ codecId: Id; nullable: Nullable }> &
-        ComparisonMethods<unknown, never, Id, never, TContract, Nullable>
-  : never;
+> = CodecId extends keyof ExtractCodecTypes<TContract>
+  ? CodecField<TContract, CodecId, Nullable>
+  : Expression<{ codecId: CodecId; nullable: Nullable }> &
+      ComparisonMethods<unknown, never, CodecId, never, TContract, Nullable>;
 
 /**
  * Builds the ORM column-method signature for an operation.
@@ -453,19 +444,14 @@ type QueryOperationMethod<
   Op,
   TContract extends Contract<SqlStorage>,
   ReceiverNullable extends boolean,
-> = Op extends {
-  readonly impl: (...args: never[]) => unknown;
-}
-  ? Op['impl'] extends (first: never, ...rest: infer UserArgs extends readonly unknown[]) => unknown
-    ? ImplReturnSpec<Op['impl']> extends infer Returns
-      ? (
-          ...args: UserArgs
-        ) => OperationResult<
-          TContract,
-          Returns,
-          OperationResultNullable<Op['impl'], ReceiverNullable>
-        >
-      : never
+> = Op extends { readonly impl: infer Impl }
+  ? Impl extends (
+      first: never,
+      ...rest: infer UserArgs extends readonly unknown[]
+    ) => { readonly returnType: { readonly codecId: infer CodecId extends string } }
+    ? (
+        ...args: UserArgs
+      ) => OperationResult<TContract, CodecId, OperationResultNullable<Impl, ReceiverNullable>>
     : never
   : never;
 
