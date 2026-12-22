@@ -296,9 +296,9 @@ In `postgisMakePoint`, `x` is the longitude and `y` the latitude. Without `srid`
 
 ### Nearest first
 
-`<field>_nearest(geometry, options?)` is a collection method for each `geometry` field. It orders by `distance`, the `<->` operator, nearest first. Without `maxDistance`, a GiST index on the field serves the order. Without `maxDistance`, rows whose field is null come last.
+`<field>_nearest(geometry, maxDistanceOrOptions?)` is a collection method for each `geometry` field. It orders by `distance`, the `<->` operator, nearest first. Its second argument is `maxDistance` as a bare number, as in pgvector, or an options object `{ maxDistance }`. Without `maxDistance`, a GiST index on the field serves the order, and rows whose field is null come last.
 
-`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. An undefined `maxDistance`, one that is not a finite number, or an option other than `maxDistance` is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
+`maxDistance` keeps only the rows within that distance, inclusive (pgvector's `maxDistance` is exclusive), through `ST_DWithin`. The GiST index then serves the `maxDistance` filter, and PostgreSQL sorts the rows it finds. `Infinity` keeps every row whose field is not null. An undefined `maxDistance`, one that is `NaN` or not a number, an option other than `maxDistance`, or a second argument that is neither a number nor an object, such as `null`, is refused with `ORM.ARGUMENT_INVALID`, because ignoring it would return rows at any distance. It is in the units of the column's SRID: **degrees for SRID 4326**, not metres. For a limit in metres, filter with `dwithinMeters` instead:
 
 ```typescript
 await db.orm.public.Place.where((p) => p.location.dwithinMeters(point(2, 2, 4326), 400_000))

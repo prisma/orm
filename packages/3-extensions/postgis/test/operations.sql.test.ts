@@ -162,6 +162,49 @@ describe('the SQL of <field>_nearest', () => {
       .prepared.all();
   const meta = { model: 'Place', method: 'location_nearest', argument: 1 };
 
+  it('takes a bare number as maxDistance, and Infinity as a limit that keeps every row', () => {
+    const sqlWith = (maxDistanceOrOptions: number | { maxDistance: number }) => {
+      const { plan } = db.orm.public.Place.using
+        .location_nearest(here, maxDistanceOrOptions)
+        .select('id')
+        .prepared.all();
+      return db.toSql(plan);
+    };
+    expect([sqlWith(2), sqlWith({ maxDistance: Number.POSITIVE_INFINITY })]).toEqual([
+      expect.objectContaining({
+        sql: expect.stringContaining('WHERE ST_DWithin("place"."location", $1::geometry, $2)'),
+        params: [expect.anything(), 2, expect.anything()],
+      }),
+      expect.objectContaining({
+        params: [expect.anything(), Number.POSITIVE_INFINITY, expect.anything()],
+      }),
+    ]);
+  });
+
+  it.each([
+    [null, 'null'],
+    ['3', '"3"'],
+    [[3], '3'],
+  ])('refuses %j as the second argument', (received, shown) => {
+    expect(nearest(received)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `Cannot call location_nearest on Place: the second argument ${shown} is neither a number nor an options object`,
+        meta: { ...meta, problem: 'option-invalid', received },
+      }),
+    );
+  });
+
+  it('refuses NaN as the second argument', () => {
+    expect(nearest(Number.NaN)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot call location_nearest on Place: maxDistance NaN is not a number',
+        meta: { ...meta, problem: 'option-invalid', received: Number.NaN },
+      }),
+    );
+  });
+
   it('refuses maxDistance given as undefined, so the filter is not dropped', () => {
     expect(nearest({ maxDistance: undefined })).toThrow(
       expect.objectContaining({
@@ -173,8 +216,8 @@ describe('the SQL of <field>_nearest', () => {
   });
 
   it.each([
-    [Number.NaN, 'maxDistance NaN is not a finite number'],
-    ['3', 'maxDistance 3 is not a finite number'],
+    [Number.NaN, 'maxDistance NaN is not a number'],
+    ['3', 'maxDistance "3" is not a number'],
   ])('refuses maxDistance %j', (maxDistance, message) => {
     expect(nearest({ maxDistance })).toThrow(
       expect.objectContaining({

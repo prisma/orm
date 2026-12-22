@@ -389,6 +389,12 @@ describe.runIf(postgisServerUrl)('PostGIS functions against a PostGIS server', (
       ).map((row) => row.name);
     expect(await nearest()).toEqual(['inside', 'corner', 'outside']);
     expect(await nearest(3)).toEqual(['inside', 'corner']);
+    expect(await nearest(Number.POSITIVE_INFINITY)).toEqual(['inside', 'corner', 'outside']);
+    const byBareNumber = await db.orm.public.Place.using
+      .location_nearest(point(2, 2, 4326), 3)
+      .select('name')
+      .all();
+    expect(byBareNumber.map((row) => row.name)).toEqual(['inside', 'corner']);
     const withinMetres = await db.orm.public.Place.where((p) =>
       p.location.dwithinMeters(point(2, 2, 4326), 400_000),
     )

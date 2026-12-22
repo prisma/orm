@@ -30,7 +30,10 @@ describe('the PostGIS nearest collection methods', () => {
       }>
     >().toEqualTypeOf<{
       readonly location_nearest: {
-        readonly parameters: readonly [geometry: Geometry, options?: NearestOptions];
+        readonly parameters: readonly [
+          geometry: Geometry,
+          maxDistanceOrOptions?: number | NearestOptions,
+        ];
         readonly filters: false;
         readonly orders: true;
       };
