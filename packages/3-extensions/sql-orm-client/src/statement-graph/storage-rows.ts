@@ -9,8 +9,6 @@ import { callerColumn } from '../collection-column-mapping';
 import {
   columnOfCallerField,
   getModelAndVariantFieldColumns,
-  getModelFieldColumns,
-  getOwnFieldColumns,
   type PolymorphismInfo,
   type PolymorphismVariantInfo,
   resolvePolymorphismInfo,
@@ -30,9 +28,6 @@ type MtiVariantInfo = Simplify<PolymorphismVariantInfo & { readonly strategy: 'm
 export interface MtiCreateContext {
   readonly polyInfo: PolymorphismInfo;
   readonly variant: MtiVariantInfo;
-  readonly baseFieldToColumn: Readonly<Record<string, string>>;
-  readonly variantFieldToColumn: Readonly<Record<string, string>>;
-  readonly mergedFieldToColumn: Readonly<Record<string, string>>;
 }
 
 export interface VariantCreateRow {
@@ -148,18 +143,7 @@ export function mtiCreateContextOf(
   const variant = polyInfo.variants.get(variantValue);
   if (!isMtiVariantInfo(variant)) return undefined;
 
-  return {
-    polyInfo,
-    variant,
-    baseFieldToColumn: getModelFieldColumns(contract, namespaceId, modelName),
-    variantFieldToColumn: getOwnFieldColumns(contract, variant.namespaceId, variant.modelName),
-    mergedFieldToColumn: getModelAndVariantFieldColumns(
-      contract,
-      namespaceId,
-      modelName,
-      variant.value,
-    ),
-  };
+  return { polyInfo, variant };
 }
 
 function isMtiVariantInfo(variant: PolymorphismVariantInfo | undefined): variant is MtiVariantInfo {
@@ -172,59 +156,40 @@ export function variantCreateRowsOf(
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
 ): VariantCreateRow[] {
-  const { context, namespaceId, state } = collection;
-  const { contract } = context;
-  const { polyInfo, variant, baseFieldToColumn, variantFieldToColumn, mergedFieldToColumn } = mti;
-  const baseFieldColumns = new Set(Object.values(baseFieldToColumn));
-  const variantFieldColumns = new Set(Object.values(variantFieldToColumn));
   const defaultValueCache = new Map<string, unknown>();
-  const base = state.tables.root.storage;
+  return rows.map(({ scalarData, relationMutations }) => ({
+    ...variantCreateRowOf(collection, mti, variantTable, scalarData, defaultValueCache),
+    relationMutations,
+  }));
+}
 
-  return rows.map(({ scalarData, relationMutations }) => {
-    const allMapped: Record<string, unknown> = {};
-    for (const [fieldName, value] of Object.entries(scalarData)) {
-      if (value === undefined) continue;
-      allMapped[
-        columnOfCallerField(
-          contract,
-          namespaceId,
-          mergedFieldToColumn,
-          variant.modelName,
-          fieldName,
-        )
-      ] = value;
-    }
-    allMapped[polyInfo.discriminatorColumn] = variant.value;
-
-    const baseRow: Record<string, unknown> = {};
-    const variantRow: Record<string, unknown> = {};
-    for (const [column, value] of Object.entries(allMapped)) {
-      if (baseFieldColumns.has(column) || column === polyInfo.discriminatorColumn) {
-        baseRow[column] = value;
-      }
-      if (variantFieldColumns.has(column)) {
-        variantRow[column] = value;
-      }
-    }
-
-    return {
-      base: withCreateDefaults(
-        context,
-        base.namespaceId,
-        base.tableName,
-        baseRow,
-        defaultValueCache,
-      ),
-      variant: withCreateDefaults(
-        context,
-        variantTable.storage.namespaceId,
-        variantTable.storage.tableName,
-        variantRow,
-        defaultValueCache,
-      ),
-      relationMutations,
-    };
-  });
+export function variantCreateRowOf(
+  collection: DescribeCollectionRowsOptions,
+  { polyInfo, variant }: MtiCreateContext,
+  variantTable: AliasedTable,
+  data: ModelData,
+  defaultValueCache: Map<string, unknown>,
+): Pick<VariantCreateRow, 'base' | 'variant'> {
+  const { context, modelName, namespaceId, state } = collection;
+  const { root } = state.tables;
+  const baseRow: Record<string, unknown> = {};
+  const variantRow: Record<string, unknown> = {};
+  for (const [fieldName, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    const { table, column } = callerColumn(
+      context.contract,
+      namespaceId,
+      modelName,
+      state.tables,
+      variant.value,
+      fieldName,
+    );
+    (table === root ? baseRow : variantRow)[column] = value;
+  }
+  baseRow[polyInfo.discriminatorColumn] = variant.value;
+  const withDefaults = ({ storage }: AliasedTable, row: ModelData) =>
+    withCreateDefaults(context, storage.namespaceId, storage.tableName, row, defaultValueCache);
+  return { base: withDefaults(root, baseRow), variant: withDefaults(variantTable, variantRow) };
 }
 
 /** The values an update writes: to the base table, and to the own table of the variant the collection is narrowed to, which is empty for a variant that shares the base table. */

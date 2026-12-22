@@ -2615,7 +2615,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
+   * After `variant(...)`, a key a row of another variant holds is refused with `ORM.VARIANT_KEY_CONFLICT`, and a variant stored in its own table is written in both tables. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2643,7 +2643,6 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    this.#assertNotMtiVariant('upsert()');
     assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
