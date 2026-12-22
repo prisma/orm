@@ -102,6 +102,13 @@ describe('a predicate operation called on a field', () => {
   });
 });
 
+describe('an operation called on a field that is not nullable', () => {
+  it('is nullable when an argument is', () => {
+    expect(name().ilike(note()).returnType).toEqual(booleanField(true));
+    expect(name().ilike(name()).returnType).toEqual(booleanField(false));
+  });
+});
+
 describe('a value operation called on a field', () => {
   it('is a field of the declared codec, not nullable on a non-null field', () => {
     const result = name().fullTextRank(query);

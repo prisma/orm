@@ -33,6 +33,12 @@ type NumberDistance = {
       other: number,
     ) => Float;
   };
+  readonly gap: {
+    readonly self: { readonly codecId: 'pg/int4@1' };
+    readonly impl: (
+      self: CodecExpression<'pg/int4@1', boolean, CodecTypes>,
+    ) => Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+  };
 };
 
 type TextDistance = {
@@ -64,6 +70,10 @@ describe('one operation name from two packages, on different codecs', () => {
   test('is a method of each field, with the signature of its own codec', () => {
     expectTypeOf(post.views.distance).parameters.toEqualTypeOf<[other: number]>();
     expectTypeOf(post.title.distance).parameters.toEqualTypeOf<[other: string]>();
+    expectTypeOf(post.views.distance(3)).toEqualTypeOf<
+      CodecField<TwoPackages, 'pg/float8@1', false>
+    >();
+    expectTypeOf(post.views.gap()).toEqualTypeOf<CodecField<TwoPackages, 'pg/float8@1', true>>();
   });
 
   test('leaves every other method of the target on the field', () => {
