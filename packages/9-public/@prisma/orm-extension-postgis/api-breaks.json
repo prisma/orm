@@ -140,8 +140,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "639a3a935658323d",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null."
+    "fingerprint": "23cebc60c4265bc9",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null. PostGIS's operations are named after its `ST_` functions, such as `stContains` for `contains`, because plain names on geometry fields read as built-ins and could not change after release 8.0 (upgrade-instructions/pending/postgis-st-operation-names)."
   },
   {
     "path": "./operation-types",
@@ -149,8 +149,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "bdf8232216f8df69",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null."
+    "fingerprint": "180b0b9a246381d5",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null. PostGIS's operations are named after its `ST_` functions, such as `stContains` for `contains`, because plain names on geometry fields read as built-ins and could not change after release 8.0 (upgrade-instructions/pending/postgis-st-operation-names)."
   },
   {
     "path": "./pack",
@@ -158,8 +158,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "bdf8232216f8df69",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null."
+    "fingerprint": "180b0b9a246381d5",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null. PostGIS's operations are named after its `ST_` functions, such as `stContains` for `contains`, because plain names on geometry fields read as built-ins and could not change after release 8.0 (upgrade-instructions/pending/postgis-st-operation-names)."
   },
   {
     "path": "./pack",
@@ -167,8 +167,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c399519a60bde53a",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null."
+    "fingerprint": "9235feaba0f4231c",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. A query operation's result is nullable when PostgreSQL can return null for it. Each operation typed every result as never null, so a value read over a nullable column could be null while its type said otherwise; it now has one overload for operands that cannot be null and one for the rest. PostGIS's three distances are always nullable, because a distance to an empty geometry is null. PostGIS's operations are named after its `ST_` functions, such as `stContains` for `contains`, because plain names on geometry fields read as built-ins and could not change after release 8.0 (upgrade-instructions/pending/postgis-st-operation-names)."
   },
   {
     "path": "./runtime",
@@ -178,5 +178,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "134c1ddb23f02161",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./operation-types",
+    "export": "OperationTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0c40fcbb29b5e520",
+    "reason": "PostGIS's operations are named after its `ST_` functions, such as `stContains` for `contains`, because plain names on geometry fields read as built-ins and could not change after release 8.0 (upgrade-instructions/pending/postgis-st-operation-names)."
   }
 ]

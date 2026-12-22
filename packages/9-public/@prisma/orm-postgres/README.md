@@ -8,7 +8,7 @@ This package is built from other Prisma packages, the platform packages, and you
 
 ```sh
 pnpm add "@prisma/orm-postgres@^8.0.1" "@prisma/orm-framework@^8.0.1" "@prisma/orm-family-sql@^8.0.1" "@prisma/orm-target-postgres@^8.0.1" "@prisma/orm-toolchain@^8.0.1"
-pnpm add pg
+pnpm add "pg@^8.22.0"
 pnpm add -D @types/pg
 ```
 
