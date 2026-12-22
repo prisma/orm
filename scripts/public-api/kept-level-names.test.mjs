@@ -64,19 +64,31 @@ const listed = kept.flatMap(({ package: packageName, path, usedBy, exports, memb
     ...Object.entries(members).flatMap(([owner, names]) =>
       names.map((member) => `${owner}.${member}`),
     ),
-  ].map((name) => `${usedBy}: ${packageName} ${path} ${name}`),
+  ].map((name) => ({ usedBy, label: `${packageName} ${path} ${name}` })),
 );
 
 describe('the names below GA that keep working within a major version', () => {
-  it('are the ones our extensions use, each still published', () => {
-    const published = publishedLevelNames();
+  it('include every one our extensions use', () => {
+    const listedFor = new Set(listed.map(({ usedBy, label }) => `${usedBy}: ${label}`));
     const used = [...wordsByExtension()].flatMap(([extension, words]) =>
-      [...published]
+      [...publishedLevelNames()]
         .filter(([, name]) => words.has(name))
         .map(([label]) => `${extension}: ${label}`),
     );
 
-    deepStrictEqual(listed.sort(), used.sort());
+    deepStrictEqual(
+      used.filter((each) => !listedFor.has(each)),
+      [],
+    );
+  });
+
+  it('are all still published, also when no extension uses one any more', () => {
+    const published = publishedLevelNames();
+
+    deepStrictEqual(
+      listed.map(({ label }) => label).filter((label) => !published.has(label)),
+      [],
+    );
   });
 
   it('are given to the compatibility check by package and import path', () => {

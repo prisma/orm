@@ -223,11 +223,15 @@ The release scripts compute these ranges, and a check before publishing refuses 
 
 The third row assumes the extension uses only the GA functions of that package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. So for an extension or a library integration in this repository, whatever its own level, there is a rule: **it uses an API below GA of a GA package only when that API is on a list of names we keep.** The list is [`kept-level-names.json`](../../../packages/9-public/kept-level-names.json). A name on it does not break within the major version: we add beside it and deprecate it, and remove it only in the next major version. It is still below GA for everyone else.
 
+**Within a major version the list only grows.** When an extension of ours stops using a name, the name stays listed and keeps working, because users still run the extension's earlier releases beside the newest GA packages. A name leaves the list only in a new major version.
+
 Today only `@prisma/orm-extension-supabase` needs the list. Its runtime extends the PostgreSQL client's runtime class and uses the `ea_` members of the class below it. The names are ours and so is the extension, so keeping them costs us one commitment on a known list. A tilde instead would cost its users: an application with a caret on its other lines would get a mismatch at every new minor, and would have to move to tildes and give up automatic updates of its GA packages for as long as the extension is below GA.
 
 This is what notices a break of the rule:
 
-- **An incomplete list:** `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list, or when the list holds one that is not used or not published.
+- **An incomplete list:** `pnpm test:scripts` fails when an extension of ours uses a published name below GA that is not on the list.
+- **A listed name that is no longer published:** the same test fails.
+- **A name taken off the list:** nothing checks this. A reviewer refuses it outside a new major version.
 - **A break in a listed export:** the API compatibility job fails, as it does for a GA export. It cannot compare the types of two of them, `ea_buildPostgresQueryMembers` and `ea_buildPostgresStaticContext`, and fails only when one is removed. For these, a [type test in the Supabase extension](../../../packages/3-extensions/supabase/test/kept-postgres-builders.types.test-d.ts) holds the signatures the extension relies on, and fails to compile when the function no longer fits.
 - **A break in a listed member of `SqlRuntimeBase`:** the job fails, because it checks a member like its class. But a record in `api-breaks.json` covers the whole class, so an `allowed` record written for an unlisted member also covers a listed one changed in the same commit. Nothing checks this: whoever reviews an `allowed` record on `SqlRuntimeBase` has to check that no listed member broke.
 

@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Backward compatibility: only for what is GA
 
-Users rely on what is Generally Available (GA): [What stays compatible](../../docs/oss/versioning.md#what-stays-compatible) promises that no 8.x release breaks it. Nobody outside this repository relies on internal code, and what is below GA may change in any release. [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) says which packages are GA; a name that starts with `ea_`, `preview_` or `rc_` is below GA in any package.
+Users rely on what is Generally Available (GA): [What stays compatible](../../docs/oss/versioning.md#what-stays-compatible) promises that no 8.x release breaks it. Nobody outside this repository relies on internal code, and what is below GA may change in any release. [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) says which packages are GA; a name that starts with `ea_`, `preview_` or `rc_` is below GA in any package. The names in [`kept-level-names.json`](../../packages/9-public/kept-level-names.json) are the exception: treat them as GA.
 
 **Something GA** (an exported name, a command or flag, an error code, a config key, a contract form, a stored file or table):
 
