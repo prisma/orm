@@ -113,3 +113,15 @@ Replace `npx prisma@8.0.0-rc.46 <command>` with the project's own `prisma`: `npx
 ## `supabase-contract-names-release-8-0`
 
 Run `prisma contract emit` and commit the result. Check that only the extension's `version` changed.
+
+**On a Supabase project, `prisma db sign` can end with an error although it did what the deploy needs.** This step needs no signing, but the deploy that covers the step to `8.0.0-rc.30` may. Supabase's extension for Prisma describes the tables Supabase owns, such as those in `storage`, as an older Supabase version made them, so on a current hosted project some differ. `8.0.0-rc.29` and `8.0.0-rc.30` do the same. The command then exits with code 2 and prints, with a number that can differ:
+
+```text
+✘ [MIGRATION.SIGN_SPACES_NOT_SIGNED] Database schema does not satisfy contract for space "supabase"; signed "app"
+✘ [CONTRACT.SCHEMA_VERIFICATION_FAILED] Database schema does not satisfy contract (37 failures)
+```
+
+- **`signed "app"` means that the application's signature is up to date.** That is all the deploy needs. If the message does not say that `"app"` was signed, or names another space than `"supabase"`, it is a different error: fix that one.
+- **Leave the listed differences alone.** They are in tables Supabase owns. Do not change those tables, and do not run the `prisma db update` the error suggests.
+- **A deploy script that stops on an error** has to allow for this one, and only when the error names no space but `"supabase"` before `signed`, and names `"app"` after it.
+- `prisma db verify` fails with `CONTRACT.SCHEMA_VERIFICATION_FAILED` for the same differences, before and after the upgrade.
