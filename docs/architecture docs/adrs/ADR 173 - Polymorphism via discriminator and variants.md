@@ -258,7 +258,7 @@ db.tasks.createIndex({ externalRef: 1 }, {
 |---|---|---|
 | MongoDB | The contract build | An index declared on a variant gets `partialFilterExpression: { type: "bug" }`. One whose filter already names another discriminator value is refused. |
 | Postgres, SQLite | The user | ``@@index([externalRef], unique: true, where: sql`type = 'bug'`)`` on the variant. |
-| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Declare the index on the base model, or give the variant its own table. The ORM client cannot create rows of such a variant there, so they are inserted with SQL. |
+| MySQL, MariaDB | Nobody | These targets refuse partial indexes. Declare the field and its index on the base model, where the index covers the rows of every variant, or give the variant its own table. The ORM client cannot create rows of such a variant there, so they are inserted with SQL. |
 
 On SQL, a unique constraint, or an index without `where:`, on a variant that shares its base's table is refused, because it would also cover the rows of other variants. The refusal usually writes out the index with its condition. The one index accepted without a condition is the one that backs a relation of the variant.
 

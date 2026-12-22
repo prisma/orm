@@ -502,7 +502,7 @@ await Feature.where({ id }).deleteAll(); // deletes the row in both tables
 - Leave the discriminator out of the data. The client sets it.
 - Give every field the variant declares required, unless it has a default or a relation callback supplies it. Without it the call does not compile, and throws `ORM.FIELD_REQUIRED`.
 - On a variant with its own table, `createAndCount` and the `onConflict` option are refused (`ORM.OPERATION_UNSUPPORTED`). Use `createAll` and count the rows.
-- `upsert` creates or updates a row of the variant. When a row of another variant holds the key, it throws `ORM.VARIANT_KEY_CONFLICT` and leaves that row unchanged.
+- `upsert` creates or updates a row of the variant. When a row of another variant holds the key, it throws `ORM.VARIANT_KEY_CONFLICT` and leaves that row unchanged. Create values that break a constraint of the base table can fail with the database's own error first.
 
 **Updating and deleting**
 
@@ -514,7 +514,7 @@ await Feature.where({ id }).deleteAll(); // deletes the row in both tables
 **Changing a row's variant.** The client does not do this: update data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Do one of these in a `db.transaction(...)`:
 
 - **Delete the row and create it again** through the new variant, with the same key. Check first which rows reference it: a cascading foreign key deletes them, and a restricting one refuses the delete.
-- **Write SQL with `tx.raw`**, which keeps the base row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set the old variant's columns there to NULL. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key. Rows that reference the old variant's own table are affected when you delete its row, so check them first.
+- **Write SQL with `tx.raw`**, which keeps the base row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set to NULL the old variant's columns there that the new variant does not use. A column both variants map gets the new variant's value, once. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key. Rows that reference the old variant's own table are affected when you delete its row, so check them first.
 
 ```typescript
 // A bug becomes a feature.
