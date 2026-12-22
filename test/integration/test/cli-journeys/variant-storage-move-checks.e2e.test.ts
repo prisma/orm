@@ -3,11 +3,11 @@
  *
  * `Task` is stored in table `task` and discriminated by `type`; `Bug` and `Chore` are its variants. Without `@@map` a variant shares `task`; with `@@map("bug")` it has its own table, joined to `task` by `id`.
  *
- * - V1: `Bug` gains `@@map("bug")` while bug rows exist. The plan does not move their values: it starts with a check that stops it before it changes anything, and `migration plan` prints a notice that says so. The hand-written migration the message describes copies each bug into `bug`, and keeps every value. Column `note`, which `Chore` still maps, stays.
- * - V2: the same change with no bug rows applies with no question, keeps `note` for the chores, and drops the required check of `Bug.severity` before its column.
+ * - V1: `Bug` gains `@@map("bug")` while bug rows exist. The plan does not move their values: it starts with a check that stops it before it changes anything, and `migration plan` prints a notice that says so. The hand-written migration the message describes copies each bug into `bug` in a data transform, as the migrations guide teaches, and keeps every value. Column `note`, which `Chore` still maps, stays, and the plan clears the bugs' copies from it.
+ * - V2: the same change with no bug rows applies with no question, keeps `note` for the chores, drops the required check of `Bug.severity` before its column, and ends by clearing `note` in bug rows, which here changes nothing.
  * - V3: `Bug` loses its own table while bug rows exist: the check stops the plan, and the hand-written migration copies each bug back into `task`; the required check of `Bug.severity` is added after the copy.
  * - V4: with no bug rows, losing the table applies and adds the required check.
- * - V5: `Bug`, with no fields, gains a table of its own while bug rows exist: the check stops the plan.
+ * - V5: `Bug`, with no fields, gains a table of its own while bug rows exist: the check stops the plan. With the bugs deleted, the same migration applies with no question, and the chores stay.
  * - V6: `Bug.severity` and `Chore.severity` are both required in column `severity`; `Bug` gains a table of its own with no bug rows. The column stays, and its check is replaced by one that requires it in chore rows only.
  * - R1: `Bug.note` becomes `Bug.remark` while `Chore.note` keeps column `note`. The plan asks before it clears the bugs' notes, with `--delete Bug.note` and the hand-written route; with `--delete Bug.note` the notes of bugs are cleared and the chores keep theirs.
  * - R2: the same change with `Bug.note` required, once with `Chore.note` optional and once required. The plan drops the required check of `note`, or rewrites it to require the column in chore rows only, before it clears the bugs' notes.
@@ -91,15 +91,25 @@ function operationBlocks(source: string): {
   return { before: source.slice(0, start), blocks, after: source.slice(end) };
 }
 
-function copyStep(id: string, sql: string): string {
-  return `      rawSql({
-        id: 'data_migration.${id}',
-        label: 'Copy each bug',
-        operationClass: 'data',
-        target: { id: 'postgres' },
-        precheck: [],
-        execute: [{ description: 'copy each bug', sql: ${JSON.stringify(sql)} }],
-        postcheck: [],
+/** The client whose raw lane the hand-written copy uses, declared above the migration class. */
+const RAW_LANE_CLIENT = `import postgres from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
+
+const db = postgres({ contract: contractFromJson<End>(endContract) });
+
+`;
+
+/**
+ * The copy as the migrations guide teaches it on PostgreSQL: a data transform over the end contract whose `check` finds the bug rows not yet copied, and whose `run` is a raw-lane query, because the query builder cannot express the copy yet. The comment records that choice, as the guide asks.
+ */
+function copyTransform(
+  name: string,
+  copy: { readonly check: string; readonly run: string },
+): string {
+  return `      // The user chose raw SQL for this copy: the SQL query builder cannot express it yet (prisma/orm#30488, prisma/orm#30489).
+      this.dataTransform(this.endContract, '${name}', {
+        check: () => db.raw.sql\`${copy.check}\`.returnsRow({ id: 'pg/int4@1' }),
+        run: () => db.raw.sql\`${copy.run}\`.affectedCount(),
       }),`;
 }
 
@@ -131,7 +141,12 @@ async function moveByHand(
   const at = fromEnd === -1 ? 0 : kept.length - fromEnd;
   expect(at, `${label}: the step the copy follows`).toBeGreaterThan(0);
   const written = [...kept.slice(0, at), edit.copy, ...removing, ...kept.slice(at)];
-  writeFileSync(file, `${before}${written.join('\n')}${after}`, 'utf-8');
+  const header = before.replace(
+    /export default class M /,
+    `${RAW_LANE_CLIENT}export default class M `,
+  );
+  expect(header, `${label}: the client goes above the class`).not.toBe(before);
+  writeFileSync(file, `${header}${written.join('\n')}${after}`, 'utf-8');
   const emitted = await selfEmitMigration(journey, ['--dir', dir]);
   expect(emitted.exitCode, `${label}: run migration.ts: ${emitted.stderr}`).toBe(0);
   const migrate = await runMigrate(journey);
@@ -190,16 +205,16 @@ withTempDir(({ createTempDir }) => {
           await emit(journey, OWN_TABLE, 'V1.02');
           const summary = await stopsAtCheck(journey, TO_OWN_TABLE, 'V1.03');
           expect(summary).toBe(
-            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration that holds this check. With \`prisma db update\` there is none yet: write it with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, and apply it with \`prisma db migrate\`. In it, add a data transform that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. Then delete the operation \`requireNoVariantRows.task.bug\`, which holds this check, and run node on migration.ts to write ops.json again.`,
+            `"task" holds 1 row whose "type" is 'bug'. ${TO_OWN_TABLE} To keep those rows, write the move by hand in the migration that holds this check. With \`prisma db update\` there is none yet: write it with \`prisma migration plan\`, or start an empty one with \`prisma migration new\`, and apply it with \`prisma db migrate\`. In it, add a data transform that copies the values of each Bug row from "task" into table "bug" by "id". It must run after the step that creates "bug" and before the steps that drop the columns of Bug from "task", so move those steps after it. On SQLite and MySQL, the data transform also sets "note" to NULL in the Bug rows of "task" after copying them, since other variants still store that column; on PostgreSQL the migration clears them itself. Then delete the operation \`requireNoVariantRows.task.bug\`, which holds this check, and run node on migration.ts to write ops.json again.`,
           );
 
           await moveByHand(
             journey,
             {
-              copy: copyStep(
-                'copy-bugs',
-                `INSERT INTO "public"."bug" (id, severity, note) SELECT id, severity, note FROM "public"."task" WHERE type = 'bug'`,
-              ),
+              copy: copyTransform('copy-bugs', {
+                check: `SELECT task.id FROM "public"."task" WHERE task.type = 'bug' AND NOT EXISTS (SELECT 1 FROM "public"."bug" WHERE bug.id = task.id) LIMIT 1`,
+                run: `INSERT INTO "public"."bug" (id, severity, note) SELECT id, severity, note FROM "public"."task" WHERE type = 'bug' AND NOT EXISTS (SELECT 1 FROM "public"."bug" WHERE bug.id = task.id)`,
+              }),
               after: (block) => block.includes('this.addForeignKey('),
               removesOld: (block) =>
                 block.includes("table: 'task'") &&
@@ -211,7 +226,7 @@ withTempDir(({ createTempDir }) => {
             { id: 1, severity: 'high', note: 'n1' },
           ]);
           expect(await rows(journey, 'SELECT id, type, note FROM task ORDER BY id')).toEqual([
-            { id: 1, type: 'bug', note: 'n1' },
+            { id: 1, type: 'bug', note: null },
             { id: 2, type: 'chore', note: 'n2' },
           ]);
           expect(await columnNames(journey, 'task')).toEqual(['id', 'note', 'title', 'type']);
@@ -242,6 +257,7 @@ withTempDir(({ createTempDir }) => {
             'Drop column "severity" from "task"',
             'Create table "bug"',
             'Add foreign key "bug_id_fkey" on "bug"',
+            `Clear "note" in the rows of "task" whose "type" is 'bug'`,
           ]);
           expect(await columnNames(journey, 'task')).toEqual(['id', 'note', 'title', 'type']);
           expect(await columnNames(journey, 'bug')).toEqual(['id', 'note', 'severity']);
@@ -276,10 +292,10 @@ withTempDir(({ createTempDir }) => {
           await moveByHand(
             journey,
             {
-              copy: copyStep(
-                'copy-bugs-back',
-                `UPDATE "public"."task" SET severity = bug.severity, note = bug.note FROM "public"."bug" WHERE bug.id = task.id`,
-              ),
+              copy: copyTransform('copy-bugs-back', {
+                check: `SELECT task.id FROM "public"."task" JOIN "public"."bug" ON bug.id = task.id WHERE task.severity IS DISTINCT FROM bug.severity OR task.note IS DISTINCT FROM bug.note LIMIT 1`,
+                run: `UPDATE "public"."task" SET severity = bug.severity, note = bug.note FROM "public"."bug" WHERE bug.id = task.id`,
+              }),
               after: (block) => block.includes('this.addColumn('),
               removesOld: (block) =>
                 block.includes('this.dropTable(') || block.includes('this.addCheckConstraint('),
@@ -337,19 +353,37 @@ withTempDir(({ createTempDir }) => {
       const db = useDevDatabase();
 
       it(
-        'stops at the check',
+        'stops at the check, and with no bugs applies with no question',
         async () => {
           const journey = postgresJourney(db.connectionString, createTempDir, command);
           await start(
             journey,
             tasks({ fields: '', table: false }, CHORE_FIELDS),
-            `INSERT INTO task (id, title, type) VALUES (1, 'crash', 'bug')`,
+            `INSERT INTO task (id, title, type, note) VALUES (1, 'crash', 'bug', NULL), (2, 'sweep', 'chore', 'n2')`,
             'V5.01',
           );
           await emit(journey, tasks({ fields: '', table: true }, CHORE_FIELDS), 'V5.02');
           expect(await stopsAtCheck(journey, TO_OWN_TABLE, 'V5.03')).toContain(
             `"task" holds 1 row whose "type" is 'bug'.`,
           );
+
+          await execute(journey, `DELETE FROM task WHERE type = 'bug'`);
+          if (journey.command === 'migration plan') {
+            const migrate = await runMigrate(journey);
+            expect(migrate.exitCode, `V5.04: migrate: ${migrate.stderr}`).toBe(0);
+          } else {
+            const planned = await planAndApply(journey, [], 'V5.04');
+            expect(planned.map(({ label }) => label)).toEqual([
+              CHECK,
+              'Create table "bug"',
+              'Add foreign key "bug_id_fkey" on "bug"',
+            ]);
+          }
+          expect(await tableNames(journey)).toEqual(['bug', 'task']);
+          expect(await rows(journey, 'SELECT id, type, note FROM task ORDER BY id')).toEqual([
+            { id: 2, type: 'chore', note: 'n2' },
+          ]);
+          await expectSettled(journey, 'V5.05');
         },
         timeouts.spinUpPpgDev * 2,
       );
@@ -381,6 +415,7 @@ withTempDir(({ createTempDir }) => {
             'Create table "bug"',
             'Add check constraint "task_severity_required_c0cb7d65" on "task"',
             'Add foreign key "bug_id_fkey" on "bug"',
+            `Clear "severity" in the rows of "task" whose "type" is 'bug'`,
           ]);
           expect(await columnNames(journey, 'task')).toEqual(['id', 'severity', 'title', 'type']);
           expect(
