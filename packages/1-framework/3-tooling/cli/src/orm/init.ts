@@ -258,8 +258,10 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       const runningCli = `prisma@${ctx.cli.version}`;
       const planPnpmSettings = async (): Promise<PnpmSettingsWrite | undefined> => {
         if (packageManager !== 'pnpm') return undefined;
-        const path = await injected.findPnpmSettingsFile(ctx.cwd, ctx.signal);
-        return path === undefined ? undefined : planEsbuildScriptSkipped(ctx.cwd, path);
+        const file = await injected.findPnpmSettingsFile(ctx.cwd, ctx.signal);
+        const plan = planEsbuildScriptSkipped(ctx.cwd, file);
+        if (plan.kind === 'warn') warn(plan.warning);
+        return plan.kind === 'write' ? plan.write : undefined;
       };
       const filesWrittenBefore: string[] = [];
       let inputs: ResolvedInitInputs;

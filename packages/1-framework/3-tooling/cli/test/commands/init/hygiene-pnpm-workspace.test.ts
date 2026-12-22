@@ -41,21 +41,68 @@ describe('skipEsbuildBuildScript', () => {
       'allowBuilds:\n  sharp: true\n  esbuild: false\n',
     ],
     [
+      'an empty allowBuilds with a comment, in a file with its own indentation',
+      'packages:\n    - a\nallowBuilds: # none yet\n\ncatalog:\n    a: 1.0.0\n',
+      'packages:\n    - a\nallowBuilds: # none yet\n  esbuild: false\n\ncatalog:\n    a: 1.0.0\n',
+    ],
+    [
+      'a null allowBuilds with a comment',
+      'allowBuilds: null # none yet\n',
+      'allowBuilds:  # none yet\n  esbuild: false\n',
+    ],
+    [
+      'no value for esbuild, with a comment',
+      'allowBuilds:\n  esbuild: # decide\n  sharp: true\n',
+      'allowBuilds:\n  esbuild: false # decide\n  sharp: true\n',
+    ],
+    [
+      'an alias that decides nothing',
+      'x: &v later\nallowBuilds:\n  esbuild: *v\n',
+      'x: &v later\nallowBuilds:\n  esbuild: false\n',
+    ],
+    [
+      'an aliased allowBuilds that decides nothing',
+      'x: &a\n  sharp: true\nallowBuilds: *a # shared\n',
+      'x: &a\n  sharp: true\nallowBuilds:\n  <<: *a\n  esbuild: false # shared\n',
+    ],
+    [
+      'a merged placeholder',
+      'x: &d\n  esbuild: later\nallowBuilds:\n  <<: *d\n',
+      'x: &d\n  esbuild: later\nallowBuilds:\n  <<: *d\n  esbuild: false\n',
+    ],
+    ['the check left on', 'strictDepBuilds: true\n', `strictDepBuilds: true\n${SKIPPED}`],
+    [
       'an allowBuilds in braces',
       '# ours\nallowBuilds: { sharp: true }\n',
       '# ours\nallowBuilds: { sharp: true, esbuild: false }\n',
     ],
   ])('skips the script given %s', (_, existing, expected) => {
-    expect(skipEsbuildBuildScript(existing)).toBe(expected);
+    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'edit', content: expected });
   });
 
   it.each([
     'allowBuilds:\n  esbuild: true\n',
     'allowBuilds:\n  esbuild: false\n',
     'allowBuilds: { "esbuild": true }\n',
-    "allowBuilds:\n  'esbuild@0.28.2': true\n",
+    'x: &v true\nallowBuilds:\n  esbuild: *v\n',
+    'x: &d\n  esbuild: true\nallowBuilds:\n  <<: *d\n  sharp: true\n',
+    'x: &a\n  esbuild: true\nallowBuilds: *a\n',
+    'strictDepBuilds: false\n',
+    'dangerouslyAllowAllBuilds: true\nallowBuilds:\n  sharp: true\n',
+    "allowBuilds:\n  esbuild: true\n  'esbuild@0.28.2': false\n",
   ])('leaves a decision the project made: %j', (existing) => {
-    expect(skipEsbuildBuildScript(existing)).toBeNull();
+    expect(skipEsbuildBuildScript(existing)).toEqual({ kind: 'decided' });
+  });
+
+  it('names the entries when only versions are decided', () => {
+    expect(
+      skipEsbuildBuildScript(
+        'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n  esbuild@0.20.0: false\n  esbuild: later\n',
+      ),
+    ).toEqual({
+      kind: 'decided-for-versions',
+      entries: ['esbuild@0.25.11 || 0.27.2', 'esbuild@0.20.0'],
+    });
   });
 
   it.each([

@@ -209,7 +209,7 @@ The flags `init` accepts (run `prisma orm init --help` for the source of truth):
 - `prisma-8.md` — a human quick-reference.
 - `.env.example` (and `.env` if `--write-env`).
 - Updates `package.json` (deps + a `contract:emit` script) and `tsconfig.json` (required compiler options).
-- Under pnpm 11 and later, sets `allowBuilds.esbuild` to `false` in `pnpm-workspace.yaml` (the workspace root's, or a new one in the project), because pnpm otherwise fails the install on esbuild's build script. Keep that line; commit the file.
+- Under pnpm 11 and later, sets `allowBuilds.esbuild` to `false` in `pnpm-workspace.yaml` (the workspace root's, or the project's own, created if missing), because pnpm otherwise fails the install on esbuild's build script, a script a package runs when it is installed. Keep that line; commit the file.
 - Installs deps and runs `prisma contract emit` once. If the install or the emit fails, init fails at exit `2` with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED`; the scaffold is still on disk, the error's `meta` names what init changed, and its next action is the step to re-run.
 
 After init succeeds, the path converges on *Your first arc — connect, write, read* above. `init` has already seeded a starter contract with `User` and `Post` models (with a relation between them) and run `contract emit` once; the only remaining prerequisites are setting `DATABASE_URL` and initialising the database. Two commands:

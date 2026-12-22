@@ -1,4 +1,13 @@
-import { type Document, isMap, isScalar, parseDocument, type YAMLMap } from 'yaml';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  type Document,
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  type ParsedNode,
+  parseDocument,
+} from 'yaml';
 
 const ALLOW_BUILDS = 'allowBuilds';
 const ESBUILD = 'esbuild';
@@ -11,107 +20,154 @@ export class PnpmWorkspaceParseError extends Error {
   }
 }
 
+export type EsbuildScriptSkip =
+  /** The project already allows or skips the script, or turned pnpm's check off. */
+  | { readonly kind: 'decided' }
+  /** Only `entries`, such as `esbuild@0.25.11`, decide, so another version still fails the install. */
+  | { readonly kind: 'decided-for-versions'; readonly entries: readonly string[] }
+  | { readonly kind: 'edit'; readonly content: string };
+
+type Values = Readonly<Record<string, unknown>>;
+
 /**
- * Sets `allowBuilds.esbuild` to `false` in the text of a `pnpm-workspace.yaml`, or in a new one when
- * `existing` is `undefined`. pnpm 11 and later fail an install that reaches a build script the project
- * has neither allowed nor skipped, and the `prisma` package brings esbuild, which works without its own.
+ * Skips esbuild's build script, the script it runs when it is installed, in the text of a
+ * `pnpm-workspace.yaml`, or in a new one when `existing` is `undefined`: `allowBuilds.esbuild` becomes
+ * `false`. pnpm 11 and later fail an install that reaches a build script the project has neither
+ * allowed nor skipped, and the `prisma` package brings esbuild, which works without its own.
  *
- * Returns `null` when the project has already decided: `esbuild`, or a version of it such as
- * `esbuild@0.28.2`, is `true` or `false`. A plain `esbuild: false` would override a version's `true`.
- * Any other value, such as the placeholder pnpm writes, is replaced.
+ * What the project decided is read from the values pnpm sees, with aliases and merges resolved. An
+ * entry for a version is kept, because a plain `esbuild: false` would override its `true`. A value
+ * that is no decision, such as the placeholder pnpm writes, is replaced.
  *
  * @throws PnpmWorkspaceParseError when the text cannot be edited.
  */
-export function skipEsbuildBuildScript(existing: string | undefined): string | null {
+export function skipEsbuildBuildScript(existing: string | undefined): EsbuildScriptSkip {
   const text = existing ?? '';
   const document = parseWorkspace(text);
-  const allowBuilds = allowBuildsOf(document);
-  if (allowBuilds !== undefined && decidesEsbuild(allowBuilds)) {
-    return null;
+  const values = valuesOf(document);
+  const allowBuilds = values[ALLOW_BUILDS] ?? {};
+  if (!isRecord(allowBuilds)) {
+    throw new PnpmWorkspaceParseError(`\`${ALLOW_BUILDS}\` is not a mapping`);
+  }
+  if (
+    values['strictDepBuilds'] === false ||
+    values['dangerouslyAllowAllBuilds'] === true ||
+    typeof allowBuilds[ESBUILD] === 'boolean'
+  ) {
+    return { kind: 'decided' };
+  }
+  const entries = Object.keys(allowBuilds).filter(
+    (name) => name.startsWith(`${ESBUILD}@`) && typeof allowBuilds[name] === 'boolean',
+  );
+  if (entries.length > 0) {
+    return { kind: 'decided-for-versions', entries };
   }
 
+  const skipped = { ...allowBuilds, [ESBUILD]: false };
+  const expected = { ...values, [ALLOW_BUILDS]: skipped };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const edited = editText(text, document, allowBuilds, eol);
-  if (allowBuilds === undefined) {
-    document.set(ALLOW_BUILDS, document.createNode({ [ESBUILD]: false }));
-  } else {
-    allowBuilds.set(ESBUILD, false);
+  const edited = editText(text, document, eol);
+  if (edited !== undefined && holds(edited, expected)) {
+    return { kind: 'edit', content: edited };
   }
-  return edited !== undefined && holdsSameValues(edited, document)
-    ? edited
-    : document.toString({ lineWidth: 0 }).replaceAll('\n', eol);
+  const allowBuildsNode = document.get(ALLOW_BUILDS, true);
+  if (isMap(allowBuildsNode)) allowBuildsNode.set(ESBUILD, false);
+  else document.set(ALLOW_BUILDS, document.createNode(skipped));
+  const rewritten = document.toString({ lineWidth: 0 }).replaceAll('\n', eol);
+  if (!holds(rewritten, expected)) {
+    throw new PnpmWorkspaceParseError(`init cannot add \`${ESBUILD}\` to \`${ALLOW_BUILDS}\` here`);
+  }
+  return { kind: 'edit', content: rewritten };
 }
 
-function parseWorkspace(text: string): Document {
-  const document = parseDocument(text);
+function parseWorkspace(text: string): Document.Parsed<ParsedNode> {
+  const document = parseDocument(text, { merge: true });
   const [error] = document.errors;
   if (error !== undefined) {
     throw new PnpmWorkspaceParseError(error.message);
   }
-  if (document.contents !== null && !isMap(document.contents)) {
-    throw new PnpmWorkspaceParseError('the top level is not a mapping');
-  }
   return document;
 }
 
-function allowBuildsOf(document: Document): YAMLMap | undefined {
-  const value = document.get(ALLOW_BUILDS, true);
-  if (isMap(value)) {
-    return value;
+function valuesOf(document: Document.Parsed<ParsedNode>): Values {
+  let values: unknown;
+  try {
+    values = document.toJS();
+  } catch (error) {
+    throw new PnpmWorkspaceParseError(error instanceof Error ? error.message : String(error));
   }
-  if (value === undefined || (isScalar(value) && value.value === null)) {
-    return undefined;
-  }
-  throw new PnpmWorkspaceParseError(`\`${ALLOW_BUILDS}\` is not a mapping`);
+  if (values === null) return {};
+  if (!isRecord(values)) throw new PnpmWorkspaceParseError('the top level is not a mapping');
+  return values;
 }
 
-function decidesEsbuild(allowBuilds: YAMLMap): boolean {
-  return allowBuilds.items.some(({ key, value }) => {
-    const name = String(key);
-    return (
-      (name === ESBUILD || name.startsWith(`${ESBUILD}@`)) &&
-      isScalar(value) &&
-      typeof value.value === 'boolean'
-    );
-  });
+function isRecord(value: unknown): value is Values {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
- * The edit as a change to the text, which leaves every other line as it is. `undefined` for a layout
- * it does not handle, such as a `{ … }` mapping; the caller then writes the parsed document out.
+ * The edit as a change to the text, which leaves every other line as it is. `undefined`, or a text
+ * without the wanted values, for a layout it does not handle, such as a `{ … }` mapping; the caller
+ * then writes the parsed document out.
  */
 function editText(
   text: string,
-  document: Document,
-  allowBuilds: YAMLMap | undefined,
+  document: Document.Parsed<ParsedNode>,
   eol: string,
 ): string | undefined {
-  if (allowBuilds === undefined) {
-    if (document.has(ALLOW_BUILDS)) return undefined;
+  const top = document.contents;
+  const firstKey = isMap(top) ? top.items[0]?.key : undefined;
+  const topIndent = isNode(firstKey) && firstKey.range ? indentAt(text, firstKey.range[0]) : '';
+  const line = `${topIndent}  ${ESBUILD}: false`;
+  const pair = isMap(top)
+    ? top.items.find(({ key }) => isScalar(key) && key.value === ALLOW_BUILDS)
+    : undefined;
+  if (pair === undefined) {
     const separator = text === '' || text.endsWith('\n') ? '' : eol;
-    return `${text}${separator}${ALLOW_BUILDS}:${eol}  ${ESBUILD}: false${eol}`;
+    return `${text}${separator}${topIndent}${ALLOW_BUILDS}:${eol}${line}${eol}`;
   }
-  const undecided = allowBuilds.get(ESBUILD, true);
-  if (isScalar(undecided) && undecided.range) {
-    const [start, end] = undecided.range;
-    return start === end ? undefined : `${text.slice(0, start)}false${text.slice(end)}`;
+
+  const { value } = pair;
+  if (isAlias(value) && value.range) {
+    const [start, end] = value.range;
+    const merged = `${eol}${topIndent}  <<: *${value.source}${eol}${line}`;
+    return `${text.slice(0, start).trimEnd()}${merged}${text.slice(end)}`;
   }
-  const last = allowBuilds.items.at(-1);
-  if (allowBuilds.flow || !isScalar(last?.key) || !last.key.range) return undefined;
-  const [keyStart, keyEnd] = last.key.range;
-  const lineStart = text.lastIndexOf('\n', keyStart) + 1;
-  const indent = text.slice(lineStart, keyStart);
-  const lastEnd = isScalar(last.value) && last.value.range ? last.value.range[1] : keyEnd;
-  const lineEnd = text.indexOf('\n', lastEnd);
-  const at = lineEnd === -1 ? text.length : lineEnd + 1;
-  const separator = lineEnd === -1 ? eol : '';
-  return `${text.slice(0, at)}${separator}${indent}${ESBUILD}: false${eol}${text.slice(at)}`;
+  if (isScalar(value) && value.range) {
+    const [start, end] = value.range;
+    return insertLineAfter(`${text.slice(0, start)}${text.slice(end)}`, start, line, eol);
+  }
+  if (!isMap(value) || value.flow) return undefined;
+
+  const undecided = value.items.find(({ key }) => isScalar(key) && key.value === ESBUILD);
+  if (undecided !== undefined && isNode(undecided.key) && isNode(undecided.value)) {
+    if (!undecided.key.range || !undecided.value.range) return undefined;
+    const [start, end] = undecided.value.range;
+    const colon = text.indexOf(':', undecided.key.range[1]);
+    return start === end
+      ? `${text.slice(0, colon + 1)} false${text.slice(colon + 1)}`
+      : `${text.slice(0, start)}false${text.slice(end)}`;
+  }
+  const last = value.items.at(-1);
+  if (!isNode(last?.key) || !last.key.range) return undefined;
+  const lastEnd = isNode(last.value) && last.value.range ? last.value.range[1] : last.key.range[1];
+  const indent = indentAt(text, last.key.range[0]);
+  return insertLineAfter(text, lastEnd, `${indent}${ESBUILD}: false`, eol);
 }
 
-function holdsSameValues(text: string, expected: Document): boolean {
-  const written = parseDocument(text);
-  return (
-    written.errors.length === 0 &&
-    JSON.stringify(written.toJS()) === JSON.stringify(expected.toJS())
-  );
+function indentAt(text: string, offset: number): string {
+  return text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset).replace('\uFEFF', '');
+}
+
+/** Puts `line` below the line `offset` is on. */
+function insertLineAfter(text: string, offset: number, line: string, eol: string): string {
+  const lineEnd = text.indexOf('\n', offset);
+  return lineEnd === -1
+    ? `${text}${eol}${line}${eol}`
+    : `${text.slice(0, lineEnd + 1)}${line}${eol}${text.slice(lineEnd + 1)}`;
+}
+
+function holds(text: string, expected: Values): boolean {
+  const written = parseDocument(text, { merge: true });
+  return written.errors.length === 0 && isDeepStrictEqual(written.toJS(), expected);
 }

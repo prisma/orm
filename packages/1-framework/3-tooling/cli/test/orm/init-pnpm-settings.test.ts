@@ -1,6 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { exec } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
+import type { PackageManagerId } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
@@ -8,10 +17,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
-import { createFindPnpmSettingsFile } from '../../src/orm/pnpm-settings';
+import {
+  type AskPnpm,
+  askPnpm,
+  createFindPnpmSettingsFile,
+  type PnpmSettingsFile,
+} from '../../src/orm/pnpm-settings';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { initWarningDiagnostics } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
+
+vi.mock('node:child_process', { spy: true });
 
 const SETTINGS = 'pnpm-workspace.yaml';
 const SKIPPED = 'allowBuilds:\n  esbuild: false\n';
@@ -40,56 +57,84 @@ function settingsIn(dir: string): string | undefined {
   return existsSync(path) ? readFileSync(path, 'utf-8') : undefined;
 }
 
-/** A pnpm at `version` for which the project belongs to the workspace at `workspaceRoot`, or to none. */
-function pnpmAt(version: string, workspaceRoot?: string) {
-  const asked: string[] = [];
-  const runner: PackageManagerRunner = async ({ args, onOutput }) => {
-    asked.push(args.join(' '));
-    if (args[0] === '--version') {
-      onOutput('data', `${version}\n`);
-      return { exitCode: 0, stderr: '' };
-    }
-    if (workspaceRoot === undefined) return { exitCode: 1, stderr: 'not in a workspace' };
-    onOutput('data', `${workspaceRoot}/node_modules\n`);
-    return { exitCode: 0, stderr: '' };
-  };
-  return { asked, find: createFindPnpmSettingsFile(runner) };
+/** A pnpm at `version` that prints `rootModules` for a member of a workspace, or says the project is in none. */
+function pnpmAt(version: string | undefined, rootModules?: string) {
+  const ask: AskPnpm = async (query) => (query === 'pnpm --version' ? version : rootModules);
+  return createFindPnpmSettingsFile(ask)(projectDir, new AbortController().signal);
 }
 
 describe('the file pnpm reads its build script settings from', () => {
-  const find = (pnpm: ReturnType<typeof pnpmAt>) =>
-    pnpm.find(projectDir, new AbortController().signal);
+  const fileIn = (dir: string) => ({ kind: 'file', path: join(dir, SETTINGS) });
 
-  it.each(['11.0.0', '12.30.1'])('is in the project outside a workspace, on pnpm %s', async (v) => {
-    expect(await find(pnpmAt(v))).toBe(join(projectDir, SETTINGS));
-  });
-
-  it.each(['9.15.9', '10.27.0', 'command not found'])(
-    'is none on a pnpm that answers %s',
+  it.each(['11.0.0', '12.30.1'])(
+    'is in the project outside a workspace, on pnpm %s',
     async (version) => {
-      write(join(projectDir, SETTINGS), 'packages:\n  - .\n');
-      expect(await find(pnpmAt(version))).toBeUndefined();
+      expect(await pnpmAt(version)).toEqual(fileIn(projectDir));
     },
   );
 
-  it('is none when pnpm cannot run', async () => {
-    const lookup = createFindPnpmSettingsFile(async () => ({ exitCode: 1, stderr: 'ENOENT' }));
-    expect(await lookup(projectDir, new AbortController().signal)).toBeUndefined();
+  it.each(['9.15.9', '10.27.0'])('is not needed on pnpm %s', async (version) => {
+    write(join(projectDir, SETTINGS), 'packages:\n  - .\n');
+    expect(await pnpmAt(version)).toEqual({ kind: 'not-needed' });
   });
 
-  it('is at the root of the workspace the project is a member of', async () => {
-    write(join(root, SETTINGS), 'packages:\n  - apps/*\n');
-    expect(await find(pnpmAt('12.30.1', root))).toBe(join(root, SETTINGS));
+  it.each([undefined, 'command not found'])('is unknown when pnpm answers %s', async (version) => {
+    expect(await pnpmAt(version)).toEqual({ kind: 'unanswered' });
   });
+
+  it.each(['node_modules', 'vendor/mods'])(
+    'is at the root of the workspace of a member whose packages are in %s',
+    async (modulesDir) => {
+      write(join(root, SETTINGS), 'packages:\n  - apps/*\n');
+      expect(await pnpmAt('12.30.1', join(root, modulesDir))).toEqual(fileIn(root));
+    },
+  );
 
   it('is in the project below a workspace it is not a member of', async () => {
     write(join(root, SETTINGS), 'packages:\n  - libs/*\n');
-    expect(await find(pnpmAt('12.30.1'))).toBe(join(projectDir, SETTINGS));
+    expect(await pnpmAt('12.30.1')).toEqual(fileIn(projectDir));
   });
 
   it('is the file above when pnpm cannot read that file', async () => {
     write(join(root, SETTINGS), 'packages: [oops\n');
-    expect(await find(pnpmAt('12.30.1'))).toBe(join(root, SETTINGS));
+    expect(await pnpmAt('12.30.1')).toEqual(fileIn(root));
+  });
+});
+
+describe('askPnpm', () => {
+  const ask = () => askPnpm('pnpm --version', projectDir, new AbortController().signal);
+
+  function pnpmOnPath(script: string): void {
+    const bin = join(root, 'bin');
+    write(join(bin, 'pnpm'), `#!/bin/sh\n${script}\n`);
+    chmodSync(join(bin, 'pnpm'), 0o755);
+    vi.stubEnv('PATH', `${bin}:${process.env['PATH']}`);
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.mocked(exec).mockClear();
+  });
+
+  it('reads the last line pnpm prints', async () => {
+    pnpmOnPath('echo "a notice"; echo "12.30.1"');
+    expect(await ask()).toBe('12.30.1');
+  });
+
+  it('has no answer when pnpm fails', async () => {
+    pnpmOnPath('echo "12.30.1"; exit 1');
+    expect(await ask()).toBeUndefined();
+  });
+
+  it('has no answer when there is no pnpm', async () => {
+    vi.stubEnv('PATH', join(root, 'nothing-here'));
+    expect(await ask()).toBeUndefined();
+  });
+
+  it('goes through the shell, which Windows needs to find pnpm.cmd', async () => {
+    pnpmOnPath('echo "12.30.1"');
+    await ask();
+    expect(vi.mocked(exec).mock.calls.map(([command]) => command)).toEqual(['pnpm --version']);
   });
 });
 
@@ -123,8 +168,13 @@ describe('orm init under pnpm 11 and later', () => {
     extra: readonly string[] = [],
     {
       settingsDir = projectDir,
+      settingsFile = { kind: 'file', path: join(settingsDir, SETTINGS) },
       packageManager = 'pnpm',
-    }: { settingsDir?: string; packageManager?: PackageManagerId } = {},
+    }: {
+      settingsDir?: string;
+      settingsFile?: PnpmSettingsFile;
+      packageManager?: PackageManagerId;
+    } = {},
   ) {
     return createTestCli({
       commands: {
@@ -132,7 +182,7 @@ describe('orm init under pnpm 11 and later', () => {
         'orm init': createInitCommand({
           emitScaffoldedContract: vi.fn().mockResolvedValue(undefined),
           importFromProject: async () => ({ kind: 'loaded', module: { default: contribution } }),
-          findPnpmSettingsFile: async () => join(settingsDir, SETTINGS),
+          findPnpmSettingsFile: async () => settingsFile,
           lookUpRegistryKeywords: noRegistryLookup,
           lookUpRegistryPeers: noRegistryPeersLookup,
           releaseVersions: RELEASE_VERSIONS,
@@ -159,6 +209,8 @@ describe('orm init under pnpm 11 and later', () => {
   type Run = Awaited<ReturnType<typeof init>>;
   const notes = (run: Run) =>
     (run.envelope?.diagnostics ?? []).filter(({ code }) => code === NOTE).length;
+  const pnpmWarnings = (run: Run) =>
+    initWarningDiagnostics(run).filter(({ code }) => code.startsWith('CLI.INIT_PNPM_'));
   const filesWritten = (run: Run): readonly string[] => {
     const envelope = run.envelope;
     if (envelope === undefined) return [];
@@ -218,6 +270,50 @@ describe('orm init under pnpm 11 and later', () => {
       expect(settingsIn(projectDir)).toBe('allowBuilds:\n  esbuild: true\n');
       expect(filesWritten(run)).not.toContain(SETTINGS);
       expect(notes(run)).toBe(0);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it.each([
+    { name: 'installing', extra: [] },
+    { name: '--skip-install', extra: ['--skip-install'] },
+  ])(
+    'warns once about a decision for some versions only: $name',
+    async ({ extra }) => {
+      const settings = 'allowBuilds:\n  esbuild@0.25.11 || 0.27.2: true\n';
+      write(join(projectDir, SETTINGS), settings);
+
+      const run = await init(extra);
+
+      expect(settingsIn(projectDir)).toBe(settings);
+      expect(pnpmWarnings(run)).toEqual([
+        {
+          code: 'CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY',
+          summary: expect.stringContaining('only for `esbuild@0.25.11 || 0.27.2`'),
+        },
+      ]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'says what to add when pnpm did not answer and the install then fails',
+    async () => {
+      failInstall = 1;
+
+      const run = await init([], { settingsFile: { kind: 'unanswered' } });
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.INIT_INSTALL_FAILED' },
+      });
+      expect(settingsIn(projectDir)).toBeUndefined();
+      expect(pnpmWarnings(run)).toEqual([
+        {
+          code: 'CLI.INIT_PNPM_VERSION_UNREAD',
+          summary: expect.stringContaining('add `esbuild: false` under `allowBuilds`'),
+        },
+      ]);
     },
     timeouts.coldTransformImport,
   );

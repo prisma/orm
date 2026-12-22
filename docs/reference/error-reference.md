@@ -198,11 +198,19 @@ A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"typ
 
 ### CLI.INIT_PNPM_BUILD_SCRIPT_SKIPPED
 
-An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. A run that fails later still carries this diagnostic, because the file stays changed. Payload: none.
+An `info` diagnostic on a `prisma orm init` run under pnpm 11 or later: init set `allowBuilds.esbuild` to `false` in the `pnpm-workspace.yaml` pnpm reads for the project, the workspace root's or the project's own. Those versions of pnpm fail an install until each package's build script, a script a package runs when it is installed, is allowed or skipped. The `prisma` package brings esbuild, which works without its script. Set the line to `true` if the project needs the script to run; init keeps a `true` or `false` that is already there and then reports nothing. It also changes and reports nothing when the file sets `strictDepBuilds: false` or `dangerouslyAllowAllBuilds: true`. A run that fails later still carries this diagnostic, because the file stays changed. Payload: none.
 
 ### CLI.INIT_PNPM_CATALOG_OVERRIDE
 
 A `warn` diagnostic on a `prisma orm init` run under pnpm: the surrounding workspace sets `catalogMode` to `prefer` or `strict` in `pnpm-workspace.yaml`, and its catalog lists one or more of the packages init installs at a range that admits the version init asks for. When init asks for no exact version, such as `@prisma/client@7`, or the range is one init cannot judge, such as `>=1 <2` or `workspace:*`, init cannot tell, so it warns. pnpm then saves those packages as `catalog:` and installs the version the catalog's range resolves to, which may differ from the one init asked for. Under pnpm's default `catalogMode`, `manual`, `pnpm add` installs what it is asked for, so init does not warn. The summary lists each package, its catalog range and the workspace file. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PNPM_ESBUILD_VERSIONS_ONLY
+
+A `warn` diagnostic on a `prisma orm init` run under pnpm 11 or later: `allowBuilds` in the `pnpm-workspace.yaml` pnpm reads for the project decides about esbuild's build script only for the versions the summary names, such as `esbuild@0.25.11`. Init leaves the file alone, because `esbuild: false` would override a version the project allows. The `prisma` package can bring another version, and pnpm then fails the install with `ERR_PNPM_IGNORED_BUILDS`. If the install stops on esbuild, add the version pnpm names to `allowBuilds`, or `esbuild: false` to skip the script for every version. The warning alone does not change the exit code. Payload: none.
+
+### CLI.INIT_PNPM_VERSION_UNREAD
+
+A `warn` diagnostic on a `prisma orm init` run under pnpm: `pnpm --version` failed in the project, could not be started, or printed no version, so init did not know whether pnpm needs a decision about esbuild's build script and left `pnpm-workspace.yaml` alone. pnpm 11 and later need one. If the install stops on esbuild, add `esbuild: false` under `allowBuilds` in `pnpm-workspace.yaml` and run init again. The warning alone does not change the exit code. Payload: none.
 
 ### CLI.INIT_PRISMA6_CLI_BROKEN
 
