@@ -7,6 +7,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '\.\s*(?:connect|create)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:connect|create)[''"]\]'
 ---
 
 ## `relation-write-keeps-the-variant`
