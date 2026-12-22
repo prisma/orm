@@ -7,6 +7,8 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Simplify } from '@internal/utils/types';
 import { callerColumn } from '../collection-column-mapping';
 import {
+  addressedModel,
+  addressedName,
   columnOfCallerField,
   getModelAndVariantFieldColumns,
   type PolymorphismInfo,
@@ -39,6 +41,7 @@ export interface VariantCreateRow {
   readonly base: Readonly<Record<string, unknown>>;
   readonly variant: Readonly<Record<string, unknown>>;
   readonly relationMutations: ParsedMutationInput['relationMutations'];
+  readonly variantRelationMutations: ParsedMutationInput['variantRelationMutations'];
 }
 
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
@@ -63,6 +66,7 @@ export function createRowsOf(
       row,
       defaultValueCache,
       method,
+      [],
     ),
   );
 }
@@ -74,13 +78,14 @@ export function createRowOf(
   row: ModelData,
   defaultValueCache: Map<string, unknown> | undefined,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Record<string, unknown> {
   const { namespaceId, tableName } = model.tables.root.storage;
   return withCreateDefaults(
     context,
     namespaceId,
     tableName,
-    mappedCreateRow(context.contract, model, variantValue, row, method),
+    mappedCreateRow(context.contract, model, variantValue, row, method, columnsFromRelations),
     defaultValueCache,
   );
 }
@@ -111,6 +116,7 @@ function mappedCreateRow(
   variantValue: string | undefined,
   row: ModelData,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Record<string, unknown> {
   const { namespaceId, modelName } = model;
   assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
@@ -141,7 +147,7 @@ function mappedCreateRow(
       )
     ] = value;
   }
-  assertRequiredVariantFields(contract, modelName, variant, row, method);
+  assertRequiredVariantFields(contract, modelName, variant, row, method, columnsFromRelations);
   mapped[polyInfo.discriminatorColumn] = variant.value;
   return mapped;
 }
@@ -175,18 +181,21 @@ export function variantCreateRowsOf(
   variantTable: AliasedTable,
   rows: readonly ParsedMutationInput[],
   method: CreateMethod,
+  columnsFromRelations: (row: ParsedMutationInput) => readonly string[],
 ): VariantCreateRow[] {
   const defaultValueCache = new Map<string, unknown>();
-  return rows.map(({ scalarData, relationMutations }) => ({
+  return rows.map((row) => ({
     ...variantCreateRowOf(
       collection,
       ownTableVariant,
       variantTable,
-      scalarData,
+      row.scalarData,
       defaultValueCache,
       method,
+      columnsFromRelations(row),
     ),
-    relationMutations,
+    relationMutations: row.relationMutations,
+    variantRelationMutations: row.variantRelationMutations,
   }));
 }
 
@@ -197,6 +206,7 @@ export function variantCreateRowOf(
   data: ModelData,
   defaultValueCache: Map<string, unknown>,
   method: CreateMethod,
+  columnsFromRelations: readonly string[],
 ): Pick<VariantCreateRow, 'base' | 'variant'> {
   const { context, modelName, namespaceId, state } = collection;
   const { root } = state.tables;
@@ -214,7 +224,14 @@ export function variantCreateRowOf(
     );
     (table === root ? baseRow : variantRow)[column] = value;
   }
-  assertRequiredVariantFields(context.contract, modelName, variant, data, method);
+  assertRequiredVariantFields(
+    context.contract,
+    modelName,
+    variant,
+    data,
+    method,
+    columnsFromRelations,
+  );
   baseRow[polyInfo.discriminatorColumn] = variant.value;
   const withDefaults = ({ storage }: AliasedTable, row: ModelData) =>
     withCreateDefaults(context, storage.namespaceId, storage.tableName, row, defaultValueCache);
@@ -263,6 +280,25 @@ export function onTable(model: Model, table: AliasedTable): Model {
   return { ...model, tables: { ...model.tables, root: table } };
 }
 
+/** The variant of `model` with the value `variantValue`, as the model its own relations belong to: on its own table when it has one. */
+export function variantModelOf(
+  contract: Contract<SqlStorage>,
+  { namespaceId, modelName, tables }: Model,
+  variantValue: string,
+): Model {
+  const [variantNamespaceId, variantModelName] = addressedModel(
+    contract,
+    namespaceId,
+    modelName,
+    variantValue,
+  );
+  return {
+    namespaceId: variantNamespaceId,
+    modelName: variantModelName,
+    tables: { ...tables, root: tables.variants.get(variantValue) ?? tables.root },
+  };
+}
+
 export function mappedUpdateRow(
   collection: DescribeCollectionRowsOptions,
   data: ModelData,
@@ -278,10 +314,11 @@ export function mappedUpdateRow(
     Object.hasOwn(data, discriminator) &&
     data[discriminator] !== undefined
   ) {
+    const model = addressedName(context.contract, namespaceId, modelName, state.variantValue);
     throw ormError(
       'ORM.FIELD_IMMUTABLE',
-      `Update data for model "${modelName}" cannot set its discriminator "${discriminator}"`,
-      { meta: { model: modelName, field: discriminator } },
+      `Update data for model "${model}" cannot set its discriminator "${discriminator}"`,
+      { meta: { model, field: discriminator } },
     );
   }
   const base: Record<string, unknown> = {};
@@ -328,15 +365,16 @@ function refuseValueFromOtherTable(
   if (first === undefined) {
     return;
   }
-  const { modelName } = collection;
+  const { context, namespaceId, modelName, state } = collection;
+  const model = addressedName(context.contract, namespaceId, modelName, state.variantValue);
   throw ormError(
     'ORM.OPERATION_UNSUPPORTED',
-    `Cannot set "${fieldName}" of model "${modelName}" from column "${first.column}" of table "${other.storage.tableName}"`,
+    `Cannot set "${fieldName}" of model "${model}" from column "${first.column}" of table "${other.storage.tableName}"`,
     {
       why: `"${fieldName}" is stored in table "${table.storage.tableName}". An update of a variant with its own table writes each of its two tables with its own statement, which cannot read the other table.`,
       fix: 'Read the value first, then pass it to the update, or set the field from a value of its own table.',
       meta: {
-        model: modelName,
+        model,
         field: fieldName,
         column: first.column,
         table: other.storage.tableName,

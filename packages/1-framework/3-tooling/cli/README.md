@@ -614,7 +614,7 @@ A PSL file cannot carry the contract's default control policy. When the contract
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
 import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+import { capabilityMixins, defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
 import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
@@ -625,6 +625,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
+      capabilityMixins,
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -1568,7 +1569,7 @@ The commands pass the setting to the control client as the option `ledgerContrac
 - Families expose component descriptors (target, adapter, driver, extensions) as plain TypeScript objects. Each descriptor includes **declarative fields**: metadata that describes what the component *provides* (independent of its runtime implementation), and that the CLI can safely copy into emitted artifacts.
   - Common declarative keys:
     - **`version`**: Component version included in emitted metadata (useful for debugging and reproducibility).
-    - **`capabilities`**: On a runtime driver or runtime adapter descriptor only, the keys of the capabilities the component provides, such as `['conn.interactiveTransactions']` on the PostgreSQL runtime driver. Every adapter's list is empty. The client checks the contract's `conn.` keys against them. Emit adds nothing to the contract's `requiredCapabilities`: the author lists every capability the contract requires, from the lists its database package exports for each database version and for the driver. Until 8.0, a PostgreSQL contract that lists none gets the newest version's list and the driver's, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` (see "How a contract gets its list" in `docs/reference/capabilities.md`). Control descriptors and extensions declare no capabilities. See `docs/reference/capabilities.md`.
+    - **`capabilities`**: On a runtime driver or runtime adapter descriptor only, the keys of the capabilities the component provides, such as `['conn.interactiveTransactions']` on the PostgreSQL runtime driver. Every adapter's list is empty. The client checks the contract's `conn.` keys against them. Emit adds nothing to the contract's `requiredCapabilities`: the author lists every capability the contract requires, from the lists its database package exports for each database version and for the driver. Control descriptors and extensions declare no capabilities. See `docs/reference/capabilities.md`.
     - **`types`**: Type import specs and type IDs contributed by the component. Common examples:
       - `types.codecTypes.import`: Where to import codec type mappings for `contract.d.ts`.
       - `types.queryOperationTypes.import`: Where to import flat query-builder operation type signatures for `contract.d.ts` (adapters/extensions).

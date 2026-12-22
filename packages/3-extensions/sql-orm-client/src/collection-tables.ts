@@ -92,7 +92,10 @@ export function withScopeCopy(tables: CollectionTables): CollectionTables {
   return { ...tables, scope: tables.scope.copy() };
 }
 
-export function requireVariantTable(tables: CollectionTables, variantValue: string): AliasedTable {
+export function requireVariantTable(
+  tables: Pick<CollectionTables, 'variants'>,
+  variantValue: string,
+): AliasedTable {
   const variantTable = tables.variants.get(variantValue);
   if (variantTable === undefined) {
     throw new InvariantError(`Collection state has no aliased table for variant "${variantValue}"`);

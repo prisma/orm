@@ -1,7 +1,7 @@
 // use prisma-8
 
 // Emitted fixture for the sql-orm-client tests of contributed collection
-// methods. Memo is a variant of Note, stored in the notes table. The test-only
+// methods. Memo is a variant of Note, stored in the notes table, and Article one with a table of its own. The test-only
 // contributions in the package's collection-methods-fixture.ts serve only
 // models with a `collectionMethodsTestMarker` field, so they do not reach
 // models of other test contracts.
@@ -26,6 +26,14 @@ model Memo {
   pinned Boolean
 
   @@base(Note, "memo")
+}
+
+model Article {
+  summary String
+
+  @@fullTextIndex([summary], name: "articles_search")
+  @@base(Note, "article")
+  @@map("articles")
 }
 
 model Tag {

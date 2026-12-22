@@ -32,7 +32,7 @@ const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 const grace = { id: 2, name: 'Grace', email: 'grace@example.com' };
 
 function scalars(scalarData: Record<string, unknown>) {
-  return { scalarData, relationMutations: [] };
+  return { scalarData, relationMutations: [], variantRelationMutations: [] };
 }
 
 function lines(...printed: string[]): string {

@@ -14,7 +14,8 @@ declare const driver: RuntimeDriverDescriptor<
   SqlRuntimeDriverInstance<'postgres'>
 >;
 
-test('a call with the driver option of release candidate 25 compiles', () => {
+test('createExecutionContext takes the contract and the stack, and no driver', () => {
   createExecutionContext({ contract, stack });
+  // @ts-expect-error the driver option is removed
   createExecutionContext({ contract, stack, driver });
 });

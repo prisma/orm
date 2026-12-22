@@ -4,7 +4,7 @@ import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import { all, and, not, or } from '../src/filters';
-import type { Condition, ModelAccessor } from '../src/types';
+import type { Condition, ModelAccessor, ModelCallbackTools } from '../src/types';
 import type { CodecTypes, Contract, TypeMaps } from './fixtures/generated/contract';
 import type { Contract as ValueObjectsContract } from './fixtures/value-objects/generated/contract';
 
@@ -24,12 +24,16 @@ type WithoutTextCodecTypes = Omit<Contract, TypeMapsPhantomKey> & {
 declare const usersWithoutTextCodecTypes: Collection<WithoutTextCodecTypes, 'User'>;
 declare const valueObjectUsers: Collection<ValueObjectsContract, 'User'>;
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
+declare const post: ModelAccessor<Contract, 'Post', 'public'>;
 declare const condition: Condition<Contract>;
+declare const tools: ModelCallbackTools<Contract, 'User', 'public'>;
+declare const plain: Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+declare const maybe: Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
 
 type BooleanCondition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
 
 describe('and, or and not', () => {
-  test('of typed conditions are typed conditions, nullable when an operand is', () => {
+  test('of Boolean fields are expressions without methods, nullable when an operand is', () => {
     expectTypeOf(and(user.id.eq(1), user.name.eq('a'))).toEqualTypeOf<BooleanCondition<false>>();
     expectTypeOf(and(user.id.eq(1), user.invitedById.eq(1))).toEqualTypeOf<
       BooleanCondition<true>
@@ -38,6 +42,40 @@ describe('and, or and not', () => {
     expectTypeOf(or(user.invitedById.gt(1), user.id.eq(1))).toEqualTypeOf<BooleanCondition<true>>();
     expectTypeOf(not(user.id.eq(1))).toEqualTypeOf<BooleanCondition<false>>();
     expectTypeOf(not(user.invitedById.eq(1))).toEqualTypeOf<BooleanCondition<true>>();
+  });
+
+  test('of Boolean fields have no method of a field', () => {
+    // @ts-expect-error
+    not(post.views.gt(10)).isNull();
+    // @ts-expect-error
+    and(user.id.eq(1), user.name.eq('a')).eq(false);
+  });
+
+  test('of conditions from fns and field comparisons are expressions without methods', () => {
+    const { fns } = tools;
+    expectTypeOf(and(fns.eq(user.id, 1), user.name.eq('a'))).toEqualTypeOf<
+      BooleanCondition<false>
+    >();
+    expectTypeOf(or(user.id.eq(1), fns.eq(user.invitedById, 1))).toEqualTypeOf<
+      BooleanCondition<true>
+    >();
+  });
+
+  test('of a typed operand that is not a field and a field are expressions without methods', () => {
+    expectTypeOf(and(plain, user.id.eq(1))).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(or(maybe, user.id.eq(1))).toEqualTypeOf<BooleanCondition<true>>();
+  });
+
+  test('of typed operands of which none is a field are expressions without methods', () => {
+    expectTypeOf(and(plain, plain)).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(or(plain, maybe)).toEqualTypeOf<BooleanCondition<true>>();
+    expectTypeOf(not(maybe)).toEqualTypeOf<BooleanCondition<true>>();
+  });
+
+  test('of two integer fields is an integer expression, which where refuses', () => {
+    expectTypeOf(and(post.views, post.id)).toEqualTypeOf<
+      Expression<{ codecId: 'pg/int4@1'; nullable: false }>
+    >();
   });
 
   test('with a node operand or no operand are nodes', () => {
