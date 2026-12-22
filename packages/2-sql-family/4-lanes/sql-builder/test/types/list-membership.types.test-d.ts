@@ -46,6 +46,7 @@ declare const p: {
     many: true;
     elementNullable: true;
   }>;
+  unstatedIds: Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true }>;
   maybeIds: Expression<{ codecId: 'pg/int4@1'; nullable: true; many: true; elementNullable: true }>;
   names: Expression<{ codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false }>;
   id: Expression<{ codecId: 'pg/int4@1'; nullable: false }>;
@@ -58,6 +59,7 @@ test('in and notIn take a list parameter of the left operand codec', () => {
   expectTypeOf(fns.in(f.id, p.maybeIds)).toEqualTypeOf<Condition<true>>();
   expectTypeOf(fns.in(f.id, p.idsOrNulls)).toEqualTypeOf<Condition<true>>();
   expectTypeOf(fns.notIn(f.id, p.idsOrNulls)).toEqualTypeOf<Condition<true>>();
+  expectTypeOf(fns.in(f.id, p.unstatedIds)).toEqualTypeOf<Condition<true>>();
 });
 
 test('in takes a list column as its right operand', () => {

@@ -96,7 +96,7 @@ pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
 The package brings the `geometry` type; your contract declares the PostgreSQL extension. Choose where the extension goes:
 
 - `extension postgis {}` puts it in schema `public`, which is on the default search path.
-- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
+- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase for the `postgres` role. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
 - `namespace unbound { extension postgis {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
 
 In a TypeScript contract, list the declaration in `entities`:
@@ -277,6 +277,8 @@ User-supplied geometries are bound as parameters, not interpolated. The codec en
 
 On a field and in `fns`, the field is the first argument of the `fns` form.
 
+The three distances are always typed `number | null`. Every other result is null, and typed so, only when the geometry or another argument can be null.
+
 | Method | SQL | Returns |
 | --- | --- | --- |
 | `setSrid(srid)` | `ST_SetSRID(self, srid)` | geometry |
@@ -284,9 +286,9 @@ On a field and in `fns`, the field is the first argument of the `fns` form.
 | `area()` | `ST_Area(self)` | `float8` |
 | `length()` | `ST_Length(self)` | `float8` |
 | `perimeter()` | `ST_Perimeter(self)` | `float8` |
-| `distance(other)` | `self <-> other` | `float8`, in the SRID's units; the same value as `ST_Distance`, and a GiST index serves an order by it |
-| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere |
-| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid |
+| `distance(other)` | `self <-> other` | `float8`, in the SRID's units, or null when either geometry is empty; the same value as `ST_Distance`, and a GiST index serves an order by it |
+| `distanceSphere(other)` | `ST_DistanceSphere(self, other)` | `float8`, metres on a sphere, or null when either geometry is empty |
+| `distanceMeters(other)` | `ST_Distance(self::geography, other::geography)` | `float8`, metres on the spheroid, or null when either geometry is empty |
 | `dwithin(other, distance)` | `ST_DWithin(self, other, distance)` | `boolean` |
 | `dwithinMeters(other, metres)` | `ST_DWithin(self::geography, other::geography, metres)` | `boolean` |
 | `contains(other)` | `ST_Contains(self, other)` | `boolean` |

@@ -262,7 +262,7 @@ function membershipNullable(expr: Expression<ScopeField>, operand: MembershipOpe
     const { returnType } = operand;
     return (
       returnType.nullable ||
-      ('elementNullable' in returnType && returnType.elementNullable === true)
+      !('elementNullable' in returnType && returnType.elementNullable === false)
     );
   }
   return Object.values(operand.getRowFields()).some((field) => field.nullable);
