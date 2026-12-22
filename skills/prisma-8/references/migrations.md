@@ -428,26 +428,13 @@ Self-emit the same way: `node <package dir>/migration.ts`.
 
 ## A variant that gains or loses a table of its own
 
-Adding `@@map` to a variant that shares its base model's table, or removing it from a variant with a table of its own, moves the variant's rows to other storage, and a plan does not move them: moving rows is a hand-written migration. On every SQL database the plan therefore starts with a check that the base table holds no row of the variant, a `rawSql` operation whose check description says what follows here. `migration plan` cannot see the rows, so it prints `MIGRATION.VARIANT_ROWS_NOT_MOVED`. On a database with rows of the variant, `db migrate` and `db update` stop at the check before changing anything, counting the rows (`"task" holds 2 rows whose "type" is 'bug'.`). With none, the plan applies as it is, and asks nothing about the columns or table only the variant used, since they hold none of its values; a column another variant still maps stays.
+Adding `@@map` to a variant that shares its base model's table, or removing it from a variant with a table of its own, moves the variant's rows to other storage, and a plan does not move them: moving rows is a hand-written migration. On every SQL database the plan therefore starts with a check that the base table holds no row of the variant: an operation the planner writes, `requireNoVariantRows.<table>.<value>`, whose check description says what follows here. `migration plan` cannot see the rows, so it prints `MIGRATION.VARIANT_ROWS_NOT_MOVED`. On a database with rows of the variant, `db migrate` and `db update` stop at the check before changing anything, counting the rows (`"task" holds 2 rows whose "type" is 'bug'.`). With none, the plan applies as it is, and asks nothing about the columns or table only the variant used, since they hold none of its values; a column another variant still maps stays.
 
 To keep the rows, write the move in the planned `migration.ts` (with `db update`, plan it with `migration plan` first):
 
-1. Add a step that copies the variant's values into their new storage by the base table's key. The query builder cannot express it yet (an insert from a select, [prisma/orm#30488](https://github.com/prisma/orm/issues/30488), or an update from a joined table, [prisma/orm#30489](https://github.com/prisma/orm/issues/30489)), so this is the case where the user chooses raw SQL; record it beside the step:
-
-   ```ts
-   rawSql({
-     id: 'data_migration.copy-bugs',
-     label: 'Copy each bug into "bug"',
-     operationClass: 'data',
-     target: { id: 'postgres' },
-     precheck: [],
-     execute: [{ description: 'copy each bug into "bug"', sql: 'INSERT INTO "public"."bug" (id, severity) SELECT id, severity FROM "public"."task" WHERE type = \'bug\'' }],
-     postcheck: [],
-   }),
-   ```
-
+1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. On Postgres the SQL query builder cannot express the copy yet (an insert whose rows come from a select, [prisma/orm#30488](https://github.com/prisma/orm/issues/30488), or an update from a joined table, [prisma/orm#30489](https://github.com/prisma/orm/issues/30489)), so follow *When the SQL query builder cannot express the transform*: stop and tell the user. If the user knowingly chooses raw SQL, keep it in a `this.dataTransform` whose `check` finds the variant's rows not yet copied, so the transform still refuses to finish while any remain, and record the choice beside it.
 2. Put it after the steps that create the new storage (the variant's table, or its columns on the base table), and move after it the steps that drop the old columns or table, and any check added over the new columns, such as the check a required field of a shared-table variant gets.
-3. Delete the `rawSql` operation that holds the planner's check, which would otherwise still stop the migration, run `node` on `migration.ts` to write `ops.json` again, and apply it with `db migrate`.
+3. Delete the operation that holds the planner's check (`requireNoVariantRows.<table>.<value>`, for example `requireNoVariantRows.task.bug`), which would otherwise still stop the migration, run `node` on `migration.ts` to write `ops.json` again, and apply it with `db migrate`.
 
 ## Data changes go in a data transform
 
