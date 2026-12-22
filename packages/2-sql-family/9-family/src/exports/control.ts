@@ -20,7 +20,6 @@ export {
   databaseCapabilitiesNotProvidedByVersion,
   type SqlDatabaseCapabilitiesNotProvidedFn,
 } from '../core/diff/database-capabilities-not-provided';
-export { child } from '../core/loose-object';
 export type {
   ContractToSchemaIROptions,
   DefaultResolver,
