@@ -166,7 +166,7 @@ Before each slice opens, check these for overlap and merge `main` in after any o
 
 ## Revisions
 
-- 2026-12-22: a fragment for any model matches a narrowed variant's own field on the field's declared nullability, not its shared column's. A required variant field is required in the types, the client and the database (slice 1's check keeps it non-null), so the body sees it as never null; matching the column made a user declare `.optional()` for a field that is never null. Slice 4 moves create input to the domain field for the same reason.
+- 2026-12-22: a fragment for any model matches a narrowed variant's own field on the field's declared nullability, not its shared column's. A required variant field is required in the types, the client and the database (on PostgreSQL slice 1's check keeps it non-null), so the body sees it as never null; matching the column made a user declare `.optional()` for a field that is never null. Slice 4 moves create input to the domain field for the same reason.
 - 2026-12-22: slice 2 also covers include reducers, `orderByField`, the declared fields of `db.fragment` and a variant's own relations in `updateFirst` data after `variant()`, found by its review; the own relations because `db.Feature.updateFirst` with one compiles on main.
 - 2026-12-21: the author of #31105, #31117 and #31118 is on other work, so we finish them ourselves, credited to him.
 - 2026-12-21: an exact restatement of a base field is accepted and emitted once, and one that differs is refused with `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE`, matching MongoDB PSL, so the same schema means the same thing in both families.

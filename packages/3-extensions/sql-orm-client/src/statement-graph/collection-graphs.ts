@@ -477,23 +477,28 @@ export function updateFirstGraph(
     variantTable !== undefined && Object.keys(withDefaults).length === 0
       ? updateDefaultsOf(context, model, withDefaults)
       : withDefaults;
-  const writeVariant = (written: NodeId): NodeId => {
+  const writeVariant = (
+    written: NodeId,
+    recheck: boolean,
+  ): { readonly node: NodeId; readonly keys: NodeId } => {
     if (variantTable === undefined) {
-      return written;
+      return { node: written, keys: written };
     }
     const variantValues = { ...variant, ...variantBefore.nullColumns };
     if (Object.keys(variantValues).length === 0 && variantBefore.keys.length === 0) {
-      return written;
+      return { node: written, keys: written };
     }
-    return addVariantTableUpdate(
+    const keys = recheck ? lockedKeys(b, collection, written, whereOf(collection)) : written;
+    const node = addVariantTableUpdate(
       b,
       collection,
       withVariantUpdateDefaults(collection, variantValues, variantTable),
       variantTable,
-      written,
+      keys,
       owner,
       variantBefore.keys,
     );
+    return { node, keys };
   };
   const writeVariantRelations = (node: NodeId) => {
     if (variantModel !== undefined && variantRelationMutations.length > 0) {
@@ -501,9 +506,9 @@ export function updateFirstGraph(
     }
   };
   if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
-    const written = writeVariant(lockedKeys(b, collection, find, whereOf(collection)));
+    const written = writeVariant(find, true);
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
-    writeVariantRelations(written);
+    writeVariantRelations(written.node);
     b.graph.setResult(
       state.includes.length === 0 &&
         !baseBefore.unlinksAfterWrite &&
@@ -511,7 +516,7 @@ export function updateFirstGraph(
         variantTable === undefined &&
         variantRelationMutations.length === 0
         ? find
-        : readBack(b, model, find, identityColumnsOf(collection), {
+        : readBack(b, model, written.keys, identityColumnsOf(collection), {
             shape: shapeOf(collection),
             by: 'filter',
             owner,
@@ -530,9 +535,9 @@ export function updateFirstGraph(
       returns: 'rows',
       shape: shapeOf(collection),
       afterWrite: (updated) => {
-        const written = writeVariant(updated);
+        const written = writeVariant(updated, false);
         addAfterWrite(b, model, { ...parent, node: updated }, relationMutations);
-        writeVariantRelations(written);
+        writeVariantRelations(written.node);
       },
     }),
   );

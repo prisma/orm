@@ -218,6 +218,21 @@ describe('write graphs as they run, on a contract with returning', () => {
     );
   });
 
+  it('updateFirst() after distinct with only a relation callback takes no lock', () => {
+    const users = createCollectionFor('User', context.contract)
+      .collection.where({ name: 'Ada' })
+      .orderBy((user) => user.id.asc())
+      .distinct('email');
+    const target = { context, state: users.state, modelName: 'User', namespaceId: 'public' };
+    expect(
+      asRun(updateFirstGraph(target, {}, parsed(context, nestedUpdate).relationMutations)),
+    ).toMatchInlineSnapshot(`
+      "n1 Find users where __prisma_distinct_rn = 1 order by id asc limit 1
+      n2 Update posts set nothing where id = 10 <- PayloadData n1 (id->user_id)
+      result: n1"
+    `);
+  });
+
   it('deleteAll() is one Delete, and deleteAndCount() too', () => {
     expect({
       rows: asRun(deleteAllGraph(usersOf(context), 'rows')),
@@ -548,7 +563,7 @@ describe('write graphs of a polymorphic base model with a variant in its own tab
       "n1 Find tasks where __prisma_distinct_rn = 1 order by id asc limit 1
       n2 Find tasks where exists (select id from tasks tasks_2 inner join features on tasks_2.id = features.id where (id = tasks.id and tasks.type = 'feature' and tasks.title = 'Dark mode')) for update <- FilterData n1 (id->id)
       n3 Update features set priority = 2 <- FilterData n2 (id->id)
-      n4 Find tasks <- FilterData n1 (id->id)
+      n4 Find tasks <- FilterData n2 (id->id)
       result: n4"
     `);
   });
