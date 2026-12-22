@@ -1,0 +1,48 @@
+---
+changes:
+  - id: create-needs-variant
+    summary: |
+      In the SQL ORM client, creating a row of a polymorphic model (one with `@@discriminator`) needs `variant(value)`. `create()`, `createAll()`, `createAndCount()` and `upsert()` on the base model, and a nested `create()` on a relation whose target is the base model, no longer compile without it, and throw the new code `ORM.VARIANT_REQUIRED` at run time, also when the discriminator has a default.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: variant-create-needs-required-fields
+    summary: |
+      In the SQL ORM client, a create through `variant(value)` needs every field the variant declares required, unless the field has a default or a generator. A row without it, or with `null`, no longer compiles, and throws the new code `ORM.FIELD_REQUIRED` at run time; on a variant that shares its base model's table it used to be stored with null.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+---
+
+## `create-needs-variant`
+
+This applies only when the contract has a polymorphic model: a model with `@@discriminator` in the schema, or with `discriminator` and `variants` in `contract.json`. In every file matched by `detection`, find the creates and upserts on such a model, and the nested creates on a relation to it, that do not call `variant(...)` first. The compiler reports each one, except in plain JavaScript and where the collection itself is cast; there, the call throws.
+
+Call `variant(...)` with the discriminator value the row had, and take the discriminator out of the data:
+
+```ts
+// Before
+await db.orm.public.Task.create({ title: 'Crash', type: 'bug', severity: 'high' } as never);
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.create({ title: 'Crash', type: 'bug' } as never),
+});
+
+// After
+await db.orm.public.Task.variant('bug').create({ title: 'Crash', severity: 'high' });
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.variant('bug').create({ title: 'Crash', severity: 'high' }),
+});
+```
+
+- Where the data left the discriminator out, the row got the discriminator's default. Use that value.
+- Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
+- Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` and `upsert()` are not available on a variant with its own table; use `createAll()` or `create()`.
+
+## `variant-create-needs-required-fields`
+
+In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones. Where the compiler reports a missing field, give it a value. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.

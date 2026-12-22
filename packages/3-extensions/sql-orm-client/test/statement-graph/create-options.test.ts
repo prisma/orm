@@ -759,7 +759,9 @@ describe('onConflict on a create through variant()', () => {
 
     await projects.where({ id: 1 }).updateFirst({
       tasks: (tasks: VariantMutator) =>
-        tasks.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+        tasks
+          .variant('bug')
+          .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
     } as never);
 
     const insert = runtime.executions[1]?.plan.ast;
@@ -799,7 +801,9 @@ describe('onConflict on a create through variant()', () => {
     await expect(
       comments.where({ id: 1 }).updateFirst({
         task: (task: VariantMutator) =>
-          task.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
+          task
+            .variant('bug')
+            .create({ id: 2, title: 'Crash', severity: 'high' }, { onConflict: 'connect' }),
       } as never),
     ).rejects.toMatchObject({
       code: 'ORM.RELATION_ROW_MISSING',

@@ -637,7 +637,7 @@ export function createAllGraph(
   if (data.length === 0) {
     return b.graph;
   }
-  const rows = createRowsOf(collection, data);
+  const rows = createRowsOf(collection, data, returns === 'rows' ? 'createAll' : 'createAndCount');
   if (conflict !== undefined) {
     const method = returns === 'rows' ? 'createAll()' : 'createAndCount()';
     const { modelName, state } = collection;
@@ -815,6 +815,7 @@ export function upsertGraph(
     state.variantValue,
     createData,
     new Map(),
+    'upsert',
   );
   const { base: update, variantTable } = updateValuesOf(collection, updateData);
   if (variantTable !== undefined) {

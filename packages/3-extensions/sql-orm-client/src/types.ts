@@ -2159,6 +2159,7 @@ type FieldHasExecutionCreateDefault<
   FieldColumnName<TContract, ModelName, FieldName, NsId>
 >;
 
+/** Whether a create may leave out the field. The domain field says whether it is required, because the column of a variant that shares its base's table is nullable although the variant requires the field; a default comes from the column. */
 type IsOptionalCreateField<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2169,7 +2170,11 @@ type IsOptionalCreateField<
     ? Column extends StorageColumn
       ? IsOptionalCreateColumn<
           TContract,
-          Column,
+          [ModelFieldDef<TContract, ModelName, FieldName, NsId>] extends [
+            { readonly nullable: false },
+          ]
+            ? Omit<Column, 'nullable'> & { readonly nullable: false }
+            : Column,
           ResolvedNsId<TContract, ModelName, NsId>,
           ModelTableName<TContract, ModelName, NsId>,
           FieldColumnName<TContract, ModelName, FieldName, NsId>
@@ -2246,6 +2251,22 @@ type IsPolymorphicBase<
   }
     ? true
     : false;
+
+/** What a create needs on its receiver: `unknown`, or for a polymorphic model without `variant()` a property whose name is what the compile error prints. */
+export type CreatesThroughVariant<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string = never,
+> = [ModelDef<TContract, ModelName, NsId>] extends [never]
+  ? unknown
+  : IsPolymorphicBase<TContract, ModelName, NsId> extends true
+    ? [VariantValue] extends [string]
+      ? unknown
+      : {
+          readonly 'a new row of a polymorphic model is a row of one of its variants, so call variant(value) before the create': never;
+        }
+    : unknown;
 
 type DiscriminatorFieldName<
   TContract extends Contract<SqlStorage>,
@@ -2420,6 +2441,19 @@ export type ResolvedCreateInput<
       : never
     : CreateInput<TContract, ModelName, NsId>
 >;
+
+/** `ResolvedCreateInput` for a create whose relation callbacks may give the foreign keys. */
+export type ResolvedCreateInputWithRelations<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string = never,
+> =
+  IsPolymorphicBase<TContract, ModelName, NsId> extends true
+    ? VariantValue extends string
+      ? NestedVariantCreateInput<TContract, ModelName, VariantValue, NsId>
+      : never
+    : MutationCreateInputWithRelations<TContract, ModelName, NsId>;
 
 export type ResolvedScalarCreateInput<
   TContract extends Contract<SqlStorage>,
@@ -3041,22 +3075,26 @@ export interface RelationMutator<
   DeleteDisabled extends boolean = false,
 > {
   create(
+    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
     data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
       ? never
       : MutationCreateInput<TContract, ModelName, NsId>,
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
+    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
     data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
       ? never
       : readonly MutationCreateInput<TContract, ModelName, NsId>[],
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
+    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
     data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
       ? never
       : ConflictRowCreateInput<TContract, ModelName, NsId>,
     options?: RelationCreateOptions<TContract, ModelName, ConflictActions, NsId>,
   ): RelationMutationCreate<TContract, ModelName, NsId>;
   create(
+    this: CreatesThroughVariant<TContract, ModelName, undefined, NsId>,
     data: CreateDisabled<TContract, ModelName, LinkWritesDisabled, NsId> extends true
       ? never
       : readonly ConflictRowCreateInput<TContract, ModelName, NsId>[],

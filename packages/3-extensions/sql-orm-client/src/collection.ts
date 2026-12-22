@@ -172,6 +172,7 @@ import {
   type CollectionQueryable,
   type CollectionState,
   type CollectionTypeState,
+  type CreatesThroughVariant,
   type CursorValues,
   type DefaultCollectionTypeState,
   type DiscriminatorValues,
@@ -188,11 +189,11 @@ import {
   type InferRootRow,
   type ModelCallbackTools,
   type MutationCreateInput,
-  type MutationCreateInputWithRelations,
   type MutationUpdateInput,
   type RelatedModelName,
   type RelationTargetNamespace,
   type ResolvedCreateInput,
+  type ResolvedCreateInputWithRelations,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
   type ScalarUpdateValues,
@@ -218,8 +219,10 @@ import { isWhereDirectInput, normalizeWhereArg, type WhereDirectInput } from './
 import {
   assertBulkWriteIgnoresNothing,
   assertCreateIgnoresNothing,
+  assertCreatesThroughVariant,
   assertRelationUpdateIgnoresNothing,
   assertWriteHasCondition,
+  type CreateMethod,
 } from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
@@ -2281,26 +2284,43 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks and the call sends several statements and a read-back.
    */
   async create<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
+    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
-    data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    data: ResolvedCreateInputWithRelations<
+      TContract,
+      ModelName,
+      State['variantValue'],
+      State['nsId']
+    >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    data: ResolvedCreateInputWithRelations<
+      TContract,
+      ModelName,
+      State['variantValue'],
+      State['nsId']
+    >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
   async create(
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('create');
     assertCreateIgnoresNothing(this.state, this.modelName, 'create()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'create');
     return runOrmCall(
@@ -2314,7 +2334,12 @@ export class CollectionBase<
     queryable: CollectionQueryable,
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
+      | ResolvedCreateInputWithRelations<
+          TContract,
+          ModelName,
+          State['variantValue'],
+          State['nsId']
+        >,
   ): Promise<Row> {
     const parsed = parseMutationInput(
       this.contract,
@@ -2378,7 +2403,7 @@ export class CollectionBase<
    * call. It may be passed in second position when there are no options.
    */
   createAll<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
+    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2391,6 +2416,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
+    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2415,6 +2441,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('createAll');
     assertCreateIgnoresNothing(this.state, this.modelName, 'createAll()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAll()');
@@ -2486,6 +2513,12 @@ export class CollectionBase<
     return { columns };
   }
 
+  #assertCreatesThroughVariant(method: CreateMethod): void {
+    const { contract, modelName, namespaceId, state } = this;
+    const { variantValue } = state;
+    assertCreatesThroughVariant(contract, { modelName, namespaceId, variantValue }, method);
+  }
+
   #assertNotMtiVariant(method: string): void {
     this.#refuseOnMtiVariant(
       method,
@@ -2540,6 +2573,19 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
+    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
+    data: readonly ResolvedScalarCreateInput<
+      TContract,
+      ModelName,
+      State['variantValue'],
+      State['nsId']
+    >[],
+    optionsOrConfigure?:
+      | CreateConflictOptions<TContract, ModelName, State['nsId']>
+      | WriteConfigure,
+    configure?: WriteConfigure,
+  ): Promise<number>;
+  async createAndCount(
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2552,6 +2598,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): Promise<number> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('createAndCount');
     assertCreateIgnoresNothing(this.state, this.modelName, 'createAndCount()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAndCount()');
@@ -2618,7 +2665,7 @@ export class CollectionBase<
    * Not supported on MTI variants. After `where()`, the row it writes must be inside the filter.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
-    this: Self,
+    this: Self & CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
@@ -2627,6 +2674,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
+    this: CreatesThroughVariant<TContract, ModelName, State['variantValue'], State['nsId']>,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
@@ -2643,6 +2691,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    this.#assertCreatesThroughVariant('upsert');
     this.#assertNotMtiVariant('upsert()');
     assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
