@@ -27,6 +27,25 @@ describe('contractFromJson', () => {
     );
   });
 
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have, through contractFromJson and a client', () => {
+    const json = structuredClone(fixtureContractJson);
+    json.domain.namespaces.public.models.Post.fields.views.type.codecId = 'pg/text@1';
+
+    expect(() => new PostgresContractSerializer().deserializeContract(json)).not.toThrow();
+    expect(() => contractFromJson(json)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining('Model "public:Post" field "views" has type "pg/text@1"'),
+      }),
+    );
+    expect(() => postgresStatic({ contract: json as unknown as Contract })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining('Model "public:Post" field "views" has type "pg/text@1"'),
+      }),
+    );
+  });
+
   it('throws the structured validation error for invalid JSON', () => {
     expect(() => contractFromJson({ formatVersion: 1, target: 'postgres' })).toThrow(
       expect.objectContaining({
@@ -42,14 +61,14 @@ describe('contractFromJson', () => {
     );
   });
 
-  it('reads a contract a release candidate wrote, passed to contractFromJson or a client', () => {
+  it('refuses a contract a release candidate wrote, passed to contractFromJson or a client', () => {
     const { formatVersion: _, ...rest } = fixtureContractJson;
     const releaseCandidate = { schemaVersion: '1', ...rest };
-    const expected = contractFromJson<Contract>(freshContractJson());
-    expect(contractFromJson<Contract>(releaseCandidate)).toEqual(expected);
-    expect(() =>
-      postgresStatic({ contract: releaseCandidate as unknown as Contract }),
-    ).not.toThrow();
+    const refusal = expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' });
+    expect(() => contractFromJson<Contract>(releaseCandidate)).toThrow(refusal);
+    expect(() => postgresStatic({ contract: releaseCandidate as unknown as Contract })).toThrow(
+      refusal,
+    );
   });
 
   it('refuses a newer contract passed straight to a client', () => {

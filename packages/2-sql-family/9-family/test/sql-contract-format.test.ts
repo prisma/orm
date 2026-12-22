@@ -52,11 +52,12 @@ describe('SQL contract file format version 1', () => {
     expect(refusal(withoutVersion)).toMatchObject({ code: 'CONTRACT.FORMAT_VERSION_MISSING' });
   });
 
-  it('reads a file a release candidate wrote, with schemaVersion, into the contract version 1 holds', () => {
+  it('refuses a file a release candidate wrote, with schemaVersion, advising the upgrade instructions', () => {
     const { formatVersion: _, ...withoutVersion } = printed;
-    expect(serializer.deserializeContract({ schemaVersion: '1', ...withoutVersion })).toEqual(
-      serializer.deserializeContract(printed),
-    );
+    expect(refusal({ schemaVersion: '1', ...withoutVersion })).toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_MISSING',
+      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+    });
   });
 
   it('refuses a file with neither formatVersion nor schemaVersion', () => {

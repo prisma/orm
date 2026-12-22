@@ -4,7 +4,7 @@
  * A journey starts at a contract through `migration plan` and `db migrate`, or through `db update`, and then plans the change with the same command. The database is reached the same way on both targets, so the journeys compare rows with the same queries.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
@@ -148,6 +148,39 @@ export async function start(
     expect(create.exitCode, `${label}: db update: ${create.stderr}`).toBe(0);
   }
   if (seed !== '') await execute(journey, seed);
+}
+
+/** Rewrites each migration snapshot as an earlier release wrote it when `variant` declared `field` on `column`, which a field of its base, `baseField`, also maps. This release refuses that schema at emit. The storage hash covers only storage, which already has the column, so the snapshot still matches its hash. */
+export function recordFieldOnBaseColumn(
+  journey: StoredNameJourney,
+  recorded: {
+    readonly base: string;
+    readonly baseField: string;
+    readonly variant: string;
+    readonly field: string;
+    readonly column: string;
+  },
+): void {
+  const snapshots = join(journey.testDir, 'migrations', 'snapshots');
+  for (const entry of readdirSync(snapshots)) {
+    const path = join(snapshots, entry, 'contract.json');
+    const contract = JSON.parse(readFileSync(path, 'utf-8'));
+    for (const { models } of Object.values<{ models: Record<string, SnapshotModel> }>(
+      contract.domain.namespaces,
+    )) {
+      const variant = models[recorded.variant];
+      const inherited = models[recorded.base]?.fields[recorded.baseField];
+      if (variant === undefined || inherited === undefined) continue;
+      variant.fields[recorded.field] = inherited;
+      variant.storage.fields[recorded.field] = { column: recorded.column };
+    }
+    writeFileSync(path, JSON.stringify(contract, null, 2), 'utf-8');
+  }
+}
+
+interface SnapshotModel {
+  readonly fields: Record<string, unknown>;
+  readonly storage: { readonly fields: Record<string, { readonly column: string }> };
 }
 
 /** Runs the journey's command for the emitted contract, from the database's migration when planning. */
