@@ -1,4 +1,5 @@
 import postgres from '@internal/postgres/runtime';
+import { ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import ltree from '../src/exports/runtime';
 import { contract } from './fixtures/contract';
@@ -6,19 +7,42 @@ import { contract } from './fixtures/contract';
 const db = postgres({ contract, extensions: [ltree] });
 const categories = db.orm.public.Category;
 
+type Fns = Parameters<Parameters<typeof db.sql.public.category.where>[0]>[1];
+type Path = Parameters<Fns['nlevel']>[0];
+
 const predicates = [
-  ['isAncestorOf', 'Top.Science', '(("category"."path") @> ($1::ltree))'],
-  ['isDescendantOf', 'Top.Science', '(("category"."path") <@ ($1::ltree))'],
-  ['matchesLquery', '*.Astronomy.*', '(("category"."path") ~ ($1::lquery))'],
-  ['matchesLtxtquery', 'Astronomy & !Cosmology', '(("category"."path") @ ($1::ltxtquery))'],
+  [
+    'isAncestorOf',
+    'Top.Science',
+    '(("category"."path") @> ($1::ltree))',
+    (fns: Fns, path: Path) => fns.isAncestorOf(path, 'Top.Science'),
+  ],
+  [
+    'isDescendantOf',
+    'Top.Science',
+    '(("category"."path") <@ ($1::ltree))',
+    (fns: Fns, path: Path) => fns.isDescendantOf(path, 'Top.Science'),
+  ],
+  [
+    'matchesLquery',
+    '*.Astronomy.*',
+    '(("category"."path") ~ ($1::lquery))',
+    (fns: Fns, path: Path) => fns.matchesLquery(path, '*.Astronomy.*'),
+  ],
+  [
+    'matchesLtxtquery',
+    'Astronomy & !Cosmology',
+    '(("category"."path") @ ($1::ltxtquery))',
+    (fns: Fns, path: Path) => fns.matchesLtxtquery(path, 'Astronomy & !Cosmology'),
+  ],
 ] as const;
 
 describe('the SQL each ltree predicate renders', () => {
-  for (const [name, argument, sql] of predicates) {
+  for (const [name, argument, sql, call] of predicates) {
     it(`${name} in the SQL query builder, through fns`, () => {
       const plan = db.sql.public.category
         .select('id')
-        .where((f, fns) => fns[name](f.path, argument))
+        .where((f, fns) => call(fns, f.path))
         .build();
       expect(db.toSql(plan)).toEqual({
         sql: `SELECT "id" AS "id" FROM "public"."category" WHERE ${sql}`,
@@ -28,7 +52,7 @@ describe('the SQL each ltree predicate renders', () => {
 
     it(`${name} in the ORM, as a field method and through fns, in where`, () => {
       const method = categories.select('id').where((c) => c.path[name](argument));
-      const fn = categories.select('id').where((c, { fns }) => fns[name](c.path, argument));
+      const fn = categories.select('id').where((c, { fns }) => call(fns, c.path));
       const expected = {
         sql: `SELECT "category"."id" AS "id" FROM "public"."category" WHERE ${sql}`,
         params: [argument],
@@ -136,5 +160,47 @@ describe('the SQL each ltree function renders', () => {
     };
     expect(db.toSql(method.prepared.all().plan)).toEqual(expected);
     expect(db.toSql(fn.prepared.all().plan)).toEqual(expected);
+  });
+});
+
+describe('the nullability of a result', () => {
+  const operandCounts = {
+    isAncestorOf: 2,
+    isDescendantOf: 2,
+    matchesLquery: 2,
+    matchesLtxtquery: 2,
+    nlevel: 1,
+    subpath: 3,
+    subltree: 3,
+  };
+  const operand = (nullable: boolean) => ({
+    returnType: { codecId: 'pg/ltree@1', nullable },
+    buildAst: () => ParamRef.of(null, { codec: { codecId: 'pg/ltree@1' } }),
+  });
+  const resultNullable = (name: string, count: number, nullableIndex: number) => {
+    const impl = ltree.queryOperations?.()[name]?.impl;
+    if (impl === undefined) return expect.unreachable(`${name} is not registered`);
+    return Reflect.apply(
+      impl,
+      undefined,
+      Array.from({ length: count }, (_, index) => operand(index === nullableIndex)),
+    ).returnType.nullable;
+  };
+
+  it('covers every operation of the package', () => {
+    expect(Object.keys(ltree.queryOperations?.() ?? {}).sort()).toEqual(
+      [...Object.keys(operandCounts), 'lca'].sort(),
+    );
+  });
+
+  it.each(Object.entries(operandCounts))('%s is nullable when any operand is', (name, count) => {
+    expect({
+      noneNullable: resultNullable(name, count, -1),
+      eachNullable: Array.from({ length: count }, (_, index) => resultNullable(name, count, index)),
+    }).toEqual({ noneNullable: false, eachNullable: Array(count).fill(true) });
+  });
+
+  it('lca is always nullable, as it is null for an empty path', () => {
+    expect(resultNullable('lca', 2, -1)).toBe(true);
   });
 });

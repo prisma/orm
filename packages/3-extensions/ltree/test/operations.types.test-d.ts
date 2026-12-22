@@ -33,12 +33,18 @@ describe('ltree types', () => {
         head: fns.subpath(f.path, 0, 2),
         middle: fns.subltree(f.path, 1, 2),
         common: fns.lca(f.path, 'Top.Science', f.movedFrom),
+        nullableAncestor: fns.isAncestorOf(f.movedFrom, 'Top'),
+        nullableLquery: fns.matchesLquery(f.movedFrom, '*.Science.*'),
+        nullableLtxtquery: fns.matchesLtxtquery(f.movedFrom, 'Science'),
+        nullableLevel: fns.nlevel(f.movedFrom),
+        nullableTail: fns.subpath(f.movedFrom, 1),
+        nullableMiddle: fns.subltree(f.movedFrom, 1, 2),
       }))
       .build();
 
     expectTypeOf<ResultType<typeof plan>>().toEqualTypeOf<{
       ancestor: boolean;
-      descendant: boolean;
+      descendant: boolean | null;
       lquery: boolean;
       ltxtquery: boolean;
       level: number;
@@ -46,6 +52,12 @@ describe('ltree types', () => {
       head: string;
       middle: string;
       common: string | null;
+      nullableAncestor: boolean | null;
+      nullableLquery: boolean | null;
+      nullableLtxtquery: boolean | null;
+      nullableLevel: number | null;
+      nullableTail: string | null;
+      nullableMiddle: string | null;
     }>();
   });
 
