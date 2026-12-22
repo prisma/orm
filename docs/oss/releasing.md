@@ -10,7 +10,7 @@ This page is for maintainers. It says who can publish Prisma ORM, how a release 
 
 ## The root version decides what is published
 
-The `version` field of the root [`package.json`](../../package.json) is the **root version**. It names the release that a commit belongs to, and it is the only place the release is written down. There is no workflow input that overrides it and no separate release file. The workflow reads the npm registry for two smaller things only: the number of the next development build, and which versions of each package are already published.
+The `version` field of the root [`package.json`](../../package.json) is the **root version**. It names the release that a commit belongs to, and it is the only place the release is written down. There is no workflow input that overrides it and no separate release file. The workflow reads the npm registry for two smaller things only: the number of the next development build, for which it also counts the git tags of earlier ones, and which versions of each package are already published.
 
 | Stage | Root version |
 | --- | --- |

@@ -63,7 +63,7 @@ await db.orm.public.Project.create({
 
 ## `variant-create-needs-required-fields`
 
-In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
+In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. The compiler reports nothing in plain JavaScript, or where the data is cast or typed `any`, so there compare the row with the variant's required fields in the schema. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
 
 ## `create-needs-foreign-key-or-callback`
 

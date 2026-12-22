@@ -11,7 +11,7 @@ import {
 } from '../../src/statement-graph/collection-graphs';
 import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
 import type { Graph } from '../../src/statement-graph/graph';
-import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
+import { ownTableVariantOf } from '../../src/statement-graph/storage-rows';
 import { WrittenRowCheck } from '../../src/statement-graph/written-row-check';
 import type { RelationMutator } from '../../src/types';
 import { createCollectionFor, relatedCollectionOf } from '../collection-fixtures';
@@ -176,12 +176,12 @@ describe('a write through a filtered MTI variant', () => {
 
   it('checks the rows after both inserts, reading the variant table for a filter on a variant field', () => {
     const collection = featuresWhere(true);
-    const mti = mtiCreateContextOf(collection);
-    if (mti === undefined) throw new Error('feature is an MTI variant');
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
     const printed = asRun(
       createVariantGraph(
         collection,
-        mti,
+        ownTableVariant,
         [scalars({ title: 'Dark mode', priority: 2 })],
         'createAll',
       ),
@@ -195,12 +195,12 @@ describe('a write through a filtered MTI variant', () => {
 
   it('checks every row after all the inserts of a createAll(), so a later row cannot move an earlier one out of the filter unchecked', () => {
     const collection = featuresWhere(true);
-    const mti = mtiCreateContextOf(collection);
-    if (mti === undefined) throw new Error('feature is an MTI variant');
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
     const printed = asRun(
       createVariantGraph(
         collection,
-        mti,
+        ownTableVariant,
         [scalars({ title: 'Dark mode', priority: 2 }), scalars({ title: 'Export', priority: 2 })],
         'createAll',
       ),
@@ -215,13 +215,13 @@ describe('a write through a filtered MTI variant', () => {
 
   it("adds no check for the variant's own filter alone", () => {
     const collection = featuresWhere(false);
-    const mti = mtiCreateContextOf(collection);
-    if (mti === undefined) throw new Error('feature is an MTI variant');
+    const ownTableVariant = ownTableVariantOf(collection);
+    if (ownTableVariant === undefined) throw new Error('feature is an MTI variant');
     expect(
       asRun(
         createVariantGraph(
           collection,
-          mti,
+          ownTableVariant,
           [scalars({ title: 'Dark mode', priority: 2 })],
           'createAll',
         ),

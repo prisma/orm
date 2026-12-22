@@ -1,6 +1,7 @@
 import type { SqlRuntimeExtensionDescriptor } from '@internal/sql-runtime';
-import { pgvectorPackMeta, pgvectorQueryOperations } from '../core/descriptor-meta';
+import { pgvectorPackMeta } from '../core/descriptor-meta';
 import { pgvectorNearestMethods } from '../core/nearest-collection-method';
+import { pgvectorQueryOperations } from '../core/query-operations';
 import { pgvectorCodecRegistry } from '../core/registry';
 
 const pgvectorRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'> = {
@@ -11,6 +12,7 @@ const pgvectorRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'> = {
   familyId: 'sql' as const,
   targetId: 'postgres' as const,
   types: {
+    aggregateDescriptors: pgvectorPackMeta.types.aggregateDescriptors,
     codecTypes: {
       codecDescriptors: Array.from(pgvectorCodecRegistry.values()),
     },
@@ -26,6 +28,10 @@ const pgvectorRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'> = {
   },
 };
 
-export type { PgvectorNearestMethods } from '../core/nearest-collection-method';
+export type {
+  NearestDistance,
+  NearestOptions,
+  PgvectorNearestMethods,
+} from '../core/nearest-collection-method';
 export { pgvectorCodecRegistry };
 export default pgvectorRuntimeDescriptor;

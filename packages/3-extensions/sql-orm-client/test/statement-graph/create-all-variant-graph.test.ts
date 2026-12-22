@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../../src/collection-tables';
 import { createVariantGraph } from '../../src/statement-graph/collection-graphs';
-import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
+import { ownTableVariantOf } from '../../src/statement-graph/storage-rows';
 import { emptyState } from '../../src/types';
 import { buildMixedPolyContract, buildTestContextFromContract } from '../helpers';
 import { printGraph } from './print-graph';
@@ -15,8 +15,8 @@ const collection = {
   modelName: 'Task',
   namespaceId: 'public',
 };
-const mti = mtiCreateContextOf(collection);
-if (mti === undefined) {
+const ownTableVariant = ownTableVariantOf(collection);
+if (ownTableVariant === undefined) {
   throw new Error('the collection is narrowed to the MTI variant feature');
 }
 const row = (scalarData: Record<string, unknown>) => ({
@@ -29,11 +29,13 @@ const exportPdf = row({ title: 'Export to PDF', priority: 3 });
 
 describe('createVariantGraph', () => {
   it('builds no node for no rows', () => {
-    expect(printGraph(createVariantGraph(collection, mti, [], 'createAll'))).toBe('result: none');
+    expect(printGraph(createVariantGraph(collection, ownTableVariant, [], 'createAll'))).toBe(
+      'result: none',
+    );
   });
 
   it('inserts the base row, then the variant row with its key, and joins them for one row', () => {
-    const graph = createVariantGraph(collection, mti, [darkMode], 'create');
+    const graph = createVariantGraph(collection, ownTableVariant, [darkMode], 'create');
 
     expect(printGraph(graph)).toBe(
       [
@@ -47,7 +49,12 @@ describe('createVariantGraph', () => {
   });
 
   it('puts the joined rows of several rows one after another, each insert after the one before', () => {
-    const graph = createVariantGraph(collection, mti, [darkMode, exportPdf], 'createAll');
+    const graph = createVariantGraph(
+      collection,
+      ownTableVariant,
+      [darkMode, exportPdf],
+      'createAll',
+    );
 
     expect(printGraph(graph, { state: true })).toBe(
       [
@@ -76,7 +83,7 @@ describe('createVariantGraph', () => {
     };
 
     it('reads the row back by its key after both inserts, with the selected fields', () => {
-      const graph = createVariantGraph(selecting, mti, [darkMode], 'create');
+      const graph = createVariantGraph(selecting, ownTableVariant, [darkMode], 'create');
 
       expect(printGraph(graph, { state: true })).toBe(
         [
@@ -94,7 +101,12 @@ describe('createVariantGraph', () => {
     });
 
     it('reads the rows of several rows back in one statement by their keys', () => {
-      const graph = createVariantGraph(selecting, mti, [darkMode, exportPdf], 'createAll');
+      const graph = createVariantGraph(
+        selecting,
+        ownTableVariant,
+        [darkMode, exportPdf],
+        'createAll',
+      );
 
       expect(printGraph(graph)).toBe(
         [
