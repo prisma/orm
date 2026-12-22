@@ -91,6 +91,18 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
   ['arktype-json', new Set()],
   ['citext', new Set()],
   [
+    'fuzzystrmatch',
+    new Set([
+      'fuzzyDifference',
+      'fuzzyDmetaphone',
+      'fuzzyDmetaphoneAlt',
+      'fuzzyLevenshtein',
+      'fuzzyLevenshteinLessEqual',
+      'fuzzyMetaphone',
+      'fuzzySoundex',
+    ]),
+  ],
+  [
     'pg_trgm',
     new Set([
       'trgmDistance',
@@ -136,6 +148,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
     ]),
   ],
   ['supabase', new Set()],
+  ['unaccent', new Set(['unaccent'])],
 ]);
 
 function givesWayToExtensions(name: string, contributedBy: string, targetId: string): boolean {

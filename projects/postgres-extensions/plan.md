@@ -84,7 +84,7 @@ S1, S3 and S5 have no dependencies on each other and run in parallel. Contrib sl
 ### S6. unaccent and fuzzystrmatch
 
 - **Outcome:** accent-insensitive and fuzzy matching on text fields.
-- **Status:** open as #31551, approved by Will.
+- **Status:** Merged in #31551.
 - **Depends on:** S5.
 - **Acceptance criteria:** `unaccent` used as `fns.ilike(fns.unaccent(p.name), pattern)` in the ORM and the SQL query builder, tested; the `fuzzy*` operations; the `unaccent` index: the wrapper function created with raw SQL (a `rawSql` step in a planned migration, or by hand before `db init`), and the trigram index over it declared in the contract.
 
