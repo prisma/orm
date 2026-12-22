@@ -19,6 +19,8 @@ import type { Contract } from './fixtures/generated/contract';
 
 type PostAccessor = ModelAccessor<Contract, 'Post'>;
 type UserAccessor = ModelAccessor<Contract, 'User'>;
+
+declare const requiredTitle: PostAccessor['title'];
 type UserTagAccessor = ModelAccessor<Contract, 'UserTag'>;
 
 describe('extension operations only appear on fields whose codec matches', () => {
@@ -120,7 +122,7 @@ describe('ilike extension operation on text fields', () => {
   });
 
   test('ilike on a non-null field returns a non-null Boolean field', () => {
-    expectTypeOf<ReturnType<PostAccessor['title']['ilike']>>().toEqualTypeOf<
+    expectTypeOf(requiredTitle.ilike('%x%')).toEqualTypeOf<
       CodecField<Contract, 'pg/bool@1', false>
     >();
   });
@@ -182,7 +184,7 @@ describe('full-text search operations on text fields', () => {
   });
 
   test('fullTextMatches returns a Boolean field with the nullability of the field', () => {
-    expectTypeOf<ReturnType<PostAccessor['title']['fullTextMatches']>>().toEqualTypeOf<
+    expectTypeOf(requiredTitle.fullTextMatches(tsquery`x`)).toEqualTypeOf<
       CodecField<Contract, 'pg/bool@1', false>
     >();
     expectTypeOf<ReturnType<UserTagAccessor['note']['fullTextMatches']>>().toEqualTypeOf<
@@ -191,7 +193,8 @@ describe('full-text search operations on text fields', () => {
   });
 
   test('fullTextRank returns a float4 field with the nullability of the field, so it can order results', () => {
-    type RankResult = ReturnType<PostAccessor['title']['fullTextRank']>;
+    const rank = requiredTitle.fullTextRank(tsquery`x`);
+    type RankResult = typeof rank;
     expectTypeOf<RankResult>().toEqualTypeOf<CodecField<Contract, 'pg/float4@1', false>>();
     expectTypeOf<RankResult>().toHaveProperty('desc');
     expectTypeOf<ReturnType<UserTagAccessor['note']['fullTextRank']>>().toEqualTypeOf<
@@ -200,7 +203,8 @@ describe('full-text search operations on text fields', () => {
   });
 
   test('fullTextHeadline returns a text field', () => {
-    type HeadlineResult = ReturnType<PostAccessor['title']['fullTextHeadline']>;
+    const headline = requiredTitle.fullTextHeadline(tsquery`x`);
+    type HeadlineResult = typeof headline;
     expectTypeOf<HeadlineResult>().toEqualTypeOf<CodecField<Contract, 'pg/text@1', false>>();
     expectTypeOf<HeadlineResult>().toHaveProperty('like');
   });
@@ -270,6 +274,22 @@ describe('operation results', () => {
     expectTypeOf(note.ilike('%x%').isNull()).toEqualTypeOf<Condition<false>>();
     embedding.cosineDistance([1, 2, 3]).asc();
     title.fullTextRank(q).desc();
+  });
+
+  test('a result on a required field is nullable when an argument can be null', () => {
+    type Condition<N extends boolean> = CodecField<Contract, 'pg/bool@1', N>;
+    type Distance<N extends boolean> = CodecField<Contract, 'pg/float8@1', N>;
+    const note = null as unknown as UserTagAccessor['note'];
+    const required = null as unknown as CodecField<Contract, 'pg/vector@1', false>;
+    const optional = null as unknown as CodecField<Contract, 'pg/vector@1', true>;
+
+    expectTypeOf(requiredTitle.ilike(requiredTitle)).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(requiredTitle.ilike(note)).toEqualTypeOf<Condition<true>>();
+    expectTypeOf(required.cosineDistance([1, 2, 3])).toEqualTypeOf<Distance<false>>();
+    expectTypeOf(required.cosineDistance(required)).toEqualTypeOf<Distance<false>>();
+    expectTypeOf(required.cosineDistance(optional)).toEqualTypeOf<Distance<true>>();
+    expectTypeOf(required.cosineDistance(null)).toEqualTypeOf<Distance<true>>();
+    expectTypeOf(optional.cosineDistance(required)).toEqualTypeOf<Distance<true>>();
   });
 
   test('where refuses a value result', () => {

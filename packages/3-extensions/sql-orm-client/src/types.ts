@@ -414,17 +414,6 @@ export type ComparisonMethods<
   >[K];
 };
 
-/**
- * Whether an operation's result on a field can be null. On a field that cannot be null it can only if the operation has no overload that is never null: an operation that is null when an operand is has one for operands that cannot be null, and a last one for the rest. The arguments of the call do not count.
- */
-type OperationResultNullable<Impl, ReceiverNullable extends boolean> = [ReceiverNullable] extends [
-  false,
-]
-  ? Impl extends (...args: never) => { readonly returnType: { readonly nullable: false } }
-    ? false
-    : true
-  : true;
-
 type OperationResult<
   TContract extends Contract<SqlStorage>,
   CodecId extends string,
@@ -439,20 +428,39 @@ type OperationResult<
  *
  * - User args: drops the impl's first parameter (the column is bound at access time) and forwards the rest unchanged. Each remaining arg keeps its authored `CodecExpression` / `TraitExpression` shape — so callers can pass a raw JS value, another column handle (which itself implements `Expression`), or `null` when nullable.
  * - Return: the `CodecField` of the return codec, which for a predicate op is the Boolean field.
+ * - Nullability: the impl's last two overloads are read, which take a field: the first of them takes operands that cannot be null, the last operands of any nullability. On a field that cannot be null the method keeps both, so its result is nullable when an argument is. On any other field, and for an impl whose results are all nullable, it is always nullable. TypeScript repeats a single signature, which gives a method with one.
  */
 type QueryOperationMethod<
   Op,
   TContract extends Contract<SqlStorage>,
   ReceiverNullable extends boolean,
-> = Op extends { readonly impl: infer Impl }
-  ? Impl extends (
+> = Op extends {
+  readonly impl: {
+    (
       first: never,
-      ...rest: infer UserArgs extends readonly unknown[]
-    ) => { readonly returnType: { readonly codecId: infer CodecId extends string } }
-    ? (
-        ...args: UserArgs
-      ) => OperationResult<TContract, CodecId, OperationResultNullable<Impl, ReceiverNullable>>
-    : never
+      ...rest: infer NonNullArgs extends readonly unknown[]
+    ): {
+      readonly returnType: { readonly nullable: infer FirstNullable };
+    };
+    (
+      first: never,
+      ...rest: infer Args extends readonly unknown[]
+    ): {
+      readonly returnType: {
+        readonly codecId: infer CodecId extends string;
+        readonly nullable: infer LastNullable;
+      };
+    };
+  };
+}
+  ? [ReceiverNullable, FirstNullable] extends [false, false]
+    ? [LastNullable] extends [false]
+      ? (...args: Args) => OperationResult<TContract, CodecId, false>
+      : {
+          (...args: NonNullArgs): OperationResult<TContract, CodecId, false>;
+          (...args: Args): OperationResult<TContract, CodecId, true>;
+        }
+    : (...args: Args) => OperationResult<TContract, CodecId, true>
   : never;
 
 /**

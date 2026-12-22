@@ -83,7 +83,7 @@ What an ORM callback builds from a field is now a field of the codec of what it 
 | `fns.raw` with `.returns('pg/bool@1')` | an expression with `asc()` and `desc()` | a Boolean field that also has `asc()` and `desc()` |
 | a relation filter, `p.comments.some()` | a node | a node |
 
-An operation result is nullable when the field it is called on is nullable or the operation declares a nullable result, whatever the arguments: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except that of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
+An operation result is nullable when the field it is called on or an argument can be null, or when the operation can return null for operands that are not null: `p.embedding.cosineDistance(v)` on a nullable `embedding` is `CodecField<Contract, 'pg/float8@1', true>`, and so is `p.title.ilike(p.subtitle)`, as a condition, with a nullable `subtitle`. On a field that cannot be null the method has two signatures, so call it to get the exact type: `ReturnType<typeof p.title.ilike>` reads the last one, which is nullable. A comparison on a value result is nullable when the result or the argument is. The nullability of the other entries in the table is what it was, except that of `fns.and` and `fns.or` (`fns-and-or-typed-by-predicate-results`).
 
 An operation result and a condition now have what a field of their codec has:
 

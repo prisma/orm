@@ -110,7 +110,7 @@ readonly impl: {
 
 The implementation passes the same operands to `returnsNullOnNullInput(codecId, operands)`, which gives the `returns` of the AST node, so an expression built from the result has the right nullability too. Its `nullable` is typed `never`, so that one implementation fits both overloads. The compiler therefore does not check that an operation has both, which is an exception to the first design principle above. A type test should call the operation with operands that cannot be null and with ones that can. Decoding does not read it: a null cell is always read as `null`.
 
-**The overload for operands of any nullability comes last.** The ORM's column methods read an operation's last overload, so they accept every operand the operation does. A result there is typed as if it could be null, even on a required field. This reaches no row type: it only lets a comparison on the result, such as `p.embedding.cosineDistance(v).eq(null)`, take `null`.
+**The overload for operands of any nullability comes last, directly after the one for operands that cannot be null.** The ORM's column methods read an operation's last two overloads. On a field that cannot be null the method has both, so its result is nullable only when an argument can be; on a nullable field the result is always nullable.
 
 **A search index over one required column is typed as never null, even after an outer join.** The index reference reads its column from the table, not from the join, so `fns.fullTextRank(posts.indexes.body_search, q)` is null for a row with no post while its type is `number`. Passing the joined column, `f.posts.body`, gives the right type; pass the index's `language` with it, as a column does not carry one.
 

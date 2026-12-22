@@ -35,7 +35,7 @@ The snippet is illustrative. The implementer re-verifies each line against the s
 
 ### The type of an operation method
 
-`QueryOperationMethod` in [`types.ts`](../../../../packages/3-extensions/sql-orm-client/src/types.ts) receives the contract and the nullability of the receiver in addition to the operation. The parameters of the method do not change: the first parameter of `impl` is dropped and the rest are forwarded, and for an overloaded `impl` the last overload is read, as today.
+`QueryOperationMethod` in [`types.ts`](../../../../packages/3-extensions/sql-orm-client/src/types.ts) receives the contract and the nullability of the receiver in addition to the operation. The parameters of the method do not change: the first parameter of `impl` is dropped and the rest are forwarded, and for an overloaded `impl` the last two overloads are read.
 
 The result:
 
@@ -43,7 +43,7 @@ The result:
 |---|---|
 | any codec of the contract, the boolean codec among them | `CodecField<TContract, ReturnCodecId, N>`, the exported type of a field with that codec |
 
-`N` is `false` when the receiver is typed `nullable: false` and the declared return type is `nullable: false`. In every other case, including a wide `boolean` on either side, it is `true`. The arguments of the call do not change `N` (decision 18).
+`N` is `false` when the receiver is typed `nullable: false` and the declared return type is `nullable: false`. In every other case, including a wide `boolean` on either side, it is `true`. An operation whose `impl` has one overload for operands that cannot be null and a last one for the rest, as every operation that is null for a null operand has since #31557, gives a method with both on a field that cannot be null. There `N` is `true` when an argument can be null (decision 18).
 
 - `CodecField` already is the expression protocol, the comparison methods chosen by the codec's traits, and the operations registered for the codec. Its operations go through the same `QueryOperationMethod`, so the result of an operation on a result is again a `CodecField` or a condition.
 - `FieldOperations` passes the field's nullability, `CodecOperations` passes the `Nullable` parameter of `CodecField` and `CodecListField`.
@@ -206,7 +206,7 @@ One statement: whatever an ORM callback builds from a field is a field of its co
 | Only Postgres stacks register operations that are called as a method on a field (the Postgres target, pgvector, postgis). The numeric operations slice 9 added to the Postgres, SQLite and MySQL targets are expected to be `fns` functions only until slice 10 | Tests run on Postgres. The implementer checks the expectation after the rebase and reports if a numeric operation is a field method | No test contract is invented for the other two. |
 | pgvector's `nearest` collection method reads `asc()` and `lt()` from the result of `cosineDistance` | Its tests are part of the gate | The result keeps both. |
 | `cursor()` and `distinctOn()` refuse an order by an operation result | Unchanged | They read the order item's node. |
-| An argument that is nullable, such as `p.location.distance(p.other)` with a nullable `other` on a non-null field | Typed not nullable, as decision 18 states | Not handled here. |
+| An argument that is nullable, such as `p.location.distance(p.other)` with a nullable `other` on a non-null field | Typed nullable, from the operation's own overloads (decision 18) | Added after #31557, which gave each operation those overloads. |
 | The Boolean field refers to itself through every comparison method, and every field refers to it | Stop and ask the operator if any package reports "Type instantiation is excessively deep" or the typecheck time of a dependent package grows noticeably | The spike measured no growth. |
 | An open pull request (31356) redeclares `ilike`, the pgvector and the postgis operations with a generic `impl`. On this branch such an `impl` gives a method whose result is `never` | Not handled here. Nothing in this slice reads a generic `impl` differently | It is decided before 31356 merges; decision 12 and slice 10 plan the `method` signature. |
 | `OrmFunctionsOf<CT, OT>` is used without a contract in `test/integration/test/sql-orm-client/fns-parity.test-d.ts` | The contract parameter has a default under which conditions are expressions without methods, as in the spike, unless every use can pass a contract | The implementer reports which. |
