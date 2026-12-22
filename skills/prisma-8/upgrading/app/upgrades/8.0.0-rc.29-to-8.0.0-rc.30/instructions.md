@@ -237,6 +237,15 @@ changes:
       glob: "**/*.prisma"
       matches:
         - '@@base\s*\('
+  - id: postgis-operations-named-after-st-functions
+    summary: |
+      PostGIS's query operations are named after PostGIS's `ST_` functions: `location.contains(area)` becomes `location.stContains(area)`, and `fns.distance(...)` becomes `fns.stDistance(...)`. Rename the calls on `geometry` fields and in `fns`. The old names no longer exist, so TypeScript reports each typed call that is left.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '[''"]@prisma/orm-extension-postgis(?:/[^''"]*)?[''"]'
+        - '\bfns\s*\.\s*(?:contains|distance|within|intersects)\s*\('
+        - '\.\s*(?:distanceSphere|dwithin|intersectsBbox)\s*\('
   - id: variant-model-collection-is-its-base-narrowed
     summary: |
       In the SQL ORM client, the collection of a variant model (declared with `@@base`), such as `db.orm.public.Bug`, is now `db.orm.public.Task.variant('bug')`. It reads and writes only rows of the variant, with the base model's fields and its own, and it writes both tables of a variant with its own `@@map`. Before, `Bug` covered every row of the shared table, and a variant with its own table covered that table alone. Relations to a variant change the same way.
@@ -552,7 +561,7 @@ changes:
         - '\.returns\('
   - id: operation-results-can-be-null
     summary: |
-      On PostgreSQL, the result of a query operation selected in the SQL query builder is now typed `T | null` when a column or value passed to it can be null. PostgreSQL always returned null there; the type said it did not. This covers `ilike` and the full-text operations, and the operations of pgvector, PostGIS, pg_trgm, unaccent, fuzzystrmatch and ltree. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are `number | null` for every column, required or not, because a distance to an empty geometry is null. Code that uses such a result as a non-null value stops compiling. Handle the null where you read the row, for example with `row.distance ?? fallback` or by skipping the row. Do not silence the error with `!`: the value can be null. A filter in the query, such as `fns.ne(f.embedding, null)`, removes those rows but does not change the type. A result that can be null is also refused where a value that is not null is required, in the SQL query builder and in the ORM's `fns`: as the text of a `tsquery` parser, such as `fns.websearchToTsquery(fns.unaccent(f.nullableName))`, as the update value of a required field, or as an argument of your own function that takes `Expression<{ codecId: …; nullable: false }>`; give it a value in SQL, for example ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``. Queries, their SQL and their results are unchanged, and a result over required columns keeps its type, apart from the three distances.
+      On PostgreSQL, the result of a query operation selected in the SQL query builder is now typed `T | null` when a column or value passed to it can be null. PostgreSQL always returned null there; the type said it did not. This covers `ilike` and the full-text operations, and the operations of pgvector, PostGIS, pg_trgm, unaccent, fuzzystrmatch and ltree. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are `number | null` (the first two were named `distance` and `distanceSphere`; see `postgis-operations-named-after-st-functions`) for every column, required or not, because a distance to an empty geometry is null. Code that uses such a result as a non-null value stops compiling. Handle the null where you read the row, for example with `row.distance ?? fallback` or by skipping the row. Do not silence the error with `!`: the value can be null. A filter in the query, such as `fns.ne(f.embedding, null)`, removes those rows but does not change the type. A result that can be null is also refused where a value that is not null is required, in the SQL query builder and in the ORM's `fns`: as the text of a `tsquery` parser, such as `fns.websearchToTsquery(fns.unaccent(f.nullableName))`, as the update value of a required field, or as an argument of your own function that takes `Expression<{ codecId: …; nullable: false }>`; give it a value in SQL, for example ``fns.raw`coalesce(${fns.unaccent(f.nullableName)}, '')`.returns('pg/text@1')``. Queries, their SQL and their results are unchanged, and a result over required columns keeps its type, apart from the three distances.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -1325,7 +1334,31 @@ When `prisma migration plan` or `prisma db update` asks about such a field (`CLI
 
 Only for code that uses `@prisma/orm-extension-postgis`. Do this before the entries on the ORM client and the SQL query builder, which use the new names.
 
-<!-- TO FILL BEFORE RELEASE: the entry postgis-operations-named-after-st-functions of the PostGIS pull request goes here -->
+## `postgis-operations-named-after-st-functions`
+
+This applies only to code that uses `@prisma/orm-extension-postgis`. The detection finds the files that import the package, calls of the old names through `fns`, and calls of the three names only PostGIS has. A file that calls `contains`, `distance`, `within` or `intersects` on a geometry field without importing the package is not listed, so also look for the calls yourself: find the fields typed `postgis.Geometry` in the contract, then search for the old names called on those fields, and for `fns.<old name>(` with such a field or a geometry value as its first argument.
+
+| Before | After |
+| --- | --- |
+| `contains` | `stContains` |
+| `distance` | `stDistance` |
+| `distanceSphere` | `stDistanceSphere` |
+| `dwithin` | `stDwithin` |
+| `intersects` | `stIntersects` |
+| `intersectsBbox` | `stIntersectsBbox` |
+| `within` | `stWithin` |
+
+```typescript
+// before
+db.orm.public.Cafe.where((c) => c.location.within(area));
+db.sql.public.cafe.select('metres', (f, fns) => fns.distanceSphere(f.location, here));
+
+// after
+db.orm.public.Cafe.where((c) => c.location.stWithin(area));
+db.sql.public.cafe.select('metres', (f, fns) => fns.stDistanceSphere(f.location, here));
+```
+
+Rename a call only when its field, or the first argument of the `fns` call, is a PostGIS geometry. Methods of the same name on anything else, such as another extension's operation or a DOM node's `contains`, stay, and so do the names you gave to selected columns. The arguments, the results, the contract and the database are unchanged. `stDistance` now uses the `<->` operator where `distance` used `ST_Distance`, so SQL you compare or log reads differently; the value is the same.
 
 # Polymorphic models in the SQL ORM client
 
