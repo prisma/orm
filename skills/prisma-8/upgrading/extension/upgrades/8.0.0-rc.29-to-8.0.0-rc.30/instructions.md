@@ -39,16 +39,23 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs}"
       matches:
         - "(pgvector|postgis|citext)\\w*\\.contractSpace"
+  - id: postgres-define-contract-lists-capabilities
+    summary: |
+      The PostgreSQL `defineContract` now requires `requiredCapabilities`: leaving it out is a type error, and is refused when the contract is built with `CONTRACT.ARGUMENT_INVALID`. Before, such a contract got the newest PostgreSQL version's list and the driver's. Add `requiredCapabilities: [...postgres18, ...postgresDriver]`, and import both lists from `@prisma/orm-postgres/contract-builder`, or list exactly the capabilities the extension's contract uses.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-postgres/contract-builder[''"])(?=[\s\S]*(?<![\w$.])defineContract\s*\()(?![\s\S]*(?<![\w$])requiredCapabilities(?![\w$]))'
   - id: capability-lists-gain-outer-joins
     summary: |
-      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.fullJoin` and `db.rightJoin`, and the MySQL and MariaDB lists (`mysql8_4`, `mariadb10_11`) now include `db.rightJoin`. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
     detection:
       glob: "**/contract.json"
       matches:
         - '"db\.(?:lateral|defaultInInsert)"'
   - id: postgres-lists-gain-index-nulls-order
     summary: |
-      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists, or a PostgreSQL contract that lists none and gets the default list, emits a new profile hash, so each database signed with the old contract is signed again.
+      Every PostgreSQL version's capability list (`postgres15` to `postgres18`, and the mixins `+postgres15` to `+postgres18`) now includes `db.indexNullsOrder`, which a nulls placement on an index column, such as `@@index([sort(createdAt, Desc, nulls: Last)])`, requires. A contract built from one of these lists emits a new profile hash, so each database signed with the old contract is signed again.
     detection:
       glob: "**/contract.json"
       matches:
@@ -161,6 +168,20 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\b(?:CreateIndexCall|RecreateTableCall|RenameColumnCall|RenameTableCall)\b'
+  - id: postgres-adapter-capabilities-removed
+    summary: |
+      `postgresAdapterCapabilities` is no longer exported from `@prisma/orm-target-postgres/adapter/adapter`. It was an empty list, since the PostgreSQL adapter declares no capabilities. Delete the import and every use. The capabilities of each PostgreSQL version are in `postgresCapabilitiesByVersion` from `@prisma/orm-target-postgres/target/server-version`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])postgresAdapterCapabilities(?![\w$])'
+  - id: create-execution-context-takes-no-driver
+    summary: |
+      `createExecutionContext` from `@prisma/orm-family-sql/runtime` no longer takes the `driver` option, which it ignored. Remove it from the call.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$.])createExecutionContext\s*\(\s*\{(?:[^{}]|\{[^{}]*\})*?(?<![\w$.])driver(?![\w$])'
   - id: required-capabilities-beside-schema-takes-the-path
     summary: |
       `requiredCapabilitiesBesideSchemaFor` from `@prisma/orm-family-sql/contract` takes the schema's contract path as its second argument, where it took the phrase naming where the list is. The argument is a string in both releases, so the compiler does not report it; the refusals would name the place twice.
@@ -235,6 +256,14 @@ changes:
       matches:
         - '\bqueryOperations\b'
         - '\bSqlOperationEntry\b'
+  - id: operation-signatures-state-nullability
+    summary: |
+      A query operation now says in its signature when its result is null. An extension whose operation declares `nullable: false` for operands that can be null keeps compiling, but gives its users the wrong type: PostgreSQL returns null when an argument of a `STRICT` function is null. Give such an operation two overloads: first the operands that cannot be null with `nullable: false`, then operands of any nullability with `nullable: true`, in that order, because the ORM's field methods read the last overload. In the implementation, replace `returns: { codecId, nullable: false }` with `returns: returnsNullOnNullInput(codecId, [self, other])`, imported from `@prisma/orm-family-sql/relational-core/expression` beside `buildOperation`, passing the operands as the caller gave them, before `toExpr`. Annotate the implementation's parameters, for example as `unknown`, because TypeScript does not infer them from overloads. Declare both overloads on the operation's type: the compiler does not report a missing one. An operation can have at most four overloads, because the ORM's `fns` keeps only the last four. An operation that can return null for operands that are not null declares `nullable: true` in one signature. An operation that never returns null needs no change.
+    detection:
+      glob: "**/*.{ts,mts,cts}"
+      matches:
+        - 'returns:\s*\{[^}]*nullable:\s*false'
+        - 'Expression<\{[^}]*nullable:\s*false'
   - id: control-adapters-delete-signatures
     summary: |
       A command that writes contract signatures now removes, in the same write, the signature of each space the project no longer has. So `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter`, `MongoControlAdapter` and `PrismaCollectionOperations` from `@prisma/orm-family-mongo/family/control-adapter` each gain a required `deleteSignature`, and `SqlControlFamilyInstance` from `@prisma/orm-family-sql/family/control` gains a required `removeLeftoverSignatures`. `MigrationRunner.execute` and `ControlFamilyInstance.signSpaces` from `@prisma/orm-framework/components/control` take an optional `leftoverSignatures`; a runner reports an optional `removedSignatures` beside `perSpaceResults`, and `signSpaces` now returns `{ outcomes, removedSignatures }` in place of the array of outcomes.
@@ -285,6 +314,15 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\bbuildSqlContractFromDefinition\b'
+  - id: missing-capability-list-default-removed
+    summary: |
+      `MissingRequiredCapabilities`, the `missingRequiredCapabilities` option of `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, is now only a refusal, `{ message }`: the form `{ kind: 'default', requiredCapabilities, onDefaulted }` is removed, and the refusal `{ kind: 'refuse', message }` loses its `kind`. `rebuildOfSourceGivenNoCapabilities`, `SourceRebuild`, `RebuildWithRequiredCapabilities`, `RebuildWithTargetCapabilities` and `TargetCapabilityOptions` are removed from the same path, with no replacement. A target's config refuses a Prisma schema that lists no capabilities, with the block to add, and passes its `capabilityMixins` to `prismaContract` itself.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '(?<![\w$])(?:rebuildOfSourceGivenNoCapabilities|SourceRebuild|RebuildWithRequiredCapabilities|RebuildWithTargetCapabilities|TargetCapabilityOptions)(?![\w$])'
+        - '(?<![\w$])kind\s*:\s*[''"]default[''"]\s*,\s*requiredCapabilities(?![\w$])'
+        - '(?<![\w$])missingRequiredCapabilities\s*:\s*\{\s*kind\s*:'
   - id: undefined-in-filter-objects
     summary: |
       In the SQL ORM client, a filter object may not have a field whose value is `undefined`; such a field used to be left out. It is a compile error where the type shows it, and throws `ORM.ARGUMENT_INVALID` (`problem: 'undefined-filter-value'`) or, for `cursor()`, `ORM.CURSOR_VALUE_MISSING` when the call runs. An optional filter is written with `.with((q) => value !== undefined && q.where({ field: value }))`.
@@ -357,6 +395,13 @@ changes:
       matches:
         - '\.(?:distinct|distinctOn|groupByColumns)\b(?!\s*\()'
         - '\bAggregateSelector\b|\bIncludeScalar\b|kind:\s*[''"](?:aggregate|includeScalar)[''"]'
+  - id: include-of-a-variant-names-its-base
+    summary: |
+      In the SQL ORM client's collection state, an include of a relation whose target is a variant model names the base model: `IncludeExpr.relatedModelName`, `relatedNamespaceId` and `relatedTableName` are the base's, and `nested.variantValue` is the variant's discriminator value. When the relation joins on a field of the variant's own table, the new `targetVariantValue` says that `targetColumns` are on that table.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\brelated(?:ModelName|NamespaceId|TableName)\b'
   - id: creates-honor-where
     summary: |
       In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys (per row on an MTI variant), and for an upsert one or two before the write and one after.
@@ -373,6 +418,38 @@ changes:
       matches:
         - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
         - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: create-needs-variant
+    summary: |
+      In the SQL ORM client, creating a row of a polymorphic model (one with `@@discriminator`) needs `variant(value)`. `create()`, `createAll()`, `createAndCount()` and `upsert()` on the base model, and a nested `create()` on a relation whose target is the base model, no longer compile without it, and throw the new code `ORM.VARIANT_REQUIRED` at run time, also when the discriminator has a default.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: variant-create-needs-required-fields
+    summary: |
+      In the SQL ORM client, a create through `variant(value)` needs every field the variant declares required, unless the field has a default or a generator. A row without it, or with `null`, no longer compiles, and throws the new code `ORM.FIELD_REQUIRED` at run time; on a variant that shares its base model's table it used to be stored with null.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '\.variant\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
+  - id: create-needs-foreign-key-or-callback
+    summary: |
+      In the SQL ORM client, `create()` with a row that leaves out a required field a relation uses as its key no longer compiles unless the row has a relation callback. Such a field is a foreign key, as `authorId`, or a field that another model's relation points to, as an `id` without a default. It used to compile, and the database refused the row. This applies to every model, polymorphic or not.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '\.create\s*(?:<[^>]*>)?\s*(?:\?\.)?\('
+  - id: error-meta-variant-is-the-discriminator-value
+    summary: |
+      In the errors of the SQL and MongoDB ORM clients, `meta.variant` is always the variant's discriminator value, such as `bug`. In `ORM.OPERATION_UNSUPPORTED` with `reason` `mti-variant` or `variant-already-selected` it was the name of the variant's model, which is now in `meta.variantModel`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '[''"](?:mti-variant|variant-already-selected)[''"]'
+        - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
   - id: upsert-conflict-on-is-a-list
     summary: |
       In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
@@ -514,14 +591,42 @@ An application that composed the old version keeps a signature row for your spac
 
 Read nothing from the `contractSpace` of these descriptors: there is none. A test or tool that materialised their pinned files under `migrations/<id>/` writes nothing for them now.
 
+## `postgres-define-contract-lists-capabilities`
+
+Do this before you emit: until the source has a list, the emit refuses it. A Prisma schema needs the list too, in a `capabilities` block after its `// use prisma-8` line, unless the config lists `requiredCapabilities` beside the contract path:
+
+```prisma
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+```
+
+`prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })` takes it as an option. A stored `contract.json` needs nothing.
+
+In each `defineContract` call from `@prisma/orm-postgres/contract-builder` that has no `requiredCapabilities`, add the list to its first argument, as an application does:
+
+```ts
+import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver], extensions: { pgvector } },
+  ({ field, model }) => ({
+    // ...
+  }),
+);
+```
+
+`[...postgres18, ...postgresDriver]` is the list the contract required before by default. Writing the list does not change what the contract requires. This release does add keys to the PostgreSQL lists, though, so the contract's profile hash changes once, and each database is signed again, as `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order` say. A contract space the extension ships may list less, only the capabilities its own tables use. `detection` finds a file only when no call in it has the list; type-check the extension, which reports each call without it.
+
 ## `capability-lists-gain-outer-joins` and `postgres-lists-gain-index-nulls-order`
 
 | List | New keys |
 | --- | --- |
-| `postgres15` to `postgres18`, and a PostgreSQL contract that lists no capabilities | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
+| `postgres15` to `postgres18` | `db.fullJoin`, `db.rightJoin`, `db.indexNullsOrder` |
 | `mysql8_4`, `mariadb10_11` | `db.rightJoin` |
 
-You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`: the contract the extension ships, and those of its example and test projects. The `storageHash` stays the same, so no migration is needed. A PostgreSQL contract that lists no capabilities gets the default list, so its `profileHash` changes too; we recommend that you write its list, such as `+postgres17` and `+postgresDriver`.
+You change nothing in the source for this. A contract built from one of these lists, also with keys filtered out of it, gets the keys and a new `profileHash` from the next `prisma contract emit`: the contract the extension ships, and those of its example and test projects. The `storageHash` stays the same, so no migration is needed.
 
 A contract whose keys are written out one by one does not change. Add one of the keys to it only when an entry below asks for it.
 
@@ -578,7 +683,7 @@ Search for these calls now, and change the capability list where one of the firs
 
 `detection` finds each Prisma schema with a `sort(...)` that places nulls. At the emit, a schema whose contract lists its capabilities and lacks the key is refused at each such `sort(...)` with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, whose message names the field and `db.indexNullsOrder`:
 
-- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and nothing needs to change.
+- **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`): the list has the key, and nothing needs to change.
 - **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`.
 - **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
 
@@ -726,6 +831,14 @@ Search extension code and tests, outside `node_modules` and build output, for co
 - Where code builds one of these calls, bare strings still work. A column may also be `{ name, direction: 'desc' }` or `{ name, direction: 'asc' }`. A column with `nulls` makes the constructor of `CreateIndexCall`, or of SQLite's `RecreateTableCall`, throw `CONTRACT.INDEX_INVALID`, because MySQL, MariaDB and SQLite cannot order nulls in an index.
 - A migration file's `createIndex({ columns })`, on MySQL, MariaDB and SQLite, and its `recreateTable({ indexes })`, on SQLite, accept the same columns, so existing migration files keep working.
 
+## `postgres-adapter-capabilities-removed`
+
+Delete each import of `postgresAdapterCapabilities` and each use of it. It was always empty, so code that spread it or checked it for a key keeps its behavior without it.
+
+## `create-execution-context-takes-no-driver`
+
+Delete the `driver` option from each `createExecutionContext({ contract, stack, driver })` call. Nothing read it.
+
 ## `required-capabilities-beside-schema-takes-the-path`
 
 Replace the phrase with the path: `` `beside the contract path '${path}' in the config` `` becomes `path`. `besideTheContractPath(path)`, from the same entry, gives the phrase where other code needs it.
@@ -802,6 +915,22 @@ return options.maxDistance === undefined ? ordered : ordered.where((model) => di
 ## `operation-with-undefined-parameter`
 
 No change is needed when the operation binds only the arguments it was given. An operation that binds a parameter for an argument or option the caller left out, such as `toExpr(options.limit, codec)` with no `limit`, or pgvector's `cosineDistance()` with no vector, now throws through the ORM client: bind an optional argument only when it was given. If an operation's tests passed `undefined` for an argument and expected a result, they now get `ORM.ARGUMENT_INVALID` through the ORM client; pass a valid operand, and leave the argument out only where the operation skips binding it when it is missing.
+
+## `operation-signatures-state-nullability`
+
+An operation whose signature says `nullable: false` for operands that can be null keeps compiling, but gives its users the wrong type: PostgreSQL returns null when an argument of a `STRICT` function is null.
+
+1. Give such an operation two overloads on its type: first the operands that cannot be null, with `nullable: false`, then operands of any nullability, with `nullable: true`. Keep that order, because the ORM's field methods read the last overload. The compiler does not report a missing overload.
+
+   ```ts
+   (self: Vector<false>, other: Vector<false>): Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+   (self: Vector<boolean>, other: Vector<boolean>): Expression<{ codecId: 'pg/float8@1'; nullable: true }>;
+   ```
+
+   Here `Vector<Nullable>` stands for your own operand type.
+2. In the implementation, replace `returns: { codecId, nullable: false }` with `returns: returnsNullOnNullInput(codecId, [self, other])`. Import it from `@prisma/orm-family-sql/relational-core/expression`, beside `buildOperation`, and pass the operands as the caller gave them, before `toExpr`. Annotate the implementation's parameters, for example as `unknown`: TypeScript does not infer them from overloads.
+
+An operation can have at most four overloads, because the ORM's `fns` keeps only the last four. One that can return null for operands that are not null declares `nullable: true` in one signature. One that never returns null needs no change.
 
 # Code that adds a database
 
@@ -931,9 +1060,27 @@ foreignKeys: [
 
 The key field stays in the variant's table and is left out of its domain model, since the variant inherits it. An existing database gets the missing key and foreign key from the next migration, which fails while the variant's table holds rows without a matching row in the base's table.
 
+## `missing-capability-list-default-removed`
+
+A target's config that passed `missingRequiredCapabilities: { kind: 'default', requiredCapabilities, onDefaulted }` to `prismaContract` passes a refusal instead, with the block the author adds, as the MySQL, MariaDB, SQLite and PostgreSQL configs do. A config that passed `{ kind: 'refuse', message }` deletes `kind`:
+
+```ts
+import { capabilitiesBlockMissing } from '@prisma/orm-family-sql/contract/required-capabilities';
+
+prismaContract(path, {
+  // ...
+  capabilityMixins,
+  missingRequiredCapabilities: {
+    message: capabilitiesBlockMissing(['postgres18', 'postgresDriver']),
+  },
+});
+```
+
+Delete code that called `rebuildOfSourceGivenNoCapabilities` to build a ready source again, and the types it used. A config that receives a ready `ContractConfig` uses it as it is; the author who built it passes `requiredCapabilities` or `capabilityMixins` to it.
+
 # ORM client, SQL
 
-These entries apply to the ORM client of PostgreSQL, MySQL, MariaDB and SQLite, in the extension, its example projects and its test projects. Type-check first, then search for the calls the compiler cannot see, as each entry says. `all`, `and`, `or`, `not` and `optionalFilters` are exported from `@prisma/orm-family-sql/orm-client`, and from each database package's `/orm-client` entry.
+These entries apply to the ORM client of PostgreSQL, MySQL, MariaDB and SQLite, in the extension, its example projects and its test projects. Type-check first, then search for the calls the compiler cannot see, as each entry says. If a schema has `@@base`, first check every use of a variant's own collection, such as `db.orm.public.Bug`: it is now `db.orm.public.Task.variant('bug')`, so it covers only that variant's rows, where it covered every row of the shared table, and nothing reports the change. Where the code meant every row, use the base model's collection. A delete on a variant with its own table now deletes the base row too, and its creates take the base model's required fields. The type `Collection<Contract, 'Bug'>` for it becomes `VariantCollection<Contract, 'Bug', 'public'>`. `all`, `and`, `or`, `not` and `optionalFilters` are exported from `@prisma/orm-family-sql/orm-client`, and from each database package's `/orm-client` entry.
 
 ## `undefined-in-filter-objects`
 
@@ -1043,6 +1190,15 @@ In every file matched by `detection`, find code that reads `distinct` or `distin
 
 Each entry is now a `ColumnRef` from `@prisma/orm-family-sql/relational-core/ast`, which names the table alias and the column, because after `variant(...)` a column can be on the variant's own table. Where the code used the entries as column names, read `ref.column`. Where it builds a state or a selector by hand, write `table.column(name)`, or `ColumnRef.of(alias, name)` with the alias of the table in the collection's state, the root table's or the variant's.
 
+## `include-of-a-variant-names-its-base`
+
+In every file matched by `detection`, find code that reads the `includes` of a collection's `state`.
+
+An include of a relation to a variant used to name the variant model and its table. It now has the shape of an include refined with `variant(...)`: the base model's name, namespace and table, with the variant's discriminator value in `include.nested.variantValue`.
+
+- Where the code needs the variant model, look it up in the contract: `variants[include.nested.variantValue]` of the base model.
+- Where the code builds the join from `include.targetColumns`, read them from the table of the variant `include.targetVariantValue` in `include.nested.tables.variants` when that value is set, and from `include.nested.tables.root` when it is not.
+
 ## `creates-honor-where`
 
 In every file matched by `detection` in an extension, its example projects or its test projects, find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection filtered with `where()` or `whereUnique()`, whether in one chain or through a variable or a query fragment that adds the filter. For each:
@@ -1061,6 +1217,56 @@ The MongoDB ORM is unchanged.
 ## `creates-refuse-paging`
 
 Find each `create()`, `createAll()`, `createAndCount()` or `upsert()` of the SQL ORM client called on a collection with `limit()`, `offset()`, `cursor()`, `distinct()` or `distinctOn()` in an extension, its example projects or its test projects, and remove those calls from the chain before the write: they never changed what it wrote. As above, follow each call's collection back to where it was made, since the paging call may be in another file. Keep `where()`, `orderBy()`, `select()` and `include()`.
+
+## `create-needs-variant`
+
+This applies only when the contract has a polymorphic model: a model with `@@discriminator` in the schema, or with `discriminator` and `variants` in `contract.json`. In every file matched by `detection`, find the creates and upserts on such a model, and the nested creates on a relation to it, that do not call `variant(...)` first. The compiler reports each one, except in plain JavaScript and where the data is cast or typed `any`; there, the call throws.
+
+Call `variant(...)` with the discriminator value the row had, and take the discriminator out of the data:
+
+```ts
+// Before
+await db.orm.public.Task.create({ title: 'Crash', type: 'bug', severity: 'high' } as never);
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.create({ title: 'Crash', type: 'bug' } as never),
+});
+
+// After
+await db.orm.public.Task.variant('bug').create({ title: 'Crash', severity: 'high' });
+await db.orm.public.Project.create({
+  name: 'Launch',
+  tasks: (tasks) => tasks.variant('bug').create({ title: 'Crash', severity: 'high' }),
+});
+```
+
+- Where the data left the discriminator out, the row got the discriminator's default. Use that value.
+- Where the value is only known at run time, choose the variant with a condition, one create for each variant, because each variant has its own fields.
+- Where the call is an `upsert()`, call `variant(...)` before it too, and take the discriminator out of its `create` data.
+- Where `createAll` or `createAndCount` was given rows of several variants, make one call for each variant. Run them in `db.transaction(...)` if they must succeed together. `createAndCount()` is not available on a variant with its own table; use `createAll()` and count the rows it returns.
+
+## `variant-create-needs-required-fields`
+
+In every file matched by `detection`, find the creates and upserts after `variant(...)`, including nested ones and those on a narrowed collection that another file defines, such as an exported `bugs`. Where the compiler reports a missing field, give it a value. The compiler reports nothing in plain JavaScript, or where the data is cast or typed `any`, so there compare the row with the variant's required fields in the schema. If rows of the variant may have no value, make the field optional in the schema (`severity String?`), emit the contract again and migrate the database.
+
+## `create-needs-foreign-key-or-callback`
+
+Where the compiler reports a missing key field, such as `authorId` or an `id` without a default, or a missing relation field, in a `create()` of the SQL ORM client, give the field, or for a foreign key a callback that supplies it:
+
+```ts
+// Before: compiled, and the database refused the row
+await db.orm.public.Post.create({ title: 'Hello' });
+
+// After
+await db.orm.public.Post.create({ title: 'Hello', authorId: 1 });
+await db.orm.public.Post.create({ title: 'Hello', author: (author) => author.connect({ id: 1 }) });
+```
+
+A relation field given as `undefined`, such as `author: maybeCallback`, does not count as a callback. Where the callback is optional, write one `create()` with it and one with the key.
+
+## `error-meta-variant-is-the-discriminator-value`
+
+Where code reads `meta.variant` of an `ORM.OPERATION_UNSUPPORTED` error whose `meta.reason` is `mti-variant` or `variant-already-selected`, and compares or prints it as a model name, read `meta.variantModel` instead. Other codes, such as `ORM.VARIANT_KEY_CONFLICT`, already gave the discriminator value and need no change.
 
 ## `upsert-conflict-on-is-a-list`
 
