@@ -52,6 +52,7 @@ function halfPrecisionType(
   return length !== undefined ? `halfvec(${length})` : 'halfvec';
 }
 
+/** Writes a distance from its two operands, each already in parentheses. The result is in parentheses too, so that it stays together inside a larger expression. */
 type DistanceTemplate = (self: string, other: string) => string;
 
 function distance<CT extends CodecTypesBase>(
@@ -64,7 +65,7 @@ function distance<CT extends CodecTypesBase>(
       const selfCodec = vectorCodecOf(self);
       const cast = halfPrecisionType(method, selfCodec, options);
       const operand = (placeholder: string) =>
-        cast === undefined ? placeholder : `(${placeholder})::${cast}`;
+        cast === undefined ? `(${placeholder})` : `(${placeholder})::${cast}`;
       return buildOperation({
         method,
         args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
@@ -97,12 +98,12 @@ function vectorFunction<CT extends CodecTypesBase, Result extends string>(
 
 export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
-    cosineDistance: distance('cosineDistance', (a, b) => `${a} <=> ${b}`),
-    cosineSimilarity: distance('cosineSimilarity', (a, b) => `1 - (${a} <=> ${b})`),
-    l2Distance: distance('l2Distance', (a, b) => `${a} <-> ${b}`),
-    negativeInnerProduct: distance('negativeInnerProduct', (a, b) => `${a} <#> ${b}`),
-    innerProduct: distance('innerProduct', (a, b) => `(${a} <#> ${b}) * -1`),
-    l1Distance: distance('l1Distance', (a, b) => `${a} <+> ${b}`),
+    cosineDistance: distance('cosineDistance', (a, b) => `(${a} <=> ${b})`),
+    cosineSimilarity: distance('cosineSimilarity', (a, b) => `(1 - (${a} <=> ${b}))`),
+    l2Distance: distance('l2Distance', (a, b) => `(${a} <-> ${b})`),
+    negativeInnerProduct: distance('negativeInnerProduct', (a, b) => `(${a} <#> ${b})`),
+    innerProduct: distance('innerProduct', (a, b) => `((${a} <#> ${b}) * -1)`),
+    l1Distance: distance('l1Distance', (a, b) => `(${a} <+> ${b})`),
     vectorDims: vectorFunction('vectorDims', 'vector_dims', 'pg/int4@1'),
     vectorNorm: vectorFunction('vectorNorm', 'vector_norm', 'pg/float8@1'),
     l2Normalize: {

@@ -244,7 +244,7 @@ Then query with `{ precision: 'half' }`, on a distance or on `<field>_nearest`. 
 
 ```typescript
 fns.cosineDistance(f.embedding, queryVector, { precision: 'half' })
-// ("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)
+// (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))
 ```
 
 The column keeps full precision; only the comparison is rounded. The dimension comes from the first vector, and `l2Normalize` keeps its vector's dimension. The cast has no dimension, and so no index of this form covers it, in two cases: a column declared as `vector()`, and the result of `subvector`, whose length depends on the data.

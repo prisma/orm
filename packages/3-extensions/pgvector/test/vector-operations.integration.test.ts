@@ -188,6 +188,76 @@ describe('pgvector operations against PGlite', { concurrent: false }, () => {
     });
   });
 
+  it('keeps an expression operand together on either side of each distance, at full and at half precision', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    await insert([[1, [3, 4, 0]]]);
+    const half = { precision: 'half' } as const;
+
+    const query = db.sql.public.item.select((f, fns) => {
+      const rotated =
+        fns.raw`subvector(${f.embedding}, 2, 2) || subvector(${f.embedding}, 1, 1)`.returns(
+          'pg/vector@1',
+        );
+      return {
+        cosineRight: fns.cosineDistance(f.embedding, rotated),
+        cosineLeft: fns.cosineDistance(rotated, f.embedding),
+        similarityRight: fns.cosineSimilarity(f.embedding, rotated),
+        similarityLeft: fns.cosineSimilarity(rotated, f.embedding),
+        l2Right: fns.l2Distance(f.embedding, rotated),
+        l2Left: fns.l2Distance(rotated, f.embedding),
+        negativeInnerProductRight: fns.negativeInnerProduct(f.embedding, rotated),
+        negativeInnerProductLeft: fns.negativeInnerProduct(rotated, f.embedding),
+        innerProductRight: fns.innerProduct(f.embedding, rotated),
+        innerProductLeft: fns.innerProduct(rotated, f.embedding),
+        l1Right: fns.l1Distance(f.embedding, rotated),
+        l1Left: fns.l1Distance(rotated, f.embedding),
+        halfRight: fns.l1Distance(f.embedding, rotated, half),
+        halfLeft: fns.l1Distance(rotated, f.embedding, half),
+      };
+    });
+
+    expect(await db.query(query.build()).firstOrThrow()).toEqual({
+      cosineRight: expect.closeTo(1 - 12 / 25, 10),
+      cosineLeft: expect.closeTo(1 - 12 / 25, 10),
+      similarityRight: expect.closeTo(12 / 25, 10),
+      similarityLeft: expect.closeTo(12 / 25, 10),
+      l2Right: expect.closeTo(Math.sqrt(26), 10),
+      l2Left: expect.closeTo(Math.sqrt(26), 10),
+      negativeInnerProductRight: -12,
+      negativeInnerProductLeft: -12,
+      innerProductRight: 12,
+      innerProductLeft: 12,
+      l1Right: 8,
+      l1Left: 8,
+      halfRight: 8,
+      halfLeft: 8,
+    });
+  });
+
+  it('keeps a distance together when it is interpolated into raw SQL', {
+    timeout: timeouts.spinUpPpgDev,
+  }, async () => {
+    await insert([[1, [3, 4, 0]]]);
+    const half = { precision: 'half' } as const;
+
+    const query = db.sql.public.item.select((f, fns) => ({
+      l1: fns.raw`${fns.l1Distance(f.embedding, q)} * 2`.returns('pg/float8@1'),
+      halfL1: fns.raw`${fns.l1Distance(f.embedding, q, half)} * 2`.returns('pg/float8@1'),
+      similarity: fns.raw`${fns.cosineSimilarity(f.embedding, q)} * 2`.returns('pg/float8@1'),
+      innerProduct: fns.raw`100 / ${fns.innerProduct(f.embedding, [2, 1, 0])}`.returns(
+        'pg/float8@1',
+      ),
+    }));
+
+    expect(await db.query(query.build()).firstOrThrow()).toEqual({
+      l1: 10,
+      halfL1: 10,
+      similarity: expect.closeTo((2 * 7) / (5 * Math.SQRT2), 10),
+      innerProduct: 10,
+    });
+  });
+
   it('computes each function', { timeout: timeouts.spinUpPpgDev }, async () => {
     await insert([[1, [3, 4, 0]]]);
 

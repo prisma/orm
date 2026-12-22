@@ -48,7 +48,7 @@ describe('pgvector operations', () => {
     expect(distAst).toBeInstanceOf(OperationExpr);
     expect(distAst.lowering).toEqual({
       targetFamily: 'sql',
-      template: '{{self}} <=> {{arg0}}',
+      template: '(({{self}}) <=> ({{arg0}}))',
     });
 
     const cosineSimilarityOp = operations['cosineSimilarity'];
@@ -61,7 +61,7 @@ describe('pgvector operations', () => {
     expect(simAst).toBeInstanceOf(OperationExpr);
     expect(simAst.lowering).toEqual({
       targetFamily: 'sql',
-      template: '1 - ({{self}} <=> {{arg0}})',
+      template: '(1 - (({{self}}) <=> ({{arg0}})))',
     });
   });
 

@@ -272,7 +272,7 @@ model Item {
       sql: query.sql,
       indexes: await indexesUsedWithoutSeqScan(driver!, query),
     }).toEqual({
-      sql: expect.stringContaining('ORDER BY "item"."embedding" <=> $1'),
+      sql: expect.stringContaining('ORDER BY (("item"."embedding") <=> ($1'),
       indexes: [expect.stringMatching(/^item_embedding_cosine_[0-9a-f]{8}$/)],
     });
   });

@@ -42,32 +42,32 @@ describe('pgvector operations render through fns', () => {
     [
       'cosineDistance',
       item.select('value', (f, fns) => fns.cosineDistance(f.embedding, q)),
-      '"item"."embedding" <=> $1::vector',
+      '(("item"."embedding") <=> ($1::vector))',
     ],
     [
       'cosineSimilarity',
       item.select('value', (f, fns) => fns.cosineSimilarity(f.embedding, q)),
-      '1 - ("item"."embedding" <=> $1::vector)',
+      '(1 - (("item"."embedding") <=> ($1::vector)))',
     ],
     [
       'l2Distance',
       item.select('value', (f, fns) => fns.l2Distance(f.embedding, q)),
-      '"item"."embedding" <-> $1::vector',
+      '(("item"."embedding") <-> ($1::vector))',
     ],
     [
       'negativeInnerProduct',
       item.select('value', (f, fns) => fns.negativeInnerProduct(f.embedding, q)),
-      '"item"."embedding" <#> $1::vector',
+      '(("item"."embedding") <#> ($1::vector))',
     ],
     [
       'innerProduct',
       item.select('value', (f, fns) => fns.innerProduct(f.embedding, q)),
-      '("item"."embedding" <#> $1::vector) * -1',
+      '((("item"."embedding") <#> ($1::vector)) * -1)',
     ],
     [
       'l1Distance',
       item.select('value', (f, fns) => fns.l1Distance(f.embedding, q)),
-      '"item"."embedding" <+> $1::vector',
+      '(("item"."embedding") <+> ($1::vector))',
     ],
     [
       'vectorDims',
@@ -102,12 +102,12 @@ describe('pgvector operations render through fns', () => {
     [
       'l2Distance from a plain array',
       item.select('value', (f, fns) => fns.l2Distance(q, f.embedding)),
-      '$1::vector <-> "item"."embedding"',
+      '(($1::vector) <-> ("item"."embedding"))',
     ],
     [
       'one operation nested in another',
       item.select('value', (f, fns) => fns.l2Distance(fns.l2Normalize(f.embedding), q)),
-      'l2_normalize("item"."embedding") <-> $1::vector',
+      '((l2_normalize("item"."embedding")) <-> ($1::vector))',
     ],
   ])('%s', (_name, query, sql) => {
     expect(rendered(query)).toBe(selecting(sql));
@@ -119,49 +119,49 @@ describe('pgvector operations render through fns', () => {
     [
       'cosineDistance',
       item.select('value', (f, fns) => fns.cosineDistance(f.embedding, q, half)),
-      '("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)',
+      '(("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))',
     ],
     [
       'cosineSimilarity',
       item.select('value', (f, fns) => fns.cosineSimilarity(f.embedding, q, half)),
-      '1 - (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3))',
+      '(1 - (("item"."embedding")::halfvec(3) <=> ($1::vector)::halfvec(3)))',
     ],
     [
       'l2Distance',
       item.select('value', (f, fns) => fns.l2Distance(f.embedding, q, half)),
-      '("item"."embedding")::halfvec(3) <-> ($1::vector)::halfvec(3)',
+      '(("item"."embedding")::halfvec(3) <-> ($1::vector)::halfvec(3))',
     ],
     [
       'negativeInnerProduct',
       item.select('value', (f, fns) => fns.negativeInnerProduct(f.embedding, q, half)),
-      '("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)',
+      '(("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3))',
     ],
     [
       'innerProduct',
       item.select('value', (f, fns) => fns.innerProduct(f.embedding, q, half)),
-      '(("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)) * -1',
+      '((("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)) * -1)',
     ],
     [
       'l1Distance',
       item.select('value', (f, fns) => fns.l1Distance(f.embedding, q, half)),
-      '("item"."embedding")::halfvec(3) <+> ($1::vector)::halfvec(3)',
+      '(("item"."embedding")::halfvec(3) <+> ($1::vector)::halfvec(3))',
     ],
     [
       'a column declared without a dimension',
       item.select('value', (f, fns) => fns.l2Distance(f.loose, q, half)),
-      '("item"."loose")::halfvec <-> ($1::vector)::halfvec',
+      '(("item"."loose")::halfvec <-> ($1::vector)::halfvec)',
     ],
     [
       'a normalized vector, which keeps the dimension',
       item.select('value', (f, fns) => fns.l2Distance(fns.l2Normalize(f.embedding), q, half)),
-      '(l2_normalize("item"."embedding"))::halfvec(3) <-> ($1::vector)::halfvec(3)',
+      '((l2_normalize("item"."embedding"))::halfvec(3) <-> ($1::vector)::halfvec(3))',
     ],
     [
       'a subvector, whose dimension is not known',
       item.select('value', (f, fns) =>
         fns.l2Distance(fns.subvector(f.embedding, 1, 2), [1, 0], half),
       ),
-      '(subvector("item"."embedding", $1, $2))::halfvec <-> ($3::vector)::halfvec',
+      '((subvector("item"."embedding", $1, $2))::halfvec <-> ($3::vector)::halfvec)',
     ],
   ])('%s at half precision', (_name, query, sql) => {
     expect(rendered(query)).toBe(selecting(sql));
@@ -174,7 +174,7 @@ describe('pgvector operations render through fns', () => {
       .orderBy((f, fns) => fns.l2Distance(f.embedding, q), { direction: 'asc' })
       .limit(10);
     expect(rendered(query)).toBe(
-      'SELECT "id" AS "id", "item"."embedding" <-> $1::vector AS "distance" FROM "public"."item" ORDER BY "item"."embedding" <-> $2::vector ASC LIMIT 10',
+      'SELECT "id" AS "id", (("item"."embedding") <-> ($1::vector)) AS "distance" FROM "public"."item" ORDER BY (("item"."embedding") <-> ($2::vector)) ASC LIMIT 10',
     );
   });
 
@@ -207,37 +207,37 @@ describe('pgvector operations in the ORM client', () => {
     [
       'cosineDistance',
       items.orderBy((p) => p.embedding.cosineDistance(q).asc()),
-      'ORDER BY "item"."embedding" <=> $1::vector ASC',
+      'ORDER BY (("item"."embedding") <=> ($1::vector)) ASC',
     ],
     [
       'cosineSimilarity',
       items.orderBy((p) => p.embedding.cosineSimilarity(q).desc()),
-      'ORDER BY 1 - ("item"."embedding" <=> $1::vector) DESC',
+      'ORDER BY (1 - (("item"."embedding") <=> ($1::vector))) DESC',
     ],
     [
       'l2Distance',
       items.orderBy((p) => p.embedding.l2Distance(q).asc()),
-      'ORDER BY "item"."embedding" <-> $1::vector ASC',
+      'ORDER BY (("item"."embedding") <-> ($1::vector)) ASC',
     ],
     [
       'negativeInnerProduct',
       items.orderBy((p) => p.embedding.negativeInnerProduct(q).asc()),
-      'ORDER BY "item"."embedding" <#> $1::vector ASC',
+      'ORDER BY (("item"."embedding") <#> ($1::vector)) ASC',
     ],
     [
       'innerProduct',
       items.orderBy((p) => p.embedding.innerProduct(q).desc()),
-      'ORDER BY ("item"."embedding" <#> $1::vector) * -1 DESC',
+      'ORDER BY ((("item"."embedding") <#> ($1::vector)) * -1) DESC',
     ],
     [
       'innerProduct at half precision',
       items.orderBy((p) => p.embedding.innerProduct(q, { precision: 'half' }).desc()),
-      'ORDER BY (("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)) * -1 DESC',
+      'ORDER BY ((("item"."embedding")::halfvec(3) <#> ($1::vector)::halfvec(3)) * -1) DESC',
     ],
     [
       'l1Distance',
       items.orderBy((p) => p.embedding.l1Distance(q).asc()),
-      'ORDER BY "item"."embedding" <+> $1::vector ASC',
+      'ORDER BY (("item"."embedding") <+> ($1::vector)) ASC',
     ],
     [
       'vectorDims',
@@ -257,12 +257,12 @@ describe('pgvector operations in the ORM client', () => {
     [
       'l2Normalize, through the fns of a callback',
       items.where((p, { fns }) => fns.lt(fns.l2Distance(fns.l2Normalize(p.embedding), q), 1)),
-      'WHERE (l2_normalize("item"."embedding") <-> $1::vector) < $2',
+      'WHERE (((l2_normalize("item"."embedding")) <-> ($1::vector))) < $2',
     ],
     [
       'subvector, through the fns of a callback',
       items.orderBy((p, { fns }) => fns.l2Distance(fns.subvector(p.embedding, 1, 2), [1, 0]).asc()),
-      'ORDER BY subvector("item"."embedding", $1, $2) <-> $3::vector ASC',
+      'ORDER BY ((subvector("item"."embedding", $1, $2)) <-> ($3::vector)) ASC',
     ],
   ])('%s', (_name, collection, sql) => {
     expect(rendered(collection)).toContain(sql);
@@ -282,8 +282,8 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
   }
 
   it('orders by cosine distance by default, as before', () => {
-    expect(nearest(q).sql).toContain('ORDER BY "item"."embedding" <=> $1::vector ASC');
-    expect(nearest(q, 0.5).sql).toContain('WHERE ("item"."embedding" <=> $1::vector) < $2');
+    expect(nearest(q).sql).toContain('ORDER BY (("item"."embedding") <=> ($1::vector)) ASC');
+    expect(nearest(q, 0.5).sql).toContain('WHERE ((("item"."embedding") <=> ($1::vector))) < $2');
   });
 
   it.each([
@@ -293,20 +293,20 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
     ['l1', '<+>'],
   ] as const)('orders by the %s distance', (distance, operator) => {
     expect(nearest(q, { distance }).sql).toContain(
-      `ORDER BY "item"."embedding" ${operator} $1::vector ASC`,
+      `ORDER BY (("item"."embedding") ${operator} ($1::vector)) ASC`,
     );
   });
 
   it('keeps the rows within maxDistance of the chosen distance', () => {
     expect(nearest(q, { distance: 'l2', maxDistance: 2 })).toMatchObject({
-      sql: expect.stringContaining('WHERE ("item"."embedding" <-> $1::vector) < $2'),
+      sql: expect.stringContaining('WHERE ((("item"."embedding") <-> ($1::vector))) < $2'),
       params: [expect.anything(), 2],
     });
   });
 
   it('compares at half precision', () => {
     expect(nearest(q, { distance: 'l1', precision: 'half' }).sql).toContain(
-      'ORDER BY ("item"."embedding")::halfvec(3) <+> ($1::vector)::halfvec(3) ASC',
+      'ORDER BY (("item"."embedding")::halfvec(3) <+> ($1::vector)::halfvec(3)) ASC',
     );
   });
 
@@ -395,7 +395,7 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
 
   it('accepts a negative maxDistance for innerProduct, which bounds the negative inner product', () => {
     expect(nearest(q, { distance: 'innerProduct', maxDistance: -0.8 })).toMatchObject({
-      sql: expect.stringContaining('WHERE ("item"."embedding" <#> $1::vector) < $2'),
+      sql: expect.stringContaining('WHERE ((("item"."embedding") <#> ($1::vector))) < $2'),
       params: [expect.anything(), -0.8],
     });
   });
@@ -420,7 +420,7 @@ describe('the nearest-neighbour method renders the distance it is given', () => 
 
   it('accepts Infinity as a maxDistance, as before', () => {
     expect(nearest(q, Number.POSITIVE_INFINITY)).toMatchObject({
-      sql: expect.stringContaining('WHERE ("item"."embedding" <=> $1::vector) < $2'),
+      sql: expect.stringContaining('WHERE ((("item"."embedding") <=> ($1::vector))) < $2'),
       params: [expect.anything(), Number.POSITIVE_INFINITY],
     });
   });
