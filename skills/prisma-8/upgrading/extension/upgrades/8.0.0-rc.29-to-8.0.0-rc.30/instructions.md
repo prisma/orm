@@ -1698,7 +1698,7 @@ const isPopular = (views: CodecField<Contract, 'pg/int4@1'>) => views.gt(100);
 collection.where((p) => isPopular(p.views));
 ```
 
-Leave the function's return type to inference. In code generic over the contract, `CodecField` cannot name a codec id: type the parameter by the method the function calls, as in `<R>(views: { gt(value: number): R }) => views.gt(100)`.
+Leave the function's return type to inference. In code generic over the contract, `CodecField` has no comparison methods, because TypeScript does not know the codec's traits there: type the parameter by the method the function calls, as in `<R>(views: { gt(value: number): R }) => views.gt(100)`.
 
 # ORM client, MongoDB
 
