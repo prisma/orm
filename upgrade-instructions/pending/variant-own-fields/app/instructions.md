@@ -13,7 +13,7 @@ changes:
 
 In every file matched by `detection`, find chains of the SQL ORM client where `select(...)` or `include(...)` comes before `variant(...)`, such as `db.orm.public.Task.select('id', 'title').variant('bug')` or `db.orm.public.Task.include('comments').variant('bug')`.
 
-The result type used to be the variant's full row, without the included relations, although the query returned only the selected fields and did return the relations. It is now what the query returns: after `select`, the selected fields, with the discriminator narrowed to the variant's value when it is selected; after `include`, the variant's row with the included relations.
+The result type used to be the variant's full row, without the included relations, although the query returned only the selected fields and did return the relations. It is now what the query returns: after `select`, the selected fields, with the discriminator (the field that says which variant a row is, such as `Task.type`) narrowed to the variant's value when it is selected; after `include`, the variant's row with the included relations.
 
 - Where the code reads a field the `select` leaves out, the compiler now reports it. The value was `undefined` at run time. Add the field to the `select`, or stop reading it.
 - Where the code cast the result to reach an included relation, such as `as unknown as Bug & { comments: Comment[] }`, remove the cast.

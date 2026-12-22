@@ -125,7 +125,7 @@ describe('optionalFilters', () => {
     ).toThrow(expect.objectContaining({ code: 'ORM.FIELD_UNKNOWN' }));
   });
 
-  it('filters a variant on the fields of its base model', () => {
+  it('filters a variant on the fields of its base model and its own', () => {
     const users = new Collection(
       {
         runtime: createMockRuntime(),
@@ -137,6 +137,15 @@ describe('optionalFilters', () => {
     const admins = users.variant('admin' as never);
     expect(Reflect.apply(admins.with, admins, [optionalFilters({ name: 'a' })]).state).toEqual(
       Reflect.apply(admins.where, admins, [{ name: 'a' }]).state,
+    );
+    expect(Reflect.apply(admins.with, admins, [optionalFilters({ role: 'owner' })]).state).toEqual(
+      Reflect.apply(admins.where, admins, [{ role: 'owner' }]).state,
+    );
+    expect(() => Reflect.apply(admins.with, admins, [optionalFilters({ plan: 'free' })])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.FIELD_UNKNOWN',
+        message: 'Model "Admin" has no field "plan"',
+      }),
     );
   });
 

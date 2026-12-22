@@ -24,7 +24,9 @@ export interface PreparedCollection<
     HasRow<Row> {
   aggregate<Spec extends AggregateSpec, Self extends HasNoUniqueFilter = HasNoUniqueFilter>(
     this: Self,
-    selector: (aggregate: AggregateBuilder<TContract, ModelName, State['nsId']>) => Spec,
+    selector: (
+      aggregate: AggregateBuilder<TContract, ModelName, State['nsId'], State['variantValue']>,
+    ) => Spec,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<AggregateResult<Spec>>>;
   all<Self extends HasNoUniqueFilter>(
@@ -42,7 +44,7 @@ export interface PreparedCollection<
   first<Given extends object>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Preparable<Record<string, unknown>, Promise<Row | null>>;
@@ -69,7 +71,7 @@ export interface PreparedCollection<
   first<Given extends object>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
@@ -77,7 +79,7 @@ export interface PreparedCollection<
   first<Given>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
       'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
       (
@@ -106,7 +108,7 @@ export interface PreparedCollection<
   firstOrThrow<Given extends object>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
   ): Preparable<Record<string, unknown>, Promise<Row>>;
@@ -133,7 +135,7 @@ export interface PreparedCollection<
   firstOrThrow<Given extends object>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null'
     >,
     configure: (meta: MetaBuilder<'read'>) => void,
@@ -141,7 +143,7 @@ export interface PreparedCollection<
   firstOrThrow<Given>(
     filter: CheckedFilter<
       Given,
-      ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
+      ShorthandWhereFilter<TContract, State['nsId'], ModelName, State['variantValue']>,
       'this value may be undefined; check it before the query; to match rows that have no value, pass null',
       'the filter may be undefined; check it before the query, or call first() without an argument to read the first row',
       (

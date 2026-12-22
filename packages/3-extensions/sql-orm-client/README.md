@@ -532,7 +532,7 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 - **`deleteFirst`, `deleteAll`:** select the rows, then delete them: `deleteAll` by the caller's filter and the selected keys, `deleteFirst` by the key of the row it selected, and by the caller's filter too when the filter names a unique key and the call has no `offset` or `cursor`. They return the selected rows and take no row lock. A row another transaction deleted between the two statements is returned without being deleted by this call. A row another transaction changed so that it no longer matches the filter is returned without being deleted when the `DELETE` has the caller's filter, and is still deleted and returned when `deleteFirst` deletes by the key alone. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll` deletes by the caller's filter alone, so a row can also be deleted without being returned.
 - **`upsert`:** without `insertOnConflictTarget`, the database's conflict clause fires on any unique key. The ORM then allows `upsert` only when the contract shows the named columns are the only unique key the create values can collide on: every other primary key, unique constraint and unique index over columns, partial ones included, contains an auto-increment column the create values leave out, and the table has no unique index over an expression, whose values the ORM cannot tell. Otherwise it refuses with `ORM.CAPABILITY_MISSING`. It sends no conflict columns and reads the row back by the create's values for the conflict columns, so it also refuses an upsert whose update sets a conflict column or whose create leaves one out. This is correct only when the contract lists every unique index of the table. When the insert collides on an index the contract does not list and no row has the conflict values, the read-back finds no row, the call fails with `ORM.MUTATION_ROW_MISSING` and the transaction rolls back. When a row with the conflict values also exists, the database can update the row the unlisted index matched, and the call returns the conflict values' row unchanged, with no error. `db verify --strict` reports unique indexes the contract does not list.
 
-The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way, except `updateAndCount` on a variant stored in its own table, which finds the rows and then writes each table (see [Updating rows of a variant](#updating-rows-of-a-variant)). MTI variant collections still need `returning` to create rows.
+The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way, except `updateAndCount` on a variant stored in its own table when the update writes that table, which finds the rows and then writes each table that has a value to set (see [Updating rows of a variant](#updating-rows-of-a-variant)). MTI variant collections still need `returning` to create rows.
 
 ## Variant collections
 
@@ -553,7 +553,7 @@ A relation whose target is a variant reaches the same collection. With `features
 
 ## Updating rows of a variant
 
-After `variant(...)` and on a variant's collection, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
+After `variant(...)` and on a variant's collection, a variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, `optionalFilters`, and the declared fields of a fragment for any model. `updateFirst` also takes the variant's own relations.
 
 ```ts
 await db.orm.public.Task.variant('feature')
@@ -561,9 +561,18 @@ await db.orm.public.Task.variant('feature')
   .updateAll({ title: 'Later', priority: 4 });
 ```
 
-`Feature` is stored in its own table, `features`, joined to `tasks` by the key, so this update writes both tables, in one transaction. It finds the rows first, locked with `FOR UPDATE OF tasks` where the contract has `db.forUpdate`. `updateAll` and `updateAndCount` keep the filter on the `UPDATE` of `tasks`; `updateFirst` updates the row it locked, by its key. `features` is written for the rows that `UPDATE` changed, or for the locked rows when only `features` changes. `updateFirst` after `distinct` or `distinctOn`, which cannot carry the lock, finds its row again by its key with the filter, locked, before either write. On a contract without `db.forUpdate`, `updateFirst`, and an update that writes only `features`, do not check the filter again after they find the rows.
+`Feature` is stored in its own table, `features`, joined to `tasks` by the key, so this update writes both tables, in one transaction. In general an update writes each table that has a value to set or an update default. One that writes only `tasks` is an ordinary update of `tasks`. One that writes `features` works like this:
 
-A row of such a variant is one row in two tables, so an update that sets a field or a foreign key of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. An `updateFirst` whose callbacks only write related rows applies none, because it does not write the row. A value that reads a field of the other table, such as `priority: f.id`, is refused with `ORM.OPERATION_UNSUPPORTED`, because each table is written by its own statement.
+- **Finding the rows.** It finds the rows first, locked with `FOR UPDATE OF tasks` where the contract has `db.forUpdate`. `updateFirst` after `distinct` or `distinctOn`, which cannot carry the lock, finds its row again by its key with the filter, locked, before either write.
+- **Writing `tasks`.** `updateAll` and `updateAndCount` keep the filter on this `UPDATE`. `updateFirst` updates the row it found by its key, and keeps the filter too when the filter names a unique key and the call has no `offset` or `cursor`.
+- **Writing `features`.** It is written for the rows the `UPDATE` of `tasks` changed, or for the rows found when only `features` changes.
+- **Without `db.forUpdate`.** The rows are not locked, so another transaction can change a row after it is found. The filter is checked again only where the `UPDATE` of `tasks` keeps it. An update that writes only `features` does not check it again.
+
+A row of such a variant is one row in two tables, which decides what an update may read and which defaults it applies:
+
+- **Update defaults.** An update that sets a field or a foreign key of either table applies the update defaults of both, such as a `temporal.UpdatedAt` field in each. An `updateFirst` whose callbacks only write related rows applies none, because it does not write the row.
+- **The exception.** `r.disconnect(criteria)` and `r.deleteFirst()` on a relation the record holds the key for each clear the key in a statement of their own, after the rest of the update, and only when they find a matching row. That statement applies the update defaults of the table that holds the key and not of the other one, so after such a call with no field or other foreign key in the same `updateFirst`, only the key's table has a new `updatedAt`.
+- **Values that read a field.** A value that reads a field of the other table, such as `priority: f.id`, is refused with `ORM.OPERATION_UNSUPPORTED`, because each table is written by its own statement.
 
 ## Nested writes
 

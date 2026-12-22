@@ -1,5 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
-import { callerFieldUnknown, getModelFieldColumns } from './collection-contract';
+import { addressedModel, callerFieldUnknown, getModelFieldColumns } from './collection-contract';
 import { isModelCollection } from './fragments';
 import { ormError } from './orm-errors';
 import type { OptionalFiltersResult } from './types';
@@ -47,7 +47,12 @@ export function optionalFilters<const Given extends object>(values: Given): Opti
       );
     }
     const contract = collection.ctx.context.contract;
-    const { namespaceId, modelName } = collection;
+    const [namespaceId, modelName] = addressedModel(
+      contract,
+      collection.namespaceId,
+      collection.modelName,
+      collection.state?.variantValue,
+    );
     const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
     for (const [fieldName] of entries) {
       if (Object.hasOwn(fieldColumns, fieldName)) continue;

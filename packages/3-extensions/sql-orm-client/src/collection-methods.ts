@@ -87,16 +87,17 @@ export type CollectionMethodTable<
   ModelName extends string,
   NsId extends string,
   VariantValue extends string | undefined,
-> =
-  NarrowedVariant<TContract, ModelName, VariantValue, NsId> extends infer Variant extends
-    VariantCoordinate
+> = [VariantValue] extends [string]
+  ? NarrowedVariant<TContract, ModelName, VariantValue, NsId> extends infer Variant extends
+      VariantCoordinate
     ? [Variant] extends [never]
       ? ModelContributedMethodTable<TContract, ModelName, NsId>
       : WithOwn<
           ModelContributedMethodTable<TContract, ModelName, NsId>,
           ModelContributedMethodTable<TContract, Variant['model'], Variant['namespace']>
         >
-    : never;
+    : never
+  : ModelContributedMethodTable<TContract, ModelName, NsId>;
 
 /** The contributed methods of a model's collection `Self`: the type of `using`. */
 export type ContributedCollectionMethods<

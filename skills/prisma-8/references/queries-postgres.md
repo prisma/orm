@@ -500,7 +500,13 @@ After `.select(...)` or `.variant(...)` the class methods are gone: those return
 
 A variant model (declared with `@@base`) takes no class: `collections: { Bug: BugCollection }` is a type error, and the client throws `ORM.ARGUMENT_INVALID` when it is created. Register the class for its base model and call its methods before `.variant(...)`. That class can only hold methods that use the base model's fields; a query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection and applied with `with`: `const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, then `db.orm.public.Bug.with(critical).all()`.
 
-`db.orm.public.Bug` is the same collection as `db.orm.public.Task.variant('bug')`: only bugs, with `Task`'s fields and relations and `Bug`'s own. Use either; do not add a filter on the discriminator, and do not call `.variant(...)` on `Bug`. A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes. After `.variant(...)` and on a variant's collection, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations. An update that sets fields of a variant with its own table writes both tables in one transaction. `.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
+`db.orm.public.Bug` is the same collection as `db.orm.public.Task.variant('bug')`: only bugs, with `Task`'s fields and relations and `Bug`'s own. Use either; do not add a filter on the discriminator, and do not call `.variant(...)` on `Bug`. A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
+
+After `.variant(...)` and on a variant's collection, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
+
+An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
+
+`.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
 
 Inside a class body, a class method called on the result of another call loses what that call established. So a class method whose body chains two class methods loses the first call's facts for every caller: with `latest() { return this.byAuthor(id).newestFirst(); }`, `Post.latest()` is known to be ordered but not filtered. The same holds for `.prepared` after `.include(...)` inside the class: it describes the class's row without the included relation. Inside the class, follow a class method with built-in methods (`this.byAuthor(id).orderBy(...)`), or chain the class methods from outside the class, where they keep every fact.
 
@@ -581,7 +587,7 @@ await db.orm.public.Post
   .all();
 ```
 
-Pass the request's direction string as it is; `undefined` means `'asc'`. The allowed list is required: without it a request could order by a secret field and learn its values from the order of the results. A name outside the list, a relation, a field that cannot be ordered, or a direction other than `'asc'` or `'desc'` throws `ORM.ARGUMENT_INVALID` before the query runs; answer it as a bad request. After `.variant(...)`, the variant's own fields can be named too.
+Pass the request's direction string as it is; `undefined` means `'asc'`. The allowed list is required: without it a request could order by a secret field and learn its values from the order of the results. A name outside the list, a relation, a field that cannot be ordered, or a direction other than `'asc'` or `'desc'` throws `ORM.ARGUMENT_INVALID` before the query runs; answer it as a bad request. After `.variant(...)`, the variant's own fields can be named too: with `const features = db.orm.public.Task.variant('feature')`, `features.orderBy(orderByField(features, input.orderBy, input.direction, ['title', 'priority']))`.
 
 ## Workflow — Aggregates
 
