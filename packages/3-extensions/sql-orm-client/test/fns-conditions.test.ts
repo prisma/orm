@@ -1,3 +1,4 @@
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import {
   BinaryExpr,
   ColumnRef,
@@ -93,5 +94,61 @@ describe('a condition from fns in an ORM callback is a field of the boolean code
     expect(raw.returnType).toEqual({ codecId: 'pg/text@1', nullable: false });
     expect('eq' in raw).toBe(false);
     expect(raw.asc().expr).toBe(raw.buildAst());
+  });
+});
+
+describe('a list of the boolean codec from fns stays a list', () => {
+  const registry = createSqlOperationRegistry();
+  registry.register(
+    'flags',
+    {
+      impl: (column: string) => ({
+        returnType: { codecId: 'pg/bool@1', nullable: false, many: true },
+        buildAst: () => ColumnRef.of('users', column),
+      }),
+    },
+    'test',
+  );
+  const listContext = {
+    ...context,
+    queryOperations: registry.settle(context.codecDescriptors.values(), 'postgres'),
+  };
+  const listFns = createCallbackTools<typeof context.contract, 'User', 'public'>(
+    listContext,
+    () => ({}),
+  ).fns;
+
+  it('keeps returnType.many of a registered operation and adds only asc and desc', () => {
+    const flags = Reflect.get(listFns, 'flags') as (column: string) => {
+      readonly returnType: unknown;
+    };
+    const list = flags('email');
+    expect(list.returnType).toEqual({ codecId: 'pg/bool@1', nullable: false, many: true });
+    expect(Object.keys(list).sort()).toEqual(['buildAst', 'returnType']);
+    expect({ asc: 'asc' in list, desc: 'desc' in list, eq: 'eq' in list }).toEqual({
+      asc: true,
+      desc: true,
+      eq: false,
+    });
+  });
+
+  it('keeps returnType.many of fns.raw declared as a list and adds only asc and desc', () => {
+    const list = fns.raw`array[true]`.returns({
+      codecId: 'pg/bool@1',
+      many: { elementNullable: false },
+    } as never);
+    expect(list.returnType).toEqual({
+      codecId: 'pg/bool@1',
+      nullable: false,
+      many: true,
+      elementNullable: false,
+      codec: { codecId: 'pg/bool@1', many: true },
+    });
+    expect(Object.keys(list).sort()).toEqual(['buildAst', 'returnType']);
+    expect({ asc: 'asc' in list, desc: 'desc' in list, eq: 'eq' in list }).toEqual({
+      asc: true,
+      desc: true,
+      eq: false,
+    });
   });
 });

@@ -1,8 +1,15 @@
+import type { ExtractCodecTypes } from '@internal/sql-contract/types';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
 import type { Subquery } from '@internal/sql-relational-core/functions';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { CodecField, ModelAccessor, ModelCallbackTools, Orderable } from '../src/types';
+import type {
+  CodecField,
+  ModelAccessor,
+  ModelCallbackTools,
+  Orderable,
+  OrmFunctionsOf,
+} from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
 
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
@@ -60,5 +67,22 @@ describe('a condition from fns in an ORM callback is a field of the boolean code
       Expression<{ codecId: 'pg/text@1'; nullable: false }> & Orderable
     >();
     expectTypeOf(fns.raw`true`.returns('pg/bool@1').isNull()).toEqualTypeOf<BooleanField<false>>();
+  });
+});
+
+type BooleanList = Expression<{ codecId: 'pg/bool@1'; nullable: false; many: true }>;
+
+type ListOperation = {
+  readonly flags: {
+    readonly self: { readonly codecId: 'pg/text@1' };
+    readonly impl: (column: string) => BooleanList;
+  };
+};
+
+describe('a list of the boolean codec from fns stays a list', () => {
+  test('a registered operation that returns a list of the boolean codec keeps its type and gains asc and desc', () => {
+    expectTypeOf<
+      OrmFunctionsOf<ExtractCodecTypes<Contract>, ListOperation, Contract>['flags']
+    >().returns.toEqualTypeOf<BooleanList & Orderable>();
   });
 });

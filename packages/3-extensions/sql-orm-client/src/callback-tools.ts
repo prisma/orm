@@ -74,16 +74,20 @@ function orderable(expression: Expression<ScopeField>): unknown {
   });
 }
 
+function isBooleanScalar(context: ExecutionContext, expression: Expression<ScopeField>): boolean {
+  return (
+    expression.returnType.many !== true &&
+    codecTraits(context, expression.returnType.codecId).includes('boolean')
+  );
+}
+
 function orderableValue(
   context: ExecutionContext,
   result: unknown,
   place: ComparisonPlace,
 ): unknown {
   if (!isExpression(result)) return result;
-  if (codecTraits(context, result.returnType.codecId).includes('boolean')) {
-    return fieldOf(result, context, place);
-  }
-  return orderable(result);
+  return isBooleanScalar(context, result) ? fieldOf(result, context, place) : orderable(result);
 }
 
 function orderableRaw(
@@ -97,9 +101,7 @@ function orderableRaw(
       returns: (spec: Parameters<RawSqlBuilder['returns']>[0]) => {
         const expression = builder.returns(spec);
         return orderable(
-          codecTraits(context, expression.returnType.codecId).includes('boolean')
-            ? fieldOf(expression, context, place)
-            : expression,
+          isBooleanScalar(context, expression) ? fieldOf(expression, context, place) : expression,
         );
       },
     };

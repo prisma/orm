@@ -966,11 +966,13 @@ type OrmFunctionResult<
   TContract extends Contract<SqlStorage> = never,
 > =
   R extends Expression<infer Field>
-    ? IsBooleanCodec<Field['codecId'], TCodecTypes> extends true
-      ? [TContract] extends [never]
-        ? R
-        : BooleanField<TContract, true extends Field['nullable'] ? true : false>
-      : R & Orderable
+    ? Field extends { readonly many: true }
+      ? R & Orderable
+      : IsBooleanCodec<Field['codecId'], TCodecTypes> extends true
+        ? [TContract] extends [never]
+          ? R
+          : BooleanField<TContract, true extends Field['nullable'] ? true : false>
+        : R & Orderable
     : R;
 
 type BooleanField<TContract extends Contract<SqlStorage>, N extends boolean> = CodecField<
