@@ -35,7 +35,7 @@ describe('distinctOn() capability gate', () => {
       state: {
         ...emptyTableState(contract, 'posts'),
         orderBy: [OrderByItem.asc(ColumnRef.of('posts', 'title'))],
-        distinctOn: ['title'],
+        distinctOn: [ColumnRef.of('posts', 'title')],
       },
     });
 
@@ -58,7 +58,7 @@ describe('distinctOn() capability gate', () => {
       state: {
         ...emptyTableState(contract, 'posts'),
         orderBy: [OrderByItem.asc(ColumnRef.of('posts', 'title'))],
-        distinctOn: ['title'],
+        distinctOn: [ColumnRef.of('posts', 'title')],
       },
     });
 
@@ -80,7 +80,7 @@ describe('distinctOn() capability gate', () => {
       state: {
         ...emptyTableState(contract, 'users'),
         orderBy: [OrderByItem.asc(ColumnRef.of('users', 'name'))],
-        distinctOn: ['name'],
+        distinctOn: [ColumnRef.of('users', 'name')],
       },
     });
 
@@ -107,7 +107,7 @@ describe('distinctOn() capability gate', () => {
       state: {
         ...emptyTableState(contract, 'posts'),
         orderBy: [OrderByItem.asc(ColumnRef.of('posts', 'title'))],
-        distinctOn: ['title'],
+        distinctOn: [ColumnRef.of('posts', 'title')],
       },
     });
     const userCollection = new Collection({ runtime, context }, 'User', {
@@ -136,7 +136,7 @@ describe('distinctOn() capability gate', () => {
       state: {
         ...emptyTableState(contract, 'posts'),
         orderBy: [OrderByItem.asc(ColumnRef.of('posts', 'title'))],
-        distinctOn: ['title'],
+        distinctOn: [ColumnRef.of('posts', 'title')],
       },
     });
     const userCollection = new Collection({ runtime, context }, 'User', {

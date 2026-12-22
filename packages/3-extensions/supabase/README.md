@@ -174,6 +174,29 @@ The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser`
 
 See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
+### Grants on your own tables
+
+A policy filters rows only for a role that has privileges on the table. Supabase [no longer grants](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically) `anon`, `authenticated` and `service_role` select, insert, update and delete on new tables in `public`, so grant them yourself. This works on older projects too:
+
+```sql
+grant select, update on public.profile to authenticated;
+```
+
+Without it, a role-bound query fails with `permission denied for table profile`. Grant only on tables with row-level security enabled, because the Data API uses the same roles. An insert into a table with an `autoincrement()` field also needs `grant usage on sequence public.<table>_<column>_seq to <role>`. For databases that `db migrate` changes, put the grants in the migration that creates the table, as a `rawSql` operation. For a table already deployed, run them once in each database.
+
+### The `prisma` role of Supabase's Prisma guide
+
+Do not use it with this extension. Connect the CLI and the runtime as `postgres`, through one connection string. The guide's role has no access to `auth`, and `postgres` cannot grant it, so `db verify` reports the extension's `auth` tables as missing, foreign keys into `auth.users` and policies that call `auth.uid()` fail, and `asUser` / `asAnon` / `asServiceRole` cannot bind their roles.
+
+A project on Supabase that does not use this extension can use the role, once `postgres` has run:
+
+```sql
+grant create on database postgres to prisma;              -- Prisma creates its own schema, and migrations run CREATE SCHEMA IF NOT EXISTS
+alter role prisma set search_path = public, extensions;   -- the default would put Prisma's own schema first
+```
+
+If it uses an extension in schema `extensions`, such as `vector`, also run `grant usage on schema extensions to prisma`; PostgreSQL otherwise ignores that schema on the search path. Declare the extension in `namespace extensions`.
+
 ### Authoring RLS in TypeScript
 
 The example authors its RLS policies in PSL (`policy_select` / `policy_update` + `@@rls`). The same policies can be authored in TypeScript via the model builder's `.rls([...])` stage; the emitted wire policy names are identical to the PSL form ([TML-2883](https://github.com/prisma/prisma-next/pull/959)). See [ADR 234](../../../docs/architecture%20docs/adrs/ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md) for the content-addressed wire-name scheme and the [Adapters & Targets subsystem doc](../../../docs/architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md) for the RLS surface.

@@ -62,6 +62,7 @@ model Account {
   passwordHash String?
   note         String?
   secret       Bytes?
+  tokenHash    Bytes?  @unique
 
   @@map("account")
 }
@@ -180,10 +181,11 @@ const [row] = await db.query(
     .returnsRow({ passwordHash: 'pg/text@1' })
     .build(),
 );
+if (!row?.passwordHash) throw new Error('no password hash');
 await db.orm.public.Account.select('id', 'email').create({
   id,
   email,
-  passwordHash: row?.passwordHash ?? null,
+  passwordHash: row.passwordHash,
 });
 ```
 
@@ -220,13 +222,15 @@ const account = await db.orm.public.Account.where({ email })
 Add the hash as an optional field beside the old column, then hash every row in one update. Here `note` stands for the old column:
 
 ```typescript
-await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAndCount((a, { fns }) => ({
-  passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
-  note: null,
-}));
+await db.orm.public.Account.where((a) => a.note.isNotNull())
+  .where((a) => a.note.neq(''))
+  .updateAndCount((a, { fns }) => ({
+    passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
+    note: null,
+  }));
 ```
 
-Each row gets its own salt. The update is one transaction that takes the time of one slow hash for every row, and holds its row locks until it ends, so on a large table update a range of rows at a time. Remove the old column afterwards. Do not tell the migration planner that the old column was renamed to the hash: a rename keeps the plain text. Backups and replicas taken before still hold it.
+Leave out rows with an empty password: an empty text there usually means no password, and pgcrypto hashes it like any other, so the empty password would then log in. For the same reason, have your application refuse an empty password. Each row gets its own salt. The update is one transaction that takes the time of one slow hash for every row, and holds its row locks until it ends, so on a large table update a range of rows at a time. Remove the old column afterwards. Do not tell the migration planner that the old column was renamed to the hash: a rename keeps the plain text. Backups and replicas taken before still hold it.
 
 ### Choosing an algorithm for `gen_salt`
 
@@ -262,10 +266,31 @@ const read = db.sql.public.account
 - Encrypting the same text twice gives different bytes, so you cannot search an encrypted column by encrypting the value again. A filter that decrypts it reads every row.
 - One row encrypted with another passphrase fails the whole query.
 - The default cipher is AES-128. Pass `'cipher-algo=aes256'` as `options` for AES-256. See [the PGP options](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PGP-ENC-FUNCS).
+- Encrypting a column you already have does not remove its plain text everywhere: backups and replicas taken before still hold it.
+- pgcrypto does not resist [side-channel attacks](https://en.wikipedia.org/wiki/Side-channel_attack). For example, the time to decrypt varies between messages of one size.
 
 ## Tokens
 
-A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store `pgcryptoDigest(token, 'sha256')` and look the row up by that value. Encrypt a token only when you must read it back. `create` does not take `pgcryptoGenRandomBytes`, so when you need the token in your application, make it there, with `randomBytes` from `node:crypto`.
+A session or API token made of many random bytes cannot be guessed, so it needs no slow hash. To check a token without storing it, store its SHA-256 hash and look the row up by that hash. Encrypt a token only when you must read it back.
+
+`create` takes values only, so make the token and its hash in your application, where the token also never reaches the database server. The hash is the same bytes as `pgcryptoDigest(token, 'sha256')` gives.
+
+```typescript
+import { createHash, randomBytes } from 'node:crypto';
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest();
+```
+
+```typescript
+const token = randomBytes(32).toString('base64url');
+await db.orm.public.Account.select('id').create({ id, email, tokenHash: hashToken(token) });
+```
+
+```typescript
+const account = await db.orm.public.Account.where({ tokenHash: hashToken(presented) })
+  .select('id')
+  .first();
+```
 
 ## Prisma 7 projects
 

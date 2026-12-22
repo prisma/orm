@@ -5,6 +5,7 @@ export type PostgisErrorCode =
   | 'RUNTIME.ENCODE_FAILED'
   | 'RUNTIME.DECODE_FAILED'
   | 'CONTRACT.ARGUMENT_INVALID'
+  | 'ORM.ARGUMENT_INVALID'
   | `POSTGIS.${PostgisSubcode}`;
 
 type PostgisSubcode = 'GEOMETRY_INVALID';

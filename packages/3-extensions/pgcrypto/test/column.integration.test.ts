@@ -31,6 +31,7 @@ const withRequiredHash = defineContract(
           passwordHash: field.column(type.String()),
           note: field.column(type.String()).optional(),
           secret: field.column(type.Bytes()).optional(),
+          tokenHash: field.column(type.Bytes()).optional().unique(),
         },
       }).sql({ table: 'account' }),
     },

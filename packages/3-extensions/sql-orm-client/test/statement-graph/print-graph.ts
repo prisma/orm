@@ -68,6 +68,9 @@ function printFind(ast: SelectAst): string {
     const columns = ast.distinctOn.map((expr) => printExpression(expr, tableName));
     parts.push(`distinct on (${columns.join(', ')})`);
   }
+  if (ast.locking !== undefined) {
+    parts.push('for update');
+  }
   return parts.join(' ');
 }
 

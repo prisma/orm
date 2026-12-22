@@ -77,6 +77,13 @@ function polymorphicContract(): Contract<SqlStorage> {
         { fieldName: 'severity', columnName: 'severity', descriptor: text, nullable: false },
       ],
       id: { columns: ['id'] },
+      foreignKeys: [
+        {
+          columns: ['id'],
+          references: { model: 'Task', table: 'task', columns: ['id'] },
+          constraint: true,
+        },
+      ],
       base: crossRef('Task', 'public'),
     },
   ];
@@ -116,7 +123,10 @@ describe('a key or discriminator column named constructor that the data leaves o
 
   it('lets an update that leaves out the discriminator through', () => {
     const contract = polymorphicContract();
-    expect(mappedUpdateRow(targetOf(contract, 'Task'), { title: 'b' })).toEqual({ title: 'b' });
+    expect(mappedUpdateRow(targetOf(contract, 'Task'), { title: 'b' })).toEqual({
+      base: { title: 'b' },
+      variant: {},
+    });
   });
 
   it('reads the variant from the discriminator alias when the row leaves the column out', () => {

@@ -2,6 +2,7 @@
  * pgcrypto where a value is written. `update` in the SQL query builder and the ORM client takes an operation. `create`, `insert` and `upsert` take values only: compute the value with a query first, or write the row with a raw statement.
  */
 
+import { createHash, randomBytes } from 'node:crypto';
 import postgres from '@internal/postgres/runtime';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -49,11 +50,27 @@ describe('pgcrypto where a value is written', {
         .returnsRow({ passwordHash: 'pg/text@1' })
         .build(),
     );
+    if (!row?.passwordHash) throw new Error('no password hash');
     await db.orm.public.Account.select('id', 'email').create({
       id,
       email,
-      passwordHash: row?.passwordHash ?? null,
+      passwordHash: row.passwordHash,
     });
+  };
+
+  const hashToken = (token: string) => createHash('sha256').update(token).digest();
+
+  const createWithToken = async (id: number, email: string) => {
+    const token = randomBytes(32).toString('base64url');
+    await db.orm.public.Account.select('id').create({ id, email, tokenHash: hashToken(token) });
+    return token;
+  };
+
+  const findByToken = async (presented: string) => {
+    const account = await db.orm.public.Account.where({ tokenHash: hashToken(presented) })
+      .select('id')
+      .first();
+    return account;
   };
 
   const insertAccount = async (id: number, email: string, password: string) => {
@@ -142,18 +159,25 @@ describe('pgcrypto where a value is written', {
 
   it('hashes the plaintext passwords of existing rows, each with its own salt', async () => {
     await db.orm.public.Account.where((a) => a.id.gt(0)).updateAll({ note: 'correct horse' });
+    await db.orm.public.Account.create({ id: 3, email: 'cy@example.com', note: '' });
 
-    await db.orm.public.Account.where((a) => a.note.isNotNull()).updateAndCount((a, { fns }) => ({
-      passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
-      note: null,
-    }));
-    const [first, second] = await db.orm.public.Account.select('passwordHash').all();
+    await db.orm.public.Account.where((a) => a.note.isNotNull())
+      .where((a) => a.note.neq(''))
+      .updateAndCount((a, { fns }) => ({
+        passwordHash: fns.pgcryptoCrypt(a.note, fns.pgcryptoGenSalt('bf', 12)),
+        note: null,
+      }));
+    const [first, second] = await db.orm.public.Account.select('passwordHash')
+      .orderBy((a) => a.id.asc())
+      .all();
 
     expect(await hashes('correct horse')).toEqual([
       { id: 1, matches: true },
       { id: 2, matches: true },
+      { id: 3, matches: null },
     ]);
     expect(first?.passwordHash).not.toEqual(second?.passwordHash);
+    expect(await logIn('cy@example.com', '')).toBeNull();
   });
 
   it('encrypts a column of each row in an update', async () => {
@@ -177,6 +201,34 @@ describe('pgcrypto where a value is written', {
     await createAccount(3, 'cy@example.com', 'correct horse');
 
     expect(await logIn('cy@example.com', 'correct horse')).toEqual({ id: 3 });
+  });
+
+  it('creates no row when the password is missing', async () => {
+    const missing = undefined as unknown as string;
+
+    await expect(createAccount(3, 'cy@example.com', missing)).rejects.toThrow(
+      'unsupported JS value type for raw-SQL interpolation',
+    );
+    expect(await db.orm.public.Account.where({ id: 3 }).select('id').first()).toBeNull();
+  });
+
+  it('finds a row by its token, of which it stores only the hash', async () => {
+    const token = await createWithToken(3, 'cy@example.com');
+
+    expect({
+      right: await findByToken(token),
+      wrong: await findByToken(`${token}x`),
+    }).toEqual({ right: { id: 3 }, wrong: null });
+  });
+
+  it('hashes a token in the application to the bytes pgcryptoDigest gives', async () => {
+    const token = randomBytes(32).toString('base64url');
+    const plan = db.sql.public.account
+      .select((_, fns) => ({ hash: fns.pgcryptoDigest(token, 'sha256') }))
+      .limit(1)
+      .build();
+
+    expect(await db.query(plan).toArray()).toEqual([{ hash: new Uint8Array(hashToken(token)) }]);
   });
 
   it('inserts a row and hashes its password in one raw statement', async () => {

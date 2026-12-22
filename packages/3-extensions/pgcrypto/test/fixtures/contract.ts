@@ -26,6 +26,7 @@ export const accountContract = (options: Options) =>
             passwordHash: field.column(type.String()).optional(),
             note: field.column(type.String()).optional(),
             secret: field.column(type.Bytes()).optional(),
+            tokenHash: field.column(type.Bytes()).optional().unique(),
           },
         }).sql({ table: 'account' }),
       },

@@ -88,18 +88,20 @@ describe('pgcrypto against a database', {
     ]);
   });
 
+  // `\x61` is four bytes as text and one byte as bytea, so the two overloads give different hashes.
   it('calls the text overload when every argument is a value', async () => {
+    const value = '\\x61';
     const plan = db.sql.public.account
       .select((_, fns) => ({
-        digest: fns.pgcryptoDigest('abc', 'sha256'),
-        hmac: fns.pgcryptoHmac('abc', '', 'sha256'),
+        digest: fns.pgcryptoDigest(value, 'sha256'),
+        hmac: fns.pgcryptoHmac(value, value, 'sha256'),
         empty: fns.pgcryptoDigest('', 'sha256'),
       }))
       .limit(1)
       .build();
     const [row] = await db.query(plan).toArray();
     const [expected] = await postgresRows(
-      `SELECT digest('abc'::text, 'sha256') AS digest, hmac('abc'::text, ''::text, 'sha256') AS hmac, digest(''::text, 'sha256') AS empty`,
+      String.raw`SELECT digest('\x61'::text, 'sha256') AS digest, hmac('\x61'::text, '\x61'::text, 'sha256') AS hmac, digest(''::text, 'sha256') AS empty, digest('\x61'::bytea, 'sha256') AS "ofBytes"`,
     );
 
     expect(row).toEqual({
@@ -107,6 +109,7 @@ describe('pgcrypto against a database', {
       hmac: new Uint8Array(expected.hmac),
       empty: new Uint8Array(expected.empty),
     });
+    expect(row?.digest).not.toEqual(new Uint8Array(expected.ofBytes));
   });
 
   it('hashes a password with gen_salt, and crypt with the stored hash as the salt gives the hash again', async () => {
