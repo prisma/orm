@@ -33,8 +33,8 @@ changes:
         - '[''"](?:mti-variant|variant-already-selected)[''"]'
         - '\bmeta\s*(?:\?\.|\.)\s*variant\b'
         - '\bmeta\s*(?:\?\.)?\s*\[\s*[''"]variant[''"]\s*\]'
-        - '\{[^{}]*\bvariant\b[^{}]*\}\s*=\s*[^;=]*\bmeta\b'
-        - '\bmeta\s*:\s*\{[^{}]*\bvariant\b[^{}]*\}'
+        - '\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}\s*(?::[^=;]{0,200})?=\s*[^;=]{0,200}\bmeta\b'
+        - '\bmeta\s*:\s*\{[^{}]{0,200}\bvariant\b[^{}]{0,200}\}'
 ---
 
 ## `create-needs-variant`
