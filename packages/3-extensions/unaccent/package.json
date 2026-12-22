@@ -27,6 +27,7 @@
     "@internal/driver-postgres": "workspace:8.0.0-rc.29",
     "@internal/extension-citext": "workspace:8.0.0-rc.29",
     "@internal/framework-components": "workspace:8.0.0-rc.29",
+    "@internal/migration-tools": "workspace:8.0.0-rc.29",
     "@internal/postgres": "workspace:8.0.0-rc.29",
     "@internal/sql-contract-prisma7": "workspace:8.0.0-rc.29",
     "@internal/sql-contract-psl": "workspace:8.0.0-rc.29",

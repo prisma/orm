@@ -3597,6 +3597,9 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
+      '@internal/migration-tools':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/3-tooling/migration
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade
@@ -4111,6 +4114,9 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
+      '@internal/migration-tools':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/3-tooling/migration
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade

@@ -144,7 +144,40 @@ CREATE FUNCTION immutable_unaccent(text) RETURNS text
   RETURN unaccent('unaccent'::regdictionary, $1)
 ```
 
-PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so create it while the extension's schema is on the search path. Create it on each database before the index: by hand before `db init` or `db update`, or in a `rawSql` step of a migration, before the step that creates the index.
+PostgreSQL resolves `unaccent` and the dictionary when it creates a function written with `RETURN`, so the extension must exist first, with its schema on the search path. Before it exists, `CREATE FUNCTION` fails with `text search dictionary "unaccent" does not exist`. Every database needs the function before the index, so create it in the step that suits how the database gets its schema:
+
+- **`db init` on a new database:** run `CREATE EXTENSION IF NOT EXISTS unaccent` and then the `CREATE FUNCTION` above by hand, then run `db init`. It accepts the extension that is already installed.
+- **`db update` on a database that already has the extension:** create the function by hand, then run `db update`.
+- **`migration plan` and `db migrate`:** the planned migration creates the extensions, the table and the index in one go. In its `migration.ts`, define this `rawSql` operation and put `createImmutableUnaccent` in the `operations` list, after the operation that creates the `unaccent` extension and before the one that creates the index. Its precheck and postcheck test whether the function exists. `rawSql` comes from `@prisma/orm-postgres/migration`, on the import line the migration already has.
+
+```typescript
+const createImmutableUnaccent = rawSql({
+  id: 'function.immutable_unaccent',
+  label: 'Create function "immutable_unaccent"',
+  operationClass: 'additive',
+  target: { id: 'postgres' },
+  precheck: [
+    {
+      description: 'function "immutable_unaccent" does not exist',
+      sql: "SELECT to_regprocedure('immutable_unaccent(text)') IS NULL",
+    },
+  ],
+  execute: [
+    {
+      description: 'create function "immutable_unaccent"',
+      sql: `CREATE FUNCTION immutable_unaccent(text) RETURNS text
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+  RETURN unaccent('unaccent'::regdictionary, $1)`,
+    },
+  ],
+  postcheck: [
+    {
+      description: 'function "immutable_unaccent" exists',
+      sql: "SELECT to_regprocedure('immutable_unaccent(text)') IS NOT NULL",
+    },
+  ],
+});
+```
 
 Declare the index in the contract, on the wrapper, with pg_trgm declared too:
 

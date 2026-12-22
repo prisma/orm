@@ -189,3 +189,55 @@ describe('the index on the wrapper without the wrapper function', { concurrent: 
     });
   });
 });
+
+describe('a new database, with the extension and the wrapper created by hand first', {
+  concurrent: false,
+}, () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let control: Awaited<ReturnType<typeof controlClient>>;
+
+  beforeEach(async () => {
+    database = await createDevDatabase();
+    control = await controlClient(database.connectionString);
+  }, timeouts.spinUpPpgDev);
+
+  afterEach(async () => {
+    await control?.close();
+    await database?.close();
+  }, timeouts.spinUpPpgDev);
+
+  it('cannot create the wrapper before the extension exists', async () => {
+    const failure = await withClient(database.connectionString, (client) =>
+      failureOf(client.query(wrapperFunction)),
+    );
+
+    expect(failure).toMatchObject({
+      code: '42704',
+      message: 'text search dictionary "unaccent" does not exist',
+    });
+  });
+
+  it('db init creates the index, verifies clean, and plans nothing more', async () => {
+    await withClient(database.connectionString, async (client) => {
+      await client.query('CREATE EXTENSION IF NOT EXISTS unaccent');
+      await client.query(wrapperFunction);
+    });
+    const init = await control.dbInit(withIndex);
+    if (!init.ok) expect.unreachable(JSON.stringify(init.failure, null, 2));
+    const indexes = await withClient(database.connectionString, (client) =>
+      client.query<{ indexname: string }>(
+        "SELECT indexname FROM pg_indexes WHERE indexname LIKE 'person_name_unaccent%'",
+      ),
+    );
+    const update = await control.planUpdate(withIndex);
+    const verified = await control.verify(withIndex);
+    if (!update.ok) expect.unreachable(JSON.stringify(update.failure, null, 2));
+    if (!verified.ok) expect.unreachable(JSON.stringify(verified.failure, null, 2));
+
+    expect({
+      indexes: indexes.rows.map((row) => row.indexname),
+      secondPlan: update.value.plan.operations,
+      issues: [...verified.value.schemaResults.values()].flatMap((result) => result.schema.issues),
+    }).toEqual({ indexes: [unaccentIndex], secondPlan: [], issues: [] });
+  });
+});
