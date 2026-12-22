@@ -23,6 +23,7 @@ function adviceOnDroppingUsers(
     origins: NO_RENAMED_ORIGINS,
     byHand,
     removedVariants: [],
+    movedVariants: [],
   }).dataLoss.map(({ keepDataAdvice }) => keepDataAdvice);
 }
 

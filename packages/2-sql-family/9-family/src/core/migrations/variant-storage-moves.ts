@@ -17,7 +17,15 @@ import {
 import { joinedList } from './plan-text';
 import { variantRowsText } from './required-column';
 import type { SqlMigrationPlanOperationStep, SqlPlannerConflict } from './types';
-import { baseOf, destinationOf, modelAt, originVariants, variantValue } from './variant-planning';
+import { variantColumnClearsOf } from './variant-column-clears';
+import {
+  baseOf,
+  destinationOf,
+  modelAt,
+  originVariants,
+  sameModel,
+  variantValue,
+} from './variant-planning';
 
 /**
  * A variant that gains a table of its own or loses it. A plan does not move its rows, so it starts
@@ -54,6 +62,8 @@ function moveText(input: {
   readonly from: ModelTable;
   readonly to: ModelTable;
   readonly key: readonly string[];
+  /** The columns of the base table other variants keep, which hold the variant's values until cleared. */
+  readonly kept: readonly string[];
 }): { readonly summary: string; readonly route: string } {
   const { variant, base, rows, from, to } = input;
   const value = rows.values.map((each) => `'${each}'`).join(' or ');
@@ -71,6 +81,11 @@ function moveText(input: {
       'To keep those rows, write the move by hand in the migration that holds this check.',
       'With `prisma db update` there is none yet: write it with `prisma migration plan`, or start an empty one with `prisma migration new`, and apply it with `prisma db migrate`.',
       `In it, ${copy}.`,
+      ...(input.kept.length === 0
+        ? []
+        : [
+            `On SQLite and MySQL, the data transform also sets ${columnsText(input.kept)} to NULL in the ${variant} rows of "${from.table}" after copying them, since other variants still store ${input.kept.length === 1 ? 'that column' : 'those columns'}; on PostgreSQL the migration clears them itself.`,
+          ]),
       `Then delete the operation \`${variantStorageMoveCheckId(base.table, rows)}\`, which holds this check, and run node on migration.ts to write ops.json again.`,
     ].join(' '),
   };
@@ -120,6 +135,7 @@ function moveOf(
       from,
       to,
       key,
+      kept: variantColumnClearsOf(model, input).map(({ column }) => column),
     }),
   };
 }
@@ -155,9 +171,7 @@ export function variantStorageMoveCheckText(move: VariantStorageMove): string {
 
 /** Whether `model`, of the origin contract, is one of the variants of `moves`. */
 export function isMovedVariant(moves: readonly ModelCoordinate[], model: ModelCoordinate): boolean {
-  return moves.some(
-    (moved) => moved.namespaceId === model.namespaceId && moved.model === model.model,
-  );
+  return moves.some((moved) => sameModel(moved, model));
 }
 
 /** The strict JSON form of the mark on the check of a variant's move, which the runners act on. */

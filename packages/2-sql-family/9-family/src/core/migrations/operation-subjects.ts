@@ -116,7 +116,7 @@ interface SubjectContext {
   /** The variants of the origin the destination no longer has and no rename names: their columns are asked about as the variant. */
   readonly removedVariants: readonly ModelCoordinate[];
   /** The variants of the origin that gain or lose a table of their own. The plan stops unless they have no rows, so it loses none of their values. */
-  readonly movedVariants?: readonly ModelCoordinate[];
+  readonly movedVariants: readonly ModelCoordinate[];
 }
 
 function isRemovedVariant(model: ModelCoordinate, context: SubjectContext): boolean {
@@ -139,13 +139,17 @@ function subjectOf(target: SubjectStorage, context: SubjectContext): MigrationSu
     namespaceId: target.table.namespaceId,
     table: target.table.table,
   });
-  const models = modelsStoring(fromContract, origin, exactName);
+  const rank = (model: { readonly coordinate: ModelCoordinate; readonly isRoot: boolean }) =>
+    model.isRoot ? 0 : isMovedVariant(context.movedVariants, model.coordinate) ? 2 : 1;
+  const models = [...modelsStoring(fromContract, origin, exactName)].sort(
+    (a, b) => rank(a) - rank(b),
+  );
   if (target.table.column === undefined) {
-    const model = models.find(({ isRoot }) => isRoot) ?? models[0];
+    const model = models[0];
     return model === undefined ? storage : { kind: 'model', ...model.coordinate };
   }
   const column = context.origins.originColumn(origin, target.table.column);
-  for (const model of [...models].sort((a, b) => Number(b.isRoot) - Number(a.isRoot))) {
+  for (const model of models) {
     const field = Object.entries(model.fields).find(([, stored]) => stored.column === column)?.[0];
     if (field === undefined) continue;
     return isRemovedVariant(model.coordinate, context)
@@ -252,7 +256,7 @@ export function subjectsOfCalls(
       const subject = subjectOf(target, context);
       if (
         (subject.kind === 'field' || subject.kind === 'model') &&
-        isMovedVariant(context.movedVariants ?? [], subject)
+        isMovedVariant(context.movedVariants, subject)
       ) {
         continue;
       }

@@ -366,10 +366,10 @@
 (not exported) interface StoredValueMember, readonly required property nullable: boolean
 (not exported) interface StoredValueMember, readonly required property path: string
 (not exported) interface SubjectContext
-(not exported) interface SubjectContext, readonly optional property movedVariants?: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property byHand: TableRenameByHand
 (not exported) interface SubjectContext, readonly required property contract: ContractWithDomain
 (not exported) interface SubjectContext, readonly required property fromContract: ContractWithDomain | null
+(not exported) interface SubjectContext, readonly required property movedVariants: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property origins: WorkingSchemaOrigins
 (not exported) interface SubjectContext, readonly required property removedVariants: readonly ModelCoordinate[]
 (not exported) interface SubjectContext, readonly required property storageRenames: StorageRenames | undefined

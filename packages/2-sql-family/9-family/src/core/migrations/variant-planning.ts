@@ -142,7 +142,7 @@ function cascadingTableOf(
       };
 }
 
-function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
+export function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
   return left.namespaceId === right.namespaceId && left.model === right.model;
 }
 

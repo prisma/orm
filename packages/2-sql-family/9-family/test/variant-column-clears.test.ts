@@ -167,11 +167,33 @@ describe('planVariantColumnClears', () => {
     ).toEqual([]);
   });
 
-  it('clears nothing for a variant that moves to a table of its own, or that is removed', () => {
+  it('clears a variant that moves to a table of its own from the columns other variants keep, after the copy', () => {
     expect(
-      [tasks({ fields: { note: 'note' }, table: 'bugs' }, chore), tasks(undefined, chore)].map(
-        clears,
+      clears(tasks({ fields: { note: 'note' }, table: 'bugs' }, chore)).map(
+        ({ column, rows, keepDataAdvice }) => ({ column, rows, keepDataAdvice }),
       ),
-    ).toEqual([[], []]);
+    ).toEqual([
+      {
+        column: 'note',
+        rows: { discriminatorColumn: 'type', values: ['bug'] },
+        keepDataAdvice:
+          'Variant "Bug" moves to a table of its own, "bugs", and the check at the start of the migration stops it while "tasks" holds a row of "Bug". A hand-written copy of those rows into "bugs" runs before this step, which then clears the copied values from column "note" of "tasks".',
+      },
+    ]);
+  });
+
+  it('clears nothing for a variant that moves to a table of its own from columns only it used, or for a removed variant', () => {
+    expect(
+      [
+        tasks({ fields: { note: 'note', severity: 'severity' }, table: 'bugs' }, chore),
+        tasks(undefined, chore),
+      ].map((contract) =>
+        planVariantColumnClears({
+          statements: [],
+          fromContract: tasks({ fields: { note: 'note', severity: 'severity' } }, chore),
+          contract,
+        }).map(({ column }) => column),
+      ),
+    ).toEqual([['note'], []]);
   });
 });
