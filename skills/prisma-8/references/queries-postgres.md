@@ -465,6 +465,70 @@ await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => (
 
 A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. The values returned to `updateFirst` may sit beside relation callbacks, as in its object form. Inside a relation callback, the nested `updateFirst` and `updateAll` take the callback too, with the related model's fields; `upsert` takes the object form only. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of the nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too; `upsert` takes plain values only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is a value for a Boolean field. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
 
+## Workflow — Polymorphic models
+
+A base model with `@@discriminator` has variants, models with `@@base`. `references/contract.md` shows how to declare them. Here `Bug` is stored in `Task`'s table, and `Feature` has a table of its own.
+
+| Collection | Rows |
+| --- | --- |
+| `db.orm.public.Task` | every task, typed as the union of the variants |
+| `db.orm.public.Bug` | only bugs, with `Task`'s fields and relations and `Bug`'s own |
+| `db.orm.public.Task.variant('bug')` | the same collection as `db.orm.public.Bug`; the argument is the value in `@@base(Task, "bug")` |
+
+```typescript
+const { Task, Bug, Feature } = db.orm.public;
+
+for (const task of await Task.all()) {
+  if (task.type === 'bug') console.log(task.severity); // narrowed by the discriminator
+}
+
+await Bug.where({ severity: 'high', title: 'Crash' }).all();
+await Bug.create({ title: 'Crash', severity: 'high' });
+await Feature.where({ id }).updateAll({ title: 'Later', priority: 4 }); // writes both tables
+await Feature.where({ id }).deleteAll(); // deletes the row in both tables
+```
+
+**Reading**
+
+- Do not add a filter on the discriminator to `Bug`, and do not call `.variant(...)` on it: that is a compile error.
+- The variant's own fields work wherever a field does: `where`, `select`, `orderBy`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates, include reducers, `orderByField`, `optionalFilters`, update data and the declared fields of `db.fragment`. `updateFirst` also takes the variant's own relations.
+- `.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
+- A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
+
+**Creating**
+
+- **Create only through a variant:** `Bug.create(...)` or `Task.variant('bug').create(...)`. `create`, `createAll`, `createAndCount` and `upsert` on `Task` do not compile, and throw `ORM.VARIANT_REQUIRED`. A default on the discriminator does not change that.
+- In a nested write, name the variant too: `tasks: (tasks) => tasks.variant('bug').create({ ... })`. A relation to a variant needs no `.variant(...)`: `features: (features) => features.create({ ... })`.
+- Leave the discriminator out of the data. The client sets it.
+- Give every field the variant declares required, unless it has a default or a relation callback supplies it. Without it the call does not compile, and throws `ORM.FIELD_REQUIRED`.
+- On a variant with its own table, `createAndCount` and the `onConflict` option are refused (`ORM.OPERATION_UNSUPPORTED`). Use `createAll` and count the rows.
+- `upsert` creates or updates a row of the variant. When a row of another variant holds the key, it throws `ORM.VARIANT_KEY_CONFLICT` and leaves that row unchanged. Create values that break a constraint of the base table can fail with the database's own error first.
+
+**Updating and deleting**
+
+- A variant is not a filter: `Bug.deleteAll()` does not compile. Add a `.where(...)`, or `.where(all())` for every bug, with `all` from `@prisma/orm-postgres/orm-client`. In a nested write, `tasks.variant('bug').deleteAll()` needs none, because it changes only the parent's rows.
+- On `Task`, an update takes only `Task`'s own fields. A delete removes the whole row, also in a variant's own table, through that table's cascading foreign key.
+- In an update on a variant with its own table, a value can read only fields of the table it is written to. `Feature.where({ id }).updateAll((f) => ({ priority: f.id }))` throws `ORM.OPERATION_UNSUPPORTED`, because `priority` is in `features` and `id` is in `tasks`. Read the value first and pass it.
+- Setting a field of either table applies the update defaults of both, the values the contract generates on update, such as a `temporal.UpdatedAt` field in each. The ORM client's README, section [Updating rows of a variant](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-rows-of-a-variant), has the one exception.
+
+**Changing a row's variant.** The client does not do this: update data that sets the discriminator is a type error and throws `ORM.FIELD_IMMUTABLE`. Do one of these in a `db.transaction(...)`:
+
+- **Delete the row and create it again** through the new variant, with the same key. Check first which rows reference it: a cascading foreign key deletes them, and a restricting one refuses the delete.
+- **Write SQL with `tx.raw`**, which keeps the base row and what references it. Set the discriminator and the new variant's required fields in one `UPDATE` of the base table, and set to NULL the old variant's columns there that the new variant does not use. A column both variants map gets the new variant's value, once. When the old variant has its own table, delete its row there. When the new one has its own table, insert its row there with the same key. Rows that reference the old variant's own table are affected when you delete its row, so check them first.
+
+```typescript
+// A bug becomes a feature.
+await db.transaction(async (tx) => {
+  const { affectedRows } = await tx.execute(
+    tx.raw.sql`UPDATE tasks SET type = 'feature', severity = NULL WHERE id = ${id} AND type = 'bug'`.affectedCount().build(),
+  );
+  if (affectedRows !== 1) throw new Error(`Task ${id} is not a bug`); // rolls back
+  await tx.execute(
+    tx.raw.sql`INSERT INTO features (id, priority) VALUES (${id}, ${priority})`.affectedCount().build(),
+  );
+});
+```
+
 ## Workflow — Custom collection classes
 
 A custom collection class gives a model its own named queries. Extend `Collection` and pass the class to the client with the `collections` option. `db.orm` then returns the class for that model, and so does `tx.orm` inside `db.transaction(...)`:
@@ -505,14 +569,6 @@ await Post.include('user').newestFirst().all();
 After `.select(...)` or `.variant(...)` the class methods are gone: those return the base `Collection` type. Call class methods before them. Inside an include refinement, the related collection is the base `Collection` type, not its registered class.
 
 A variant model (declared with `@@base`) takes no class: `collections: { Bug: BugCollection }` is a type error, and the client throws `ORM.ARGUMENT_INVALID` when it is created. Register the class for its base model and call its methods before `.variant(...)`. That class can only hold methods that use the base model's fields; a query that uses the variant's own fields, such as `severity` on `Bug`, is a fragment made from the variant's collection and applied with `with`: `const critical = db.orm.public.Bug.fragment((bugs) => bugs.where({ severity: 'critical' }))`, then `db.orm.public.Bug.with(critical).all()`.
-
-`db.orm.public.Bug` is the same collection as `db.orm.public.Task.variant('bug')`: only bugs, with `Task`'s fields and relations and `Bug`'s own. Use either; do not add a filter on the discriminator, and do not call `.variant(...)` on `Bug`. A relation to a variant, such as `features Feature[]` on `Person`, is narrowed the same way in includes, relation filters and nested writes.
-
-After `.variant(...)` and on a variant's collection, the variant's own fields work wherever a field does: in update data, an object `where`, `select`, `groupBy` and `having`, `distinct`, `distinctOn`, `cursor`, aggregates and include reducers, `orderByField`, `optionalFilters` and the declared fields of `db.fragment`; `updateFirst` also takes the variant's own relations.
-
-An update on a variant with its own table writes each table that has a new value or an update default, in one transaction. The exception is an `updateFirst` that sets nothing else and only clears a key in the base table, with `disconnect` with criteria or `deleteFirst` on that relation: it moves the base table's update defaults, such as a `temporal.UpdatedAt` field, not the variant table's. There, a value can read only fields of the table it is written to: `updateAll((f) => ({ priority: f.id }))` on a feature, whose `priority` is in `features` and whose `id` is in `tasks`, throws `ORM.OPERATION_UNSUPPORTED`.
-
-`.select(...)` and `.include(...)` before `.variant(...)` stay in the result type.
 
 Inside a class body, a class method called on the result of another call loses what that call established. So a class method whose body chains two class methods loses the first call's facts for every caller: with `latest() { return this.byAuthor(id).newestFirst(); }`, `Post.latest()` is known to be ordered but not filtered. The same holds for `.prepared` after `.include(...)` inside the class: it describes the class's row without the included relation. Inside the class, follow a class method with built-in methods (`this.byAuthor(id).orderBy(...)`), or chain the class methods from outside the class, where they keep every fact.
 
